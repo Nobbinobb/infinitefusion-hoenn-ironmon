@@ -271,10 +271,13 @@ module IronmonCombatPartnerTests
 
   def self.test_archived_trainer_partner
     original_global = $PokemonGlobal
+    original_profile = Ironmon.instance_variable_get(:@current_generation_profile)
     original_rosters = Ironmon.instance_variable_get(:@run_fusion_rosters)
     original_tables = Ironmon::CombatPartners.instance_variable_get(:@tables)
     $PokemonGlobal = PokemonGlobalMetadata.new
     $PokemonGlobal.ironmon_seed = 17
+    # The smoke host has compiled game species but no generated Ironmon catalogues.
+    Ironmon.instance_variable_set(:@current_generation_profile, { "profile_id" => "a" * 64 }) unless original_profile
     profile = Ironmon.current_generation_profile_id
     recipe = { "seed" => 42, "generation_profile_id" => profile }
     anchor, partner, active_only = [:B159H21, :B235H3, :B1H4].map { |id| Ironmon::CombatPartners.number(id) }
@@ -290,6 +293,7 @@ module IronmonCombatPartnerTests
       "the loaded seed cannot add a trainer partner to an ineligible archived fusion")
   ensure
     $PokemonGlobal = original_global
+    Ironmon.instance_variable_set(:@current_generation_profile, original_profile)
     Ironmon.instance_variable_set(:@run_fusion_rosters, original_rosters)
     Ironmon::CombatPartners.instance_variable_set(:@tables, original_tables)
   end

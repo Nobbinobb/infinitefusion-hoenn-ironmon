@@ -60,7 +60,11 @@ module IronmonRunTransitionRuntimeTests
   def self.test_active_attempt_does_not_recover_completed_recipe
     with_active_run_runtime do
       ledger = ledger_fixture
-      completed_recipe = { "run_id" => "run-three", "result" => "lost" }
+      completed_recipe = {
+        "run_id" => "run-three", "result" => "lost",
+        "schema_version" => Ironmon::RUN_FORMAT_VERSION,
+        "player_fusion_generator" => { "version" => Ironmon::GenerationProfile::PLAYER_FUSION_VERSION }
+      }
       ledger["last_completed_recipe"] = completed_recipe
       $PokemonGlobal.ironmon_run_ledger = ledger
       assert(
@@ -138,6 +142,7 @@ module IronmonRunTransitionRuntimeTests
     original_profile_id = Ironmon.run_generation_profile_id
     $PokemonGlobal = PokemonGlobalMetadata.new
     $PokemonGlobal.ironmon_mode = true
+    $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
     $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.new
     $game_switches = []
     return yield
