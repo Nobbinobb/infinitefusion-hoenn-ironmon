@@ -9,6 +9,8 @@ public partial class PokemonObtainabilityMark
 {
     private const string _calculatingIcon = "…";
     private const string _obtainableIcon = "✓";
+    private const string _partnerOnlyIcon = "⇄";
+    private const string _partnerOnlyClass = "partner-only";
     private const string _unobtainableIcon = "×";
 
     /// <summary>
@@ -16,6 +18,12 @@ public partial class PokemonObtainabilityMark
     /// </summary>
     [Parameter]
     public PokemonObtainabilityStatus? Status { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the completed proof requires the reciprocal combat partner.
+    /// </summary>
+    [Parameter]
+    public bool PartnerOnly { get; set; }
 
     /// <summary>
     /// Gets or sets whether the indicator uses a text label instead of a glyph.
@@ -44,6 +52,7 @@ public partial class PokemonObtainabilityMark
     /// </summary>
     private string Label => DisplayStatus switch
     {
+        PokemonObtainabilityStatus.Obtainable when PartnerOnly => Text["Lookup.Obtainability.PartnerOnly"],
         PokemonObtainabilityStatus.Obtainable => Text["Lookup.Obtainability.Obtainable"],
         PokemonObtainabilityStatus.Unobtainable => Text["Lookup.Obtainability.Unobtainable"],
         _ => Text["Lookup.Obtainability.Calculating"]
@@ -54,6 +63,7 @@ public partial class PokemonObtainabilityMark
     /// </summary>
     private string Icon => DisplayStatus switch
     {
+        PokemonObtainabilityStatus.Obtainable when PartnerOnly => _partnerOnlyIcon,
         PokemonObtainabilityStatus.Obtainable => _obtainableIcon,
         PokemonObtainabilityStatus.Unobtainable => _unobtainableIcon,
         _ => _calculatingIcon
@@ -63,6 +73,11 @@ public partial class PokemonObtainabilityMark
     /// Gets the visual classes for the requested presentation.
     /// </summary>
     private string CssClass => ShowLabel
-        ? $"obtainability-state {DisplayStatus.ToString().ToLowerInvariant()}"
-        : $"pokemon-obtainability-mark {DisplayStatus.ToString().ToLowerInvariant()}";
+        ? $"obtainability-state {StatusClass}"
+        : $"pokemon-obtainability-mark {StatusClass}";
+
+    /// <summary>
+    /// Gets the visual treatment for the status and its confirmed acquisition route.
+    /// </summary>
+    private string StatusClass => DisplayStatus == PokemonObtainabilityStatus.Obtainable && PartnerOnly ? _partnerOnlyClass : DisplayStatus.ToString().ToLowerInvariant();
 }

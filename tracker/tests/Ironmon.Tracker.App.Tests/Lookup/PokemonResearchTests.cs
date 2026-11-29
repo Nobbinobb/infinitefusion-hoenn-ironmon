@@ -27,6 +27,11 @@ public sealed partial class PokemonResearchTests
 {
     private const string _speciesId = "GENGAR";
     private const string _speciesName = "Gengar";
+    private const string _partnerId = "PIDGEOT";
+    private const string _partnerName = "Pidgeot";
+    private const string _partnerLabel = "Combat partner";
+    private const string _partnerMachineSourceLabel = "Partner Machine";
+    private const string _selectRelation = "SelectAsync";
     private const string _abilityId = "SUPERLUCK";
     private const string _abilityName = "Super Luck";
     private const string _originalId = "KEENEYE";
@@ -147,6 +152,59 @@ public sealed partial class PokemonResearchTests
     }
 
     /// <summary>
+    /// Verifies the overview identifies the partner before its name and lets the player follow the relationship in both directions.
+    /// </summary>
+    /// <returns>The completed overview navigation checks.</returns>
+    [Fact]
+    public async Task CombatPartnerLinkFollowsBothSidesOfThePair()
+    {
+        PokemonRelationButton? link = null;
+        string? selected = null;
+        Dictionary<string, object?> parameters = new()
+        {
+            [nameof(PokemonLookupSupplementalData.Pokemon)] = PartnerOverview(_speciesId, _speciesName, _partnerId, _partnerName),
+            [nameof(PokemonLookupSupplementalData.PokemonSelected)] = EventCallback.Factory.Create<string>(this, id => selected = id)
+        };
+        await RenderAsync<PokemonLookupSupplementalData>(parameters, false, async (component, html) =>
+        {
+            Assert.NotNull(link);
+            Assert.True(link.IsCombatPartner);
+            Assert.Contains($"<span class=\"partner-label\">{_partnerLabel}</span>", html());
+            Assert.True(html().IndexOf(_partnerLabel, StringComparison.Ordinal) < html().IndexOf($"<strong>{_partnerName}</strong>", StringComparison.Ordinal));
+            await InvokeAsync(link, _selectRelation);
+            Assert.Equal(_partnerId, selected);
+
+            parameters[nameof(PokemonLookupSupplementalData.Pokemon)] = PartnerOverview(_partnerId, _partnerName, _speciesId, _speciesName);
+            await component.SetParametersAsync(ParameterView.FromDictionary(parameters));
+            Assert.Contains($"<strong>{_speciesName}</strong>", html());
+            Assert.Equal(_speciesId, link.Relation.SpeciesId);
+            await InvokeAsync(link, _selectRelation);
+            Assert.Equal(_speciesId, selected);
+        }, created: child =>
+        {
+            if (child is PokemonRelationButton relation)
+                link = relation;
+        });
+    }
+
+    /// <summary>
+    /// Creates the overview for one member of a reciprocal pair.
+    /// </summary>
+    /// <param name="speciesId">The selected species identifier.</param>
+    /// <param name="name">The selected species name.</param>
+    /// <param name="partnerId">The partner species identifier.</param>
+    /// <param name="partnerName">The partner species name.</param>
+    /// <returns>The selected species and its navigable combat partner.</returns>
+    private static PokemonLookupSnapshot PartnerOverview(string speciesId, string name, string partnerId, string partnerName)
+    {
+        return new()
+        {
+            Identity = new() { SpeciesId = speciesId, SpeciesName = name },
+            Overview = new() { CombatPartner = new() { SpeciesId = partnerId, SpeciesName = partnerName, Label = _partnerLabel } }
+        };
+    }
+
+    /// <summary>
     /// Verifies inline trainer results survive active lookup and only deferred lists make another request.
     /// </summary>
     /// <param name="pending">Whether the overview requires a separate trainer request.</param>
@@ -246,6 +304,28 @@ public sealed partial class PokemonResearchTests
     }
 
     /// <summary>
+    /// Shows the catch partner only on a disclosed encounter with an available partner preview.
+    /// </summary>
+    /// <param name="revealed">Whether the species behind this slot has been disclosed.</param>
+    /// <param name="authorized">Whether the page provides a partner preview.</param>
+    /// <returns>Completion after checking the encounter row.</returns>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task EncounterPreviewRespectsDisclosure(bool revealed, bool authorized)
+    {
+        AreaEncounterEntryPayload encounter = new() { EntryId = "slot", EncounterType = "Land", SpeciesName = "Pikachu", DetailsRevealed = revealed };
+        PokemonRelationSnapshot partner = new() { SpeciesName = "Eevee", SpeciesId = "EEVEE:0", Label = "Combat partner" };
+        await RenderAsync<ObsidianLookupEncounter>(new() { [nameof(ObsidianLookupEncounter.Encounter)] = encounter, [nameof(ObsidianLookupEncounter.CatchPartner)] = authorized ? partner : null }, false, (_, html) =>
+        {
+            Assert.Equal(revealed && authorized, html().Contains("Partner on catch", StringComparison.Ordinal));
+            Assert.Equal(revealed && authorized, html().Contains(partner.SpeciesName, StringComparison.Ordinal));
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
     /// Pages each generated move channel without losing entries or overrunning a short final page.
     /// </summary>
     /// <param name="channel">The move channel to exercise.</param>
@@ -255,15 +335,33 @@ public sealed partial class PokemonResearchTests
     [InlineData(MoveAccessTabIds.Egg)]
     [InlineData(MoveAccessTabIds.Machine)]
     [InlineData(MoveAccessTabIds.Tutor)]
+    [InlineData(MoveAccessTabIds.PartnerMachine)]
     public async Task MoveChannelsPageInGroupsOfFifteen(string channel)
     {
-        MoveAccessEntrySnapshot[] moves = [.. Enumerable.Range(1, 31).Select(index => new MoveAccessEntrySnapshot { Id = $"{_movePrefix}{index:00}", Name = $"{_movePrefix}{index:00}", Type = _normalType, LearnedLevel = index, Source = _version, SourceLabel = string.Empty })];
+        bool partnerMachines = channel == MoveAccessTabIds.PartnerMachine;
+        MoveAccessEntrySnapshot[] moves = [.. Enumerable.Range(1, 31).Select(index => new MoveAccessEntrySnapshot
+        {
+            Id = $"{_movePrefix}{index:00}",
+            Name = $"{_movePrefix}{index:00}",
+            Type = _normalType,
+            Category = (index % 3) switch { 1 => MoveCategory.Physical, 2 => MoveCategory.Special, _ => MoveCategory.Status },
+            LearnedLevel = partnerMachines ? null : index,
+            Source = channel,
+            SourceLabel = partnerMachines ? _partnerMachineSourceLabel : string.Empty,
+            ItemName = partnerMachines ? $"PM{index:00}" : null
+        })];
+
         await RenderAsync<MoveAccessTabs>(new()
         {
-            [nameof(MoveAccessTabs.Access)] = new MoveAccessSnapshot { Learnset = moves, EggMoves = moves, MachineMoves = moves, TutorMoves = moves }
+            [nameof(MoveAccessTabs.Access)] = new MoveAccessSnapshot { Learnset = moves, EggMoves = moves, MachineMoves = moves, TutorMoves = moves, PartnerMachineMoves = channel == MoveAccessTabIds.PartnerMachine ? moves : null }
         }, false, async (component, html) =>
         {
+            Assert.Equal(channel == MoveAccessTabIds.PartnerMachine, html().Contains(">PM</button>", StringComparison.Ordinal));
             await InvokeAsync(component, _selectTab, channel);
+            Assert.DoesNotContain(_partnerMachineSourceLabel, html());
+            if (partnerMachines)
+                Assert.Contains(">PM01</strong>", html());
+
             Assert.Equal(15, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
             Assert.Contains("Move 01", html());
             Assert.Contains("Move 15", html());
@@ -280,6 +378,28 @@ public sealed partial class PokemonResearchTests
             Assert.Contains("Move 31", html());
             await InvokeAsync(component, _previousPage);
             Assert.Contains("Move 16", html());
+            if (channel == MoveAccessTabIds.PartnerMachine)
+            {
+                await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "pm31" });
+                Assert.Contains(">PM31</strong>", html());
+                Assert.Contains("Move 31", html());
+                Assert.DoesNotContain("Move 17", html());
+                await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "move 17" });
+                Assert.Contains("Move 17", html());
+                Assert.DoesNotContain("Move 31", html());
+                await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = _normalType });
+                Assert.Contains("Move 01", html());
+                foreach ((string query, string expected, string excluded, int count) in new[] { ("  PhysiCAL ", "Move 01", "Move 02", 11), ("special", "Move 02", "Move 03", 10), ("status", "Move 03", "Move 01", 10) })
+                {
+                    await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = query });
+                    Assert.Contains(expected, html());
+                    Assert.DoesNotContain(excluded, html());
+                    Assert.Equal(count, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
+                }
+
+                await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "no matching move" });
+                Assert.Contains("No compatible moves match your search", html());
+            }
             await InvokeAsync(component, _selectTab, MoveAccessTabIds.Learnset);
             Assert.Contains("Move 01", html());
             await InvokeAsync(component, _nextPage);
@@ -385,15 +505,18 @@ public sealed partial class PokemonResearchTests
     /// <param name="check">The checks performed on the render dispatcher.</param>
     /// <param name="collection">Optional actual collection storage for owned Pokemon records.</param>
     /// <param name="created">Optional observer for nested production component instances.</param>
+    /// <param name="prepareKnowledge">Optional battle observations to persist before rendering encounter details.</param>
     /// <returns>A task representing rendering and checks.</returns>
-    private static async Task RenderAsync<T>(Dictionary<string, object?> parameters, bool authorized, Func<T, Func<string>, Task> check, Ironmon.Tracker.Collection.GameplayCollectionStore? collection = null, Action<IComponent>? created = null) where T : IComponent
+    private static async Task RenderAsync<T>(Dictionary<string, object?> parameters, bool authorized, Func<T, Func<string>, Task> check, Ironmon.Tracker.Collection.GameplayCollectionStore? collection = null, Action<IComponent>? created = null, Action<TrackerKnowledgeStore>? prepareKnowledge = null) where T : IComponent
     {
         string directory = Path.Combine(Path.GetTempPath(), _storageName, Guid.NewGuid().ToString());
         TrackerKnowledgeOptions storage = new(directory);
         TrackerConnectionState state = new();
         GameHandshakePayload game = new(_version, _version, true, authorized, directory, null, null);
         typeof(TrackerConnectionState).GetMethod(_publish, _instanceMembers)!.Invoke(state, [TrackerConnectionStatus.Connected, game, null, null]);
-        await using TrackerConnectionService connection = new(new(0, _version, authorized, TimeSpan.FromSeconds(1)), new(), state, new(), new(storage), new(storage), new(storage));
+        TrackerKnowledgeStore knowledge = new(storage);
+        prepareKnowledge?.Invoke(knowledge);
+        await using TrackerConnectionService connection = new(new(0, _version, authorized, TimeSpan.FromSeconds(1)), new(), state, new(), knowledge, new(storage), new(storage));
         ResearchActivator<T> activator = new() { Created = created };
         ServiceCollection services = new();
         services.AddLogging();
@@ -401,6 +524,7 @@ public sealed partial class PokemonResearchTests
             services.AddSingleton(collection);
 
         services.AddSingleton(connection.Requests);
+        services.AddSingleton(knowledge);
         services.AddSingleton(new DiagnosticAccessService(storage, new(new([])), false));
         services.AddSingleton(state);
         services.AddSingleton(new PokemonSpriteDialogService());

@@ -66,6 +66,7 @@ public sealed class EvolutionGraphPresentationTests
         SetField(dialog, _memberExpansionDepth, 2);
         Invoke(dialog, _memberToggleGraphScope, all);
         Invoke(dialog, _memberToggleRowMode, single);
+        Assert.Equal(0, Field<int>(dialog, "_viewportRevision"));
         Assert.Equal(all, Field<bool>(dialog, _memberShowAllLoaded));
         Assert.Equal(single, Field<bool>(dialog, _memberCompactRows));
         var visible = (IReadOnlyList<EvolutionTargetSnapshot>)typeof(EvolutionGraphDialog).GetProperty(_memberGraphNodes, _members)!.GetValue(dialog)!;
@@ -176,6 +177,58 @@ public sealed class EvolutionGraphPresentationTests
         Assert.Contains(retainedId, visible.Keys);
         if (manualRange)
             Assert.DoesNotContain(nodes[17].SpeciesId, visible.Keys);
+    }
+
+    /// <summary>
+    /// Verifies that refocusing a previously visible node supplies its old center even when its new neighborhood moves it.
+    /// </summary>
+    /// <returns>Completion after recalculating the two production layouts.</returns>
+    [Fact]
+    public async Task FocusedBranchKeepsItsPreviousCanvasAnchor()
+    {
+        EvolutionTargetSnapshot[] nodes = [.. Enumerable.Range(0, 6).Select(index => new EvolutionTargetSnapshot
+        {
+            SpeciesId = _nodePrefix + index, SpeciesName = _nodePrefix + index, StageLevel = index, BaseStatTotal = 300
+        })];
+        EvolutionGraph graph = new();
+        ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(EvolutionGraph.Nodes)] = nodes, [nameof(EvolutionGraph.Current)] = nodes[2] }).SetParameterProperties(graph);
+        typeof(EvolutionGraph).GetProperty(_memberText, _members)!.SetValue(graph, new GraphLocalizer());
+        await (Task)Invoke(graph, _memberOnParametersSetAsync)!;
+        string next = nodes[3].SpeciesId;
+        var previous = Field<Dictionary<string, (double X, double Y)>>(graph, _memberPositions)[next];
+        SetField(graph, "_viewNeedsReset", false);
+
+        ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(EvolutionGraph.FocusedSpeciesId)] = next, [nameof(EvolutionGraph.Nodes)] = nodes[2..] }).SetParameterProperties(graph);
+        await (Task)Invoke(graph, _memberOnParametersSetAsync)!;
+        Assert.Equal((previous.X + 71, previous.Y + 28), Field<(double X, double Y)>(graph, "_previousFocusPosition"));
+        Assert.NotEqual(previous.Y, Field<Dictionary<string, (double X, double Y)>>(graph, _memberPositions)[next].Y);
+        Assert.False(Field<bool>(graph, "_viewNeedsReset"));
+    }
+
+    /// <summary>
+    /// Verifies opposite routes to the same neighbor map to one badge and both requirements stay available.
+    /// </summary>
+    /// <returns>Completion after the graph has built the visible labels and routes.</returns>
+    [Fact]
+    public async Task ReciprocalRoutesShareOneVisibleLabel()
+    {
+        EvolutionTargetSnapshot current = new() { SpeciesId = "current", SpeciesName = "Current", StageLevel = 1 };
+        EvolutionTargetSnapshot neighbor = new() { SpeciesId = "other", SpeciesName = "Other", StageLevel = 30 };
+        EvolutionGraphEdge outgoing = new(current.SpeciesId, neighbor.SpeciesId, ["Level 30"], EvolutionCandidateSide.Body);
+        EvolutionGraphEdge incoming = new(neighbor.SpeciesId, current.SpeciesId, [_method], EvolutionCandidateSide.Head);
+        EvolutionGraph graph = new();
+        ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(EvolutionGraph.Current)] = current, [nameof(EvolutionGraph.Nodes)] = new[] { current, neighbor },
+            [nameof(EvolutionGraph.Edges)] = new[] { incoming, outgoing }, [nameof(EvolutionGraph.BranchSelectionEnabled)] = true
+        }).SetParameterProperties(graph);
+        typeof(EvolutionGraph).GetProperty(_memberText, _members)!.SetValue(graph, new GraphLocalizer());
+        await (Task)Invoke(graph, _memberOnParametersSetAsync)!;
+
+        var labels = (IEnumerable<IGrouping<string, EvolutionGraphEdge>>)typeof(EvolutionGraph).GetProperty("VisibleRouteLabels", _members)!.GetValue(graph)!;
+        var badge = Assert.Single(labels);
+        Assert.Equal(neighbor.SpeciesId, badge.Key);
+        Assert.Equal([incoming, outgoing], badge);
     }
 
     /// <summary>

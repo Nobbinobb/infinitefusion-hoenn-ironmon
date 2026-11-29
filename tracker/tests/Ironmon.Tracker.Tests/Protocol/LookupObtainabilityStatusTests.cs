@@ -20,7 +20,8 @@ public sealed class LookupObtainabilityStatusTests
                     SpeciesId = "B1H4:0",
                     SpeciesName = "Fusion",
                     Fusion = true,
-                    ObtainabilityStatus = PokemonObtainabilityStatus.Obtainable
+                    ObtainabilityStatus = PokemonObtainabilityStatus.Obtainable,
+                    PartnerOnly = true
                 }
             ],
             Total = 1
@@ -31,6 +32,9 @@ public sealed class LookupObtainabilityStatusTests
 
         Assert.Equal(PokemonObtainabilityStatus.Obtainable, Assert.Single(actual.Matches).ObtainabilityStatus);
         Assert.Contains("\"obtainability_status\":\"obtainable\"", payload.GetRawText(), StringComparison.Ordinal);
+        Assert.True(actual.Matches[0].PartnerOnly);
+        using JsonDocument legacy = JsonDocument.Parse("""{"species_id":"B1H4:0","species_name":"Fusion","obtainability_status":"obtainable"}""");
+        Assert.False(TrackerJson.DeserializePayload<PokemonSearchMatch>(legacy.RootElement).PartnerOnly);
     }
 
     /// <summary>

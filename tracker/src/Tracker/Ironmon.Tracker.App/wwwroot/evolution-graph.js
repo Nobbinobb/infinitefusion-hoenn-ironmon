@@ -2,7 +2,7 @@
     const states = new WeakMap();
 
     function apply(state) {
-        state.canvas.style.transform = `translate3d(${state.x}px, ${state.y}px, 0) scale(${state.scale})`;
+        state.viewport.style.setProperty("--graph-transform", `translate3d(${state.x}px, ${state.y}px, 0) scale(${state.scale})`);
         const zoomLabel = state.viewport.querySelector("[data-graph-zoom]");
         if (zoomLabel)
             zoomLabel.textContent = `${Math.round(state.scale * 100)}%`;
@@ -20,10 +20,11 @@
         apply(state);
     }
 
-    function center(state) {
+    function center(state, resetScale) {
         const width = state.viewport.clientWidth;
         const height = state.viewport.clientHeight;
-        state.scale = Math.min(1, Math.max(0.7, (width - 32) / 524));
+        if (resetScale)
+            state.scale = Math.min(1, Math.max(0.7, (width - 32) / 524));
         const scaledWidth = state.canvasWidth * state.scale;
         const focusedX = (width / 2) - (state.currentCenterX * state.scale);
         state.x = scaledWidth <= width ? (width - scaledWidth) / 2 : Math.min(0, Math.max(width - scaledWidth, focusedX));
@@ -31,11 +32,14 @@
         apply(state);
     }
 
-    function createState(viewport, canvas) {
+    function createState(viewport) {
         const state = {
             viewport,
-            canvas,
             canvasWidth: 0,
+            viewportWidth: viewport.clientWidth,
+            viewportHeight: viewport.clientHeight,
+            focusId: null,
+            focusVisible: false,
             currentCenterX: 0,
             currentCenterY: 0,
             minimumScale: 0.45,
@@ -98,26 +102,50 @@
         viewport.addEventListener("pointerup", state.pointerUp);
         viewport.addEventListener("pointercancel", state.pointerUp);
         viewport.addEventListener("wheel", state.wheel, { passive: false });
+        state.resize = new ResizeObserver(() => {
+            const width = viewport.clientWidth;
+            const height = viewport.clientHeight;
+            state.x += (width - state.viewportWidth) / 2;
+            state.y += (height - state.viewportHeight) / 2;
+            state.viewportWidth = width;
+            state.viewportHeight = height;
+            apply(state);
+        });
+        state.resize.observe(viewport);
         states.set(viewport, state);
         return state;
     }
 
     window.ironmonEvolutionGraph = {
-        update(viewport, canvas, canvasWidth, currentCenterX, currentCenterY, minimumScale, maximumScale, reset) {
-            const state = states.get(viewport) ?? createState(viewport, canvas);
-            const previousWidth = state.canvasWidth;
-            state.canvas = canvas;
+        update(viewport, canvasWidth, focusId, currentCenterX, currentCenterY, focusVisible, previousFocusX, previousFocusY, minimumScale, maximumScale, reset) {
+            const state = states.get(viewport) ?? createState(viewport);
+            const focusChanged = state.focusId !== focusId;
+            const anchorX = focusChanged ? previousFocusX : state.focusVisible ? state.currentCenterX : null;
+            const anchorY = focusChanged ? previousFocusY : state.focusVisible ? state.currentCenterY : null;
             state.canvasWidth = canvasWidth;
+            state.focusId = focusId;
+            state.focusVisible = focusVisible;
             state.currentCenterX = currentCenterX;
             state.currentCenterY = currentCenterY;
             state.minimumScale = minimumScale;
             state.maximumScale = maximumScale;
             if (reset) {
-                requestAnimationFrame(() => requestAnimationFrame(() => center(state)));
-            } else if (previousWidth !== 0 && previousWidth !== canvasWidth) {
-                state.x -= ((canvasWidth - previousWidth) / 2) * state.scale;
-                apply(state);
+                center(state, true);
+                return;
             }
+            if (!focusVisible)
+                return;
+
+            if (anchorX !== null && anchorY !== null) {
+                state.x += (anchorX - currentCenterX) * state.scale;
+                state.y += (anchorY - currentCenterY) * state.scale;
+            }
+            const screenX = state.x + currentCenterX * state.scale;
+            const screenY = state.y + currentCenterY * state.scale;
+            if (focusChanged && (anchorX === null || screenX < 0 || screenX > viewport.clientWidth || screenY < 0 || screenY > viewport.clientHeight))
+                center(state, false);
+            else
+                apply(state);
         },
         zoom(viewport, factor) {
             const state = states.get(viewport);
@@ -129,7 +157,7 @@
         reset(viewport) {
             const state = states.get(viewport);
             if (state)
-                center(state);
+                center(state, true);
         },
         dispose(viewport) {
             const state = states.get(viewport);
@@ -141,6 +169,7 @@
             state.viewport.removeEventListener("pointerup", state.pointerUp);
             state.viewport.removeEventListener("pointercancel", state.pointerUp);
             state.viewport.removeEventListener("wheel", state.wheel);
+            state.resize.disconnect();
             if (state.frame !== 0)
                 cancelAnimationFrame(state.frame);
             states.delete(viewport);

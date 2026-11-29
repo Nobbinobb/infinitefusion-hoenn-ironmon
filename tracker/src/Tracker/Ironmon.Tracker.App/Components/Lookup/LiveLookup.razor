@@ -1,6 +1,6 @@
 <section class="obsidian-lookup" role="tabpanel" aria-label="@Text["Lookup.Live.Title"]">
     <header class="obsidian-settings-heading">
-        <div><p class="card-kicker">@Text["Lookup.Live.Kicker"]</p><h2>@Text["Lookup.Live.Title"]</h2></div>
+        <h2>@Text["Lookup.Live.Title"]</h2>
     </header>
     @if (!HasActiveRun())
     {
@@ -22,7 +22,21 @@
         <div class="obsidian-lookup-content">
             @if (_selectedSection == LiveLookupSection.TypeCoverage)
             {
-                <TypeCoveragePanel Game="@_connection.Game" State="@_connection.CurrentState" Selection="@_coverageSelection" />
+                <TypeCoveragePanel Game="@_connection.Game" State="@_connection.CurrentState" Selection="@_coverageSelection">
+                    @if (Roster is { Members.Count: > 1 } team)
+                    {
+                        <label class="coverage-runner-picker">
+                            <span>@Text["Lookup.Coverage.MovesFrom"]</span>
+                            <select value="@(UseBothRunners ? _bothRunners : SelectedMemberId ?? team.Members[0].MemberId)" @onchange="SelectCoverageMember">
+                                @foreach (PlayerPokemonSnapshot member in team.Members)
+                                {
+                                    <option value="@member.MemberId">@RosterMemberLabel.Format(team, member, Text)</option>
+                                }
+                                <option value="@_bothRunners">@Text["Lookup.Coverage.BothPokemon"]</option>
+                            </select>
+                        </label>
+                    }
+                </TypeCoveragePanel>
             }
             else
             {

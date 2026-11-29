@@ -4,6 +4,10 @@
         <button type="button" class="@GetTabClass(MoveAccessTabIds.Egg)" @onclick="() => SelectTab(MoveAccessTabIds.Egg)">@Text["Common.MoveAccess.Egg"]</button>
         <button type="button" class="@GetTabClass(MoveAccessTabIds.Machine)" @onclick="() => SelectTab(MoveAccessTabIds.Machine)">TM</button>
         <button type="button" class="@GetTabClass(MoveAccessTabIds.Tutor)" @onclick="() => SelectTab(MoveAccessTabIds.Tutor)">@Text["Common.MoveAccess.Tutor"]</button>
+        @if (Access.PartnerMachineMoves is not null)
+        {
+            <button type="button" class="@GetTabClass(MoveAccessTabIds.PartnerMachine)" @onclick="() => SelectTab(MoveAccessTabIds.PartnerMachine)">@Text["Common.MoveAccess.PartnerMachines"]</button>
+        }
     </nav>
 
     <header class="move-access-heading">
@@ -17,9 +21,15 @@
         <span>@Text["Common.MoveAccess.MoveCount", GetRows().Count]</span>
     </header>
 
+    @if (_selectedTab == MoveAccessTabIds.PartnerMachine)
+    {
+        <input type="search" class="pm-lookup-search" aria-label="@Text["Common.MoveAccess.FilterPM"]"
+               placeholder="@Text["Common.MoveAccess.FilterPM"]" value="@_partnerMachineQuery" @oninput="FilterPartnerMachines" />
+    }
+
     @if (GetRows().Count == 0)
     {
-        <p class="move-access-empty">@Text["Common.MoveAccess.NoSupportedMoves"]</p>
+        <p class="move-access-empty">@Text[_selectedTab == MoveAccessTabIds.PartnerMachine && _partnerMachineQuery.Length > 0 ? "Common.MoveAccess.NoMatchingPM" : "Common.MoveAccess.NoSupportedMoves"]</p>
     }
     else
     {
@@ -29,7 +39,10 @@
                 <button class="move-access-row @MovePresentation.GetTypeColorClass(move.Type)" type="button" @onclick="() => SelectMove(move)">
                     <strong class="move-access-acquisition">@GetPrimaryLabel(move)</strong>
                     <span class="lookup-move-name"><MoveCategoryIcon Category="@move.Category" /><strong>@move.Name</strong></span>
-                    <small class="move-access-origin">@move.SourceLabel</small>
+                    @if (_selectedTab != MoveAccessTabIds.PartnerMachine)
+                    {
+                        <small class="move-access-origin">@move.SourceLabel</small>
+                    }
                 </button>
             }
         </div>

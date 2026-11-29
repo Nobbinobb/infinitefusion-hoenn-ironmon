@@ -165,6 +165,18 @@
     outline: none;
 }
 
+.tracker-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
 .tracker-header {
     display: flex;
     align-items: center;
@@ -723,8 +735,8 @@ button.move-placeholder:hover {
     line-height: 1;
 }
 
-.move-name-line .effectiveness:not(.immune)::before,
-.move-name-line .effectiveness.double::after {
+:is(.move-name-line,.matchup-value) .effectiveness:not(.immune)::before,
+:is(.move-name-line,.matchup-value) .effectiveness.double::after {
     position: absolute;
     left: 0.28rem;
     width: 0.42rem;
@@ -735,42 +747,42 @@ button.move-placeholder:hover {
     content: "";
 }
 
-.move-name-line .effectiveness.single::before {
+:is(.move-name-line,.matchup-value) .effectiveness.single::before {
     top: 0.28rem;
 }
 
-.move-name-line .effectiveness.increased::before {
+:is(.move-name-line,.matchup-value) .effectiveness.increased::before {
     transform: rotate(225deg);
 }
 
-.move-name-line .effectiveness.increased.double::before {
+:is(.move-name-line,.matchup-value) .effectiveness.increased.double::before {
     top: 0.43rem;
 }
 
-.move-name-line .effectiveness.increased.double::after {
+:is(.move-name-line,.matchup-value) .effectiveness.increased.double::after {
     top: 0;
     transform: rotate(225deg);
 }
 
-.move-name-line .effectiveness.decreased::before {
+:is(.move-name-line,.matchup-value) .effectiveness.decreased::before {
     transform: rotate(45deg);
 }
 
-.move-name-line .effectiveness.decreased.double::before {
+:is(.move-name-line,.matchup-value) .effectiveness.decreased.double::before {
     top: 0;
 }
 
-.move-name-line .effectiveness.decreased.double::after {
+:is(.move-name-line,.matchup-value) .effectiveness.decreased.double::after {
     top: 0.43rem;
     transform: rotate(45deg);
 }
 
-.move-name-line .effectiveness.increased {
+:is(.move-name-line,.matchup-value) .effectiveness.increased {
     color: #32ed91;
 }
 
-.move-name-line .effectiveness.decreased,
-.move-name-line .effectiveness.immune {
+:is(.move-name-line,.matchup-value) .effectiveness.decreased,
+:is(.move-name-line,.matchup-value) .effectiveness.immune {
     color: #ff587a;
 }
 
@@ -1727,6 +1739,10 @@ button.move-placeholder:hover {
     color: #78dfaa;
 }
 
+.pokemon-obtainability-mark.partner-only,.obtainability-state.partner-only {
+    color:#c7b0ff;
+}
+
 .pokemon-obtainability-mark.unobtainable {
     color: #ff8c91;
 }
@@ -1899,25 +1915,28 @@ button.move-placeholder:hover {
     font-size: 0.68rem;
 }
 
-.base-stat-comparison > span:first-child {
+.base-stat-name {
     display: flex;
     align-items: center;
-    gap: 0.32rem;
+    gap: 0.35rem;
 }
 
-.base-stat-comparison small {
+.base-stat-source {
+    position: relative;
     display: inline-grid;
     place-items: center;
-    width: 0.72rem;
-    height: 0.72rem;
+    box-sizing: border-box;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: 4px;
     color: var(--muted);
     background: var(--surface-raised);
-    font-size: 0.42rem;
+    font-size: 0.625rem;
     font-weight: 700;
     line-height: 1;
-    text-transform: uppercase;
 }
 
 .base-stat-heading {

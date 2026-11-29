@@ -1,26 +1,26 @@
 /* Opt-in presentation: legacy views keep their existing component styles. */
 .obsidian-enemy-selector {
     display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
     gap:8px;
     margin-bottom:12px;
 }
 
-.obsidian-enemy-selector>button {
+.obsidian-roster-entry {
+    position:relative;
     display:flex;
-    gap:7px;
     align-items:center;
     min-width:0;
-    text-align:left;
     border:1px solid #28313f;
     border-radius:8px;
-    padding:5px 9px;
+    padding-inline:4px;
     background:#11161e;
     color:#9eacbf;
-    min-height:51px;
+    min-height:38px;
 }
 
-.obsidian-enemy-selector>button[aria-pressed="true"] {
+.obsidian-roster-entry:has([aria-pressed="true"]) {
     border-color:#8176b5;
     background:#1d2031;
     color:#eeeafa;
@@ -38,22 +38,42 @@
     display:grid;
     gap:1px;
     min-width:0;
+    flex:1;
+    align-self:stretch;
+    align-content:center;
+    text-align:left;
+    padding:2px 4px;
+    border:0;
+    background:transparent;
+    color:inherit;
+}
+
+.obsidian-enemy-option::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:8px;
+}
+
+.obsidian-roster-entry .pokemon-sprite-host {
+    display:inline-flex;
+    position:relative;
+    z-index:1;
+    flex-shrink:0;
 }
 
 .obsidian-enemy-option small {
-    font-size:9px;
+    font-size:10px;
     color:#a2afc6;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
 }
 
 .obsidian-enemy-option strong {
     font-size:12px;
     line-height:1.1;
-    overflow-wrap:anywhere;
-}
-
-.obsidian-enemy-level {
-    margin-left:auto;
-    font-size:10px;
+    overflow:hidden;
+    text-overflow:ellipsis;
     white-space:nowrap;
 }
 
@@ -721,35 +741,146 @@ body:has(.tracker-shell:is(.obsidian,.obsidian-access-shell)) {
     background:color-mix(in srgb,var(--move-type,currentColor) 13%,transparent);
 }
 
-.obsidian .move-name-line .effectiveness {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness {
     height:20px;
     min-width:13px;
 }
 
-.obsidian .move-name-line .effectiveness.double::before {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness.double::before {
     top:5px;
 }
 
-.obsidian .move-name-line .effectiveness.double::after {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness.double::after {
     top:11px;
 }
 
-.obsidian .move-name-line .effectiveness.increased.double::before,.obsidian .move-name-line .effectiveness.increased.double::after {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness.increased.double::before,.obsidian :is(.move-name-line,.matchup-value) .effectiveness.increased.double::after {
     transform:rotate(225deg);
 }
 
-.obsidian .move-name-line .effectiveness.decreased.double::before {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness.decreased.double::before {
     top:2px;
 }
 
-.obsidian .move-name-line .effectiveness.decreased.double::after {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness.decreased.double::after {
     top:8px;
 }
 
-.obsidian .move-name-line .effectiveness.immune {
+.obsidian :is(.move-name-line,.matchup-value) .effectiveness.immune {
     color:#ff6389;
     font-size:18px;
 }
+
+.move-list:has(.matchup-headings) {
+    --matchup-count:2;
+    --matchup-width:36px;
+}
+
+.move-list:has(.matchup-heading:nth-child(3)) {
+    --matchup-count:3;
+}
+
+.obsidian .move-list:has(.matchup-headings) :is(.move-table-heading,.live-move) {
+    grid-template-columns:minmax(0,1fr) calc(var(--matchup-count)*var(--matchup-width)) 44px 31px 36px;
+    column-gap:5px;
+}
+
+.obsidian .move-list:has(.matchup-headings) .move-name-line strong {
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    font-size:15px;
+    line-height:1.1;
+    white-space:normal;
+    overflow:hidden;
+}
+
+.matchup-headings,.matchup-values {
+    display:grid;
+    grid-template-columns:repeat(var(--matchup-count),var(--matchup-width));
+    align-items:center;
+    text-align:center;
+}
+
+.matchup-heading {
+    position:relative;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:32px;
+    font-size:12px;
+    color:#c0cbdb;
+    text-transform:none;
+}
+
+.matchup-heading[aria-current=true] {
+    color:#fff;
+    box-shadow:0 2px #ad9aff;
+}
+
+.matchup-heading .pokemon-sprite {
+    padding:0;
+    border:none;
+    background:transparent;
+}
+
+.matchup-heading:has(.pokemon-sprite:not(:disabled)) .matchup-slot,.matchup-heading .pokemon-sprite:disabled {
+    display:none;
+}
+
+.matchup-heading .pokemon-sprite:not(:disabled):hover,.obsidian-roster-entry .pokemon-sprite:not(:disabled):hover {
+    background:#293344;
+    border-radius:4px;
+}
+
+.matchup-values .effectiveness {
+    transform:scale(1.2);
+}
+
+.matchup-value {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:20px;
+    font-size:12px;
+    color:#b3c1d3;
+    white-space:nowrap;
+}
+
+.matchup-result {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:4px;
+}
+
+.move-detail-matchups .section-label { margin:0 0 8px; }
+
+.matchup-details {
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto;
+    row-gap:3px;
+}
+
+.matchup-details .matchup-value {
+    display:grid;
+    grid-row:span 3;
+    grid-template-rows:subgrid;
+    justify-content:stretch;
+    justify-items:center;
+    padding:0 5px;
+    text-align:center;
+    white-space:normal;
+}
+
+.matchup-details .matchup-value + .matchup-value { border-left:1px solid #344050; }
+.matchup-details .pokemon-sprite { grid-row:1; padding:0; border:0; background:transparent; }
+.matchup-details .pokemon-sprite:disabled { display:none; }
+.matchup-details .pokemon-sprite:not(:disabled):hover { background:#293344; border-radius:4px; }
+.matchup-details .matchup-name { grid-row:2; color:#dde5ef; font-weight:600; overflow-wrap:anywhere; }
+.matchup-details .matchup-result { grid-row:3; }
 
 .obsidian .empty-move {
     min-height:52px;
@@ -1339,26 +1470,24 @@ body:has(.tracker-shell:is(.obsidian,.obsidian-access-shell)) {
 
 :is(.obsidian-player,.obsidian-enemy)>.obsidian-stat-section {
     margin:12px 1px 13px;
-}
-
-.obsidian-player>.obsidian-stat-section {
     display:grid;
     grid-template-columns:auto minmax(0,1fr);
-    column-gap:12px;
+    column-gap:8px;
 }
 
-.obsidian-player .obsidian-stat-heading {
+:is(.obsidian-player,.obsidian-enemy) .obsidian-stat-heading {
     grid-column:1;
     grid-row:1;
     min-height:16px;
+    gap:5px;
 }
 
-.obsidian-player .obsidian-stats {
+:is(.obsidian-player,.obsidian-enemy) .obsidian-stats {
     grid-column:1/-1;
     grid-row:2;
 }
 
-.obsidian-player .obsidian-stages {
+:is(.obsidian-player,.obsidian-enemy) .obsidian-stages {
     grid-column:2;
     grid-row:1;
     justify-content:flex-end;
@@ -1450,25 +1579,82 @@ body:has(.tracker-shell:is(.obsidian,.obsidian-access-shell)) {
     color:#8393aa;
 }
 
-.obsidian-enemy:has(>.obsidian-enemy-selector)>.obsidian-stat-section {
+:is(.obsidian-player,.obsidian-enemy)>.obsidian-enemy-selector {
+    margin-bottom:8px;
+}
+
+:is(.obsidian-player,.obsidian-enemy):has(>.obsidian-enemy-selector)>.obsidian-stat-section {
     margin:8px 1px;
 }
 
-.obsidian-enemy:has(>.obsidian-enemy-selector)>.move-list {
+:is(.obsidian-player,.obsidian-enemy):has(>.obsidian-enemy-selector)>.move-list {
     gap:4px;
 }
 
-.obsidian-enemy:has(>.obsidian-enemy-selector) .move-placeholder {
-    min-height:48px;
-    padding-block:7px;
+:is(.obsidian-player,.obsidian-enemy):has(>.obsidian-enemy-selector) :is(.move-placeholder,.live-move) {
+    min-height:42px;
+    padding-block:5px;
 }
 
-.obsidian-enemy:has(>.obsidian-enemy-selector) .obsidian-badge-heading {
-    display:none;
+:is(.obsidian-player,.obsidian-enemy):has(>.obsidian-enemy-selector) .obsidian-badge-progress {
+    padding-block:6px 0;
 }
 
-.obsidian-enemy:has(>.obsidian-enemy-selector) .obsidian-badge {
-    gap:5px;
+:is(.obsidian-player,.obsidian-enemy):has(>.obsidian-enemy-selector) .obsidian-badge-heading {
+    margin-bottom:4px;
+}
+
+:is(.obsidian-player,.obsidian-enemy):has(>.obsidian-enemy-selector) .obsidian-badge {
+    gap:2px;
+}
+
+@media (max-height:760px) {
+    :is(.obsidian-player,.obsidian-enemy):has(.matchup-headings)>.obsidian-enemy-selector {
+        margin-bottom:4px;
+    }
+    :is(.obsidian-player,.obsidian-enemy):has(.matchup-headings)>.obsidian-stat-section {
+        margin-block:4px;
+    }
+    :is(.obsidian-player,.obsidian-enemy) .move-list:has(.matchup-headings) .live-move {
+        min-height:40px;
+        padding-block:3px;
+    }
+    .tracker-shell.obsidian:has(>:is(.obsidian-player,.obsidian-enemy)),
+    .tracker-shell.obsidian:has(>.obsidian-lookup) {
+        padding-block:6px 8px;
+    }
+    .tracker-shell.obsidian:has(>.obsidian-player,>.obsidian-enemy,>.obsidian-lookup)>.view-tabs {
+        margin-block:3px 8px;
+    }
+    .tracker-shell.obsidian:has(>.obsidian-player,>.obsidian-enemy,>.obsidian-lookup)>.view-tabs .view-tab {
+        padding-block:6px 8px;
+    }
+    :is(.obsidian-player,.obsidian-enemy) .obsidian-hp {
+        margin-top:5px;
+    }
+    :is(.obsidian-player,.obsidian-enemy) .obsidian-stages {
+        gap:3px 5px;
+    }
+}
+
+@media (max-height:800px) {
+    :is(.obsidian-player,.obsidian-enemy)>.move-list {
+        gap:4px;
+    }
+    :is(.obsidian-player,.obsidian-enemy) :is(.move-placeholder,.live-move) {
+        min-height:42px;
+        padding-block:5px;
+    }
+    :is(.obsidian-player,.obsidian-enemy) .obsidian-badge-progress {
+        padding-block:6px 0;
+    }
+    :is(.obsidian-player,.obsidian-enemy) .obsidian-badge-heading {
+        margin-bottom:6px;
+    }
+    :is(.obsidian-player,.obsidian-enemy) .obsidian-stat-heading,
+    :is(.obsidian-player,.obsidian-enemy) .obsidian-stages {
+        margin-bottom:6px;
+    }
 }
 
 :is(.obsidian,.obsidian-access-shell) .tab-key {

@@ -14,6 +14,24 @@ public partial class PokemonRelationButton
     public PokemonRelationSnapshot Relation { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets whether the relation identifies the selected species’ combat partner.
+    /// </summary>
+    [Parameter]
+    public bool IsCombatPartner { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the related Pokémon is visible without a navigation action.
+    /// </summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets the relationship caption when a specific acquisition route is known.
+    /// </summary>
+    [Parameter]
+    public string? PartnerLabel { get; set; }
+
+    /// <summary>
     /// Gets or sets the connected game installation directory.
     /// </summary>
     [Parameter]

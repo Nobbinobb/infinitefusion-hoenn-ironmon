@@ -95,7 +95,7 @@ public partial class ArchivePokemonHistory : IDisposable
             IReadOnlyList<RunPokemonHistoryEntry> entries = await Collection.GetRunPokemonHistoryAsync(Recipe.CollectionAttemptIds, token);
             if (!token.IsCancellationRequested && !_disposed)
             {
-                IEnumerable<RunPokemonHistoryEntry> visible = Compact ? entries.Take(1) : entries;
+                IEnumerable<RunPokemonHistoryEntry> visible = Compact ? entries.DistinctBy(entry => entry.RunnerLane) : entries;
                 _entries = [.. visible.Select(entry => entry with { SpritePath = ArchivedPokemonSpriteLoader.Resolve(GameRoot, entry.SpeciesId, entry.SpritePath) })];
                 _loading = false;
                 StateHasChanged();

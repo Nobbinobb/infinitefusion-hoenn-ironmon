@@ -159,6 +159,7 @@ public sealed class ArchivePreparationTests
         services.AddSingleton(state);
         services.AddSingleton(requests);
         services.AddSingleton(discoveries);
+        services.AddSingleton(new TrackerKnowledgeStore(storage));
         services.AddSingleton(access);
         services.AddSingleton(new SeedTokenCodec(SeedTokenSharedKey.Material));
         services.AddSingleton(TimeProvider.System);
@@ -187,7 +188,7 @@ public sealed class ArchivePreparationTests
         Configuration = new() { SchemaVersion = 1, WildPolicy = _policy, TrainerPolicy = _policy, UnfusionSetting = _policy },
         SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profileId },
         AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profileId },
-        PlayerFusionGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profileId }
+        PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _profileId }
     };
 
     /// <summary>

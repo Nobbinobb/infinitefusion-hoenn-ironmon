@@ -1,6 +1,6 @@
 <section class="evolution-graph" aria-label="@Text["Lookup.Graph.EvolutionGraph"]">
     <div class="evolution-graph-viewport" @ref="_viewport">
-        <div class="evolution-graph-canvas" style="@CanvasStyle" @ref="_canvas">
+        <div class="evolution-graph-canvas" style="@CanvasStyle">
             @foreach ((int Level, double Top, double Height) band in _levelBands)
             {
                 <div @key="band.Level" class="evolution-graph-level-band" style="@GetLevelBandStyle(band.Top, band.Height)">
@@ -58,25 +58,31 @@
                         <path @key="connection.Key" class="portal @(connection.Active ? "active" : "faint")" d="@GetPortalPath(connection)" marker-end="@GetArrowMarkerReference(connection.Active)" />
                     }
                 </g>
-
-                <g class="evolution-graph-edge-labels">
-                    @foreach (EvolutionGraphEdge edge in _visibleEdges.Where(ShouldShowLabel))
-                    {
-                        <foreignObject @key="edge.Key" x="@GetLabelX(edge)" y="@GetLabelY(edge)" width="@_edgeLabelWidth" height="@_edgeLabelHeight">
-                            <button type="button" class="evolution-graph-edge-label" title="@string.Join(Environment.NewLine, edge.EffectiveMethods)" @onclick="OpenRoutes" xmlns="http://www.w3.org/1999/xhtml">
-                                @if (edge.ComponentSide != EvolutionCandidateSide.Normal)
-                                {
-                                    <small>@(edge.ComponentSide == EvolutionCandidateSide.Head ? Text["Common.BaseStats.Head"] : Text["Common.BaseStats.Body"])</small>
-                                }
-                                @foreach (string method in edge.EffectiveMethods)
-                                {
-                                    <span>@method</span>
-                                }
-                            </button>
-                        </foreignObject>
-                    }
-                </g>
             </svg>
+
+            <div class="evolution-graph-edge-labels">
+                @foreach (var branch in VisibleRouteLabels)
+                {
+                    <button @key="branch.Key" type="button" class="evolution-graph-edge-label" style="@GetLabelStyle(branch.Key)" title="@string.Join(Environment.NewLine, branch.SelectMany(edge => edge.EffectiveMethods))" @onclick="OpenRoutes">
+                        @if (branch.Count() > 1)
+                        {
+                            <span>@Text["Lookup.Graph.RouteCount", branch.Count()]</span>
+                        }
+                        else
+                        {
+                            EvolutionGraphEdge edge = branch.First();
+                            @if (edge.ComponentSide != EvolutionCandidateSide.Normal)
+                            {
+                                <small>@(edge.ComponentSide == EvolutionCandidateSide.Head ? Text["Common.BaseStats.Head"] : Text["Common.BaseStats.Body"])</small>
+                            }
+                            @foreach (string method in edge.EffectiveMethods)
+                            {
+                                <span>@method</span>
+                            }
+                        }
+                    </button>
+                }
+            </div>
 
             @foreach (EvolutionTargetSnapshot node in _visibleNodes)
             {
@@ -90,12 +96,19 @@
             }
         </div>
 
-        <button class="graph-focused-routes" type="button" @onclick="OpenRoutes"><strong>@FocusedNode.SpeciesName</strong><span>@Text["Redesign.Graph.Routes"]</span><ObsidianIcon Kind="ObsidianIconKind.ChevronRight" /></button>
         <div class="evolution-graph-controls">
             <button type="button" title="@Text["Lookup.Graph.ZoomOut"]" aria-label="@Text["Lookup.Graph.ZoomOut"]" @onclick="ZoomOutAsync"><ObsidianIcon Kind="ObsidianIconKind.Minus" /></button>
             <button class="evolution-graph-zoom" type="button" title="@Text["Lookup.Graph.ResetView"]" aria-label="@Text["Lookup.Graph.ResetView"]" @onclick="ResetViewAsync"><ObsidianIcon Kind="ObsidianIconKind.Crosshair" /><span data-graph-zoom></span></button>
             <button type="button" title="@Text["Lookup.Graph.ZoomIn"]" aria-label="@Text["Lookup.Graph.ZoomIn"]" @onclick="ZoomInAsync"><ObsidianIcon Kind="ObsidianIconKind.Plus" /></button>
         </div>
+    </div>
+    <div class="graph-selection">
+        <button class="graph-focused-routes" type="button" @onclick="OpenRoutes"><span><small>@Text["Redesign.Graph.Routes"]</small><strong>@FocusedNode.SpeciesName</strong></span><ObsidianIcon Kind="ObsidianIconKind.ChevronRight" /></button>
+        @if (FocusedNode.CombatPartner is { } partner)
+        {
+            <PokemonRelationButton Relation="@partner" IsCombatPartner="true" PartnerLabel="@(FocusedNode.PartnerOnly ? Text["Lookup.Graph.AcquirePartner"].Value : null)"
+                                   GameRoot="@GameRoot" Disabled="@(!PartnerSelected.HasDelegate)" Selected="@(_ => PartnerSelected.InvokeAsync(partner))" />
+        }
     </div>
 </section>
 @if (_routesOpen)

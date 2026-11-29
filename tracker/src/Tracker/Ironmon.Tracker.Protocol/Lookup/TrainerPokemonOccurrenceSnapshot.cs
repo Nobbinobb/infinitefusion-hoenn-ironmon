@@ -56,4 +56,9 @@ public sealed class TrainerPokemonOccurrenceSnapshot
     /// Gets or initializes the localized source-species name.
     /// </summary>
     public required string SourceSpeciesName { get; init; }
+
+    /// <summary>
+    /// Gets whether the source is the final trainer Pokémon that supplied its partner.
+    /// </summary>
+    public bool GeneratedPartner { get; init; }
 }

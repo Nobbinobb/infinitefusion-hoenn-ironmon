@@ -21,12 +21,13 @@ public partial class LiveLookup
     /// </summary>
     private void InitializeUpdateNavigation()
     {
-        UpdateNavigation?.Register(UpdateNavigationKey, () => new UpdateSelection(_selectedSection));
+        UpdateNavigation?.Register(UpdateNavigationKey, () => new UpdateSelection(_selectedSection, _combinedCoverageRunId));
         if (UpdateNavigation?.Take<UpdateSelection>(UpdateNavigationKey) is not { } saved)
             return;
 
         if (Enum.IsDefined(saved.Section))
             _selectedSection = saved.Section;
+        _combinedCoverageRunId = saved.CombinedCoverageRunId;
     }
 
     /// <summary>
@@ -62,6 +63,7 @@ public partial class LiveLookup
     /// <remarks>
     /// Constructs the bounded component resume selection.
     /// </remarks>
-    /// <param name="Section">The saved Section navigation selection.</param>
-    private sealed record UpdateSelection(LiveLookupSection Section);
+    /// <param name="Section">The saved section navigation selection.</param>
+    /// <param name="CombinedCoverageRunId">The run using moves from both runners, or null for individual coverage.</param>
+    private sealed record UpdateSelection(LiveLookupSection Section, string? CombinedCoverageRunId = null);
 }

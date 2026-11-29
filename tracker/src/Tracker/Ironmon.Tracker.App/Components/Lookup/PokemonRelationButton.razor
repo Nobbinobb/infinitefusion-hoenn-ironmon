@@ -1,10 +1,21 @@
-<div class="lookup-relation">
-    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Relation.SpritePath" Label="@Relation.SpeciesName" Size="48" CssClass="lookup-relation-sprite" />
-    <button class="lookup-relation-action" type="button" @onclick="SelectAsync">
+<div class="lookup-relation @(IsCombatPartner ? "lookup-combat-partner" : null)">
+    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Relation.SpritePath" Label="@Relation.SpeciesName" Size="@(IsCombatPartner ? 38 : 48)" CssClass="lookup-relation-sprite" />
+    <button class="lookup-relation-action" type="button" disabled="@Disabled" @onclick="SelectAsync">
         <span class="lookup-relation-copy">
+            @if (IsCombatPartner)
+            {
+                <span class="partner-label">@(PartnerLabel ?? Relation.Label)</span>
+            }
             <strong>@Relation.SpeciesName</strong>
-            <small>@Relation.Label</small>
+            @if (!IsCombatPartner)
+            {
+                <small>@Relation.Label</small>
+            }
         </span>
-        <PokemonObtainabilityMark Status="@Relation.ObtainabilityStatus" />
+        <PokemonObtainabilityMark Status="@Relation.ObtainabilityStatus" PartnerOnly="@Relation.PartnerOnly" />
+        @if (IsCombatPartner && !Disabled)
+        {
+            <ObsidianIcon Kind="ObsidianIconKind.ChevronRight" />
+        }
     </button>
 </div>

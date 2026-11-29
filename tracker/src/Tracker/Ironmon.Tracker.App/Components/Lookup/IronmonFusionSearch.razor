@@ -32,7 +32,7 @@
                 <button type="button" disabled="@_loading" @onclick="() => SelectMaterialAsync(match)">
                     <div class="lookup-result-heading">
                         <strong>@match.SpeciesName</strong>
-                        <PokemonObtainabilityMark Status="@match.ObtainabilityStatus" />
+                        <PokemonObtainabilityMark Status="@match.ObtainabilityStatus" PartnerOnly="@match.PartnerOnly" />
                     </div>
                     <span>@match.SpeciesId</span>
                 </button>

@@ -38,11 +38,7 @@ module Ironmon
         tracker_debug_search_trace("annotation_#{index}_started") if
           respond_to?(:tracker_debug_search_trace)
         species_key = match["species_id"].to_s.split(":", 2)[0]
-        status = tracker_obtainability_identity_status(species_key, recipe)
-        next match if !status
-        match.merge(
-          "obtainability_status" => status
-        )
+        match.merge(tracker_obtainability_mark(species_key, recipe))
       end
     end
     tracker_debug_search_trace("annotation_ready") if
@@ -214,9 +210,12 @@ module Ironmon
     query = payload["query"].to_s.strip.downcase
     targets = if fusion_evolution_runtime_species?(species) &&
       payload["packed_candidate_assignments"].is_a?(String)
-                tracker_fusion_evolution_candidates_for_assignments(
-                  payload["packed_candidate_assignments"]
-                )
+                roster = run_fusion_roster(recipe["seed"])
+                if roster.include?(species.id_number)
+                  tracker_fusion_evolution_candidates_for_assignments(payload["packed_candidate_assignments"], roster)
+                else
+                  []
+                end
               else
                 tracker_evolution_candidates_for(species, recipe, side)
               end
@@ -321,6 +320,8 @@ module Ironmon
             { "species_id" => species_id, "offset" => 0, "limit" => 50 },
             recipe, :trainer
           ),
+        "combat_partner" => visibility && !visibility[:overview] ? nil :
+          tracker_lookup_combat_partner(species, recipe, !visibility || visibility[:obtainability]),
         "fusion_bases" => visibility && !visibility[:overview] ?
           [] : tracker_lookup_fusion_bases(
             species, recipe, !visibility || visibility[:obtainability]
@@ -370,6 +371,7 @@ module Ironmon
       generated_stats = show_results ?
         tracker_lookup_generated_base_stats(species, recipe) : {}
       result["evolutions"] = {
+        "combat_partner" => show_results ? tracker_lookup_combat_partner(species, recipe, show_obtainability) : nil,
         "current_stage_level" => tracker_evolution_graph_level(species),
         "current_base_stat_total" => show_results ?
           tracker_base_stat_total(generated_stats) : 0,
@@ -450,11 +452,12 @@ module Ironmon
     if recipe["run_id"] != envelope_run_id
       raise TrackerLookupError.new("run_mismatch", "The request and recipe identify different runs.")
     end
-    if recipe["result"].to_s == "active" || recipe["result"].to_s.empty?
+    if recipe["result"].to_s == "active" || recipe["result"].to_s.empty? ||
+       tracker_loaded_attempt_unfinished?(envelope_run_id)
       raise TrackerLookupError.new("run_active", "Complete generated lookup is unavailable during an active run.")
     end
-    if recipe["schema_version"] != 1
-      raise TrackerLookupError.new("invalid_recipe", "The completed-run recipe schema is unsupported.")
+    unless current_tracker_recipe_format?(recipe)
+      raise TrackerLookupError.new("invalid_recipe", INCOMPATIBLE_RUN_MESSAGE)
     end
     profile_id = recipe["generation_profile_id"].to_s
     if !GenerationProfile::SHA256_PATTERN.match?(profile_id)
@@ -547,6 +550,17 @@ module Ironmon
     end
     tracker_validate_item_recipe(recipe)
     return recipe
+  end
+
+  def self.tracker_loaded_attempt_unfinished?(run_id)
+    return false unless active?
+    attempt = current_run_attempt
+    if attempt && attempt["run_id"] == run_id
+      return !RUN_COMPLETED_RESULTS.include?(attempt["result"].to_s)
+    end
+    # Older saves can identify the current run before their ledger is populated.
+    return $PokemonGlobal.ironmon_run_id == run_id &&
+      !RUN_COMPLETED_RESULTS.include?($PokemonGlobal.ironmon_run_result.to_s)
   end
 
   def self.tracker_validate_item_recipe(recipe)

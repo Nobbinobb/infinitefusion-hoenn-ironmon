@@ -17,6 +17,8 @@ public partial class PokemonIndividualValues
     private const string _defense = "DEF";
     private const string _speed = "SPE";
     private const string _barFormat = "0.##";
+    private const string _helpIdPrefix = "iv-range-";
+    private readonly string _helpId = _helpIdPrefix + Guid.NewGuid();
 
     /// <summary>
     /// Gets or sets optional recorded-individual selection content.
@@ -51,11 +53,6 @@ public partial class PokemonIndividualValues
     /// <returns>The percentage width, or zero for missing and invalid values.</returns>
     private static string GetBarWidth(int? value)
         => (value is >= 0 and <= _maximumIv ? value.Value * 100m / _maximumIv : decimal.Zero).ToString(_barFormat, CultureInfo.InvariantCulture);
-
-    /// <summary>
-    /// Gets whether known effective IVs differ from the underlying values.
-    /// </summary>
-    private bool HasEffectiveChanges => EffectiveIvs is not null && GetValues().Any(stat => stat.Effective is >= 0 and <= _maximumIv && stat.Effective != stat.Raw);
 
     /// <summary>
     /// Gets all six IVs in the existing game display order.

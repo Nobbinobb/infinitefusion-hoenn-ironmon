@@ -18,6 +18,9 @@ public sealed partial class PokemonResearchTests
     private const string _baseStatsMarkup = "class=\"base-stat-visualization\"";
     private const string _baseStatTableMarkup = "class=\"base-stat-table\"";
     private const string _baseStatBarsMarkup = "class=\"base-stat-bars\"";
+    private const string _headBadge = "class=\"base-stat-source\" title=\"Head\"";
+    private const string _bodyBadge = "class=\"base-stat-source\" title=\"Body\"";
+    private const string _ivPicker = "iv-individual-picker";
     private const string _mainNavigationEnd = "</nav>";
     private const string _ivTableMarkup = "<table";
     private const string _ivCardRenderVariable = "IRONMON_IV_CARD_RENDER_PATH";
@@ -37,16 +40,18 @@ public sealed partial class PokemonResearchTests
     /// Adds the IV mode inside Stats only for usable live data and preserves all three original modes.
     /// </summary>
     /// <param name="hasValues">Whether the player has any known IV values.</param>
+    /// <param name="fusion">Whether the represented Pokémon has head and body stats.</param>
     /// <returns>A task completing after the production tab interactions.</returns>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LiveIndividualValuesUseTheExistingStatsModeSelector(bool hasValues)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task LiveIndividualValuesUseTheExistingStatsModeSelector(bool hasValues, bool fusion)
     {
         BaseStatVisualization? visualization = null;
         DebugPokemonInspectorSnapshot inspector = new()
         {
-            Identity = new() { PokemonId = _version, Nickname = _speciesName, SpeciesId = _speciesId, SpeciesName = _speciesName, Gender = _female, ActiveAbilitySlot = _version, ActiveAbilityId = _abilityId, ActiveAbilityName = _abilityName },
+            Identity = new() { PokemonId = _version, Nickname = _speciesName, SpeciesId = _speciesId, SpeciesName = _speciesName, Fusion = fusion, Gender = _female, ActiveAbilitySlot = _version, ActiveAbilityId = _abilityId, ActiveAbilityName = _abilityName },
             Stats = new() { Ivs = hasValues ? new() { Hp = 0, Attack = 31 } : new() }
         };
         await RenderAsync<PokemonLookupCard>(new()
@@ -59,6 +64,7 @@ public sealed partial class PokemonResearchTests
             Assert.DoesNotContain(_ivTabMarkup, html().Split(_mainNavigationEnd, StringSplitOptions.None)[0]);
             Assert.Contains(_baseStatsMarkup, html());
             Assert.Contains(_baseStatTableMarkup, html());
+            AssertStatBadges(html(), fusion);
             Assert.DoesNotContain(_ivBarsMarkup, html());
             if (!hasValues)
                 return;
@@ -68,11 +74,14 @@ public sealed partial class PokemonResearchTests
             Assert.Contains(_baseStatsMarkup, html());
             Assert.DoesNotContain(_baseStatTableMarkup, html());
             Assert.DoesNotContain(_ivTableMarkup, html());
+            AssertStatBadges(html(), false);
             await InvokeAsync(visualization!, _selectStatMode, BaseStatDisplayMode.GeneratedBars);
             Assert.Contains(_baseStatBarsMarkup, html());
             Assert.DoesNotContain(_ivBarsMarkup, html());
+            AssertStatBadges(html(), fusion);
             await InvokeAsync(visualization!, _selectStatMode, BaseStatDisplayMode.DeltaBars);
             Assert.Contains(_baseStatBarsMarkup, html());
+            AssertStatBadges(html(), fusion);
             await InvokeAsync(visualization!, _selectStatMode, BaseStatDisplayMode.Table);
             Assert.Contains(_baseStatTableMarkup, html());
         }, created: component => { if (component is BaseStatVisualization stats) visualization = stats; });
@@ -92,7 +101,7 @@ public sealed partial class PokemonResearchTests
         using TestWorkspace workspace = new();
         await using GameplayCollectionStore collection = new(workspace.Root);
         JsonElement owned = JsonSerializer.Deserialize<JsonElement>(_ivOwnedPayload);
-        await collection.AcceptBatchAsync(JsonSerializer.SerializeToElement(new { schema_version = 1, profile_id = _ivProfile, epoch_id = _ivEpoch, stream_id = _ivStream, events = new[] { new { sequence = _ivFirstSequence, type = _ivOwnedEvent, attempt_id = _ivAttempt, context = new { }, payload = owned } } }));
+        await collection.AcceptBatchAsync(JsonSerializer.SerializeToElement(new { schema_version = 1, run_history_format = 1, profile_id = _ivProfile, epoch_id = _ivEpoch, stream_id = _ivStream, events = new[] { new { sequence = _ivFirstSequence, type = _ivOwnedEvent, attempt_id = _ivAttempt, context = new { }, payload = owned } } }));
         CompletedRunRecipePayload recipe = new()
         {
             RunId = _version, Result = _ivLost, CollectionAttemptIds = [hasOwnedValues ? _ivAttempt : _ivOtherAttempt], GenerationProfileId = _ivProfile, GameVersion = _version, IronmonVersion = _version,
@@ -115,10 +124,23 @@ public sealed partial class PokemonResearchTests
             Assert.Contains(_baseStatsMarkup, html());
             Assert.DoesNotContain(_baseStatTableMarkup, html());
             Assert.DoesNotContain(_ivTableMarkup, html());
+            Assert.DoesNotContain(_ivPicker, html());
             string? renderPath = Environment.GetEnvironmentVariable(_ivCardRenderVariable);
             if (!string.IsNullOrWhiteSpace(renderPath))
                 await File.WriteAllTextAsync(renderPath, html());
 
         }, collection, component => { if (component is BaseStatVisualization stats) visualization = stats; });
+    }
+
+    /// <summary>
+    /// Checks the three head and three body indicators used in fusion base-stat displays.
+    /// </summary>
+    /// <param name="markup">The rendered card.</param>
+    /// <param name="expected">Whether this view displays fusion sources.</param>
+    private static void AssertStatBadges(string markup, bool expected)
+    {
+        int count = expected ? 3 : 0;
+        Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(markup, _headBadge).Count);
+        Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(markup, _bodyBadge).Count);
     }
 }

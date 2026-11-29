@@ -13,6 +13,43 @@ public sealed class TrackerKnowledgeStoreTests
     }
 
     /// <summary>
+    /// Keeps encounter ability evidence specific to the run and form and bounds requests for extensively explored runs.
+    /// </summary>
+    [Fact]
+    public void AreaAbilityObservationsRespectRunFormAndPage()
+    {
+        string root = CreateRoot();
+        try
+        {
+            const string run = "area-ability-run";
+            const string species = "CHINGLING:0";
+            TrackerKnowledgeStore store = new(new(root));
+            store.SelectRun(run);
+            EnemyAbilityRevealedPayload seen = new()
+            {
+                SpeciesId = species, EnemyId = "enemy-1", Ability = new() { Id = "FRISK", Name = "Frisk", Description = "Test ability." }
+            };
+            long revision = store.AbilityRevision;
+            store.ObserveEnemyAbility(seen);
+            store.ObserveEnemyAbility(seen);
+            Assert.Equal(revision + 1, store.AbilityRevision);
+            Assert.Equal("FRISK", Assert.Single(store.GetAreaAbilityObservations(run)![species]));
+            Assert.Empty(store.GetAreaAbilityObservations("another-run")!);
+            Assert.Empty(store.GetAreaAbilityObservations(run, ["CHINGLING:1"])!);
+
+            for (int number = 1; number <= 2 * TrackerProtocol.MaximumSearchPageSize; number++)
+                store.ObserveEnemyAbility(new() { SpeciesId = $"B1H{number}:0", EnemyId = seen.EnemyId, Ability = seen.Ability });
+
+            Assert.Null(store.GetAreaAbilityObservations(run));
+            Assert.Equal(species, Assert.Single(store.GetAreaAbilityObservations(run, [species, species])!).Key);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>
     /// Verifies newest-four projection, encounter PP updates, player assistance, and reload.
     /// </summary>
     [Fact]
@@ -150,6 +187,8 @@ public sealed class TrackerKnowledgeStoreTests
             store.ObserveEnemy(CreateEnemy(12, CreateAbility("INFILTRATOR", "Infiltrator")));
 
             Assert.Equal(18, store.GetHighestLevel("NOIVERN:0"));
+            Assert.Equal(18, store.GetHighestLevel("NOIVERN:0", "run-enemy-knowledge"));
+            Assert.Equal(0, store.GetHighestLevel("NOIVERN:0", "other-run"));
             Assert.Equal(["Frisk", "Infiltrator"], store.GetAbilities("NOIVERN:0").Select(ability => ability.Name));
 
             TrackerKnowledgeStore restored = new(options);
