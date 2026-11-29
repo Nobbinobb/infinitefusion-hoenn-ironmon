@@ -258,7 +258,7 @@ function Invoke-IronmonGameRuntime {
         throw "An Infinite Fusion executable was not found in '$resolvedGameRoot'."
     }
     if ($DotnetHostScript) {
-        $dotnet = (Get-Command dotnet -CommandType Application).Source
+        $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
         $hostBuildOptions = @('-c', 'Release', '-p:IronmonQuickTests=true')
         & $dotnet build $DotnetHostScript @hostBuildOptions --nologo --verbosity quiet
         if ($LASTEXITCODE -ne 0) { throw "The catalogue export host did not build." }
