@@ -1,7 +1,16 @@
 module Ironmon
   def self.tracker_opening_rival_context(result)
-    return nil if result.to_s != "lost" || !rival_story_generation_enabled? ||
-      !$Trainer || !$game_variables || !$game_switches || $game_switches[EARLY_GAME_SWITCH_FIRST_RIVAL_WON]
+    return nil if !["lost", "abandoned"].include?(result.to_s) || !rival_story_generation_enabled? ||
+      !$Trainer || !$game_variables || !$game_switches
+    if result.to_s == "abandoned"
+      teams = $PokemonGlobal.battledTrainers || {}
+      rival = teams[BATTLED_TRAINER_RIVAL_KEY]
+      # The lab choice is reproducible. Later saved teams can contain a
+      # player-dependent Wally catch or an already evolved rival roster.
+      return nil if teams[BATTLED_TRAINER_WALLY_KEY] || (rival && rival.currentTeam.length > 1)
+    elsif $game_switches[EARLY_GAME_SWITCH_FIRST_RIVAL_WON]
+      return nil
+    end
     offers = rival_starter_offers
     context = {
       "schema_version" => 1,
@@ -15,11 +24,12 @@ module Ironmon
     return context if !rival_lab_choice_enabled?
 
     counter, remaining = rival_starter_slots
-    decision = rival_lab_decision(offers[counter], offers[remaining], false)
-    if decision[:action] == :fuse && player_fusion_pairing_ready?
-      decision[:species] = player_fusion_mapper.preview_species(offers[counter], offers[remaining])
+    decision = $PokemonGlobal.ironmon_rival_lab_decision || rival_lab_decision(offers[counter], offers[remaining], false)
+    species = decision[:species]
+    if !species && decision[:action] == :fuse && player_fusion_pairing_ready?
+      species = player_fusion_mapper.preview_species(offers[counter], offers[remaining])
     end
-    context["lab_species_id"] = decision[:species].to_s if decision[:species]
+    context["lab_species_id"] = species.to_s if species
     return context
   end
 
@@ -48,7 +58,7 @@ module Ironmon
     return context
   end
 
-  # Only explicit archive inspection replays future teams. Defeat records the
+  # Only explicit archive inspection replays future teams. Early resets record the
   # three offers instead, so generated evolution preparation cannot delay reset.
   def self.tracker_archived_opening_rival_preview(recipe, entry)
     context = recipe["opening_rival_context"]
@@ -98,9 +108,10 @@ module Ironmon
         counter, remaining = rival_starter_slots
         offers = rival_starter_offers
         decision = rival_lab_decision(offers[counter], offers[remaining], false)
-        if decision[:action] == :fuse
-          return nil if !context["lab_species_id"]
+        if context["lab_species_id"]
           decision[:species] = context["lab_species_id"].to_sym
+        elsif decision[:action] == :fuse
+          return nil
         end
         $PokemonGlobal.ironmon_rival_lab_decision = decision
       end
@@ -137,11 +148,7 @@ module Ironmon
     expand_dynamic_boss_trainer_party(copy) if rematch
     npc = NPCTrainer.new(copy.trainerName, copy.trainerType)
     npc.party = copy.currentTeam
-    if move_access_randomization_active?
-      npc.party.each { |pokemon| pokemon.reset_moves if !pokemon.shadowPokemon? }
-    end
-    ensure_trainer_party_policy(npc)
-    scale_trainer_party(npc)
+    prepare_trainer_battle_party(npc)
     expand_boss_trainer_party(npc)
     result = tracker_story_party_snapshot(npc.party)
     result.each { |member| member["ability_id"] = "" }
@@ -173,7 +180,7 @@ module Ironmon
     last_stage = requested ? requested["story_stage"].to_i : 3
     if rival_requested && last_stage > 1 && rival_lab_choice_enabled? && !$PokemonGlobal.ironmon_rival_lab_decision &&
        configuration.trainer_policy != Configuration::POLICY_NORMAL_ONLY &&
-       !player_fusion_pairing_ready?
+       !($PokemonGlobal.ironmon_pivot_state && player_fusion_pairing_ready?)
       offers = rival_starter_offers
       return {} if rival_starter_slots.all? { |slot| GameData::Species.get(offers[slot]).id_number <= NB_POKEMON }
     end
@@ -189,15 +196,6 @@ module Ironmon
     @tracker_story_trainer_preview_cache ||= {}
     return @tracker_story_trainer_preview_cache[cache_key] if
       @tracker_story_trainer_preview_cache.key?(cache_key)
-    post_lab_decision = $PokemonGlobal.ironmon_rival_lab_decision
-    if rival_requested && last_stage > 1 && rival_lab_choice_enabled? && !post_lab_decision
-      counter, remaining = rival_starter_slots
-      offers = rival_starter_offers
-      post_lab_decision = rival_lab_decision(offers[counter], offers[remaining], false)
-      if post_lab_decision[:action] == :fuse
-        post_lab_decision[:species] = player_fusion_mapper.preview_species(offers[counter], offers[remaining])
-      end
-    end
     original_generators = [@wild_species_generator, @trainer_species_generator]
     original_evolutions = [@pending_generated_evolutions, @committed_generated_evolutions]
     begin
@@ -208,6 +206,16 @@ module Ironmon
       stages = {}
       if rival_requested
         original_rival = $PokemonGlobal.battledTrainers[BATTLED_TRAINER_RIVAL_KEY]
+        post_lab_decision = $PokemonGlobal.ironmon_rival_lab_decision
+        if last_stage > 1 && rival_lab_choice_enabled? && !post_lab_decision
+          counter, remaining = rival_starter_slots
+          offers = rival_starter_offers
+          # Look up seed recipes without touching the player's discoveries or preparation.
+          post_lab_decision = rival_lab_decision(offers[counter], offers[remaining]) do
+            PlayerFusionMapper.new($PokemonGlobal.ironmon_seed, custom_fusion_pool_numbers,
+              {}, {}, base_stat_generator, player_fusion_generator_version)
+          end
+        end
         $PokemonGlobal.ironmon_rival_lab_decision = nil if rival_lab_choice_enabled?
         rival = initializeRivalBattledTrainer
         $PokemonGlobal.battledTrainers[BATTLED_TRAINER_RIVAL_KEY] = rival

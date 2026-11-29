@@ -56,6 +56,7 @@ module IronmonAreaEncounterLookupProbe
     end
     raise "undisclosed fusion materials leaked" if
       !(response["required_fusion_materials"] || []).empty?
+    raise "undisclosed fusion battle sets leaked" if !(response["encounter_battle_sets"] || {}).empty?
   end
 
   module AreaMappingTrace

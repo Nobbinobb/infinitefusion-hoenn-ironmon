@@ -215,6 +215,11 @@ public sealed class AreaLookupDetailRequestPayload
     public IReadOnlyList<string> DiscoveryKeys { get; init; } = [];
 
     /// <summary>
+    /// Gets or initializes abilities observed for each species and form in the requested active run.
+    /// </summary>
+    public IReadOnlyDictionary<string, string[]> ObservedAbilityIds { get; init; } = new Dictionary<string, string[]>();
+
+    /// <summary>
     /// Gets or initializes missing sprites to recreate for recorded entries disclosed on this archived page.
     /// </summary>
     public IReadOnlyList<AreaRecordedSpritePayload> MissingRecordedSprites { get; init; } = [];
@@ -371,9 +376,82 @@ public sealed class AreaLookupDetailResponsePayload
     public IReadOnlyList<AreaEncounterFusionEntryPayload> EncounterFusions { get; init; } = [];
 
     /// <summary>
+    /// Gets or initializes the disclosed combat partner for each catchable species on this page.
+    /// </summary>
+    public IReadOnlyDictionary<string, PokemonRelationSnapshot> CatchPartners { get; init; } = new Dictionary<string, PokemonRelationSnapshot>();
+
+    /// <summary>
+    /// Gets or initializes the generated battle possibilities for disclosed wild rows, keyed by encounter entry identifier.
+    /// </summary>
+    public IReadOnlyDictionary<string, AreaEncounterBattleSetsPayload> EncounterBattleSets { get; init; } = new Dictionary<string, AreaEncounterBattleSetsPayload>();
+
+    /// <summary>
     /// Gets or initializes item entries when the item category was requested.
     /// </summary>
     public IReadOnlyList<AreaItemEntryPayload> Items { get; init; } = [];
+}
+
+/// <summary>
+/// Describes the possible battle sets for a disclosed encounter and its disclosed catch partner.
+/// </summary>
+public sealed class AreaEncounterBattleSetsPayload
+{
+    /// <summary>
+    /// Gets or initializes the possibilities for the wild species at this encounter's levels.
+    /// </summary>
+    public required AreaEncounterBattleSetPayload Wild { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the possibilities for the catch partner, or null when the partner is undisclosed or absent.
+    /// </summary>
+    public AreaEncounterBattleSetPayload? Partner { get; init; }
+}
+
+/// <summary>
+/// Describes the generated moves and abilities one species can receive in an encounter's level range.
+/// </summary>
+public sealed class AreaEncounterBattleSetPayload
+{
+    /// <summary>
+    /// Gets or initializes the distinct moves that occur in at least one starting moveset in the level range.
+    /// </summary>
+    public IReadOnlyList<ObservedMoveSnapshot> Moves { get; init; } = [];
+
+    /// <summary>
+    /// Gets or initializes the starting movesets grouped by the exact encounter levels that can produce them.
+    /// </summary>
+    public IReadOnlyList<AreaEncounterMoveSetPayload> MoveSets { get; init; } = [];
+
+    /// <summary>
+    /// Gets or initializes the possible abilities whose identities the player can see.
+    /// </summary>
+    public IReadOnlyList<AbilitySnapshot> Abilities { get; init; } = [];
+
+    /// <summary>
+    /// Gets or initializes the number of additional possible abilities whose names are still undiscovered.
+    /// </summary>
+    public int UnrevealedAbilityCount { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the identifiers of abilities available exclusively in hidden slots.
+    /// </summary>
+    public IReadOnlyList<string> HiddenAbilityIds { get; init; } = [];
+}
+
+/// <summary>
+/// Describes one possible starting moveset at its displayed battle levels.
+/// </summary>
+public sealed class AreaEncounterMoveSetPayload
+{
+    /// <summary>
+    /// Gets or initializes the attainable battle levels that share this starting moveset.
+    /// </summary>
+    public IReadOnlyList<int> Levels { get; init; } = [];
+
+    /// <summary>
+    /// Gets or initializes up to four identifiers from the encounter's move list in battle slot order.
+    /// </summary>
+    public IReadOnlyList<string> MoveIds { get; init; } = [];
 }
 
 /// <summary>

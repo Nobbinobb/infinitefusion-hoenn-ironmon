@@ -101,7 +101,7 @@ module Ironmon
       configuration_value.trainer_policy
     return SpeciesGenerator.new(
       recipe["seed"], side, policy, normal_species_pool,
-      custom_fusion_pool, {}, recipe["species_generator_version"]
+      mapping_fusion_pool(policy, recipe["seed"]), {}, recipe["species_generator_version"]
     )
   end
 
@@ -152,6 +152,137 @@ module Ironmon
       end
       result
     end
+  end
+
+  def self.tracker_area_catch_partners(species_ids, recipe, full_details, archived)
+    return {} unless doubles_recipe?(recipe)
+    unrestricted = full_details && (archived || tracker_connection.diagnostic_capabilities?("pokemon.all_active", "pokemon.overview"))
+    caught = tracker_loaded_recipe?(recipe) && !archived ? pivot_state.caught_partners : {}
+    return {} if !unrestricted && caught.empty?
+    partners = {}
+    species_ids.compact.uniq.each do |identity|
+      species = GameData::Species.get(identity.split(":", 2).first.to_sym)
+      partner = if unrestricted
+                  tracker_lookup_combat_partner(species, recipe)
+                elsif caught[species.id]
+                  tracker_lookup_relation(GameData::Species.get(caught.fetch(species.id)), "Combat partner")
+                end
+      partners[identity] = partner if partner
+    end
+    return partners
+  end
+
+  def self.tracker_area_encounter_level_sources(slots, descriptors)
+    sources = slots.to_h { |slot| [slot["entry_id"], [slot]] }
+    descriptors.each do |descriptor|
+      first, second, origin = descriptor.values_at("first", "second", "origin")
+      sources[tracker_area_encounter_fusion_entry_id(first, second, origin)] = [first["metadata"], second["metadata"]]
+    end
+    return sources
+  end
+
+  def self.tracker_area_encounter_battle_levels(row, sources)
+    first, second = sources
+    authored = (first["minimum_level"]..first["maximum_level"]).to_a
+    if second && row["origin"].start_with?("overworld")
+      # The two visible spawns have already been scaled when the fusion is created.
+      levels = authored.map { |level| scaled_level(level) }
+      others = (second["minimum_level"]..second["maximum_level"]).map { |level| scaled_level(level) }
+      authored = levels.product(others).map { |left, right| (left + right) / 2 }.uniq.sort
+    end
+    return authored.map { |level| scaled_level(level) }.uniq
+  end
+
+  def self.tracker_area_encounter_battle_details(rows, sources, recipe, full_details, archived, observed_ability_ids = nil)
+    disclosed = rows.select { |row| row["details_revealed"] && row["species_id"] }
+    partners = tracker_area_catch_partners(disclosed.map { |row| row["species_id"] }, recipe, full_details, archived)
+    sets = {}
+    if !disclosed.empty?
+      if recipe["ability_generator_version"] == AbilityGenerator::SCHEMA_VERSION
+        generator = tracker_loaded_recipe?(recipe) && ability_randomization_active? ? ability_generator :
+          AbilityGenerator.new(recipe["seed"], allowed_ability_pool, ability_pool_fingerprint)
+      end
+      reveal_abilities = archived || tracker_connection.diagnostic_capabilities?("pokemon.all_active", "pokemon.abilities")
+      observations = observed_ability_ids.is_a?(Hash) ? observed_ability_ids : {}
+      battle_set = lambda do |identity, levels, partner|
+        generated = tracker_area_encounter_battle_set(identity, levels, recipe, generator, partner)
+        next generated if reveal_abilities
+        observed = observations[identity]
+        allowed = generated["abilities"].select { |ability| observed.is_a?(Array) && observed.include?(ability["id"]) }
+        generated.merge(
+          "abilities" => allowed,
+          "hidden_ability_ids" => generated["hidden_ability_ids"] & allowed.map { |ability| ability["id"] },
+          "unrevealed_ability_count" => generated["abilities"].size - allowed.size
+        )
+      end
+      disclosed.each do |row|
+        species_id = row["species_id"]
+        levels = tracker_area_encounter_battle_levels(row, sources.fetch(row["entry_id"]))
+        members = { "wild" => battle_set.call(species_id, levels, false) }
+        partner = partners[species_id]
+        members["partner"] = battle_set.call(partner["species_id"], levels, true) if partner
+        sets[row["entry_id"]] = members
+      end
+    end
+    return { "catch_partners" => partners, "encounter_battle_sets" => sets }
+  end
+
+  def self.tracker_area_encounter_battle_set(identity, levels, recipe, ability_generator, partner)
+    key = [:area_battle_set, recipe["generation_profile_id"], recipe["seed"],
+           recipe["ability_generator_version"], recipe["move_access_generator_version"],
+           recipe["move_source_fingerprint"], identity, levels, partner]
+    cached = tracker_lookup_cache[key]
+    return cached if cached
+    species = GameData::Species.get(identity.split(":", 2).first.to_sym)
+    slots = if ability_generator && fusion_ability_species?(species)
+              ability_generator.fusion_slots_for(species)
+            elsif ability_generator && normal_ability_species?(species)
+              ability_generator.slots_for(species)
+            else
+              { :normal => original_normal_abilities(species), :hidden => original_hidden_abilities(species) }
+            end
+    normal = slots[:normal].first(2).compact.uniq
+    hidden = partner ? [] : slots[:hidden].compact.uniq - normal
+    learnset = if recipe["move_access_generator_version"] == MoveAccessGenerator::SCHEMA_VERSION
+                 generator = tracker_loaded_recipe?(recipe) && move_access_randomization_active? ?
+                   move_access_generator : tracker_move_access_generator(recipe)
+                 generated_level_up_moves_for(species, generator)
+               else
+                 original_level_up_moves_for(species)
+               end
+    result = tracker_area_encounter_moves(learnset, levels).merge(
+      "abilities" => (normal + hidden).map { |id| tracker_ability_snapshot(GameData::Ability.get(id)) },
+      "hidden_ability_ids" => hidden.map(&:to_s)
+    )
+    return tracker_store_bounded(tracker_lookup_cache, key, result, 256)
+  end
+
+  def self.tracker_area_encounter_moves(learnset, levels)
+    possible = {}
+    sets = {}
+    levels.each do |level|
+      slots = tracker_area_encounter_move_slots(learnset, level)
+      slots.each { |move, source| possible[move] ||= source }
+      ids = slots.keys
+      set = sets[ids] ||= { "levels" => [], "move_ids" => ids.map(&:to_s) }
+      set["levels"] << level
+    end
+    moves = possible.map do |move, (learned, order)|
+      tracker_move_access_entry(move, "level_up", order, nil, learned)
+    end.compact
+    return { "moves" => moves, "move_sets" => sets.values }
+  end
+
+  def self.tracker_area_encounter_move_slots(learnset, level)
+    # reset_moves retains the last four distinct moves in native learnset order.
+    latest = {}
+    (learnset.length - 1).downto(0) do |order|
+      learned, move = learnset[order]
+      next if learned > level || latest.key?(move)
+      latest[move] = [learned, order]
+      break if latest.size == Pokemon::MAX_MOVES
+    end
+    return latest.to_a.reverse.to_h
   end
 
   def self.tracker_area_encounter_fusion_key(value)
@@ -214,41 +345,20 @@ module Ironmon
   def self.tracker_area_derived_fusion_material_pair_codes(metadata, recipe, work_checkpoint = nil)
     sources = tracker_area_normal_encounter_sources(metadata, recipe, work_checkpoint)
     return [] if sources.empty?
-    tables = Hash.new { |hash, key| hash[key] = {} }
+    species_by_map = Hash.new { |hash, key| hash[key] = {} }
     sources.each do |source|
       entry = source["metadata"]
+      next unless overworld_encounter_environment?(entry["encounter_type"])
       number = GameData::Species.get(source["species"]).id_number
-      table = [entry["map_id"], entry["version"], entry["encounter_type"]]
-      tables[table][number] = true
+      species_by_map[entry["map_id"]][number] = true
     end
+    # Run-wide obtainability includes both encounter modes. Overworld spawns can
+    # meet across eligible tables on a map, including two spawns from one slot.
     pair_codes = {}
-    tables.each do |table, numbers|
-      next if !overworld_encounter_environment?(table[2])
-      numbers.keys.sort.combination(2) do |first, second|
+    species_by_map.each_value do |numbers|
+      numbers.keys.sort.repeated_combination(2) do |first, second|
         work_checkpoint.call if work_checkpoint
         pair_codes[(first << 10) | second] = true
-      end
-    end
-    tables_by_map = Hash.new { |hash, key| hash[key] = [] }
-    tables.each do |table, numbers|
-      tables_by_map[table[0]] << [table, numbers.keys.sort]
-    end
-    tables_by_map.each_value do |map_tables|
-      map_tables.each_with_index do |first, first_index|
-        ((first_index + 1)...map_tables.length).each do |second_index|
-          second = map_tables[second_index]
-          overworld_pair = overworld_encounter_environment?(first[0][2]) &&
-            overworld_encounter_environment?(second[0][2])
-          next if !overworld_pair
-          first[1].each do |first_number|
-            second[1].each do |second_number|
-              work_checkpoint.call if work_checkpoint
-              next if first_number == second_number
-              lower, higher = [first_number, second_number].sort
-              pair_codes[(lower << 10) | higher] = true
-            end
-          end
-        end
       end
     end
     return pair_codes.keys.sort
@@ -262,47 +372,24 @@ module Ironmon
       first["encounter_type"] == second["encounter_type"]
   end
 
-  def self.tracker_area_distinct_normal_sources?(first, second)
-    return GameData::Species.get(first["species"]).id !=
-      GameData::Species.get(second["species"]).id
-  end
-
   def self.tracker_area_encounter_fusion_origins(first, second, cross,
-                                                  overworld = nil)
-    first_type = first["metadata"]["encounter_type"]
-    second_type = second["metadata"]["encounter_type"]
-    if cross
-      return [] if !overworld_encounter_environment?(first_type) ||
-                   !overworld_encounter_environment?(second_type)
-      origins = overworld == false ? [] : ["overworld_cross"]
-      origins.unshift("standard_cross") if
-        overworld != true &&
-        first["metadata"]["version"] == second["metadata"]["version"]
-      return origins
-    end
-    return [] if !overworld_encounter_environment?(first_type)
-    origins = overworld == true ? [] : ["standard_same"]
-    origins << "overworld_same" if
-      overworld != false && overworld_encounter_environment?(first_type)
-    return origins
-  end
-
-  def self.tracker_area_encounter_fusion_pair?(first, second, cross,
-                                               environment = nil)
-    return false if !tracker_area_distinct_normal_sources?(first, second)
-    same = tracker_area_same_encounter_table?(first, second)
-    return false if cross == same
+                                                  overworld = nil, environment = nil)
     first_entry = first["metadata"]
     second_entry = second["metadata"]
-    return false if cross && first_entry["map_id"] != second_entry["map_id"]
-    if environment && tracker_area_encounter_environment(
-      first_entry["encounter_type"]
-    ) != environment
-      return false
+    return [] if first_entry["map_id"] != second_entry["map_id"] ||
+      cross == tracker_area_same_encounter_table?(first, second)
+    first_type = first_entry["encounter_type"]
+    return [] if environment && tracker_area_encounter_environment(first_type) != environment
+    return [] unless overworld_encounter_environment?(first_type) &&
+      (!cross || overworld_encounter_environment?(second_entry["encounter_type"]))
+
+    origins = []
+    if overworld != true && first["species"] != second["species"] &&
+       first_entry["version"] == second_entry["version"]
+      origins << (cross ? "standard_cross" : "standard_same")
     end
-    return !tracker_area_encounter_fusion_origins(
-      first, second, cross
-    ).empty?
+    origins << (cross ? "overworld_cross" : "overworld_same") if overworld != false
+    return origins
   end
 
   def self.tracker_area_encounter_fusion_count(sources, cross,
@@ -311,11 +398,8 @@ module Ironmon
     count = 0
     sources.each do |first|
       sources.each do |second|
-        next if !tracker_area_encounter_fusion_pair?(
-          first, second, cross, environment
-        )
         count += tracker_area_encounter_fusion_origins(
-          first, second, cross, overworld
+          first, second, cross, overworld, environment
         ).length
       end
     end
@@ -338,11 +422,8 @@ module Ironmon
     descriptors = []
     sources.each do |first|
       sources.each do |second|
-        next if !tracker_area_encounter_fusion_pair?(
-          first, second, cross, environment
-        )
         tracker_area_encounter_fusion_origins(
-          first, second, cross, overworld
+          first, second, cross, overworld, environment
         ).each do |origin|
           if skipped < offset
             skipped += 1
@@ -439,14 +520,14 @@ module Ironmon
     )
     cross = origin.end_with?("cross")
     minimum_level = if origin.start_with?("overworld")
-                      (first["minimum_level"] +
-                        second["minimum_level"]) / 2
+                      (scaled_level(first["minimum_level"]) +
+                        scaled_level(second["minimum_level"])) / 2
                     else
                       first["minimum_level"]
                       end
       maximum_level = if origin.start_with?("overworld")
-                        (first["maximum_level"] +
-                          second["maximum_level"]) / 2
+                        (scaled_level(first["maximum_level"]) +
+                          scaled_level(second["maximum_level"])) / 2
                       else
                         first["maximum_level"]
                       end

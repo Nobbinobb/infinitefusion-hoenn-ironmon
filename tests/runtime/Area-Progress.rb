@@ -73,6 +73,9 @@ module IronmonAreaProgressRuntimeTests
       $game_self_switches = {}
       $game_map = Struct.new(:map_id).new(10)
       $Trainer = Object.new
+      def $Trainer.party
+        return []
+      end
       def $Trainer.first_pokemon
         return nil
       end
@@ -693,6 +696,30 @@ module IronmonAreaProgressRuntimeTests
       )
       assert(revealed["details_revealed"], "requested discovery is revealed")
       assert(!hidden["details_revealed"], "unknown live slot remains hidden")
+      assert(hidden_detail["encounter_battle_sets"].empty?, "concealed rows have no generated moves or abilities")
+      public_sets = detail["encounter_battle_sets"]
+      assert(public_sets.keys == [independent_id], "only the disclosed row has a battle set")
+      ordinary = public_sets[independent_id]["wild"]
+      assert(!ordinary["moves"].empty? && ordinary["abilities"].empty? && ordinary["unrevealed_ability_count"] > 0,
+             "discovery reveals starting moves and counts unseen abilities")
+      encounter_request = { "area_id" => area["area_id"], "category" => "encounter", "encounter_environment" => debug_environment,
+                            "discovery_keys" => [independent_id], "offset" => 0, "limit" => 10 }
+      preview = lambda do |observations|
+        Ironmon.tracker_area_lookup_detail(encounter_request.merge("observed_ability_ids" => observations), "runtime-test", false).
+          fetch("encounter_battle_sets").fetch(independent_id).fetch("wild")
+      end
+      Ironmon.instance_variable_set(:@tracker_connection, connection)
+      connection.diagnostic_grants = ["pokemon.all_active", "pokemon.abilities"]
+      complete = preview.call({}).fetch("abilities")
+      connection.diagnostic_grants = []
+      assert(complete.length == ordinary["unrevealed_ability_count"], "authorized preview counts every possible ability")
+      known_id = complete.last.fetch("id")
+      partial = preview.call({ revealed["species_id"] => [known_id, "NOT_A_POSSIBLE_ABILITY"] })
+      assert(partial["abilities"].map { |ability| ability["id"] } == [known_id] &&
+        partial["unrevealed_ability_count"] == complete.length - 1 && (partial["hidden_ability_ids"] - [known_id]).empty?,
+        "ordinary preview intersects this species' observations with its generated ability slots")
+      assert(preview.call({ "UNRELATED:0" => [known_id] }) == ordinary,
+             "another species' ability observation cannot reveal a name or alter the cached preview")
       trainer_detail = Ironmon.tracker_area_lookup_detail(
         {
           "area_id" => area["area_id"],
@@ -759,6 +786,16 @@ module IronmonAreaProgressRuntimeTests
       actual_moves = Ironmon.tracker_area_trainer_moves(probe_species, 35, {}, moves_recipe)
       assert(actual_moves.map { |move| move["id"] } == expected_moves,
              "trainer reconstruction matches the engine's equipped move selection")
+      source_slot = { :species => probe_species.id, :moves => [:TACKLE, :GROWL, :TACKLE], :moves_hard => [:CUT] }
+      authored = Pokemon.new(probe_species.id, 3, nil, false)
+      source_slot[:moves].each { |move| authored.learn_move(move) }
+      original_recipe = active_recipe.merge("move_access_generator_version" => nil)
+      original_moves = Ironmon.tracker_area_trainer_moves(probe_species, 4, source_slot, original_recipe)
+      assert(original_moves.map { |move| move["id"] } == authored.moves.map { |move| move.id.to_s },
+             "an explicit trainer set retains native move order when the Hard multiplier is suppressed")
+      randomized_moves = Ironmon.tracker_area_trainer_moves(probe_species, 35, source_slot, moves_recipe)
+      assert(randomized_moves.map { |move| move["id"] } == expected_moves,
+             "generated trainer sets use their battle level even when the source has explicit moves")
       begin
         Ironmon.tracker_area_lookup_detail(
           {

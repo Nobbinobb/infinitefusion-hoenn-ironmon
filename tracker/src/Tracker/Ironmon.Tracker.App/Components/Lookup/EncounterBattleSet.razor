@@ -1,0 +1,53 @@
+<section class="obsidian-lookup-battle-set" aria-label="@Text["Lookup.Trainer.BattleSet", Pokemon.Name]">
+    <header><strong>@Text["Lookup.Trainer.BattleSet", Pokemon.Name]</strong><small>@(Pokemon.MinimumLevel == Pokemon.MaximumLevel ? Text["Lookup.Areas.Level", Pokemon.MinimumLevel] : Text["Lookup.Areas.LevelRange", Pokemon.MinimumLevel, Pokemon.MaximumLevel])</small></header>
+    @if (ObservedRunId is not null && Knowledge.GetHighestLevel(Pokemon.SpeciesId, ObservedRunId) is > 0 and var highestLevel)
+    {
+        <p class="obsidian-lookup-set-note">@Text["Lookup.Areas.HighestObservedLevel", highestLevel]</p>
+    }
+    @if (Pokemon.BattleSet is { } set)
+    {
+        <div class="obsidian-lookup-battle-ability">
+            <span>@Text[Pokemon.Partner ? "Lookup.Trainer.PossibleAbilities" : "Lookup.Areas.SpeciesAbilities"]</span>
+            @foreach (AbilitySnapshot ability in set.Abilities)
+            {
+                <button type="button" @onclick="() => _description = ability.Description">@(set.HiddenAbilityIds.Contains(ability.Id) ? Text["Lookup.Areas.HiddenAbility", ability.Name] : ability.Name)</button>
+            }
+            @foreach (int slot in Enumerable.Range(0, set.UnrevealedAbilityCount))
+            {
+                <span class="encounter-unrevealed-ability">@Text["Lookup.Areas.UnrevealedAbility"]</span>
+            }
+            @if (set.Abilities.Count == 0 && set.UnrevealedAbilityCount == 0) { <span>@Text["Lookup.Trainer.Unavailable"]</span> }
+        </div>
+        <div class="encounter-move-heading">
+            <span>@Text["Lookup.Areas.StartingMoves"]</span>
+            @if (set.MoveSets.Count > 1)
+            {
+                <select aria-label="@Text["Lookup.Areas.EncounterLevel"]" @bind:get="_selectedLevel" @bind:set="SelectLevel">
+                    @foreach (int level in _levels)
+                    {
+                        <option value="@level">@Text["Lookup.Areas.Level", level]</option>
+                    }
+                </select>
+            }
+        </div>
+        <div class="obsidian-lookup-battle-moves">
+            @foreach (ObservedMoveSnapshot move in _moves)
+            {
+                <button type="button" class="obsidian-lookup-battle-move @MovePresentation.GetTypeColorClass(move.Type)" @onclick="() => _description = move.Description"><MoveCategoryIcon Category="@move.Category" /><strong>@move.Name</strong></button>
+            }
+            @if (_moves.Length == 0) { <span class="obsidian-lookup-set-note">@Text["Lookup.Trainer.Unavailable"]</span> }
+        </div>
+        @if (_description is { Length: > 0 })
+        {
+            <p class="obsidian-lookup-set-effect" role="status">@_description</p>
+        }
+    }
+    else
+    {
+        <p class="obsidian-lookup-set-note">@Text["Lookup.Trainer.Unavailable"]</p>
+    }
+    @if (PokemonSelected.HasDelegate)
+    {
+        <button type="button" class="obsidian-button obsidian-lookup-set-link" @onclick="() => PokemonSelected.InvokeAsync(Pokemon)">@Text["Lookup.Trainer.PokemonLookup"]<ObsidianIcon Kind="ObsidianIconKind.ArrowUpRight" /></button>
+    }
+</section>

@@ -82,7 +82,7 @@ module Ironmon
         number = entry["species_number"]
         if pair.any? { |id| !id.is_a?(Integer) || id <= 0 || id > NB_POKEMON } ||
            !number.is_a?(Integer) ||
-           !Ironmon.custom_fusion_pool_service.include_number?(number) ||
+           !Ironmon.run_fusion_roster(@recipe["seed"]).include?(number) ||
            (numbers.key?(pair) && numbers[pair] != number)
           raise TrackerLookupError.new(
             "invalid_area_fusion_result", "The tracker fusion result is invalid."
@@ -166,9 +166,10 @@ module Ironmon
 
   def self.tracker_area_native_page_descriptor(result, payload, recipe,
                                                archived, full_details,
-                                               descriptors, discoveries)
+                                               descriptors, discoveries, slot_page)
     catalog = tracker_pokemon_name_catalog(fusion_only: true)
     return if payload["fusion_name_context_token"] != catalog["context_token"]
+    disclosed_fusions = []
     rows = descriptors.map do |descriptor|
       first = descriptor["first"]["metadata"]
       second = descriptor["second"]["metadata"]
@@ -194,6 +195,8 @@ module Ironmon
       if revealed
         pair = tracker_area_encounter_fusion_materials([descriptor])[0]
         row["materials"] = { "body_id" => pair[0], "head_id" => pair[1] }
+        metadata["details_revealed"] = true
+        disclosed_fusions << [metadata, pair]
       end
       row
     end
@@ -215,6 +218,8 @@ module Ironmon
                    payload["offset"].to_i, payload["limit"].to_i,
                    discoveries.keys.map(&:dup).sort],
       :area_name => result["name"].dup, :pairs => pairs,
+      :slots => result["encounters"], :disclosed_fusions => disclosed_fusions,
+      :level_sources => tracker_area_encounter_level_sources(slot_page, descriptors),
       :name_context => catalog["context_token"],
       :work => tracker_area_fusion_work(recipe),
       :work_cache => @tracker_area_fusion_work,
@@ -279,6 +284,13 @@ module Ironmon
         "sprite_path" => results[index]["sprite_path"]
       }
     end
+    resolved = page[:pairs].zip(results).to_h
+    fusion_rows = page[:disclosed_fusions].map do |metadata, pair|
+      metadata.merge("species_id" => resolved.fetch(pair).fetch("species_id"))
+    end
+    details = tracker_area_encounter_battle_details(
+      page[:slots] + fusion_rows, page[:level_sources], recipe, full_details, archived, payload["observed_ability_ids"]
+    )
     @tracker_area_native_page_tokens.delete(token)
     return {
       "area_id" => page[:request][0], "name" => page[:area_name],
@@ -287,10 +299,11 @@ module Ironmon
       "fusion_page_token" => token,
       "fusion_name_context_token" => page[:name_context],
       "fusion_presentations" => presentations
-    }
+    }.merge(details)
   end
 
   def self.update_tracker_area_fusions
+    return if tracker_lookup_animation_active?
     archive_menu = tracker_archive_lookup_menu_ready?
     return if !archive_menu && !tracker_obtainability_background_safe?
     if @tracker_area_fusion_work

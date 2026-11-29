@@ -1,5 +1,5 @@
 <section class="obsidian-area-lookup" aria-label="@Text["Lookup.Areas.Title"]" @ref="_lookupElement">
-    <div hidden="@(_selectedPokemonId is not null && CanLookupPokemon)">
+    <div hidden="@(_selectedPokemonId is not null)">
     @if (ShowCategoryTabs)
     {
         <nav class="obsidian-lookup-tabs obsidian-archive-tabs" role="tablist" aria-label="@Text["Lookup.Areas.Categories"]">
@@ -81,11 +81,11 @@
                                                             <h4 class="obsidian-lookup-subsection">@subsection.Name<span></span></h4>
                                                             @foreach (AreaEncounterEntryPayload encounter in subsection.Encounters)
                                                             {
-                                                                <ObsidianLookupEncounter Encounter="encounter" GameRoot="@GameRoot" />
+                                                                <ObsidianLookupEncounter @key="encounter.EntryId" Encounter="encounter" CatchPartner="@GetCatchPartner(environmentDetail, encounter.SpeciesId)" BattleSets="@environmentDetail.EncounterBattleSets.GetValueOrDefault(encounter.EntryId)" GameRoot="@GameRoot" PokemonSelected="member => OpenEncounterPokemon(encounter.EntryId, member)" />
                                                             }
                                                             @foreach (AreaEncounterFusionEntryPayload fusion in subsection.Fusions)
                                                             {
-                                                                <ObsidianLookupEncounter Fusion="fusion" GameRoot="@GameRoot" />
+                                                                <ObsidianLookupEncounter @key="fusion.EntryId" Fusion="fusion" CatchPartner="@GetCatchPartner(environmentDetail, fusion.SpeciesId)" BattleSets="@environmentDetail.EncounterBattleSets.GetValueOrDefault(fusion.EntryId)" GameRoot="@GameRoot" PokemonSelected="member => OpenEncounterPokemon(fusion.EntryId, member)" />
                                                             }
                                                         }
                                                         <ObsidianPager State="@GetDetailPagination(area.AreaId, environment.Key)" Total="environmentDetail.TotalCount" Label="@Text["Lookup.Areas.EntryPages", GetEnvironmentName(environment.Key)]" Previous="() => PreviousDetailPage(area.AreaId, environment.Key)" Next="() => NextDetailPage(area.AreaId, environmentDetail.TotalCount, environment.Key)" />
@@ -112,7 +112,18 @@
     @if (_selectedPokemonId is not null && CanLookupPokemon)
     {
         <div class="obsidian-area-pokemon-lookup">
-            <PokemonLookupExplorer Recipe="@Recipe" DebugMode="@(Recipe is null)" GameRoot="@GameRoot" RequestedSpeciesId="@_selectedPokemonId" ReturnRequested="ClosePokemon" ReturnLabel="@Text["Lookup.Trainer.Back"]" />
+            <PokemonLookupExplorer Recipe="@Recipe" DebugMode="@(Recipe is null)" GameRoot="@GameRoot" RequestedSpeciesId="@_selectedPokemonId" RequestedMatch="@_selectedEncounterMatch" ReturnRequested="ClosePokemon" ReturnLabel="@Text[_selectedEncounter is null ? "Lookup.Trainer.Back" : "Lookup.Areas.BackToEncounters"]" />
+        </div>
+    }
+    else if (_selectedEncounter is { } member)
+    {
+        <div class="obsidian-area-pokemon-lookup">
+            <nav class="research-breadcrumb"><button type="button" @onclick="ClosePokemon">← @Text["Lookup.Areas.BackToEncounters"]</button></nav>
+            <header class="encounter-observed-header">
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.Name" Size="64" FitVisibleBounds="true" CssClass="obsidian-lookup-sprite" />
+                <h2>@member.Name</h2>
+            </header>
+            <EncounterBattleSet @key="member.SpeciesId" Pokemon="member" ObservedRunId="@RunId" />
         </div>
     }
 </section>

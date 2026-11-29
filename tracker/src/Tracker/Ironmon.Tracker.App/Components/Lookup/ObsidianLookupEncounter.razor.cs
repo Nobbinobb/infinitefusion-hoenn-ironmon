@@ -12,6 +12,26 @@ public partial class ObsidianLookupEncounter
     private const string _standardKey = "Lookup.Areas.FusionOrigin.Standard";
     private const string _levelKey = "Lookup.Areas.Level";
     private const string _rangeKey = "Lookup.Areas.LevelRange";
+    private string? _expandedSpeciesId;
+
+    /// <summary>
+    /// Gets or sets the generated wild and partner battle sets for this row.
+    /// </summary>
+    [Parameter]
+    public AreaEncounterBattleSetsPayload? BattleSets { get; set; }
+
+    /// <summary>
+    /// Gets or sets the action opening details for the disclosed encounter or partner.
+    /// </summary>
+    [Parameter]
+    public EventCallback<AreaEncounterSpecies> PokemonSelected { get; set; }
+
+    /// <summary>
+    /// Expands one member's battle set or closes it on a second selection.
+    /// </summary>
+    /// <param name="speciesId">The disclosed species and form identifier.</param>
+    private void ToggleSpecies(string speciesId)
+        => _expandedSpeciesId = _expandedSpeciesId == speciesId ? null : speciesId;
 
     /// <summary>
     /// Gets or sets an authored encounter slot, or null when displaying a fusion possibility.
@@ -24,6 +44,12 @@ public partial class ObsidianLookupEncounter
     /// </summary>
     [Parameter]
     public AreaEncounterFusionEntryPayload? Fusion { get; set; }
+
+    /// <summary>
+    /// Gets or sets the catch partner disclosed by the current run's observations or lookup permissions.
+    /// </summary>
+    [Parameter]
+    public PokemonRelationSnapshot? CatchPartner { get; set; }
 
     /// <summary>
     /// Gets or sets the connected game installation directory.

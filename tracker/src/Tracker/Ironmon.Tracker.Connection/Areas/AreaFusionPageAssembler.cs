@@ -101,6 +101,17 @@ internal static class AreaFusionPageAssembler
         if (used.Count != results.Count)
             throw new TrackerProtocolException("The native fusion page contains an undisclosed assignment.");
 
+        var disclosedSpecies = page.Encounters.Where(entry => entry.DetailsRevealed && entry.SpeciesId is not null)
+            .Select(entry => (entry.EntryId, SpeciesId: entry.SpeciesId!))
+            .Concat(rows.Where(entry => entry.DetailsRevealed).Select(entry => (entry.EntryId, SpeciesId: entry.SpeciesId!)))
+            .ToDictionary(entry => entry.EntryId, entry => entry.SpeciesId, StringComparer.Ordinal);
+        if (confirmation.CatchPartners.Keys.Except(disclosedSpecies.Values, StringComparer.Ordinal).Any()
+            || confirmation.EncounterBattleSets.Any(pair => !disclosedSpecies.TryGetValue(pair.Key, out string? speciesId)
+                || pair.Value.Partner is not null && !confirmation.CatchPartners.ContainsKey(speciesId)))
+        {
+            throw new TrackerProtocolException("The engine encounter preview includes an undisclosed species or catch partner.");
+        }
+
         return new AreaLookupDetailResponsePayload
         {
             AreaId = page.AreaId, Name = page.Name, Category = page.Category,
@@ -110,6 +121,8 @@ internal static class AreaFusionPageAssembler
             EncounterEnvironment = page.EncounterEnvironment,
             EncounterEnvironments = page.EncounterEnvironments,
             Encounters = page.Encounters, EncounterFusions = rows,
+            CatchPartners = confirmation.CatchPartners,
+            EncounterBattleSets = confirmation.EncounterBattleSets,
             Trainers = page.Trainers, Items = page.Items
         };
     }

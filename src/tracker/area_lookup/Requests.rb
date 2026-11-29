@@ -189,10 +189,17 @@ module Ironmon
             if payload["use_native_fusion_page_assembly"] == true
               tracker_area_native_page_descriptor(
                 result, payload, recipe, archived, full_details,
-                descriptors, discovery_keys
+                descriptors, discovery_keys, slot_page
               )
             end
           end
+        end
+        unless result["pending"]
+          result.merge!(tracker_area_encounter_battle_details(
+            result["encounters"] + result["encounter_fusions"],
+            tracker_area_encounter_level_sources(slot_page, descriptors || []), recipe, full_details, archived,
+            payload["observed_ability_ids"]
+          ))
         end
       else
         result["total_count"] = tracker_area_encounter_total(metadata, recipe)
@@ -303,6 +310,9 @@ module Ironmon
       ),
       "species_generator_version" =>
         $PokemonGlobal.ironmon_species_generator_version,
+      "ability_generator_version" => $PokemonGlobal.ironmon_ability_generator_version,
+      "move_access_generator_version" => $PokemonGlobal.ironmon_move_access_generator_version,
+      "move_source_fingerprint" => $PokemonGlobal.ironmon_move_source_fingerprint,
       "player_fusion_generator_version" => player_fusion_generator_version,
       "base_stat_source_fingerprint" => base_stat_source_fingerprint
     }
