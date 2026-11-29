@@ -194,7 +194,7 @@ module Ironmon
         ids.each do |body|
           ids.each do |head|
             checkpoint.call if checkpoint
-            next if body == head
+            next if body == head && recipe["overworld_encounters"] == false
             mapper ||= tracker_obtainability_fusion_mapper(recipe, checkpoint)
             materials << [body, head] if mapper.species_number(body, head) == target.id_number
           end
@@ -203,14 +203,12 @@ module Ironmon
       materials.uniq!
     end
     materials.each do |body, head|
-      next if body == head
       (by_species[body] || []).each do |body_source|
         (by_species[head] || []).each do |head_source|
           checkpoint.call if checkpoint
           [[body_source, head_source, false], [head_source, body_source, true]].each do |first, second, overworld|
             next if !recipe["overworld_encounters"].nil? && recipe["overworld_encounters"] != overworld
             cross = !tracker_area_same_encounter_table?(first, second)
-            next if !tracker_area_encounter_fusion_pair?(first, second, cross)
             tracker_area_encounter_fusion_origins(first, second, cross, overworld).each do |origin|
               descriptor = { "first" => first, "second" => second, "origin" => origin }
               occurrences << tracker_derived_wild_occurrence(descriptor, recipe)
@@ -251,6 +249,7 @@ module Ironmon
   end
 
   def self.tracker_lookup_trainer_occurrences(target, recipe)
+    return tracker_doubles_trainer_occurrences(target, recipe) if doubles_recipe?(recipe)
     occurrences = []
     entries = tracker_trainer_occurrence_index(recipe)[target.id_number] || []
     entries.each do |trainer, slot|
@@ -278,6 +277,70 @@ module Ironmon
     end
   end
 
+  # The same event can name two trainer owners. Replay the final roster for
+  # each real location, keeping those joint battles and story previews intact.
+  def self.tracker_doubles_trainer_occurrences(target, recipe)
+    cache_key = [recipe["run_id"], recipe["generation_profile_id"], recipe["seed"],
+                 recipe["configuration"], recipe["data_mode"], recipe["active_run"],
+                 recipe["story_trainer_parties"], recipe["story_trainer_previews"]]
+    @tracker_doubles_occurrence_indexes ||= {}
+    index = @tracker_doubles_occurrence_indexes[cache_key]
+    if !index
+      index = Hash.new { |hash, key| hash[key] = [] }
+      trainers = tracker_area_trainer_index(recipe)
+      located = {}
+      generator = tracker_area_species_generator(recipe, :trainer)
+      tracker_area_catalog.each do |area|
+        area["trainers"].each do |entry|
+          trainer = trainers[[entry["trainer_type"], entry["trainer_name"], entry["party_id"]]]
+          located[trainer.id] = true if trainer
+          if ["rival", "wally"].include?(entry["battle_kind"]) || (recipe["story_trainer_parties"] || {}).key?(entry["entry_id"])
+            story = tracker_area_story_trainer_entry(entry, recipe, {}, true, !recipe["active_run"], false, false)
+            members = story["party"].map do |row|
+              [GameData::Species.get(row["species_id"].split(":").first.to_sym), row["level"], row["partner_of"]]
+            end
+          else
+            members = tracker_area_trainer_party_for_entry(trainer, entry, recipe, generator).map do |row|
+              [row["species"], row["level"], row["partner_of"]]
+            end
+          end
+          trainer_type = GameData::TrainerType.try_get(entry["trainer_type"].to_sym)
+          members.each_with_index do |(species, level, partner_of), slot|
+            source = trainer && trainer.pokemon[slot]
+            origin = GameData::Species.get(partner_of || (source && source[:species]) || species.id)
+            index[species.id_number] << {
+              "trainer_id" => entry["entry_id"], "trainer_name" => entry["trainer_name"],
+              "trainer_type" => trainer_type ? trainer_type.name : entry["trainer_type"],
+              "slot" => slot + 1, "level" => level, "map_id" => entry["map_id"],
+              "route_name" => pbGetMapNameFromId(entry["map_id"]),
+              "source_species_id" => "#{origin.id}:0", "source_species_name" => origin.name,
+              "generated_partner" => !!partner_of
+            }
+          end
+        end
+      end
+      # Unlocated PBS rows still support lookup. There is no battle-event
+      # provenance for these rows to establish whether multiple owners fight.
+      trainers.each_value do |trainer|
+        next if located[trainer.id]
+        trainer_type = GameData::TrainerType.try_get(trainer.trainer_type)
+        tracker_area_trainer_party(trainer, recipe, generator).each_with_index do |row, slot|
+          species = row["species"]
+          source = trainer.pokemon[slot]
+          origin = source ? GameData::Species.get(source[:species]) : species
+          index[species.id_number] << {
+            "trainer_id" => tracker_lookup_trainer_id(trainer), "trainer_name" => trainer.name,
+            "trainer_type" => trainer_type ? trainer_type.name : trainer.trainer_type.to_s,
+            "slot" => slot + 1, "level" => row["level"],
+            "source_species_id" => "#{origin.id}:0", "source_species_name" => origin.name
+          }
+        end
+      end
+      tracker_store_bounded(@tracker_doubles_occurrence_indexes, cache_key, index, 2)
+    end
+    return index.fetch(target.id_number, []).sort_by { |entry| [entry["trainer_type"], entry["trainer_name"], entry["slot"]] }
+  end
+
   def self.tracker_trainer_occurrence_index(recipe)
     @tracker_trainer_occurrence_indexes ||= {}
     key = [recipe["run_id"], recipe["seed"], recipe["active_run"],
@@ -296,7 +359,7 @@ module Ironmon
                   SpeciesGenerator.new(
                     recipe["seed"], :trainer,
                     configuration_value.trainer_policy,
-                    normal_species_pool, custom_fusion_pool, {},
+                    normal_species_pool, mapping_fusion_pool(configuration_value.trainer_policy, recipe["seed"]), {},
                     recipe["species_generator_version"]
                   )
                 end

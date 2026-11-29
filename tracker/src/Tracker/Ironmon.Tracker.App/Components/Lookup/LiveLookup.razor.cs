@@ -7,10 +7,12 @@ namespace Ironmon.Tracker.App.Components.Lookup;
 /// </summary>
 public partial class LiveLookup : IDisposable
 {
+    private const string _bothRunners = "both-runners";
     private static readonly LiveLookupSection[] _sections = [LiveLookupSection.Encounters, LiveLookupSection.Trainers, LiveLookupSection.Items, LiveLookupSection.TypeCoverage];
     private TrackerConnectionSnapshot _connection = new(TrackerConnectionStatus.Stopped, null, null, null);
     private TrackerRunStateSnapshot _run = new(null, null);
     private readonly TypeCoverageSelectionState _coverageSelection = new();
+    private string? _combinedCoverageRunId;
     private LiveLookupSection _selectedSection = LiveLookupSection.Encounters;
 
     /// <summary>
@@ -38,14 +40,59 @@ public partial class LiveLookup : IDisposable
     public string? GameRoot { get; set; }
 
     /// <summary>
+    /// Gets the selected owned member used for move type coverage.
+    /// </summary>
+    [Parameter]
+    public string? SelectedMemberId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the runners available as move sources for type coverage.
+    /// </summary>
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
+    /// Gets or sets the callback that selects a runner by its stable member identifier.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string> SelectedMemberChanged { get; set; }
+
+    /// <summary>
+    /// Gets whether both runners in the connected run supply the current move types.
+    /// </summary>
+    private bool UseBothRunners => _combinedCoverageRunId is not null && _combinedCoverageRunId == GetActiveRunId();
+
+    /// <summary>
+    /// Selects one runner or both runners as the source of current damaging moves.
+    /// </summary>
+    /// <param name="change">The source chosen in the coverage picker.</param>
+    /// <returns>Completion after applying the move source and any individual runner selection.</returns>
+    private async Task SelectCoverageMember(ChangeEventArgs change)
+    {
+        if (change.Value is not string source || _run.Roster is not { Members.Count: > 1 } team)
+            return;
+
+        if (source == _bothRunners)
+        {
+            _combinedCoverageRunId = GetActiveRunId();
+        }
+        else if (team.Members.Any(member => member.MemberId == source))
+        {
+            _combinedCoverageRunId = null;
+            await SelectedMemberChanged.InvokeAsync(source);
+        }
+        UpdateCoverageSelection();
+    }
+
+    /// <summary>
     /// Loads active-run availability and subscribes to connection changes.
     /// </summary>
     protected override void OnInitialized()
     {
         _connection = ConnectionState.Snapshot;
         _run = RunState.Snapshot;
-        UpdateCoverageSelection();
         InitializeUpdateNavigation();
+        UpdateCoverageSelection();
         ConnectionState.Changed += HandleConnectionChanged;
         RunState.Changed += HandleRunChanged;
         Connection.ObtainabilityProgress.Changed += HandlePreparationChanged;
@@ -130,8 +177,12 @@ public partial class LiveLookup : IDisposable
     /// <param name="args">The connection change event arguments.</param>
     private void HandleConnectionChanged(object? sender, EventArgs args)
     {
-        _connection = ConnectionState.Snapshot;
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            _connection = ConnectionState.Snapshot;
+            UpdateCoverageSelection();
+            StateHasChanged();
+        });
     }
 
     /// <summary>
@@ -141,20 +192,38 @@ public partial class LiveLookup : IDisposable
     /// <param name="args">The empty change arguments.</param>
     private void HandleRunChanged(object? sender, EventArgs args)
     {
-        _run = RunState.Snapshot;
-        UpdateCoverageSelection();
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            _run = RunState.Snapshot;
+            UpdateCoverageSelection();
+            StateHasChanged();
+        });
     }
 
     /// <summary>
-    /// Applies the current player's unique Physical and Special move types to the retained selection state.
+    /// Applies the selected runners' unique damaging move types and resets manual choices when the source changes.
     /// </summary>
     private void UpdateCoverageSelection()
     {
-        IReadOnlyList<string> moveTypes = TrackerTypeCoverageMoveSelector.SelectCurrentMoveTypes(_run.Player?.Moves ?? []);
-        _coverageSelection.UpdateCurrentPokemon(_run.Player?.PokemonId, moveTypes);
+        if (UseBothRunners && _run.Roster is { Members.Count: > 1 } team)
+        {
+            string pair = string.Join('|', team.Members.Select(member => member.MemberId ?? member.PokemonId).Order(StringComparer.Ordinal));
+            var moveTypes = TrackerTypeCoverageMoveSelector.SelectCurrentMoveTypes(team.Members.SelectMany(member => member.Moves));
+            _coverageSelection.UpdateCurrentPokemon($"{_bothRunners}|{_combinedCoverageRunId}|{pair}", moveTypes);
+        }
+        else
+        {
+            PlayerPokemonSnapshot? player = _run.Roster?.Members.FirstOrDefault(member => member.MemberId == SelectedMemberId) ?? _run.Player;
+            _coverageSelection.UpdateCurrentPokemon(player?.MemberId ?? player?.PokemonId, TrackerTypeCoverageMoveSelector.SelectCurrentMoveTypes(player?.Moves ?? []));
+        }
         RestoreUpdateCoverage();
     }
+
+    /// <summary>
+    /// Refreshes type coverage for the selected party member when the lookup parameters change.
+    /// </summary>
+    protected override void OnParametersSet()
+        => UpdateCoverageSelection();
 
     /// <summary>
     /// Removes the connection-state subscription.

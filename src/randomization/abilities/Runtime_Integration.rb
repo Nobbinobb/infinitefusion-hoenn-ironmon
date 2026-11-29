@@ -95,19 +95,6 @@ class Pokemon
     return ironmon_ability_original_type2
   end
 
-  alias ironmon_ability_original_checkHPRelatedFormChange checkHPRelatedFormChange
-  def checkHPRelatedFormChange
-    if Ironmon.ability_randomization_active? && hasAbility?(:SHIELDSDOWN)
-      return if $game_temp.in_battle
-      if isFusionOf(:MINIOR_M) && @hp <= (@totalhp / 2)
-        changeFormSpecies(:MINIOR_M, :MINIOR_C)
-      elsif isFusionOf(:MINIOR_C) && @hp > (@totalhp / 2)
-        changeFormSpecies(:MINIOR_C, :MINIOR_M)
-      end
-      return
-    end
-    ironmon_ability_original_checkHPRelatedFormChange
-  end
 end
 
 Events.onWildPokemonCreate += proc { |_sender, event|

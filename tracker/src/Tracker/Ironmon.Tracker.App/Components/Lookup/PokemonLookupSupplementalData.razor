@@ -1,3 +1,8 @@
+@if (Overview.CombatPartner is not null && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)))
+{
+    <PokemonRelationButton Relation="@Overview.CombatPartner" IsCombatPartner="true" PartnerLabel="@(Pokemon.Identity.Obtainability.PartnerOnly && (!DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)) ? Text["Lookup.Graph.AcquirePartner"].Value : null)" GameRoot="@GameRoot" Selected="PokemonSelected" />
+}
+
 @if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.WorldWildEncounters)) && (_wildOccurrences.Total > 0 || _loadingWildOccurrences || _wildOccurrenceError is not null))
 {
     <section class="lookup-occurrences" aria-label="@Text["Lookup.Card.WildEncounterLocations"]">
@@ -58,7 +63,7 @@
                         <small>@Text["Lookup.Card.TrainerOccurrenceSummary", occurrence.Slot, occurrence.Level, occurrence.RouteName ?? Text["Lookup.Card.LocationUnavailable"]]</small>
                     </div>
                     <button type="button" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SourceSpeciesId)">
-                        Source: @occurrence.SourceSpeciesName
+                        @(occurrence.GeneratedPartner ? Text["Lookup.Card.TrainerPartnerOf", occurrence.SourceSpeciesName] : $"Source: {occurrence.SourceSpeciesName}")
                     </button>
                 </div>
             }

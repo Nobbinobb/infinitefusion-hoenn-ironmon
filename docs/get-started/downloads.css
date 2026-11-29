@@ -215,6 +215,22 @@ button.button { cursor: pointer; }
 
 .release-toggle:hover .release-name, .release-toggle[aria-expanded="true"] .release-name { color: var(--accent); }
 
+.run-format, .run-format-note { color: #f2c27b; }
+.run-format { font-size: .8rem; font-weight: 600; }
+.release-toggle[data-run-format-note] { position: relative; }
+.release-toggle[data-run-format-note]:focus-visible::after {
+  content: attr(data-run-format-note);
+  position: absolute;
+  inset: 100% auto auto 0;
+  z-index: 2;
+  width: min(20rem, 70vw);
+  padding: .65rem .8rem;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface, #171a21);
+  color: var(--ink);
+}
+
 .release-disclosure {
   display: grid;
   flex: 0 0 1.35rem;

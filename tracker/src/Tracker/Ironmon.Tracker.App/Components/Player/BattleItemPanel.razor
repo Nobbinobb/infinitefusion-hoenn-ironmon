@@ -9,6 +9,11 @@
         }
     </nav>
 
+    @if (Roster?.Members.FirstOrDefault(member => member.MemberId == Roster.ActorId) is PlayerPokemonSnapshot actor
+        && Roster.Members.FirstOrDefault(member => member.MemberId == RecipientId) is PlayerPokemonSnapshot recipient)
+    {
+        <p class="battle-item-notice">@Text["Player.Roster.ItemAction", RosterMemberLabel.Format(Roster, actor, Text), RosterMemberLabel.Format(Roster, recipient, Text)]</p>
+    }
     @if (!InBattle)
     {
         <p class="battle-item-notice">@Text["Player.Items.BattleOnly"]</p>
@@ -38,6 +43,15 @@
                             int selectedMoveIndex = moveIndex;
                             PlayerMoveSnapshot move = Moves[moveIndex];
                             <button type="button" disabled="@(!CanUseItems)" @onclick="() => UseItem(item, selectedMoveIndex)">@move.Name <small>@move.CurrentPp/@move.TotalPp PP</small></button>
+                        }
+                    </div>
+                }
+                else if (Roster is not null && item.RequiresOpponent)
+                {
+                    <div class="battle-item-moves" aria-label="@Text["Player.Roster.ChooseOpponent"]">
+                        @foreach (EnemyPokemonSnapshot opponent in Enemies)
+                        {
+                            <button type="button" disabled="@(!CanUseItems)" @onclick="() => UseItem(item, null, opponent)">@Text["Player.Roster.UseOn", opponent.SpeciesName, (opponent.Position + 1) / 2]</button>
                         }
                     </div>
                 }

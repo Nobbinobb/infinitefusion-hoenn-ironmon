@@ -29,10 +29,23 @@ module Ironmon
       "interrupt_result" => interrupt_result,
       "interrupt_depth" => interruptible ? 1 : 0
     }
+    if experimental_doubles?
+      actor = battle.battlers[battler_index]
+      @tracker_command_serial = (@tracker_command_serial || 0) + 1
+      @tracker_battle_command["command_id"] = @tracker_command_serial.to_s
+      @tracker_battle_command["actor_id"] = doubles_member_id(actor.pokemon) if
+        actor && battle.pbOwnedByPlayer?(battler_index)
+      @tracker_next_state_at = 0
+    end
   end
 
   def self.end_tracker_battle_command
     @tracker_battle_command = nil
+  end
+
+  def self.tracker_item_command_identity
+    command = @tracker_battle_command || {}
+    return { "actor_id" => command["actor_id"], "command_id" => command["command_id"] }
   end
 
   def self.with_tracker_battle_item_interrupt
@@ -65,9 +78,26 @@ module Ironmon
     item = GameData::Item.try_get(item_id.to_sym)
     return tracker_battle_item_result(false, "That item is not available.") if
       !item || item.battle_use <= 0 || !$PokemonBag || $PokemonBag.pbQuantity(item.id) <= 0
+    if experimental_doubles?
+      command = @tracker_battle_command
+      return tracker_battle_item_result(false, "The selected battle action has changed.") if
+        !command["actor_id"] || payload["actor_id"] != command["actor_id"] ||
+        payload["command_id"] != command["command_id"]
+      if [1, 2, 3, 6, 7, 8].include?(item.battle_use)
+        recipient = usable_party.find { |member| doubles_member_id(member) == payload["recipient_id"] }
+        return tracker_battle_item_result(false, "The selected party member is no longer available.") if !recipient
+      end
+      if [4, 9].include?(item.battle_use)
+        position = payload["target_position"]
+        target = @tracker_enemy_battlers[position] if @tracker_enemy_battlers
+        return tracker_battle_item_result(false, "The selected opponent has changed.") if
+          !target || !target.pokemon || target.fainted? || tracker_enemy_id(target.pokemon) != payload["enemy_id"]
+      end
+    end
     move_index = (payload || {})["move_index"]
     if [2, 7].include?(item.battle_use)
-      moves = @tracker_player_pokemon ? @tracker_player_pokemon.moves : []
+      pokemon = recipient || @tracker_player_pokemon
+      moves = pokemon ? pokemon.moves : []
       return tracker_battle_item_result(false, "Choose a move for that PP item.") if
         !move_index.is_a?(Integer) || move_index < 0 || move_index >= moves.length
     else
@@ -79,6 +109,9 @@ module Ironmon
       "move_index" => move_index,
       "target_position" => target_position
     }
+    if experimental_doubles?
+      ["actor_id", "recipient_id", "enemy_id"].each { |key| @tracker_pending_battle_item[key] = payload[key] }
+    end
     return tracker_battle_item_result(true, "#{item.name} was selected for this turn.")
   end
 

@@ -24,7 +24,12 @@ public sealed class TrackerRunStateSnapshot(BattleSnapshot? battle, PlayerPokemo
     public PlayerPokemonSnapshot? Player { get; } = player;
 
     /// <summary>
-    /// Gets the active legally visible opposing Pokemon.
+    /// Gets the complete experimental roster, or null for Singles.
+    /// </summary>
+    public PlayerRosterSnapshot? Roster { get; init; }
+
+    /// <summary>
+    /// Gets the active legally visible opposing Pokemon from left to right on the player's battle screen.
     /// </summary>
     public IReadOnlyList<EnemyPokemonSnapshot> Enemies { get; } = enemies ?? [];
 

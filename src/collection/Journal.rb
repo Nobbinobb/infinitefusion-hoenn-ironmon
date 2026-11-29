@@ -36,6 +36,16 @@ module Ironmon
         @flush_seconds = 0.0
         @written_bytes = 0
         @state = read_state
+        if @state["run_history_format"].nil?
+          contexts = @state["runtime_contexts"]
+          if contexts
+            contexts.delete("attempt_bindings")
+            contexts.delete("current_attempt")
+          end
+          @state["run_history_format"] = RUN_HISTORY_FORMAT
+        elsif @state["run_history_format"] != RUN_HISTORY_FORMAT
+          raise "This collection journal requires a different Ironmon run history format."
+        end
         @profile_id = @state["profile_id"]
         @epoch_id = @state["epoch_id"]
         @state["streams"].each { |stream| recover(stream) }
@@ -52,6 +62,7 @@ module Ironmon
         predecessor["closed"] = true if predecessor
         @stream_id = GameplayCollection.uuid
         @current = {
+          "run_history_format" => RUN_HISTORY_FORMAT,
           "stream_id" => @stream_id, "predecessor_stream_id" => predecessor ? predecessor["stream_id"] : nil,
           "predecessor_final_sequence" => predecessor ? predecessor["durable_sequence"] : nil,
           "durable_sequence" => "0", "acknowledged_sequence" => "0", "closed" => false
@@ -289,6 +300,7 @@ module Ironmon
           end
           return nil if prepared["position"] < indexes.length
           header = {
+            "run_history_format" => stream.fetch("run_history_format", 0),
             "schema_version" => SCHEMA_VERSION, "profile_id" => @profile_id, "epoch_id" => @epoch_id,
             "stream_id" => stream["stream_id"], "predecessor_stream_id" => stream["predecessor_stream_id"],
             "predecessor_final_sequence" => stream["predecessor_final_sequence"]

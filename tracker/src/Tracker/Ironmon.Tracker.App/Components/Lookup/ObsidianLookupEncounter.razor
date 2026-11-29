@@ -1,38 +1,67 @@
-@if (Encounter is not null)
-{
-    <article class="obsidian-lookup-entry">
-        @if (Encounter.DetailsRevealed)
-        {
-            <PokemonSprite GameRoot="@GameRoot" SpritePath="@Encounter.SpritePath" Label="@Identity" Size="49" FitVisibleBounds="true" CssClass="obsidian-lookup-sprite" />
-        }
-        else
-        {
-            <span class="obsidian-lookup-mystery" aria-hidden="true">?</span>
-        }
-        <div class="obsidian-lookup-copy">
-            <small>@Text["Lookup.Areas.Slot", Encounter.Slot]</small>
-            <strong>@(Encounter.DetailsRevealed ? Identity : Text["Lookup.Areas.UnknownPokemon"])</strong>
-            <p>@LevelRange(Encounter.MinimumLevel, Encounter.MaximumLevel)@(Encounter.DetailsRevealed && Encounter.IndependentFusion ? $" · {Text["Lookup.Areas.IndependentFusion"]}" : null)</p>
-        </div>
-        <div class="obsidian-lookup-chance"><b>@Text["Lookup.Areas.Probability", Encounter.ProbabilityPercent]</b><ObsidianStatus Complete="Encounter.Encountered" Label="@(Encounter.Encountered ? Text["Lookup.Areas.Encountered"] : Text["Lookup.Areas.NotEncountered"])" /></div>
-    </article>
+@{
+    AreaEncounterSpecies? species = AreaEncounterSpecies.From(Encounter, Fusion, BattleSets?.Wild);
+    AreaEncounterSpecies? companion = CatchPartner is { } relation ? species?.ForPartner(relation, BattleSets?.Partner) : null;
+    RenderFragment<AreaEncounterSpecies> speciesActions = member => @<span class="encounter-species-actions">
+        <button type="button" class="encounter-species-toggle" aria-expanded="@(_expandedSpeciesId == member.SpeciesId ? "true" : "false")" @onclick="() => ToggleSpecies(member.SpeciesId)">
+            <strong>@member.Name</strong><ObsidianIcon Kind="@(_expandedSpeciesId == member.SpeciesId ? ObsidianIconKind.ChevronDown : ObsidianIconKind.ChevronRight)" />
+        </button>
+        <button type="button" class="obsidian-lookup-party-link" aria-label="@Text["Lookup.Trainer.OpenPokemon", member.Name]" @onclick="() => PokemonSelected.InvokeAsync(member)"><ObsidianIcon Kind="ObsidianIconKind.ArrowUpRight" /></button>
+    </span>;
 }
-else if (Fusion is not null)
+@if (Encounter is not null || Fusion is not null)
 {
-    <article class="obsidian-lookup-entry obsidian-lookup-fusion">
-        @if (Fusion.DetailsRevealed)
+    <article class="obsidian-lookup-entry @(Encounter is null ? "obsidian-lookup-fusion" : null)" data-lookup-anchor="@(Encounter?.EntryId ?? Fusion?.EntryId)">
+        @if (Encounter is not null)
         {
-            <PokemonSprite GameRoot="@GameRoot" SpritePath="@Fusion.SpritePath" Label="@(Fusion.SpeciesName ?? Fusion.SpeciesId ?? string.Empty)" Size="49" FitVisibleBounds="true" CssClass="obsidian-lookup-sprite" />
+            @if (Encounter.DetailsRevealed)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Encounter.SpritePath" Label="@Identity" Size="49" FitVisibleBounds="true" CssClass="obsidian-lookup-sprite" />
+            }
+            else
+            {
+                <span class="obsidian-lookup-mystery" aria-hidden="true">?</span>
+            }
+            <div class="obsidian-lookup-copy">
+                <small>@Text["Lookup.Areas.Slot", Encounter.Slot]</small>
+                @if (species is not null) { @speciesActions(species) } else { <strong>@(Encounter.DetailsRevealed ? Identity : Text["Lookup.Areas.UnknownPokemon"])</strong> }
+                <p>@LevelRange(Encounter.MinimumLevel, Encounter.MaximumLevel)@(Encounter.DetailsRevealed && Encounter.IndependentFusion ? $" · {Text["Lookup.Areas.IndependentFusion"]}" : null)</p>
+            </div>
+            <div class="obsidian-lookup-chance"><b>@Text["Lookup.Areas.Probability", Encounter.ProbabilityPercent]</b><ObsidianStatus Complete="Encounter.Encountered" Label="@(Encounter.Encountered ? Text["Lookup.Areas.Encountered"] : Text["Lookup.Areas.NotEncountered"])" /></div>
         }
-        else
+        else if (Fusion is not null)
         {
-            <span class="obsidian-lookup-mystery" aria-hidden="true">?</span>
+            @if (Fusion.DetailsRevealed)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Fusion.SpritePath" Label="@(Fusion.SpeciesName ?? Fusion.SpeciesId ?? string.Empty)" Size="49" FitVisibleBounds="true" CssClass="obsidian-lookup-sprite" />
+            }
+            else
+            {
+                <span class="obsidian-lookup-mystery" aria-hidden="true">?</span>
+            }
+            <div class="obsidian-lookup-copy">
+                <div class="obsidian-lookup-fusion-title">
+                    @if (species is not null) { @speciesActions(species) } else { <strong>@Text["Lookup.Areas.UnknownPokemon"]</strong> }
+                    <small>@(Fusion.Encountered ? Text["Lookup.Areas.EncounteredDerivedFusion"] : Text["Lookup.Areas.DerivedFusion"])</small>
+                </div>
+                <p>@Text["Lookup.Areas.FusionSources", Fusion.FirstEncounterType, Fusion.FirstSlot, Fusion.SecondEncounterType, Fusion.SecondSlot]</p>
+                <p>@LevelRange(Fusion.MinimumLevel, Fusion.MaximumLevel) · @Origin</p>
+                <p class="obsidian-lookup-roll">@Text["Lookup.Areas.FusionRoll", Fusion.FusionChancePercent]</p>
+            </div>
         }
-        <div class="obsidian-lookup-copy">
-            <div class="obsidian-lookup-fusion-title"><strong>@(Fusion.DetailsRevealed ? Fusion.SpeciesName ?? Fusion.SpeciesId : Text["Lookup.Areas.UnknownPokemon"])</strong><small>@(Fusion.Encountered ? Text["Lookup.Areas.EncounteredDerivedFusion"] : Text["Lookup.Areas.DerivedFusion"])</small></div>
-            <p>@Text["Lookup.Areas.FusionSources", Fusion.FirstEncounterType, Fusion.FirstSlot, Fusion.SecondEncounterType, Fusion.SecondSlot]</p>
-            <p>@LevelRange(Fusion.MinimumLevel, Fusion.MaximumLevel) · @Origin</p>
-            <p class="obsidian-lookup-roll">@Text["Lookup.Areas.FusionRoll", Fusion.FusionChancePercent]</p>
-        </div>
+        @if (CatchPartner is { } partner && (Encounter?.DetailsRevealed ?? Fusion?.DetailsRevealed) == true)
+        {
+            <div class="lookup-catch-partner">
+                <span>@Text["Lookup.Areas.PartnerOnCatch"]</span>
+                @if (partner.SpritePath is not null)
+                {
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Label="@partner.SpeciesName" Size="26" FitVisibleBounds="true" CssClass="obsidian-lookup-sprite" />
+                }
+                @if (companion is not null) { @speciesActions(companion) } else { <strong>@partner.SpeciesName</strong> }
+            </div>
+        }
+        @if ((_expandedSpeciesId == species?.SpeciesId ? species : _expandedSpeciesId == companion?.SpeciesId ? companion : null) is { } selected)
+        {
+            <EncounterBattleSet @key="selected.SpeciesId" Pokemon="selected" PokemonSelected="@PokemonSelected" />
+        }
     </article>
 }

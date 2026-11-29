@@ -15,6 +15,7 @@ public partial class StartupPreparationPanel : IDisposable
     private const string _worldKey = "Startup.Preparation.World";
     private const string _pokemonKey = "Startup.Preparation.Pokemon";
     private const string _fusionKey = "Startup.Preparation.Fusions";
+    private const string _fusionRecipesKey = "Startup.Preparation.FusionRecipes";
     private const string _checkingKey = "Startup.Preparation.Checking";
     private const string _finishingKey = "Startup.Preparation.Finishing";
     private const string _fallbackKey = "Startup.Preparation.Other";
@@ -24,6 +25,7 @@ public partial class StartupPreparationPanel : IDisposable
     private const string _loadingPhase = "loading_save";
     private const string _worldPhase = "world_data";
     private const string _fusionPoolPhase = "fusion_pool";
+    private const string _fusionRecipesPhase = "fusion_recipes";
     private const string _targetDataPhase = "target_data";
     private const string _maximumRangePhase = "maximum_range";
     private const string _strengthOrderPhase = "strength_order";
@@ -69,6 +71,7 @@ public partial class StartupPreparationPanel : IDisposable
         _loadingPhase => _loadingKey,
         _worldPhase => _worldKey,
         _fusionPoolPhase or _targetDataPhase or _maximumRangePhase => _pokemonKey,
+        _fusionRecipesPhase => _fusionRecipesKey,
         _strengthOrderPhase or _strengthPairingPhase or _strengthRepairPhase or _strengthRepairChainPhase => _fusionKey,
         _strengthValidationPhase => _checkingKey,
         _resultIndexPhase or _preparedPhase or _completePhase => _finishingKey,

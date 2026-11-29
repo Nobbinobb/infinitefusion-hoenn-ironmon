@@ -102,8 +102,8 @@ module Ironmon
     player_fusion = manifest["algorithms"].find do |entry|
       entry["name"] == "player_fusion_reversal"
     end
-    if ![1, 2].include?(player_fusion["version"])
-      raise GenerationProfileUnavailable, "the player fusion reversal version is unsupported"
+    if !player_fusion || player_fusion["version"] != GenerationProfile::PLAYER_FUSION_VERSION
+      raise GenerationProfileUnavailable, INCOMPATIBLE_RUN_MESSAGE
     end
     expected_names -= ["custom_sprites"] if eligibility["version"] < 2
     base_stats = manifest["algorithms"].find { |entry| entry["name"] == "base_stats" }
@@ -206,6 +206,7 @@ module Ironmon
   end
 
   def self.prepare_generation_profile_load(save_data)
+    validate_run_save_format!(save_data) if saved_ironmon?(save_data) || checkpoint_reset_loading?
     deactivate_run_generation_profile
     return nil if checkpoint_reset_loading?
     profile_id = saved_active_run_generation_profile_id(save_data)
@@ -233,14 +234,22 @@ module Ironmon
     profile = current_generation_profile
     profile_id = profile["profile_id"]
     root = generation_profile_store_directory(profile_id)
-    begin
-      manifest_path = File.join(root, GENERATION_PROFILE_MANIFEST_FILENAME)
-      stored = load_generation_profile(manifest_path, root, "archived")
-      return stored if stored["profile_id"] == profile_id
-    rescue GenerationProfileUnavailable
+    manifest_path = File.join(root, GENERATION_PROFILE_MANIFEST_FILENAME)
+    if File.file?(manifest_path)
+      begin
+        stored = load_generation_profile(manifest_path, root, "archived")
+        return stored if stored["profile_id"] == profile_id
+      rescue GenerationProfileUnavailable, Errno::ENOENT
+        # Reinstall an incomplete copy from the current verified components.
+      end
     end
-    require "fileutils"
-    FileUtils.mkdir_p(root)
+    [GENERATION_PROFILE_STORE_PATH, root].each do |path|
+      begin
+        Dir.mkdir(path) unless File.directory?(path)
+      rescue Errno::EEXIST
+        raise unless File.directory?(path)
+      end
+    end
     profile["manifest"]["components"].each do |component|
       name = component["name"]
       filename = GENERATION_PROFILE_COMPONENT_FILENAMES[name]

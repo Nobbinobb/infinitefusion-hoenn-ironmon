@@ -4,7 +4,7 @@
             <header class="detail-panel-header">
                 <div>
                     <p class="card-kicker">@Text["Lookup.Graph.EvolutionGraph"]</p>
-                    <h2 id="evolution-graph-dialog-title">@Current.SpeciesName <small>@Text["Redesign.Graph.PokemonCount", _nodes.Count]</small></h2>
+                    <h2 id="evolution-graph-dialog-title">@(_partnerRoot?.SpeciesName ?? Current.SpeciesName) <small>@Text["Redesign.Graph.PokemonCount", _nodes.Count]</small></h2>
                 </div>
                 <div class="evolution-graph-dialog-actions">
                     <button class="detail-close" type="button" title="@WindowToggleLabel" aria-label="@WindowToggleLabel" @onclick="ToggleMaximizedAsync"><ObsidianIcon Kind="@(_maximized ? ObsidianIconKind.Shrink : ObsidianIconKind.Expand)" /></button>
@@ -28,9 +28,10 @@
             {
                 <div class="graph-loading" role="status">@Text["Lookup.Graph.Loading"]</div>
             }
-            else
+            else if (_nodes.TryGetValue(GraphRootId, out var graphRoot))
             {
-                <EvolutionGraph Current="@Current"
+                <EvolutionGraph @key="GraphRootId"
+                                Current="@graphRoot"
                                 GameRoot="@GameRoot"
                                 ViewportRevision="@_viewportRevision"
                                 NodesPerRow="@_nodesPerRow"
@@ -42,6 +43,7 @@
                                 Edges="@GraphEdges"
                                 FocusedSpeciesId="@_focusedSpeciesId"
                                 Focused="FocusPokemonAsync"
+                                PartnerSelected="@PartnerGraphSelected"
                                 VisibleNodeCountChanged="HandleVisibleNodeCountChanged"
                                 Selected="SelectPokemonAsync" />
             }
@@ -89,7 +91,22 @@
                 {
                     <p class="lookup-message error">@_obtainabilityError</p>
                 }
-                <div class="graph-legend"><span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" /> @Text["Lookup.Obtainability.Obtainable"]</span><span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Unobtainable" /> @Text["Lookup.Obtainability.Unobtainable"]</span><span>@Text["Lookup.Graph.CanvasInstructions"]</span></div>
+                <div class="graph-legend">
+                    <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" /> @Text["Lookup.Obtainability.Obtainable"]</span>
+                    <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Unobtainable" /> @Text["Lookup.Obtainability.Unobtainable"]</span>
+                    @if (_nodes.Values.Any(node => node.CombatPartner is not null || node.PartnerOnly) && (!DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)))
+                    {
+                        int partnerCount = _nodes.Values.Count(node => node.PartnerOnly);
+                        <button type="button" class="graph-partner-find" disabled="@(partnerCount == 0)" title="@Text["Lookup.Graph.FindPartnerOnly"]" @onclick="FocusNextPartnerOnlyAsync">
+                            <PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" PartnerOnly="true" /> @Text["Lookup.Graph.PartnerOnlyCount", partnerCount]
+                            @if (partnerCount > 0)
+                            {
+                                <ObsidianIcon Kind="ObsidianIconKind.ChevronRight" />
+                            }
+                        </button>
+                    }
+                    <span>@Text["Lookup.Graph.CanvasInstructions"]</span>
+                </div>
             </footer>
         </section>
     </div>

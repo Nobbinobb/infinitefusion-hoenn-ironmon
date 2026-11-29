@@ -81,14 +81,14 @@ module Ironmon
       body = component_slots_for(species_data.body_pokemon)
       head = component_slots_for(species_data.head_pokemon)
       normal = Ironmon.fusion_ability_slots(
-        species_data, [body[:normal][0], head[:normal][0]], :normal
+        species_data, [body[:normal][0], head[:normal][0]], :normal, self
       ).freeze
       hidden = Ironmon.fusion_ability_slots(species_data, [
         body[:normal][1],
         head[:normal][1],
         body[:hidden][0],
         head[:hidden][0]
-      ], :hidden)
+      ], :hidden, self)
       hidden = Ironmon.trim_trailing_nil_ability_slots(hidden).freeze
       result = { :normal => normal, :hidden => hidden }.freeze
       @fusion_slot_cache[identity] = result

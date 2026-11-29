@@ -19,6 +19,7 @@ internal sealed class TrackerAreaRequestClient
     private const string _archivedSource = "archive";
     private const string _pageChangedError = "area_page_changed";
     private readonly PokemonNameCatalogProvider _nameCatalogs;
+    private readonly TrackerKnowledgeStore? _knowledge;
 
     /// <summary>
     /// Initializes area request orchestration for one tracker connection.
@@ -29,7 +30,8 @@ internal sealed class TrackerAreaRequestClient
     /// <param name="cache">The connection-scoped response cache.</param>
     /// <param name="fusionMappings">The connection's shared native fusion worker.</param>
     /// <param name="nameCatalogs">The shared provider of prepared name catalogs, or null to create an empty connection-local provider.</param>
-    internal TrackerAreaRequestClient(TrackerRequestSession session, AreaDiscoveryStore discoveries, TrackerDiagnosticAuthorizer authorization, TrackerResponseCache cache, PlayerFusionMappingCoordinator fusionMappings, PokemonNameCatalogProvider? nameCatalogs = null)
+    /// <param name="knowledge">The connection's run-scoped encounter observations.</param>
+    internal TrackerAreaRequestClient(TrackerRequestSession session, AreaDiscoveryStore discoveries, TrackerDiagnosticAuthorizer authorization, TrackerResponseCache cache, PlayerFusionMappingCoordinator fusionMappings, PokemonNameCatalogProvider? nameCatalogs = null, TrackerKnowledgeStore? knowledge = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(discoveries);
@@ -42,6 +44,7 @@ internal sealed class TrackerAreaRequestClient
         _cache = cache;
         _fusionMappings = fusionMappings;
         _nameCatalogs = nameCatalogs ?? new PokemonNameCatalogProvider();
+        _knowledge = knowledge;
     }
 
     /// <summary>
@@ -97,7 +100,7 @@ internal sealed class TrackerAreaRequestClient
         string runId = recipe?.RunId ?? connectedRunId ?? throw new InvalidOperationException("No Ironmon run is connected.");
         long revision = _discoveries.GetRevision(runId);
         string source = recipe is null ? _activeSource : _archivedSource;
-        bool diagnosticAccess = recipe is null && _authorization.HasAreaDetails(category);
+        var disclosure = GetDisclosureState(category, recipe);
         bool? mode = recipe is null ? overworldEncounters : null;
         IReadOnlyList<int>? mapIds = _cache.TryGet(TrackerCommands.AreaLookupSummary, $"{source}|{runId}|{revision}|{category}|{mode}", out AreaLookupSummaryResponsePayload summary) ? summary.Areas.FirstOrDefault(area => area.AreaId == areaId)?.MapIds : null;
         IReadOnlyList<AreaRecordedSpritePayload> missingSprites = recipe is null ? [] : _discoveries.GetMissingSpriteHints(runId, category, gameRoot, mapIds);
@@ -108,8 +111,8 @@ internal sealed class TrackerAreaRequestClient
             missingSprites = _discoveries.GetMissingSpriteHints(runId, category, gameRoot, mapIds);
         }
 
-        string cacheKey = $"{source}|{runId}|{revision}|{diagnosticAccess}|{mode}|{category}|{areaId}|{encounterEnvironment}|{offset}|{limit}";
-        if (!forceRefresh && _cache.TryGet(TrackerCommands.AreaLookupDetail, cacheKey, out AreaLookupDetailResponsePayload cached) && diagnosticAccess == (recipe is null && _authorization.HasAreaDetails(category)))
+        string cacheKey = $"{source}|{runId}|{revision}|{disclosure}|{mode}|{category}|{areaId}|{encounterEnvironment}|{offset}|{limit}";
+        if (!forceRefresh && _cache.TryGet(TrackerCommands.AreaLookupDetail, cacheKey, out AreaLookupDetailResponsePayload cached) && disclosure == GetDisclosureState(category, recipe))
         {
             IReadOnlyList<AreaRecordedSpritePayload> cachedMissing = missingSprites.Count == TrackerProtocol.MaximumRecordedAreaSpriteHints ? _discoveries.GetMissingSpriteHints(runId, category, gameRoot, entryIds: GetDisclosedEntryIds(cached)) : missingSprites;
             if (!ContainsMissingRecordedSprites(cached, cachedMissing))
@@ -119,12 +122,36 @@ internal sealed class TrackerAreaRequestClient
         bool native = category == AreaContentCategory.Encounter && _fusionMappings.CanMapAreaFusions(runId, recipe);
         PokemonNameCatalog? names = GetReadyFusionNames(recipe);
         bool assembly = native && names is not null;
-        AreaLookupDetailRequestPayload request = new() { AreaId = areaId, Category = category, Recipe = recipe, DiscoveryKeys = _discoveries.GetKeys(runId, areaId, category), MissingRecordedSprites = missingSprites, EncounterEnvironment = encounterEnvironment, Offset = offset, Limit = limit, UseNativeFusionMapping = native, UseNativeFusionPageAssembly = assembly, FusionNameContextToken = assembly ? names?.FusionNameContextToken : null };
+        Dictionary<string, string[]>? observed = recipe is null && category == AreaContentCategory.Encounter &&
+            encounterEnvironment is not null && !disclosure.Abilities && _knowledge is not null
+            ? _knowledge.GetAreaAbilityObservations(runId) : [];
+        AreaLookupDetailRequestPayload CreateRequest() => new()
+        {
+            AreaId = areaId, Category = category, Recipe = recipe,
+            DiscoveryKeys = _discoveries.GetKeys(runId, areaId, category),
+            MissingRecordedSprites = missingSprites, ObservedAbilityIds = observed ?? [],
+            EncounterEnvironment = encounterEnvironment, Offset = offset, Limit = limit,
+            UseNativeFusionMapping = native, UseNativeFusionPageAssembly = assembly,
+            FusionNameContextToken = assembly ? names?.FusionNameContextToken : null
+        };
+
+        AreaLookupDetailRequestPayload request = CreateRequest();
         AreaLookupDetailResponsePayload gameResponse = await _session.SendAsync<AreaLookupDetailRequestPayload, AreaLookupDetailResponsePayload>(TrackerCommands.AreaLookupDetail, request, runId, cancellationToken);
         int refreshedPages = 0;
-        while (gameResponse.Pending)
+        while (gameResponse.Pending || observed is null)
         {
-            if (native && gameResponse.RequiredFusionMaterials.Count > 0)
+            if (!gameResponse.Pending)
+            {
+                IEnumerable<string?> species = gameResponse.Encounters.Select(row => row.SpeciesId)
+                    .Concat(gameResponse.EncounterFusions.Select(row => row.SpeciesId))
+                    .Concat(gameResponse.CatchPartners.Values.Select(partner => partner.SpeciesId));
+                observed = _knowledge!.GetAreaAbilityObservations(runId, species.OfType<string>())!;
+                if (observed.Count == 0)
+                    break;
+
+                request = CreateRequest();
+            }
+            else if (native && gameResponse.RequiredFusionMaterials.Count > 0)
             {
                 IReadOnlyList<AreaFusionResultPayload>? results = await _fusionMappings.MapAreaFusionsAsync(runId, recipe, gameResponse.RequiredFusionMaterials, cancellationToken);
                 native = results is not null;
@@ -133,23 +160,14 @@ internal sealed class TrackerAreaRequestClient
                     try
                     {
                         gameResponse = await CompleteNativePageAsync(request, gameResponse, results, runId, names ?? throw new TrackerProtocolException("The fusion page has no ready name context."), cancellationToken);
-                        break;
+                        continue;
                     }
                     catch (TrackerProtocolException exception) when (exception.ErrorCode == _pageChangedError && refreshedPages == 0)
                     {
                         refreshedPages++;
                         names = GetReadyFusionNames(recipe);
                         assembly = native && names is not null;
-                        request = new AreaLookupDetailRequestPayload
-                        {
-                            AreaId = areaId, Category = category, Recipe = recipe,
-                            DiscoveryKeys = _discoveries.GetKeys(runId, areaId, category),
-                            MissingRecordedSprites = missingSprites,
-                            EncounterEnvironment = encounterEnvironment, Offset = offset,
-                            Limit = limit, UseNativeFusionMapping = native,
-                            UseNativeFusionPageAssembly = assembly,
-                            FusionNameContextToken = assembly ? names?.FusionNameContextToken : null
-                        };
+                        request = CreateRequest();
 
                         gameResponse = await _session.SendAsync<AreaLookupDetailRequestPayload, AreaLookupDetailResponsePayload>(TrackerCommands.AreaLookupDetail, request, runId, cancellationToken);
                         continue;
@@ -162,6 +180,7 @@ internal sealed class TrackerAreaRequestClient
                     Category = request.Category,
                     Recipe = request.Recipe,
                     DiscoveryKeys = request.DiscoveryKeys,
+                    ObservedAbilityIds = request.ObservedAbilityIds,
                     MissingRecordedSprites = request.MissingRecordedSprites,
                     EncounterEnvironment = request.EncounterEnvironment,
                     Offset = request.Offset,
@@ -178,7 +197,7 @@ internal sealed class TrackerAreaRequestClient
             gameResponse = await _session.SendAsync<AreaLookupDetailRequestPayload, AreaLookupDetailResponsePayload>(TrackerCommands.AreaLookupDetail, request, runId, cancellationToken);
         }
 
-        if (diagnosticAccess != (recipe is null && _authorization.HasAreaDetails(category)))
+        if (disclosure != GetDisclosureState(category, recipe))
         {
             if (authorizationRefreshes >= 1)
                 throw new TrackerProtocolException("The area disclosure permission changed repeatedly. Request its current details.");
@@ -203,7 +222,7 @@ internal sealed class TrackerAreaRequestClient
 
         AreaLookupDetailResponsePayload response = WithTrackerRevision(runId, gameResponse);
         bool? responseMode = recipe is null ? response.OverworldEncounters ?? mode : null;
-        if (diagnosticAccess != (recipe is null && _authorization.HasAreaDetails(category)))
+        if (disclosure != GetDisclosureState(category, recipe))
         {
             if (authorizationRefreshes >= 1)
                 throw new TrackerProtocolException("The area disclosure permission changed repeatedly. Request its current details.");
@@ -211,8 +230,29 @@ internal sealed class TrackerAreaRequestClient
             return await GetDetailsAsync(areaId, category, recipe, connectedRunId, true, encounterEnvironment, offset, limit, cancellationToken, overworldEncounters, gameRoot, authorizationRefreshes + 1);
         }
 
-        _cache.Set(TrackerCommands.AreaLookupDetail, $"{source}|{runId}|{response.Revision}|{diagnosticAccess}|{responseMode}|{category}|{areaId}|{encounterEnvironment}|{offset}|{limit}", response);
+        _cache.Set(TrackerCommands.AreaLookupDetail, $"{source}|{runId}|{response.Revision}|{disclosure}|{responseMode}|{category}|{areaId}|{encounterEnvironment}|{offset}|{limit}", response);
         return response;
+    }
+
+    /// <summary>
+    /// Captures the effective grants and observations used to disclose and cache this page.
+    /// </summary>
+    /// <param name="category">The selected area category.</param>
+    /// <param name="recipe">The archived recipe, or null for live lookup.</param>
+    /// <returns>The page's authorization and encounter-knowledge revisions.</returns>
+    private (bool World, bool Abilities, bool Partners, long Observations, string? Catches) GetDisclosureState(AreaContentCategory category, CompletedRunRecipePayload? recipe)
+    {
+        if (recipe is not null)
+            return default;
+
+        bool world = _authorization.HasAreaDetails(category);
+        if (category != AreaContentCategory.Encounter)
+            return (world, false, false, 0, null);
+
+        bool pokemon = _authorization.HasCapability(DiagnosticCapabilities.PokemonAllActive);
+        bool abilities = pokemon && _authorization.HasCapability(DiagnosticCapabilities.PokemonAbilities);
+        bool partners = world && pokemon && _authorization.HasCapability(DiagnosticCapabilities.PokemonOverview);
+        return (world, abilities, partners, abilities ? 0 : _knowledge?.AbilityRevision ?? 0, partners ? null : _knowledge?.CatchPartnerRevision);
     }
 
     /// <summary>
@@ -234,6 +274,7 @@ internal sealed class TrackerAreaRequestClient
         {
             AreaId = request.AreaId, Category = request.Category,
             Recipe = request.Recipe, DiscoveryKeys = request.DiscoveryKeys,
+            ObservedAbilityIds = request.ObservedAbilityIds,
             MissingRecordedSprites = request.MissingRecordedSprites,
             EncounterEnvironment = request.EncounterEnvironment,
             Offset = request.Offset, Limit = request.Limit,
@@ -366,6 +407,8 @@ internal sealed class TrackerAreaRequestClient
             Trainers = response.Trainers,
             Encounters = response.Encounters,
             EncounterFusions = response.EncounterFusions,
+            CatchPartners = response.CatchPartners,
+            EncounterBattleSets = response.EncounterBattleSets,
             Items = response.Items
         };
     }

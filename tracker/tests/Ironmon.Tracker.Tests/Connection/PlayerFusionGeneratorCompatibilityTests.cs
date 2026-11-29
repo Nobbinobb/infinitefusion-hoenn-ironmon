@@ -24,8 +24,8 @@ public sealed class PlayerFusionGeneratorCompatibilityTests
         foreach ((int formulaVersion, string fingerprint) in current.BaseStatSourceFingerprints)
         {
             PlayerFusionMappingWorkerCatalog pinned = current.WithBaseStatFingerprint(fingerprint);
-            CompletedRunRecipePayload archivedRecipe = CreateCompletedRecipe(pinned, 2);
-            FusionAssignmentRecipePayload activeRecipe = CreateActiveRecipe(pinned, 2);
+            CompletedRunRecipePayload archivedRecipe = CreateCompletedRecipe(pinned, 3);
+            FusionAssignmentRecipePayload activeRecipe = CreateActiveRecipe(pinned, 3);
             Assert.Equal(formulaVersion, pinned.BaseStatFormulaVersion);
             Assert.True(coordinator.CanMapAreaFusions(_runId, archivedRecipe));
             Assert.True(archiveKeys.Add(PlayerFusionMaterialKey.From(archivedRecipe)));
@@ -46,17 +46,20 @@ public sealed class PlayerFusionGeneratorCompatibilityTests
     private const string _mixedPolicy = "mixed";
     private const string _randomUnfusion = "random_component";
     private const string _fixtureFingerprint = "fixture";
+    private const string _fusionIdentityFormat = "B{0}H{1}:0";
+    private const string _normalSpeciesId = "PIKACHU:0";
 
     /// <summary>
-    /// Accepts either retained algorithm for archive lookup while rejecting unsupported versions.
+    /// Rejects every pre-cut recipe generator while allowing the new run format.
     /// </summary>
     /// <param name="version">The run-pinned player-fusion algorithm version.</param>
     /// <param name="expected">Whether this implementation can reproduce the requested algorithm.</param>
     [Theory]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
     [InlineData(0, false)]
-    [InlineData(3, false)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
     public void ArchiveCompatibilityUsesRetainedAlgorithms(int version, bool expected)
     {
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
@@ -65,6 +68,28 @@ public sealed class PlayerFusionGeneratorCompatibilityTests
 
         Assert.Equal(expected, coordinator.CanMapAreaFusions(_runId, recipe));
         Assert.Equal(version, recipe.PlayerFusionGenerator.Version);
+    }
+
+    /// <summary>
+    /// Opens an archived fusion before preparation and retains the exact reverse for subsequent requests.
+    /// </summary>
+    /// <returns>A task that completes after checking cold lookup and compatibility fallback.</returns>
+    [Fact]
+    public async Task ArchiveOverviewResolvesColdReverseWithoutRunPreparation()
+    {
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        CompletedRunRecipePayload recipe = CreateCompletedRecipe(catalog, catalog.VerificationGeneratorVersion);
+        PlayerFusionMappingCoordinator coordinator = new();
+        PlayerFusionReferenceMapping reference = catalog.VerificationMappings[0];
+        int bodyId = (reference.FirstResultId - 1) / catalog.NormalSpeciesCount;
+        int headId = reference.FirstResultId - bodyId * catalog.NormalSpeciesCount;
+        string target = string.Format(System.Globalization.CultureInfo.InvariantCulture, _fusionIdentityFormat, bodyId, headId);
+
+        Assert.Null(coordinator.GetPreparedReverseFusion(recipe.RunId, recipe, target));
+        Assert.Null(await coordinator.GetArchivedReverseFusionAsync(CreateCompletedRecipe(catalog, 2), target, CancellationToken.None));
+        Assert.Null(await coordinator.GetArchivedReverseFusionAsync(recipe, _normalSpeciesId, CancellationToken.None));
+        Assert.Equal(reference.SecondResultId, await coordinator.GetArchivedReverseFusionAsync(recipe, target, CancellationToken.None));
+        Assert.Equal(reference.SecondResultId, coordinator.GetPreparedReverseFusion(recipe.RunId, recipe, target));
     }
 
     /// <summary>
@@ -93,7 +118,7 @@ public sealed class PlayerFusionGeneratorCompatibilityTests
     public async Task UnknownActiveAlgorithmDoesNotPrepareAssignments()
     {
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
-        FusionAssignmentRecipePayload recipe = CreateActiveRecipe(catalog, 3);
+        FusionAssignmentRecipePayload recipe = CreateActiveRecipe(catalog, 4);
         PlayerFusionMappingCoordinator coordinator = new();
 
         Assert.False(coordinator.PrepareActiveFusionAssignments(_runId, recipe));

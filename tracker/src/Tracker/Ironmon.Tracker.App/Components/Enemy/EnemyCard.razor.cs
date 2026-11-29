@@ -1,3 +1,4 @@
+using Ironmon.Tracker.App.Components.Player;
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
 
@@ -55,6 +56,28 @@ public partial class EnemyCard : IDisposable
     /// </summary>
     [Parameter]
     public IReadOnlyList<EnemyPokemonSnapshot> Enemies { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the live team with its current battle positions.
+    /// </summary>
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
+    /// Gets the conscious, player-owned runners currently on the field.
+    /// </summary>
+    private IReadOnlyList<PlayerPokemonSnapshot> ActiveMembers => Roster is null
+        ? []
+        : [.. PlayerRosterSelector.MembersInScreenOrder(Roster).Where(member => member.Position.HasValue && member.CurrentHp > 0)];
+
+    /// <summary>
+    /// Builds the move comparison columns when several owned runners are active.
+    /// </summary>
+    /// <param name="activeMembers">The conscious runners in battlefield order.</param>
+    /// <returns>The field slots and visible typing used by the enemy's observed moves.</returns>
+    private static IReadOnlyList<MoveMatchupTarget> GetMoveTargets(IReadOnlyList<PlayerPokemonSnapshot> activeMembers) => activeMembers.Count > 1
+        ? [.. activeMembers.Select(member => new MoveMatchupTarget(member.Position!.Value, member.Nickname, member.SpritePath, member.Types))]
+        : [];
 
     /// <summary>
     /// Gets or sets the active battle identifier.

@@ -7,7 +7,7 @@ module Ironmon
     end
 
     def self.required?(save_data)
-      return !active? && Ironmon.saved_ironmon?(save_data) &&
+      return !active? && Ironmon.current_run_save?(save_data) &&
         !Ironmon.checkpoint_reset_loading? && !Ironmon.restoring_live_snapshot?
     end
 
@@ -32,11 +32,11 @@ module Ironmon
       connection.update_loading if connection.respond_to?(:update_loading)
     end
 
-    def self.begin_progress
+    def self.begin_progress(phase = :loading_save)
       @progress_sequence = @progress_sequence.to_i + 1
       @preparation_id = Digest::SHA256.hexdigest("#{Process.pid}|#{now}|#{@progress_sequence}")
       @progress_phase = nil
-      report_phase(:loading_save)
+      report_phase(phase)
       pump_connection
     end
 
@@ -90,6 +90,33 @@ module Ironmon
       Ironmon.tracker_move_power_catalog
     end
 
+    def self.prepare_reconnected_rival_fusion
+      @active = true
+      begin_progress(:fusion_recipes)
+      # A suspended preparation can still hold the old tracker's pipe. Completed tables are cached separately.
+      Ironmon.reset_player_fusion_mapper_cache
+      last_pump = nil
+      native_input = native_input_update
+      Ironmon.finish_player_fusion_startup_preparation do |_mapper|
+        if !last_pump || now - last_pump >= PUMP_INTERVAL_SECONDS
+          render_frame
+          native_input.call
+          pump_connection
+          last_pump = now
+        end
+        raise Ironmon::TrackerRequiredError, "The tracker disconnected during fusion preparation." unless Ironmon.tracker_ready_for_current_format?
+      end
+      raise Ironmon::PlayerFusionMappingError, "The fusion recipes are unavailable for this run." unless Ironmon.player_fusion_pairing_ready?
+    rescue Exception => failure
+      raise
+    ensure
+      begin
+        finish_progress(failure)
+      ensure
+        @active = false
+      end
+    end
+
     def self.load(save_data)
       return yield if !required?(save_data)
       preparing = true
@@ -103,6 +130,12 @@ module Ironmon
       result = yield
       loaded_frame_count = Ironmon::SpeedClock.raw_frame_count
       warm_metadata(screen)
+      if Ironmon.experimental_doubles? && $Trainer && $Trainer.party.empty? &&
+         $game_map && $game_map.map_id == Ironmon::STARTER_ENCOUNTER_MAP_ID
+        Ironmon.prepare_combat_partners do
+          pump_connection if screen.progress(nil)
+        end
+      end
       Ironmon.finish_player_fusion_startup_preparation do |mapper|
         phase = mapper.preparation_stage
         report_phase(phase) if phase != :prepared && phase != :complete

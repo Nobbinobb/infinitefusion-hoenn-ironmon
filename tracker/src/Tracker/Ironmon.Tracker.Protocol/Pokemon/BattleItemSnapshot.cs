@@ -41,4 +41,9 @@ public sealed class BattleItemSnapshot
     /// Gets or initializes whether using the item requires choosing a move.
     /// </summary>
     public bool RequiresMove { get; init; }
+
+    /// <summary>
+    /// Gets whether the game requires the identity of a visible opponent for this item.
+    /// </summary>
+    public bool RequiresOpponent { get; init; }
 }

@@ -4,6 +4,12 @@
 
 module Ironmon
   TrackerTrainerAbilityContext = Struct.new(:species_data, :personalID)
+  # These Hoenn quest events call PokemonSelection.force with a single entrant.
+  SINGLE_ENTRANT_TRAINER_EVENTS = %w[
+    trainer:11:TEAM_MAGMA_GRUNT_M:Simon
+    trainer:73:TEAM_AQUA_GRUNT_M:Cedric
+    trainer:73:TEAM_MAGMA_GRUNT_M:Vic
+  ].freeze
 
   def self.tracker_area_trainer_index(recipe)
     mode = tracker_trainer_data_mode(recipe)
@@ -45,7 +51,7 @@ module Ironmon
       defeated = discoveries.key?(entry["entry_id"]) ||
         (!archived && tracker_area_event_completed?(entry))
       revealed = full_details || defeated
-      party = tracker_area_trainer_party(trainer, recipe, generator)
+      party = tracker_area_trainer_party_for_entry(trainer, entry, recipe, generator)
       trainer_type = GameData::TrainerType.try_get(entry["trainer_type"].to_sym)
       result = {
         "entry_id" => entry["entry_id"],
@@ -113,16 +119,16 @@ module Ironmon
     return [] if source[:shadowness]
     randomized = recipe["move_access_generator_version"] ==
       MoveAccessGenerator::SCHEMA_VERSION
-    entries = randomized ? generated_level_up_moves_for(
-      species, tracker_move_access_generator(recipe)
-    ) : original_level_up_moves_for(species)
-    moves = entries.select { |entry| entry[0] <= level }.
-      map { |entry| entry[1] }.reverse.uniq.reverse.last(Pokemon::MAX_MOVES)
-    if !randomized && source[:species] == species.id
-      authored = source[:moves]
-      authored = source[:moves_hard] if
-        source[:moves_hard] && !source[:moves_hard].empty?
-      moves = authored.uniq.last(Pokemon::MAX_MOVES) if authored && !authored.empty?
+    # Ironmon constructs the PBS party with the native Hard Mode switch off.
+    authored = source[:moves] unless randomized
+    if authored && !authored.empty? &&
+        GameData::Species.get(source[:species]).species == species.species
+      moves = authored.reverse.uniq.reverse.last(Pokemon::MAX_MOVES)
+    else
+      entries = randomized ? generated_level_up_moves_for(
+        species, tracker_move_access_generator(recipe)
+      ) : original_level_up_moves_for(species)
+      moves = tracker_area_encounter_move_slots(entries, level).keys
     end
     return moves.map do |id|
       move = GameData::Move.get(id)
@@ -180,15 +186,37 @@ module Ironmon
     return party
   end
 
+  def self.tracker_area_trainer_party_for_entry(trainer, entry, recipe, generator)
+    party = tracker_area_trainer_party(trainer, recipe, generator)
+    return party unless party.length == 1 && tracker_area_trainer_allows_partner?(entry, recipe)
+    first = party.first
+    companion = tracker_area_trainer_partner(first["species"].id, recipe)
+    party << { "species" => GameData::Species.get(companion), "level" => first["level"],
+               "partner_of" => first["species"].id } if companion
+    return party
+  end
+
+  def self.tracker_area_trainer_allows_partner?(entry, recipe)
+    return doubles_recipe?(recipe) && !entry["source_event_id"] &&
+      !SINGLE_ENTRANT_TRAINER_EVENTS.include?(entry["entry_id"])
+  end
+
+  def self.tracker_area_trainer_partner(species, recipe)
+    profile = recipe["generation_profile_id"]
+    return with_generation_profile(profile) do
+      combat_partner_species(species, recipe["seed"], profile) if doubles_species_supported?(species, recipe["seed"])
+    end
+  end
+
   def self.tracker_area_trainer_slot_species(trainer, source, slot, level,
                                              recipe, generator)
+    species = GameData::Species.get(source).species
     if !tracker_loaded_recipe?(recipe)
       return generator.map(
-        source, [:pbs, trainer.id, slot],
+        species, [:pbs, trainer.id, slot],
         trainer_requires_fully_evolved_species?(level)
       )
     end
-    species = GameData::Species.get(source).species
     placeholders = [
       Settings::RIVAL_STARTER_PLACEHOLDER_SPECIES,
       Settings::VAR_1_PLACEHOLDER_SPECIES,

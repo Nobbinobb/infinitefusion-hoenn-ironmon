@@ -26,16 +26,28 @@ public sealed class TrackerUpdateHost(TrackerConnectionState connection, Tracker
     /// <returns>The installation selection with unknown run state treated conservatively.</returns>
     public IronmonUpdateRequest Observe()
     {
+        var (installation, canApplyUpdates, _) = ObserveForCheck();
+        if (!canApplyUpdates)
+            throw new InvalidOperationException("To install an update, open the tracker from your game folder or usual shortcut.");
+
+        return installation;
+    }
+
+    /// <summary>
+    /// Identifies the running tracker and its game for release checks, including when launched from Visual Studio.
+    /// </summary>
+    /// <returns>The observed installation, whether this executable can apply updates, and the local Hoenn version when available.</returns>
+    public (IronmonUpdateRequest Installation, bool CanApplyUpdates, string? GameVersion) ObserveForCheck()
+    {
         var executable = Environment.ProcessPath ?? throw new IOException("The running tracker executable could not be located.");
         var root = GameInstallationLocator.FindFromTracker(executable);
-        if (!Path.GetFullPath(executable).Equals(Path.GetFullPath(Path.Combine(root, UpdaterHandoff.TrackerRelativePath)), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Updates are available from the installed tracker. Open it from your game folder or usual shortcut.");
-
+        var canApplyUpdates = Path.GetFullPath(executable).Equals(Path.GetFullPath(Path.Combine(root, UpdaterHandoff.TrackerRelativePath)), StringComparison.OrdinalIgnoreCase);
         var version = typeof(TrackerUpdateHost).Assembly.GetName().Version?.ToString(3) ?? TrackerApplicationConstants.DefaultVersion;
         var flavor = File.Exists(Path.Combine(Path.GetDirectoryName(executable)!, CoreRuntime)) ? ReleaseProtocol.SelfContained : ReleaseProtocol.RuntimeRequired;
         var snapshot = _connection.Snapshot;
         var active = snapshot.Status != TrackerConnectionStatus.Connected || snapshot.CurrentState is null || (snapshot.CurrentState.IronmonActive && snapshot.CurrentState.CompletedRun is null);
-        return new IronmonUpdateRequest(root, version, flavor, flavor, GameCompatibilityCheck.ReadHead(root) ?? _baseline.Value, active, []);
+        var installation = new IronmonUpdateRequest(root, version, flavor, flavor, GameCompatibilityCheck.ReadHead(root) ?? _baseline.Value, active, []);
+        return (installation, canApplyUpdates, GameInstallationLocator.ReadHoennVersion(root));
     }
 
     /// <summary>

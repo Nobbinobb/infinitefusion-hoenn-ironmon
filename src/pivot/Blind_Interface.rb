@@ -22,7 +22,7 @@ module Ironmon
                   [:take, :reverse_and_take, :unfuse_and_take] : [:take]
               elsif candidate_fusion
                 [:swap, :swap_and_reverse, :swap_and_unfuse]
-              elsif current.isFusion?
+              elsif current.isFusion? || unfusion_action_spent?(current) || unfusion_action_spent?(candidate)
                 [:swap]
               else
                 [:swap, :fuse]
@@ -30,16 +30,42 @@ module Ironmon
     return actions
   end
 
-  def self.pivot_action_label(action, current = nil, candidate = nil)
-    label = PIVOT_ACTION_LABELS[action]
+  def self.pivot_action_label(action, current = nil, candidate = nil, material_name = nil)
+    label = material_name ? _INTL("Fuse with {1}", material_name) : PIVOT_ACTION_LABELS[action]
     return label if action != :fuse || !current || !candidate
     known_species = known_player_fusion_species(current.species,
                                                 candidate.species)
     return label if !known_species
-    return _INTL("Fuse (Known: {1})",
-                 GameData::Species.get(known_species).real_name)
+    known_name = GameData::Species.get(known_species).real_name
+    return _INTL("Fuse with {1} (Known: {2})", material_name, known_name) if material_name
+    return _INTL("Fuse (Known: {1})", known_name)
   rescue StandardError
     return label
+  end
+
+  def self.choose_doubles_pivot(pair, candidate, actions)
+    names = pair.map(&:name)
+    if names.length == 2 && names.first == names.last
+      names = names.each_with_index.map { |name, i| _INTL("{1} (slot {2})", name, i + 1) }
+    end
+    commands = actions.map do |action|
+      if [:fuse, :fuse_partner].include?(action)
+        slot = action == :fuse ? 0 : 1
+        pivot_action_label(:fuse, pair[slot], candidate, names[slot])
+      else
+        pivot_action_label(action)
+      end
+    end
+    loop do
+      choice = pbMessage(_INTL("\\wdWhat would you like to do with {1}?", candidate.name), commands, -1)
+      next unless choice.is_a?(Integer) && choice.between?(0, actions.length - 1)
+      action = actions[choice]
+      return [action, nil] if pair.empty?
+      return [action, 1] if action == :fuse_partner
+      return [action, 0] if action == :fuse || pair.length < 2
+      slot = pbMessage(_INTL("\\wdWhich Pokémon should {1} replace?", candidate.name), names, -1)
+      return [action, slot] if slot.is_a?(Integer) && slot.between?(0, pair.length - 1)
+    end
   end
 
   def self.choose_blind_pivot_action(actions, current = nil, candidate = nil)
@@ -57,6 +83,23 @@ module Ironmon
     end
   end
 
+  def self.prompt_runner_nicknames
+    return unless $PokemonSystem.prompt_nicknames
+    members = usable_party.reject(&:shadowPokemon?)
+    return if members.empty?
+    question = if members.size == 1
+                 _INTL("Would you like to give a nickname to {1}?", members.first.speciesName)
+               else
+                 _INTL("Would you like to give your Pokémon nicknames?")
+               end
+    return unless pbConfirmMessage(question)
+    members.each do |member|
+      name = pbEnterPokemonName(_INTL("{1}'s nickname?", member.speciesName),
+        0, Pokemon::MAX_NAME_SIZE, "", member)
+      member.name = name unless name.to_s.empty?
+    end
+  end
+
   def self.resolve_pending_pivot(acquisition_id, action_selector = nil)
     state = pivot_state
     pending = state.pending_pivot
@@ -64,6 +107,7 @@ module Ironmon
       raise PivotTransactionError, "The pending acquisition does not match."
     end
     candidate = pending[:candidate]
+    return resolve_doubles_pivot(pending, action_selector) if experimental_doubles?
     current = usable_party[0]
     expected_personal_id = pending[:current_personal_id]
     if (current ? current.personalID : nil) != expected_personal_id
@@ -85,18 +129,18 @@ module Ironmon
         result = build_pivot_result(action, current, candidate,
                                     !action_selector, acquisition_id)
         commit_pending_result(acquisition_id, result, action)
-        if !action_selector
-          pbMessage(_INTL("The pivot is complete. You kept {1}.", result.name))
-        end
-        return true
+        break
       rescue StandardError => e
-        if action_selector
-          raise e
-        end
+        raise if action_selector || state.completed?(acquisition_id)
         echoln "Ironmon pivot action failed: #{e.message}"
         pbMessage(_INTL("That result could not be created. Your current Pokemon was preserved; the chosen action will be retried."))
       end
     end
+    unless action_selector
+      pbMessage(_INTL("The pivot is complete. You kept {1}.", usable_party.first.name))
+      prompt_runner_nicknames
+    end
+    return true
   end
 
   def self.build_pivot_result(action, current, candidate, interactive = false,
@@ -121,7 +165,10 @@ module Ironmon
     if !current || current.isFusion? || candidate.isFusion?
       raise PivotTransactionError, "Only two normal Pokemon can be fused."
     end
-    body = current.clone
+    if unfusion_action_spent?(current) || unfusion_action_spent?(candidate)
+      raise PivotTransactionError, "Unfusion already used this Pokemon's transformation."
+    end
+    body = clone_pivot_material(current)
     head = candidate.clone
     result_species = player_fusion_species(body.species, head.species)
     body.original_body = current.clone
@@ -131,16 +178,31 @@ module Ironmon
     body.exp_gained_since_fused = 0
     body.body_original_ability_index = current.ability_index
     body.head_original_ability_index = candidate.ability_index
-    body.body_shiny = current.shiny?
-    body.head_shiny = candidate.shiny?
+    body.body_shiny = !!body.shiny?
+    body.head_shiny = !!head.shiny?
+    body.shiny = body.body_shiny || body.head_shiny
+    body.debug_shiny ||= head.debug_shiny
+    body.radar_shiny ||= head.radar_shiny
+    body.natural_shiny ||= head.natural_shiny unless body.debug_shiny
     body.pif_sprite = nil
+    # Native stat recalculation carries damage in points. Keep the staged
+    # runner alive until its final maximum HP is known, even with No Reviving.
+    body.hp = body.totalhp if current.hp > 0
     body.species = result_species
     apply_normal_fusion_instance_data(body, head, interactive)
     body.name = GameData::Species.get(result_species).real_name if
       current.name == current.species_data.real_name
     body.calc_stats
+    body.hp = scaled_transformation_hp(current.hp, current.totalhp, body.totalhp)
     mark_player_created_fusion(body)
     return body
+  end
+
+  def self.clone_pivot_material(pokemon)
+    copy = pokemon.clone
+    # The native clone copies active moves but shares the Move Reminder list.
+    copy.instance_variable_set(:@learned_moves, pokemon.learned_moves.dup) if pokemon.learned_moves
+    return copy
   end
 
   def self.apply_normal_fusion_instance_data(body, head, interactive)

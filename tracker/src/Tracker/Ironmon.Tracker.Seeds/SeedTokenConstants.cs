@@ -28,12 +28,22 @@ public static class SeedTokenConstants
     /// <summary>
     /// Gets the token contract version.
     /// </summary>
-    public const int ContractVersion = 1;
+    public const int ContractVersion = 2;
 
     /// <summary>
     /// Gets the supported game configuration schema version.
     /// </summary>
     public const int ConfigurationSchemaVersion = 2;
+
+    /// <summary>
+    /// Gets the first schema supporting two runners.
+    /// </summary>
+    public const int DoublesConfigurationSchemaVersion = 3;
+
+    /// <summary>
+    /// Gets the run format property.
+    /// </summary>
+    public const string RunFormatProperty = "run_format";
 
     /// <summary>
     /// Gets the legacy configuration schema whose starters follow the wild policy.

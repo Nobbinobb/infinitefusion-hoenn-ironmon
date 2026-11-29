@@ -12,6 +12,12 @@ public partial class TypeCoveragePanel
     private TypeCoverageContext? _context;
 
     /// <summary>
+    /// Gets or sets the move-source picker when the active run has multiple runners.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
     /// Gets or initializes the packaged aggregate coverage dataset.
     /// </summary>
     [Inject]

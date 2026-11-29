@@ -31,6 +31,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     private string? _observedSource;
     private string? _obtainabilityError;
     private PokemonObtainabilityResponsePayload? _obtainabilityProgress;
+    private PokemonRelationSnapshot? _partnerRoot;
     private int _displayedNodeCount;
     private int _expansionDepth;
     private int _nodesPerRow;
@@ -65,6 +66,25 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// Gets the accessible label for the window-size control.
     /// </summary>
     private string WindowToggleLabel => _maximized ? Text["Lookup.Graph.Restore"] : Text["Lookup.Graph.Maximize"];
+
+    /// <summary>
+    /// Gets the species whose evolution graph is open in the dialog.
+    /// </summary>
+    private string GraphRootId => _partnerRoot?.SpeciesId ?? SpeciesId;
+
+    /// <summary>
+    /// Gets the partner navigation action when this run permits arbitrary species evolution lookups.
+    /// </summary>
+    private EventCallback<PokemonRelationSnapshot> PartnerGraphSelected
+    {
+        get
+        {
+            if (DebugMode && (!Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonAllActive) || !Connection.HasDiagnosticCapability(DiagnosticCapabilities.EvolutionResults)))
+                return default;
+
+            return EventCallback.Factory.Create<PokemonRelationSnapshot>(this, OpenPartnerGraphAsync);
+        }
+    }
 
     /// <summary>
     /// Gets whether unavailable evolutions should remain visible in separate rows.
@@ -214,17 +234,21 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
             return;
 
         _observedSource = source;
-        _viewportRevision++;
+        _partnerRoot = null;
+        _reachabilityMode = ReachabilityDisplayMode.All;
+        _showAllLoaded = false;
         await LoadGraphAsync();
     }
 
     /// <summary>
-    /// Loads a fresh bounded graph neighborhood around the original Pokemon.
+    /// Loads a fresh bounded graph neighborhood around the current graph root.
     /// </summary>
     /// <returns>A task representing the progressive lookup.</returns>
     private async Task LoadGraphAsync()
     {
         CancelLoading();
+        _obtainabilityCancellation = null;
+        _viewportRevision++;
         _nodes.Clear();
         _edges.Clear();
         _expandedNodes.Clear();
@@ -234,20 +258,27 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         _obtainabilityProgress = null;
         _classifiedEvolutionEdgeKeys.Clear();
         _executableEvolutionEdgeKeys.Clear();
-        _reachabilityMode = ReachabilityDisplayMode.All;
         _obtainabilityLoading = false;
         _displayedNodeCount = 0;
         _firstPageLoaded = false;
-        _showAllLoaded = false;
         _expansionDepth = DebugMode && !Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonAllActive)
             ? EvolutionGraphSettings.MinimumExpansionDepth
             : EvolutionGraphSettings.ExpansionDepth;
 
         _nodesPerRow = EvolutionGraphSettings.NodesPerRow;
-        _focusedSpeciesId = Current.SpeciesId;
-        AddNode(Current);
-        AddOutgoingRelationships(Current.SpeciesId, Targets, HeadTargets, BodyTargets);
-        await StartNeighborhoodExpansionAsync(SpeciesId);
+        _focusedSpeciesId = GraphRootId;
+        await StartNeighborhoodExpansionAsync(GraphRootId);
+    }
+
+    /// <summary>
+    /// Opens the selected partner's evolution neighborhood in this dialog.
+    /// </summary>
+    /// <param name="partner">The combat partner of the focused Pokémon.</param>
+    /// <returns>A task representing the partner graph lookup.</returns>
+    private Task OpenPartnerGraphAsync(PokemonRelationSnapshot partner)
+    {
+        _partnerRoot = partner;
+        return LoadGraphAsync();
     }
 
     /// <summary>
@@ -272,11 +303,14 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            return;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or TimeoutException or TrackerProtocolException)
         {
             if (ReferenceEquals(_loadCancellation, cancellation))
                 _error = exception.Message;
+
+            return;
         }
         finally
         {
@@ -294,7 +328,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
             }
         }
 
-        if (!_disposed && ReachabilityModeActive && !ObtainabilityCoversCurrentGraph)
+        if (!_disposed && !cancellation.IsCancellationRequested && ReachabilityModeActive && !ObtainabilityCoversCurrentGraph)
             await LoadObtainabilityAsync(_reachabilityMode);
     }
 
@@ -340,18 +374,26 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// <returns>A task representing the node expansion.</returns>
     private async Task ExpandNodeAsync(string speciesId, CancellationToken cancellationToken)
     {
-        bool root = speciesId.Equals(SpeciesId, StringComparison.OrdinalIgnoreCase);
-        if (!root)
+        bool originalSpecies = speciesId.Equals(SpeciesId, StringComparison.OrdinalIgnoreCase);
+        if (originalSpecies)
+        {
+            AddNode(Current);
+            AddOutgoingRelationships(speciesId, Targets, HeadTargets, BodyTargets);
+        }
+        else
         {
             PokemonLookupSnapshot lookup = await LookupEvolutionsAsync(speciesId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             PokemonLookupEvolutionsSnapshot evolutions = lookup.Evolutions ?? throw new TrackerProtocolException("The evolution lookup response is missing graph data.");
             AddNode(new EvolutionTargetSnapshot
             {
                 SpeciesId = lookup.Identity.SpeciesId,
                 SpeciesName = lookup.Identity.SpeciesName,
                 SpritePath = lookup.Identity.SpritePath,
+                CombatPartner = evolutions.CombatPartner,
                 BaseStatTotal = evolutions.CurrentBaseStatTotal,
                 StageLevel = evolutions.CurrentStageLevel,
+                PartnerOnly = lookup.Identity.Obtainability.PartnerOnly && (!DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)),
                 ObtainabilityStatus = !DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)
                     ? lookup.Identity.Obtainability.Status
                     : null
@@ -361,7 +403,8 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
             await InvokeAsync(StateHasChanged);
         }
 
-        await LoadPredecessorPagesAsync(speciesId, root, cancellationToken);
+        await LoadPredecessorPagesAsync(speciesId, originalSpecies, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         _expandedNodes.Add(speciesId);
     }
 
@@ -378,6 +421,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         while (true)
         {
             EvolutionPredecessorSearchResponsePayload response = await SearchPredecessorsAsync(speciesId, offset, root, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             ValidatePage(response, offset);
             foreach (EvolutionTargetSnapshot predecessor in response.Matches)
             {
@@ -519,7 +563,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         if (_showAllLoaded)
             return new HashSet<string>(_nodes.Keys, StringComparer.OrdinalIgnoreCase);
 
-        string originSpeciesId = _focusedSpeciesId ?? SpeciesId;
+        string originSpeciesId = _focusedSpeciesId ?? GraphRootId;
         HashSet<string> visible = new(StringComparer.OrdinalIgnoreCase) { originSpeciesId };
         Queue<(string SpeciesId, int Distance)> pending = new();
         pending.Enqueue((originSpeciesId, 0));
@@ -545,20 +589,14 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// </summary>
     /// <param name="showAll">Whether every loaded node should be included.</param>
     private void ToggleGraphScope(bool showAll)
-    {
-        _showAllLoaded = showAll;
-        _viewportRevision++;
-    }
+        => _showAllLoaded = showAll;
 
     /// <summary>
     /// Switches between all physical BST rows and one selected range per logical level.
     /// </summary>
     /// <param name="singleRow">Whether each logical level should display one range.</param>
     private void ToggleRowMode(bool singleRow)
-    {
-        _compactRows = singleRow;
-        _viewportRevision++;
-    }
+        => _compactRows = singleRow;
 
     /// <summary>
     /// Selects a reachability presentation, completing the shared classification when required.
@@ -573,7 +611,6 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         if (mode == ReachabilityDisplayMode.All || ObtainabilityCoversCurrentGraph)
         {
             _reachabilityMode = mode;
-            _viewportRevision++;
             return;
         }
 
@@ -607,8 +644,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
                     ? await Connection.AdvanceDebugPokemonObtainabilityAsync(speciesIds: graphSpeciesIds, evolutionEdgeKeys: graphEvolutionEdgeKeys, foreground: true, cancellationToken: cancellation.Token)
                     : await Connection.AdvancePokemonObtainabilityAsync(Recipe!, speciesIds: graphSpeciesIds, evolutionEdgeKeys: graphEvolutionEdgeKeys, foreground: true, cancellationToken: cancellation.Token);
 
-                if (!ReferenceEquals(_obtainabilityCancellation, cancellation))
-                    return;
+                cancellation.Token.ThrowIfCancellationRequested();
 
                 if (response.ObtainableEvolutionEdgeKeys.Any(key => !graphEvolutionEdgeKeys.Contains(key, StringComparer.OrdinalIgnoreCase)))
                     throw new TrackerProtocolException("The obtainability response returned an evolution connection that the graph did not request.");
@@ -618,8 +654,9 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
                 _classifiedEvolutionEdgeKeys.UnionWith(graphEvolutionEdgeKeys);
                 _executableEvolutionEdgeKeys.Clear();
                 _executableEvolutionEdgeKeys.UnionWith(response.ObtainableEvolutionEdgeKeys);
-                UpdateNodeObtainability(graphSpeciesIds, response.ObtainableSpeciesIds, response.Complete);
+                UpdateNodeObtainability(graphSpeciesIds, response.ObtainableSpeciesIds, response.PartnerOnlySpeciesIds, response.Complete);
                 await InvokeAsync(StateHasChanged);
+                cancellation.Token.ThrowIfCancellationRequested();
                 if (response.Complete && ObtainabilityCoversCurrentGraph)
                     break;
 
@@ -628,17 +665,15 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
             }
 
             if (completedMode is not null)
-            {
                 _reachabilityMode = completedMode.Value;
-                _viewportRevision++;
-            }
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or TimeoutException or TrackerProtocolException)
         {
-            _obtainabilityError = exception.Message;
+            if (ReferenceEquals(_obtainabilityCancellation, cancellation))
+                _obtainabilityError = exception.Message;
         }
         finally
         {
@@ -673,10 +708,12 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// </summary>
     /// <param name="requestedSpeciesIds">The node identifiers included in the request.</param>
     /// <param name="obtainableSpeciesIds">The requested identifiers currently backed by a valid path.</param>
+    /// <param name="partnerOnlySpeciesIds">The requested identifiers obtainable only as partners.</param>
     /// <param name="complete">Whether every requested node has received its final classification.</param>
-    private void UpdateNodeObtainability(IReadOnlyList<string> requestedSpeciesIds, IReadOnlyList<string> obtainableSpeciesIds, bool complete)
+    private void UpdateNodeObtainability(IReadOnlyList<string> requestedSpeciesIds, IReadOnlyList<string> obtainableSpeciesIds, IReadOnlyList<string> partnerOnlySpeciesIds, bool complete)
     {
         HashSet<string> obtainable = new(obtainableSpeciesIds.Select(value => value.Split(':', 2)[0]), StringComparer.OrdinalIgnoreCase);
+        HashSet<string> partnerOnly = new(partnerOnlySpeciesIds.Select(value => value.Split(':', 2)[0]), StringComparer.OrdinalIgnoreCase);
         foreach (string requestedSpeciesId in requestedSpeciesIds)
         {
             if (!_nodes.TryGetValue(requestedSpeciesId, out EvolutionTargetSnapshot? node))
@@ -686,7 +723,8 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
                 ? PokemonObtainabilityStatus.Obtainable
                 : complete ? PokemonObtainabilityStatus.Unobtainable : PokemonObtainabilityStatus.Calculating;
 
-            if (node.ObtainabilityStatus == status)
+            bool viaPartner = status == PokemonObtainabilityStatus.Obtainable && partnerOnly.Contains(requestedSpeciesId.Split(':', 2)[0]);
+            if (node.ObtainabilityStatus == status && node.PartnerOnly == viaPartner)
                 continue;
 
             _nodes[requestedSpeciesId] = new EvolutionTargetSnapshot
@@ -694,11 +732,13 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
                 SpeciesId = node.SpeciesId,
                 SpeciesName = node.SpeciesName,
                 SpritePath = node.SpritePath,
+                CombatPartner = node.CombatPartner,
                 BaseStatTotal = node.BaseStatTotal,
                 StageLevel = node.StageLevel,
                 ComponentSide = node.ComponentSide,
                 EffectiveMethods = node.EffectiveMethods,
-                ObtainabilityStatus = status
+                ObtainabilityStatus = status,
+                PartnerOnly = viaPartner
             };
         }
     }
@@ -720,6 +760,12 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
             reachableSpeciesIds.Add(edge.TargetSpeciesId);
         }
 
+        foreach (string speciesId in visibleSpeciesIds)
+        {
+            if (_nodes.TryGetValue(speciesId, out EvolutionTargetSnapshot? node) && (node.CombatPartner is not null || node.PartnerOnly) && node.ObtainabilityStatus == PokemonObtainabilityStatus.Obtainable)
+                reachableSpeciesIds.Add(speciesId);
+        }
+
         return reachableSpeciesIds;
     }
 
@@ -738,7 +784,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     private bool NeedsExpansion(string originSpeciesId)
     {
         Queue<(string SpeciesId, int Distance)> pending = new();
-        HashSet<string> queued = new(StringComparer.OrdinalIgnoreCase) { originSpeciesId };
+        HashSet<string> queued = [with(StringComparer.OrdinalIgnoreCase), originSpeciesId];
         pending.Enqueue((originSpeciesId, 0));
         while (pending.Count > 0)
         {
@@ -781,7 +827,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// </summary>
     /// <returns>A task representing the retry.</returns>
     private Task RetryAsync()
-        => StartNeighborhoodExpansionAsync(_expansionOriginSpeciesId ?? SpeciesId);
+        => StartNeighborhoodExpansionAsync(_expansionOriginSpeciesId ?? GraphRootId);
 
     /// <summary>
     /// Selects the emphasized branch and fills its configured missing neighborhood.
@@ -791,7 +837,6 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     private async Task FocusPokemonAsync(string speciesId)
     {
         _focusedSpeciesId = speciesId;
-        _viewportRevision++;
         await InvokeAsync(StateHasChanged);
         if (DebugMode && !speciesId.Equals(SpeciesId, StringComparison.OrdinalIgnoreCase) && !Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonAllActive))
             return;
@@ -800,14 +845,22 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     }
 
     /// <summary>
+    /// Focuses the next loaded species that must be acquired as its partner.
+    /// </summary>
+    /// <returns>A task representing selection and loading the new focus neighborhood.</returns>
+    private async Task FocusNextPartnerOnlyAsync()
+    {
+        string[] ids = [.. _nodes.Values.Where(node => node.PartnerOnly).OrderBy(node => node.SpeciesName, StringComparer.CurrentCultureIgnoreCase).ThenBy(node => node.SpeciesId, StringComparer.OrdinalIgnoreCase).Select(node => node.SpeciesId)];
+        if (ids.Length > 0)
+            await FocusPokemonAsync(ids[(Array.IndexOf(ids, _focusedSpeciesId) + 1) % ids.Length]);
+    }
+
+    /// <summary>
     /// Switches the native tracker between its compact window and the current monitor.
     /// </summary>
     /// <returns>A task representing the native window operation.</returns>
     private async Task ToggleMaximizedAsync()
-    {
-        _maximized = await WindowService.ToggleMaximizedAsync();
-        _viewportRevision++;
-    }
+        => _maximized = await WindowService.ToggleMaximizedAsync();
 
     /// <summary>
     /// Cancels pending predecessor work and closes the dialog.

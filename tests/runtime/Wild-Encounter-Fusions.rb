@@ -159,12 +159,26 @@ module IronmonWildEncounterFusionRuntimeTests
     with_singleton_method_stub(
       Ironmon,
       :player_wild_fusion_species,
-      proc { |body, head| calls << [body, head]; :BULBASAUR }
+      proc { |body, head| calls << [body, head]; :B1H2 }
     ) do
       result = Ironmon.fuse_wild_results(
         first, second, :standard_same
       )
-      assert(result[0] == :BULBASAUR, "the mapped player fusion is returned")
+      assert(result[0] == :B1H2, "the mapped player fusion is returned")
+      with_singleton_method_stub(Ironmon, :prepare_wild_table_result, proc { |_species| [:B3H4, true] }) do
+        Ironmon.with_wild_table_battle do
+          Ironmon.accept_wild_table_encounter(result)
+          assert(Ironmon.wild_battle_species_for(result[0], [:double, 0]) == :B1H2,
+            "the accepted recipe reaches battle without another mapping")
+          assert(Ironmon.wild_battle_species_for(result[0], [:double, 1]) == :B3H4,
+            "the next participant is still prepared independently")
+        end
+        Ironmon.with_wild_table_battle do
+          Ironmon.accept_wild_table_encounter([result[0], result[1]])
+          assert(Ironmon.wild_battle_species_for(result[0], [:single, 0]) == :B3H4,
+            "an encounter modifier replacement retains ordinary table handling")
+        end
+      end
     end
     pending = Ironmon.instance_variable_get(:@pending_area_encounter_fusions)
     assert(
@@ -250,8 +264,8 @@ module IronmonWildEncounterFusionRuntimeTests
     )
     cross_count = Ironmon.tracker_area_encounter_fusion_count(sources, true)
     assert(
-      same_count == 4,
-      "two normal slots in one table expose both standard and overworld orientations"
+      same_count == 7,
+      "grass rows include two orientations per mode and three overworld same-slot pairs"
     )
     assert(
       cross_count == 20,
@@ -268,7 +282,8 @@ module IronmonWildEncounterFusionRuntimeTests
         origin = "#{overworld ? 'overworld' : 'standard'}_#{cross ? 'cross' : 'same'}"
         chance = overworld ? 36 : (cross ? 5 : 10)
         assert(count == active_descriptors.length, "mode-specific paging totals agree")
-        assert(count == (cross ? 10 : 2), "only the active mechanic is listed")
+        expected = cross ? 10 : (overworld ? 6 : 2)
+        assert(count == expected, "only the active mechanic is listed")
         assert(active_descriptors.all? { |entry| entry["origin"] == origin },
           "lookup excludes the inactive encounter mode")
         assert(Ironmon.tracker_area_encounter_fusion_chance(origin) == chance,
@@ -325,7 +340,7 @@ module IronmonWildEncounterFusionRuntimeTests
       expected = [false, true].flat_map do |cross|
         Ironmon.tracker_area_encounter_fusion_descriptors(sources, cross, 0, 100, nil, overworld)
       end.select do |descriptor|
-        Ironmon.tracker_area_encounter_fusion_materials([descriptor]) == [[25, 4]]
+        [[25, 4], [25, 25]].include?(Ironmon.tracker_area_encounter_fusion_materials([descriptor]).first)
       end
       expected_ids = expected.map do |descriptor|
         Ironmon.tracker_area_encounter_fusion_metadata(descriptor, {})["entry_id"]
@@ -376,10 +391,13 @@ module IronmonWildEncounterFusionRuntimeTests
           sources, cross, 0, 50, nil, overworld
         )
         ids = descriptors.map { |entry| Ironmon.tracker_area_encounter_fusion_metadata(entry, {})["entry_id"] }
-        first = descriptors.first["first"]["metadata"]["entry_id"]
-        second = descriptors.first["second"]["metadata"]["entry_id"]
+        distinct = descriptors.find { |entry| entry["first"] != entry["second"] }
+        first = distinct["first"]["metadata"]["entry_id"]
+        second = distinct["second"]["metadata"]["entry_id"]
         with_singleton_method_stub(Ironmon, :tracker_area_fusion_work, proc { |_recipe| raise "concealed rows must not map fusion results" }) do
-          [{}, { first => true }].each do |discoveries|
+          concealed = [{}]
+          concealed << { first => true } unless overworld && !cross
+          concealed.each do |discoveries|
             rows = Ironmon.tracker_area_encounter_fusion_entries(descriptors, {}, discoveries, [], false)
             assert(rows.map { |row| row["entry_id"] } == ids, "concealed rows preserve all possibilities and ordering")
             assert(rows.all? { |row| row["details_revealed"] == false }, "one discovered source cannot reveal a fusion")
@@ -393,11 +411,17 @@ module IronmonWildEncounterFusionRuntimeTests
           pairs.map { |pair| { "species_id" => "B#{pair[0]}H#{pair[1]}:0", "species_name" => "Visible fusion" } }
         end
         with_singleton_method_stub(Ironmon, :tracker_area_fusion_work, proc { |_recipe| work }) do
+          if overworld && !cross
+            rows = Ironmon.tracker_area_encounter_fusion_entries(descriptors, {}, { first => true }, [], false)
+            assert(rows.count { |row| row["details_revealed"] } == 1 && requested_pairs == [[25, 25]],
+              "one known slot reveals only its overworld self-pair")
+          end
           discoveries = { first => true, second => true }
           rows = Ironmon.tracker_area_encounter_fusion_entries(descriptors, {}, discoveries, [], false)
           visible = rows.select { |row| row["details_revealed"] }
           assert(rows.map { |row| row["entry_id"] } == ids, "discoveries cannot change paging positions")
-          assert(visible.length == 2 && requested_pairs.length == 2, "only the two known orientations are reconstructed")
+          expected = overworld && !cross ? 4 : 2
+          assert(visible.length == expected && requested_pairs.length == expected, "only pairs of known slots are reconstructed")
           assert(rows.reject { |row| row["details_revealed"] }.none? { |row| row["species_id"] }, "mixed pages retain concealed identities")
           rows = Ironmon.tracker_area_encounter_fusion_entries(descriptors, {}, { ids.first => true }, [], false)
           assert(rows.count { |row| row["details_revealed"] } == 1, "an exact encountered combination reveals only itself")
@@ -442,9 +466,7 @@ module IronmonWildEncounterFusionRuntimeTests
   end
 
   def self.test_native_page_validation
-    pool = Object.new
-    pool.define_singleton_method(:include_number?) { |number| number == NB_POKEMON + 2 }
-    with_singleton_method_stub(Ironmon, :custom_fusion_pool_service, proc { pool }) do
+    with_singleton_method_stub(Ironmon, :run_fusion_roster, proc { |_seed| [NB_POKEMON + 2] }) do
       work = Ironmon::TrackerAreaFusionWork.new({})
       work.define_singleton_method(:format_result) { |number| { "species_number" => number } }
       assert(work.native_results_for([[25, 4]], []).nil?, "missing native assignments request only their page")

@@ -277,20 +277,22 @@ public partial class IronmonFusionSearch : IDisposable
                     return;
 
                 HashSet<string> obtainable = new(response.ObtainableSpeciesIds, StringComparer.OrdinalIgnoreCase);
+                HashSet<string> partnerOnly = new(response.PartnerOnlySpeciesIds, StringComparer.OrdinalIgnoreCase);
                 bool complete = response.Complete || response.BackgroundComplete;
                 _matches = [.. _matches.Select(match => new PokemonSearchMatch
                 {
                     SpeciesId = match.SpeciesId,
                     SpeciesName = match.SpeciesName,
                     Fusion = match.Fusion,
+                    PartnerOnly = match.PartnerOnly || partnerOnly.Contains(match.SpeciesId),
                     ObtainabilityStatus = ResolveObtainabilityStatus(match.SpeciesId, match.ObtainabilityStatus, speciesIds, obtainable, complete)
                 })];
 
                 _outcomes = [.. _outcomes.Select(outcome => new FusionOutcomeSnapshot
                 {
-                    Body = RefreshRelation(outcome.Body, speciesIds, obtainable, complete),
-                    Head = RefreshRelation(outcome.Head, speciesIds, obtainable, complete),
-                    Result = RefreshRelation(outcome.Result, speciesIds, obtainable, complete)
+                    Body = RefreshRelation(outcome.Body, speciesIds, obtainable, partnerOnly, complete),
+                    Head = RefreshRelation(outcome.Head, speciesIds, obtainable, partnerOnly, complete),
+                    Result = RefreshRelation(outcome.Result, speciesIds, obtainable, partnerOnly, complete)
                 })];
 
                 await InvokeAsync(StateHasChanged);
@@ -324,8 +326,9 @@ public partial class IronmonFusionSearch : IDisposable
     /// <param name="speciesIds">The identifiers included in the refresh.</param>
     /// <param name="obtainable">The identifiers with proven paths.</param>
     /// <param name="complete">Whether every requested target is resolved.</param>
+    /// <param name="partnerOnly">The requested identifiers obtainable only through combat partners.</param>
     /// <returns>The refreshed relation.</returns>
-    private static PokemonRelationSnapshot RefreshRelation(PokemonRelationSnapshot relation, IReadOnlyList<string> speciesIds, IReadOnlySet<string> obtainable, bool complete)
+    private static PokemonRelationSnapshot RefreshRelation(PokemonRelationSnapshot relation, IReadOnlyList<string> speciesIds, IReadOnlySet<string> obtainable, IReadOnlySet<string> partnerOnly, bool complete)
     {
         return new PokemonRelationSnapshot
         {
@@ -333,6 +336,7 @@ public partial class IronmonFusionSearch : IDisposable
             SpeciesName = relation.SpeciesName,
             SpritePath = relation.SpritePath,
             Label = relation.Label,
+            PartnerOnly = relation.PartnerOnly || partnerOnly.Contains(relation.SpeciesId),
             ObtainabilityStatus = ResolveObtainabilityStatus(relation.SpeciesId, relation.ObtainabilityStatus, speciesIds, obtainable, complete)
         };
     }

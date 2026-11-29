@@ -3,6 +3,32 @@
 #===============================================================================
 
 module Ironmon
+  def self.with_deferred_wild_moves
+    previous = @defer_wild_moves
+    @defer_wild_moves = active?
+    return yield
+  ensure
+    @defer_wild_moves = previous
+  end
+
+  def self.consume_wild_move_deferral
+    return false if !@defer_wild_moves
+    @defer_wild_moves = false
+    return true
+  end
+
+  def self.set_wild_starting_moves(pokemon)
+    return if !pokemon || !active? || pokemon.shadowPokemon?
+    previous = pokemon.instance_variable_get(:@ironmon_wild_starting_moves)
+    randomized = move_access_randomization_active?
+    return unless previous || randomized
+    # Visible encounters and roamers can send the same individual through wild creation again.
+    identity = [pokemon.species, pokemon.form, pokemon.level, randomized]
+    return if previous == identity
+    pokemon.reset_moves
+    pokemon.instance_variable_set(:@ironmon_wild_starting_moves, identity)
+  end
+
   def self.machine_channel_for_item(item)
     item_data = GameData::Item.try_get(item)
     return nil if !item_data
@@ -160,6 +186,15 @@ class GameData::Species
 end
 
 class Pokemon
+  alias ironmon_move_access_original_initialize initialize
+  def initialize(species, level, owner = $Trainer, with_moves = true, recheck_form = true)
+    if Ironmon.consume_wild_move_deferral
+      with_moves = false
+      @ironmon_wild_starting_moves = :pending
+    end
+    ironmon_move_access_original_initialize(species, level, owner, with_moves, recheck_form)
+  end
+
   alias ironmon_move_access_original_compatible_with_move? compatible_with_move?
 
   def compatible_with_move?(move_id)
@@ -320,21 +355,10 @@ Events.onMapCreate += proc do |_sender, event|
     Ironmon.move_access_randomization_active?
 end
 
-Events.onWildPokemonCreate += proc do |_sender, event|
-  pokemon = event[0]
-  if Ironmon.move_access_randomization_active? && pokemon &&
-     !pokemon.shadowPokemon?
-    pokemon.reset_moves
-  end
-end
-
-Events.onTrainerPartyLoad += proc do |_sender, event|
-  trainer = event[0]
-  if Ironmon.move_access_randomization_active? && trainer && trainer.party
-    trainer.party.each do |pokemon|
-      pokemon.reset_moves if !pokemon.shadowPokemon?
-    end
-  end
+alias ironmon_move_access_original_generate_wild pbGenerateWildPokemon
+def pbGenerateWildPokemon(species, level, is_roamer = false)
+  # The native generator constructs the wild Pokémon first, then raises the encounter event.
+  Ironmon.with_deferred_wild_moves { ironmon_move_access_original_generate_wild(species, level, is_roamer) }
 end
 
 Ironmon.register_game_load_hook(

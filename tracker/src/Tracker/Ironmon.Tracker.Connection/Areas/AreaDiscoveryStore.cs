@@ -226,7 +226,17 @@ public sealed class AreaDiscoveryStore
         {
             PersistedAreaDiscoveries run = GetOrLoad(runId);
             IReadOnlyList<AreaTrainerEntryPayload> trainers = [.. response.Trainers.Select(entry => run.Trainers.TryGetValue(entry.EntryId, out AreaTrainerEntryPayload? persisted) ? RestoreTrainerDetails(persisted, entry) : entry)];
-            IReadOnlyList<AreaEncounterEntryPayload> encounters = [.. response.Encounters.Select(entry => run.Encounters.GetValueOrDefault(entry.EntryId) ?? entry)];
+            Dictionary<string, AreaEncounterBattleSetsPayload> battleSets = new(response.EncounterBattleSets, StringComparer.Ordinal);
+            IReadOnlyList<AreaEncounterEntryPayload> encounters = [.. response.Encounters.Select(entry =>
+            {
+                if (!run.Encounters.TryGetValue(entry.EntryId, out AreaEncounterEntryPayload? recorded))
+                    return entry;
+
+                if (recorded.SpeciesId != entry.SpeciesId || recorded.MinimumLevel != entry.MinimumLevel || recorded.MaximumLevel != entry.MaximumLevel)
+                    battleSets.Remove(entry.EntryId);
+
+                return recorded;
+            })];
             IReadOnlyList<AreaItemEntryPayload> items = [.. response.Items.Select(entry =>
             {
                 if (run.Items.TryGetValue(entry.EntryId, out AreaItemEntryPayload? persisted))
@@ -265,6 +275,8 @@ public sealed class AreaDiscoveryStore
                 Trainers = trainers,
                 Encounters = encounters,
                 EncounterFusions = response.EncounterFusions,
+                CatchPartners = response.CatchPartners,
+                EncounterBattleSets = battleSets,
                 Items = items
             };
         }

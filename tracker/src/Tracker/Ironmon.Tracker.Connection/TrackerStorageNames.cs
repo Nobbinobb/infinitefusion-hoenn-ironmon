@@ -13,7 +13,12 @@ public static class TrackerStorageNames
     /// <summary>
     /// Gets the per-run storage directory name.
     /// </summary>
-    public const string RunsDirectory = "runs";
+    public const string RunsDirectory = "runs-v2";
+
+    /// <summary>
+    /// Gets the tracker-owned directory containing pre-cut recipes, knowledge and discovery caches.
+    /// </summary>
+    internal const string LegacyRunsDirectory = "runs";
 
     /// <summary>
     /// Gets the tracker-settings directory name.

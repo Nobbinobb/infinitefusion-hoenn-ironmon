@@ -304,6 +304,25 @@ module Ironmon
     @opening_battle_presentation = previous
   end
 
+  def self.advance_opening_reset_preparation
+    return if @reset_in_progress || !experimental_doubles?
+    attempt = current_run_attempt
+    return unless attempt && attempt["result"] == "active"
+    profile = current_generation_profile_id
+    return unless active_generation_profile_id == profile
+    return if CombatPartners.advance_opening_preparation($PokemonGlobal.ironmon_seed, profile)
+    CombatPartners.prepare_reset($PokemonGlobal.ironmon_seed, profile)
+    CombatPartners.advance_reset_preparation
+  end
+
+  def self.advance_opening_menu_reset_preparation
+    starter_menu = @tracker_starter_selection && @tracker_starter_selection[:accepting]
+    command_menu = @opening_battle_presentation == :battle && @tracker_battle_command
+    return unless starter_menu || command_menu
+    return if SpeedTransitions.active?
+    advance_opening_reset_preparation
+  end
+
   def self.discard_opening_battle_return(decision)
     return if @opening_battle_presentation != :battle || ![2, 5].include?(decision)
     return if !active? || tracker_auto_revive_enabled?
@@ -323,13 +342,19 @@ module Ironmon
     return start_checkpoint_reset(true, opening_loss: true)
   end
 
+  def self.give_lab_starter(starter)
+    return false unless pbAddPokemon(starter, 5, true, true)
+    prompt_runner_nicknames
+    return true
+  end
+
   def self.run_first_rival_lab_sequence
     pbCallBub(2, EARLY_GAME_LAB_PROFESSOR_EVENT_ID)
     pbMessage(_INTL(
       "Thanks for rescuing me, \\PN. Keep the Pokémon you used."
     ))
     starter = pbGet(VAR_HOENN_STARTER)
-    pbAddPokemon(starter, 5, true, true)
+    give_lab_starter(starter)
 
     rival = $game_map.events[EARLY_GAME_LAB_RIVAL_EVENT_ID]
     if rival
@@ -453,7 +478,7 @@ module Ironmon
     body = GameData::Species.get(pool[body_index])
     head = GameData::Species.get(pool[head_index])
     fusion = GameData::Species.get(mapper.species(body.id, head.id))
-    if !custom_fusion_species?(fusion.id)
+    if !mapper.recipe_backed?(fusion.id_number)
       raise SpeciesGenerationError,
             "Wally's Ironmon materials did not produce a custom fusion"
     end
@@ -615,8 +640,29 @@ def pbPokemonMart(stock, speech_welcome = nil, cantsell = false,
   )
 end
 
-Events.onMapCreate += proc do |_sender, event|
-  map_id = event[0]
-  map = event[1]
-  Ironmon.patch_early_game_map(map_id, map) if Ironmon.active?
+module Ironmon
+  def self.patch_doubles_starter_return(map_id, map)
+    return unless map_id == STARTER_ENCOUNTER_MAP_ID && experimental_doubles?
+    # The rescue event temporarily removes the loaned starter until the lab
+    # gives the same individual back. The Doubles roster owns it from rescue.
+    map.events.each_value do |map_event|
+      map_event.pages.each do |page|
+        page.list.each do |command|
+          next unless [355, 655].include?(command.code) &&
+                      command.parameters[0] == "$Trainer.party.delete_at(0)"
+          command.parameters[0] = "$Trainer.party.delete_at(0) unless Ironmon.experimental_doubles?"
+        end
+      end
+    end
+  end
 end
+
+Events.onMapCreate += proc do |_sender, event|
+  map_id, map = event[0], event[1]
+  Ironmon.patch_early_game_map(map_id, map) if Ironmon.active?
+  Ironmon.patch_doubles_starter_return(map_id, map)
+end
+
+Ironmon.register_graphics_update_hook(
+  :opening_reset_preparation, proc { Ironmon.advance_opening_menu_reset_preparation }
+)

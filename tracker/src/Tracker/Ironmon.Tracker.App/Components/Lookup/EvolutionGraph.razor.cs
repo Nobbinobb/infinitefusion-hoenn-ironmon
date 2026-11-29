@@ -12,8 +12,6 @@ public partial class EvolutionGraph : IAsyncDisposable
     private const double _canvasMinimumHeight = 430;
     private const double _canvasMinimumWidth = 620;
     private const double _canvasPadding = 40;
-    private const double _edgeLabelHeight = 52;
-    private const double _edgeLabelWidth = 116;
     private const double _maximumScale = 2;
     private const double _minimumScale = 0.35;
     private const double _levelBandGap = 24;
@@ -38,7 +36,6 @@ public partial class EvolutionGraph : IAsyncDisposable
     private readonly Dictionary<(int Level, int PageIndex), (double X, double Y)> _rangePositions = [];
     private readonly Dictionary<(int Level, int PageIndex), string> _rangeLabels = [];
     private readonly Dictionary<(int Level, int PageIndex), string> _rangeTitles = [];
-    private ElementReference _canvas;
     private ElementReference _viewport;
     private IReadOnlyList<(int Level, int PageIndex, double X, double Y)> _expandedRangeLabels = [];
     private IReadOnlyList<(int Level, double Top, double Height)> _levelBands = [];
@@ -54,6 +51,7 @@ public partial class EvolutionGraph : IAsyncDisposable
     private double _canvasWidth;
     private double _focusX;
     private double _focusY;
+    private (double X, double Y)? _previousFocusPosition;
     private bool _geometryChanged = true;
     private bool _viewNeedsReset = true;
 
@@ -106,13 +104,19 @@ public partial class EvolutionGraph : IAsyncDisposable
     public EventCallback<string> Selected { get; set; }
 
     /// <summary>
+    /// Gets or sets the callback that opens the combat partner's evolution graph in the current dialog.
+    /// </summary>
+    [Parameter]
+    public EventCallback<PokemonRelationSnapshot> PartnerSelected { get; set; }
+
+    /// <summary>
     /// Gets or sets the callback invoked when a graph branch is focused.
     /// </summary>
     [Parameter]
     public EventCallback<string> Focused { get; set; }
 
     /// <summary>
-    /// Gets or sets a revision that changes when the containing viewport changes size.
+    /// Gets or sets the revision that resets the viewport for a newly opened graph.
     /// </summary>
     [Parameter]
     public int ViewportRevision { get; set; }
@@ -158,6 +162,11 @@ public partial class EvolutionGraph : IAsyncDisposable
     private string SvgViewBox => string.Create(CultureInfo.InvariantCulture, $"0 0 {_canvasWidth:0.##} {_canvasHeight:0.##}");
 
     /// <summary>
+    /// Gets one route badge per related visible Pokémon, collecting reciprocal connections under the same card.
+    /// </summary>
+    private IEnumerable<IGrouping<string, EvolutionGraphEdge>> VisibleRouteLabels => _visibleEdges.Where(ShouldShowLabel).GroupBy(edge => IsFocused(edge.TargetSpeciesId) ? edge.SourceSpeciesId : edge.TargetSpeciesId, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Recalculates staged rows while retaining the current pan and zoom during progressive loading.
     /// </summary>
     protected override async Task OnParametersSetAsync()
@@ -165,17 +174,18 @@ public partial class EvolutionGraph : IAsyncDisposable
         string focusSpeciesId = FocusedSpeciesId ?? Current.SpeciesId;
         bool focusChanged = _observedFocusSpeciesId != focusSpeciesId;
         bool compactRowsChanged = _observedCompactRows != CompactRows;
+        if (focusChanged)
+            _previousFocusPosition = _positions.TryGetValue(focusSpeciesId, out var previous) ? (previous.X + _nodeWidth / 2, previous.Y + _nodeHeight / 2) : null;
+
         UpdateRelatedSpecies();
         _orderedNodes = [.. Nodes.OrderBy(node => node.StageLevel).ThenBy(node => node.BaseStatTotal).ThenBy(node => node.SpeciesName, StringComparer.CurrentCultureIgnoreCase).ThenBy(node => node.SpeciesId, StringComparer.OrdinalIgnoreCase)];
         BuildLayout(focusChanged || compactRowsChanged);
         _geometryChanged = true;
-        if (_observedFocusSpeciesId != focusSpeciesId || _observedViewportRevision != ViewportRevision)
-        {
-            _observedFocusSpeciesId = focusSpeciesId;
-            _observedViewportRevision = ViewportRevision;
+        if (_observedViewportRevision != ViewportRevision)
             _viewNeedsReset = true;
-        }
 
+        _observedFocusSpeciesId = focusSpeciesId;
+        _observedViewportRevision = ViewportRevision;
         _observedCompactRows = CompactRows;
         if (_reportedVisibleNodeCount != _visibleNodes.Count)
         {
@@ -185,7 +195,7 @@ public partial class EvolutionGraph : IAsyncDisposable
     }
 
     /// <summary>
-    /// Centers the original node after the graph or containing viewport changes.
+    /// Updates the viewport anchor after nodes move or the user selects a different branch.
     /// </summary>
     /// <param name="firstRender">Whether this is the first render.</param>
     /// <returns>A task representing viewport measurement.</returns>
@@ -199,7 +209,8 @@ public partial class EvolutionGraph : IAsyncDisposable
         _viewNeedsReset = false;
         try
         {
-            await JavaScript.InvokeVoidAsync("ironmonEvolutionGraph.update", _viewport, _canvas, _canvasWidth, _focusX, _focusY, _minimumScale, _maximumScale, resetView);
+            bool focusVisible = _positions.ContainsKey(FocusedSpeciesId ?? Current.SpeciesId);
+            await JavaScript.InvokeVoidAsync("ironmonEvolutionGraph.update", _viewport, _canvasWidth, _observedFocusSpeciesId, _focusX, _focusY, focusVisible, _previousFocusPosition?.X, _previousFocusPosition?.Y, _minimumScale, _maximumScale, resetView);
         }
         catch (JSException)
         {
@@ -386,31 +397,14 @@ public partial class EvolutionGraph : IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets the horizontal coordinate for one active relationship label.
+    /// Positions the route requirements directly under the associated Pokémon in its column.
     /// </summary>
-    /// <param name="edge">The graph relationship.</param>
-    /// <returns>The label coordinate.</returns>
-    private double GetLabelX(EvolutionGraphEdge edge)
+    /// <param name="speciesId">The related Pokémon displayed on the canvas.</param>
+    /// <returns>The centered label position in canvas coordinates.</returns>
+    private string GetLabelStyle(string speciesId)
     {
-        string neighborSpeciesId = IsFocused(edge.TargetSpeciesId) ? edge.SourceSpeciesId : edge.TargetSpeciesId;
-        (double neighborX, _) = _positions[neighborSpeciesId];
-        return neighborX + ((_nodeWidth - _edgeLabelWidth) / 2);
-    }
-
-    /// <summary>
-    /// Gets the vertical coordinate for one active relationship label.
-    /// </summary>
-    /// <param name="edge">The graph relationship.</param>
-    /// <returns>The label coordinate.</returns>
-    private double GetLabelY(EvolutionGraphEdge edge)
-    {
-        (_, double sourceY) = _positions[edge.SourceSpeciesId];
-        (_, double targetY) = _positions[edge.TargetSpeciesId];
-        double y = IsFocused(edge.TargetSpeciesId)
-            ? targetY >= sourceY ? sourceY + _nodeHeight + 12 : sourceY - _edgeLabelHeight - 12
-            : targetY >= sourceY ? targetY - _edgeLabelHeight - 12 : targetY + _nodeHeight + 12;
-
-        return Math.Clamp(y, 4, _canvasHeight - _edgeLabelHeight - 4);
+        var (x, y) = _positions[speciesId];
+        return string.Create(CultureInfo.InvariantCulture, $"left: {x + _nodeWidth / 2:0.##}px; top: {y + _nodeHeight + 4:0.##}px;");
     }
 
     /// <summary>

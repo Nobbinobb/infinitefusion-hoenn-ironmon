@@ -42,6 +42,18 @@ public partial class EnemyMoveList
     public int PlayerEvasionStage { get; set; }
 
     /// <summary>
+    /// Gets or sets the visible active targets in battlefield order.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<MoveMatchupTarget> Targets { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the game root used to resolve target portraits.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
+
+    /// <summary>
     /// Gets remembered moves applicable to the selected enemy's visible level.
     /// </summary>
     /// <returns>The selected enemy's remembered moves.</returns>

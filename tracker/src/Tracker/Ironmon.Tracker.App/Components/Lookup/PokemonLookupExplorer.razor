@@ -25,6 +25,10 @@
             <div class="research-search-legend">
                 <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" />@Text["Lookup.Obtainability.Obtainable"]</span>
                 <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Unobtainable" />@Text["Lookup.Obtainability.Unobtainable"]</span>
+                @if (_matches.Any(match => match.PartnerOnly))
+                {
+                    <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" PartnerOnly="true" />@Text["Lookup.Obtainability.PartnerOnly"]</span>
+                }
                 <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Calculating" />@Text["Lookup.Obtainability.Calculating"]</span>
             </div>
             <div class="research-search-list" aria-label="@Text["Lookup.Search.PokemonSearchResults"]">
@@ -32,7 +36,7 @@
                 {
                     <button type="button" class="research-search-match" disabled="@_loading" @onclick="() => NavigateToPokemonAsync(match)">
                         <span><strong>@match.SpeciesName</strong><small>@match.SpeciesId</small></span>
-                        <PokemonObtainabilityMark Status="@match.ObtainabilityStatus" />
+                        <PokemonObtainabilityMark Status="@match.ObtainabilityStatus" PartnerOnly="@match.PartnerOnly" />
                     </button>
                 }
             </div>

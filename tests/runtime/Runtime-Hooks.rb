@@ -53,6 +53,7 @@ module IronmonRuntimeHookTests
       Ironmon.graphics_update_hook_names == [
         :run_lifecycle,
         :challenge_statistics,
+        :opening_reset_preparation,
         :tracker,
         :starter_bst_reset,
         :status_overlays,

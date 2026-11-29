@@ -95,6 +95,12 @@ public partial class MoveRow
     public EventCallback Selected { get; set; }
 
     /// <summary>
+    /// Gets or sets the visible active targets in battlefield order.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<MoveMatchupTarget> Targets { get; set; } = [];
+
+    /// <summary>
     /// Formats the move power for its labeled column.
     /// </summary>
     /// <returns>The move-power value.</returns>
@@ -139,7 +145,7 @@ public partial class MoveRow
     /// Gets the visual class for power based on visible type effectiveness.
     /// </summary>
     /// <returns>The move-power CSS classes.</returns>
-    private string GetPowerClass() => Effectiveness switch
+    private string GetPowerClass() => (Targets.Count > 1 ? null : Effectiveness) switch
     {
         MoveEffectiveness.Double or MoveEffectiveness.Quadruple => "move-power increased",
         MoveEffectiveness.Half or MoveEffectiveness.Quarter or MoveEffectiveness.Immune => "move-power decreased",
@@ -199,19 +205,4 @@ public partial class MoveRow
         string evasionStage = BattleStatStageFormatter.FormatSignedStage(TargetEvasionStage);
         return Text["Common.Move.AdjustedAccuracy", Accuracy, string.IsNullOrEmpty(accuracyStage) ? "0" : accuracyStage, string.IsNullOrEmpty(evasionStage) ? "0" : evasionStage];
     }
-
-    /// <summary>
-    /// Gets localized accessible detail for an effectiveness symbol.
-    /// </summary>
-    /// <param name="effectiveness">The calculated effectiveness.</param>
-    /// <returns>The effectiveness description.</returns>
-    private string GetEffectivenessTitle(MoveEffectiveness effectiveness) => effectiveness switch
-    {
-        MoveEffectiveness.Double => Text["Common.Move.SuperEffectiveDouble"],
-        MoveEffectiveness.Quadruple => Text["Common.Move.SuperEffectiveQuadruple"],
-        MoveEffectiveness.Half => Text["Common.Move.NotVeryEffectiveHalf"],
-        MoveEffectiveness.Quarter => Text["Common.Move.NotVeryEffectiveQuarter"],
-        MoveEffectiveness.Immune => Text["Common.Move.NoEffect"],
-        _ => Text["Common.Move.NormallyEffective"]
-    };
 }

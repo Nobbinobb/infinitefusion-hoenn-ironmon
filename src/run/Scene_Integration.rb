@@ -13,15 +13,14 @@ class Scene_Map
   def createSpritesets
     Ironmon.pause_tracker_obtainability_for_map
     ironmon_original_create_spritesets
-    opening_loss = Ironmon.opening_loss_checkpoint_reset?
-    completed = Ironmon.finish_pending_reset
-    @opening_loss_reveal = opening_loss && completed
+    reveal = Ironmon.checkpoint_reveal_frames
+    @checkpoint_reveal_frames = reveal if Ironmon.finish_pending_reset
     Ironmon.refresh_pending_static_events
   end
 
-  def consume_opening_loss_reveal
-    reveal = @opening_loss_reveal
-    @opening_loss_reveal = false
+  def consume_checkpoint_reveal_frames
+    reveal = @checkpoint_reveal_frames
+    @checkpoint_reveal_frames = nil
     return reveal
   end
 
@@ -36,6 +35,7 @@ class Scene_Map
     return if Ironmon.handle_failed_run_state
     if Ironmon.active?
       Ironmon.enforce_party_limit
+      return if Ironmon.experimental_doubles? && Ironmon.resume_doubles_transitions
       pending = Ironmon.pivot_state.pending_pivot
       if pending
         Ironmon.resolve_pending_pivot(pending[:acquisition_id])
@@ -43,10 +43,16 @@ class Scene_Map
       end
     end
     result = ironmon_original_update
-    if Ironmon.active? &&
-       !Ironmon.tracker_obtainability_game_work_pending? &&
-       Ironmon.player_fusion_preparation_safe?
-      Ironmon.advance_player_fusion_pairing
+    if Ironmon.active?
+      starter_map = $scene.equal?(self) && $game_map && $game_map.map_id == Ironmon::STARTER_ENCOUNTER_MAP_ID &&
+        $Trainer && $Trainer.party.empty? && !pbMapInterpreterRunning? && !Ironmon::SpeedTransitions.active?
+      preparing_partners = starter_map && Ironmon::CombatPartners.advance_opening_preparation(
+        $PokemonGlobal.ironmon_seed, Ironmon.active_generation_profile_id
+      )
+      if !preparing_partners && !Ironmon.tracker_obtainability_game_work_pending? && Ironmon.player_fusion_preparation_safe?
+        Ironmon.advance_player_fusion_pairing
+        Ironmon.advance_opening_reset_preparation if starter_map
+      end
     end
     Ironmon.mark_tracker_obtainability_map_ready(self)
     Ironmon::Cosmetics.check_milestones if defined?(Ironmon::Cosmetics)

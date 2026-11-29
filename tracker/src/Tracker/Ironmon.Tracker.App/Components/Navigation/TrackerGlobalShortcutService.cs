@@ -59,11 +59,6 @@ public sealed partial class TrackerGlobalShortcutService
     public event Action<TrackerView>? ViewRequested;
 
     /// <summary>
-    /// Occurs when a controller requests the next active opponent.
-    /// </summary>
-    public event Action? EnemyCycleRequested;
-
-    /// <summary>
     /// Occurs when device inventory or binding capture changes.
     /// </summary>
     public event Action? ControlsChanged;
@@ -412,10 +407,12 @@ public sealed partial class TrackerGlobalShortcutService
             if (_captureAction is not null || args.Repeat || ControlNames.EventKey(args) is not int key)
                 return null;
 
+            var bindings = ControlCatalog.Actions.ToDictionary(action => action.Id, _profiles.Keyboard);
+            var previous = ControlMatcher.Match(bindings, _browserKeys);
             _browserKeys.Add(key);
             _browserKeys.UnionWith(ControlNames.EventModifiers(args));
-            HashSet<string> actions = ControlMatcher.Match(ControlCatalog.Actions.ToDictionary(action => action.Id, _profiles.Keyboard), _browserKeys);
-            return ResolveView(actions.FirstOrDefault(ControlCatalog.IsTrackerAction));
+            var actions = ControlMatcher.Match(bindings, _browserKeys);
+            return ResolveView(actions.Except(previous).FirstOrDefault(ControlCatalog.IsTrackerAction));
         }
     }
 
@@ -529,9 +526,8 @@ public sealed partial class TrackerGlobalShortcutService
                 }
 
                 HashSet<string> actions = [.. keyboardActions, .. controllerActions];
-                DispatchShortcuts(actions, controllerActions);
+                DispatchShortcuts(actions);
                 SendGameState(foreground, actions);
-                _previousActions = actions;
                 token.WaitHandle.WaitOne(_pollIntervalMilliseconds);
             }
         }
@@ -638,18 +634,13 @@ public sealed partial class TrackerGlobalShortcutService
     /// Dispatches tracker navigation only on the leading edge of an action.
     /// </summary>
     /// <param name="actions">The currently matched keyboard and controller actions.</param>
-    /// <param name="controllerActions">The actions matched specifically by controllers.</param>
-    private void DispatchShortcuts(HashSet<string> actions, HashSet<string> controllerActions)
+    private void DispatchShortcuts(HashSet<string> actions)
     {
         foreach (string action in actions.Except(_previousActions))
         {
             TrackerView? view = ResolveView(action);
 
-            if (view == TrackerView.Enemy && controllerActions.Contains(action))
-            {
-                EnemyCycleRequested?.Invoke();
-            }
-            else if (view is not null)
+            if (view is not null)
             {
                 ViewRequested?.Invoke(view.Value);
             }
@@ -658,6 +649,8 @@ public sealed partial class TrackerGlobalShortcutService
                 _ = RequestResetAsync();
             }
         }
+
+        _previousActions = actions;
     }
 
     /// <summary>
@@ -675,6 +668,9 @@ public sealed partial class TrackerGlobalShortcutService
         }
 
         HashSet<string> gameActions = [.. actions.Where(action => !ControlCatalog.IsTrackerAction(action))];
+        bool supportsMoveSwap = _connectionState.Snapshot.Game?.BattleMoveSwapSupported == true;
+        if (!supportsMoveSwap)
+            gameActions.Remove(ControlCatalog.BattleMoveSwap);
         long now = Environment.TickCount64;
         if (enabled == _overrideEnabled && gameActions.SetEquals(_lastGameActions) && (!enabled || now - _lastWrite < _keepAliveMilliseconds))
             return;
@@ -682,7 +678,8 @@ public sealed partial class TrackerGlobalShortcutService
         using CancellationTokenSource timeout = new(_writeTimeoutMilliseconds);
         try
         {
-            ControlStatePayload payload = new(enabled, ControlCatalog.GameActions, [.. gameActions]);
+            string[] managed = supportsMoveSwap ? ControlCatalog.GameActions : [.. ControlCatalog.GameActions.Where(action => action != ControlCatalog.BattleMoveSwap)];
+            ControlStatePayload payload = new(enabled, managed, [.. gameActions]);
             _connectionService.Requests.SendControlStateAsync(payload, timeout.Token).GetAwaiter().GetResult();
             _overrideEnabled = enabled;
             _lastGameActions = gameActions;

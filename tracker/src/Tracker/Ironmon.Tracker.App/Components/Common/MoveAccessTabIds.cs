@@ -6,6 +6,11 @@ namespace Ironmon.Tracker.App.Components.Common;
 internal static class MoveAccessTabIds
 {
     /// <summary>
+    /// Gets the Partner Machine compatibility tab identifier.
+    /// </summary>
+    internal const string PartnerMachine = "partner_machine";
+
+    /// <summary>
     /// Gets the level-up learnset tab identifier.
     /// </summary>
     internal const string Learnset = "learnset";

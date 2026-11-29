@@ -28,6 +28,11 @@ public sealed class MoveAccessSnapshot
     public IReadOnlyList<MoveAccessEntrySnapshot> MachineMoves { get; init; } = [];
 
     /// <summary>
+    /// Gets PM compatibility for this species in an Experimental Doubles run.
+    /// </summary>
+    public IReadOnlyList<MoveAccessEntrySnapshot>? PartnerMachineMoves { get; init; }
+
+    /// <summary>
     /// Gets or initializes supported ordinary and specialized tutor rows.
     /// </summary>
     public IReadOnlyList<MoveAccessEntrySnapshot> TutorMoves { get; init; } = [];

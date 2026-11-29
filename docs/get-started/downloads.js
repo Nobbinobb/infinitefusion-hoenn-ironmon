@@ -7,10 +7,11 @@ const gameTag = /^v(\d+\.\d+\.\d+)$/;
 const updaterTag = /^vupdater-((\d+\.\d+)\.\d+)$/;
 const setupFilename = "Ironmon-Setup-win-x64.exe";
 const recentLimit = 5;
+const firstNewRunVersion = "0.11.0";
 const releaseCacheKey = "ironmon-get-started:releases:v1";
 const releaseCacheDuration = 5 * 60_000;
 const zipCompatibility = new Map([
-  ["1.3.2", /^0\.10\.2$/],
+  ["1.3.2", /^0\.(?:10\.2|11\.0)$/],
   ["1.2.2", /^0\.(?:10\.[01]|8\.(?:[0-9]|1[0-5]))$/],
   ["6.8.0", /^0\.(?:2\.(?:[1-9]|[1-9][0-9]+)|[3-6]\.\d+|7\.[0-9])$/],
 ]);
@@ -232,6 +233,23 @@ function createReleaseRow(release, section, version, latestTag) {
 
   name.textContent = `v${version}`;
   enableNotes(row, release, title, channel);
+  if (isGame && version.localeCompare(firstNewRunVersion, "en", { numeric: true }) <= 0) {
+    const legacy = version !== firstNewRunVersion;
+    const notice = legacy
+      ? `Runs from this release require a legacy installation. Ironmon ${firstNewRunVersion} clears the old Run Archive and keeps your gameplay collection.`
+      : "Start a new Ironmon save. Back up earlier saves and tracker data before launching the updated tracker.";
+    const badge = row.querySelector(".run-format");
+    const explanation = row.querySelector(".run-format-note");
+    const toggle = row.querySelector(".release-toggle");
+    badge.hidden = false;
+    badge.textContent = legacy ? "! Legacy runs" : "! New save required";
+    explanation.hidden = false;
+    explanation.textContent = notice;
+    explanation.id = `run-format-${release.tag_name}`;
+    toggle.title = notice;
+    toggle.dataset.runFormatNote = notice;
+    toggle.setAttribute("aria-describedby", explanation.id);
+  }
   if (Number.isFinite(publishedAt.getTime())) {
     date.dateTime = publishedAt.toISOString();
     date.textContent = dateFormatter.format(publishedAt);

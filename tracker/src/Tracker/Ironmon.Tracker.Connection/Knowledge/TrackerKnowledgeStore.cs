@@ -17,6 +17,7 @@ public sealed class TrackerKnowledgeStore
     private readonly Dictionary<(string BattleId, string EnemyId, int Position, int PartyIndex), List<ObservedMoveSnapshot>> _encounterMoves = [];
     private PersistedRunKnowledge _knowledge = new();
     private string? _activeBattleId;
+    private long _abilityRevision;
     private string? _runId;
 
     /// <summary>
@@ -34,6 +35,72 @@ public sealed class TrackerKnowledgeStore
     /// Occurs after remembered knowledge or annotations change.
     /// </summary>
     public event EventHandler? Changed;
+
+    /// <summary>
+    /// Gets the revision of the selected run's observed species and ability combinations.
+    /// </summary>
+    public long AbilityRevision
+    {
+        get
+        {
+            lock (_sync)
+                return _abilityRevision;
+        }
+    }
+
+    /// <summary>
+    /// Copies observed ability IDs for encounter disclosure. Large runs send observations only for species on the requested page.
+    /// </summary>
+    /// <param name="runId">The run being inspected.</param>
+    /// <param name="pageSpecies">Species on the disclosed page, or null for the bounded initial request.</param>
+    /// <returns>The observations, or null when the page identities are needed to bound the request.</returns>
+    internal Dictionary<string, string[]>? GetAreaAbilityObservations(string runId, IEnumerable<string>? pageSpecies = null)
+    {
+        lock (_sync)
+        {
+            if (runId != _runId)
+                return [];
+
+            if (pageSpecies is null && _knowledge.Abilities.Count > 2 * TrackerProtocol.MaximumSearchPageSize)
+                return null;
+
+            Dictionary<string, string[]> observed = [];
+            foreach (string id in pageSpecies?.Distinct() ?? _knowledge.Abilities.Keys.AsEnumerable())
+                if (_knowledge.Abilities.TryGetValue(id, out List<AbilitySnapshot>? abilities))
+                    observed[id] = [.. abilities.Select(ability => ability.Id)];
+
+            return observed;
+        }
+    }
+
+    /// <summary>
+    /// Gets the loaded game's revision of catch-confirmed partnerships in the selected run.
+    /// </summary>
+    public string? CatchPartnerRevision
+    {
+        get
+        {
+            lock (_sync)
+                return field;
+        }
+        private set;
+    }
+
+    /// <summary>
+    /// Refreshes encounter disclosures when a catch commits or a saved roster is restored.
+    /// </summary>
+    /// <param name="revision">The revision from the game's retained roster, or null before a catch.</param>
+    internal void ObserveCatchPartnerRevision(string? revision)
+    {
+        lock (_sync)
+        {
+            if (CatchPartnerRevision == revision)
+                return;
+            CatchPartnerRevision = revision;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Gets the active run identifier when one is selected.
@@ -62,8 +129,11 @@ public sealed class TrackerKnowledgeStore
         {
             if (string.Equals(_runId, runId, StringComparison.Ordinal))
                 return;
+
             _runId = runId;
+            CatchPartnerRevision = null;
             _knowledge = Load(runId);
+            _abilityRevision++;
             _activeBattleId = null;
             _encounterMoves.Clear();
         }
@@ -255,11 +325,19 @@ public sealed class TrackerKnowledgeStore
     /// </summary>
     /// <param name="speciesId">The stable species and form identifier.</param>
     /// <returns>The highest encountered level, or zero when the species has not been observed.</returns>
-    public int GetHighestLevel(string speciesId)
+    public int GetHighestLevel(string speciesId) => GetHighestLevel(speciesId, null);
+
+    /// <summary>
+    /// Gets the highest level encountered for a species and form in the requested run.
+    /// </summary>
+    /// <param name="speciesId">The stable species and form identifier.</param>
+    /// <param name="runId">The expected run identifier, or null to use the selected run.</param>
+    /// <returns>The highest encountered level, or zero for an unobserved species or a different run.</returns>
+    public int GetHighestLevel(string speciesId, string? runId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(speciesId);
         lock (_sync)
-            return _knowledge.HighestLevels.GetValueOrDefault(speciesId);
+            return runId is null || _runId == runId ? _knowledge.HighestLevels.GetValueOrDefault(speciesId) : 0;
     }
 
     /// <summary>
@@ -452,6 +530,7 @@ public sealed class TrackerKnowledgeStore
         else
         {
             abilities.Add(ability);
+            _abilityRevision++;
         }
 
         return true;

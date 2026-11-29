@@ -1,10 +1,17 @@
-# Ironmon 0.10.2
+# Ironmon 0.11.0
 
 This is a mutable test release. Use it at your own risk and back up your saves.
 Replacement builds with the same version require rerunning Setup or
 reinstalling the complete matching ZIP.
 
 This distribution targets Pokémon Infinite Fusion 2: Hoenn 1.3.2 (engine 6.9.1).
+
+**New Ironmon save required.** This build uses fusion generator 3. The updated
+tracker clears the old Run Archive on first launch. Gameplay collection records
+and achievements carry forward. Older Ironmon saves, checkpoints, seed tokens
+and history exports require the earlier installation. To revisit a
+legacy run, retain the matching installation and back up both the game saves
+and tracker data before starting this build.
 
 Copy the included `Data` directory into the game directory and merge it with
 the existing `Data` directory. Ironmon's main Ruby scripts are installed beneath

@@ -27,10 +27,13 @@ public partial class PokemonLookupCard : IDisposable
     }
 
     /// <summary>
-    /// Releases navigation capture when the card is unmounted by ordinary tracker navigation.
+    /// Cancels pending section lookups and releases navigation capture when the card closes.
     /// </summary>
     public void Dispose()
-        => UpdateNavigation?.Unregister(UpdateNavigationKey);
+    {
+        _sectionRequests.Dispose();
+        UpdateNavigation?.Unregister(UpdateNavigationKey);
+    }
 
     /// <summary>
     /// Stores an information page identity without storing its Pokémon response.

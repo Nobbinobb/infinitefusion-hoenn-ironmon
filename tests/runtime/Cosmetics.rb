@@ -127,6 +127,48 @@ module IronmonCosmeticRuntimeTests
     assert(profile.award_achievements([first])["state"]["points"] == 200, "snapshot revisions cannot reset achievement claims")
   end
 
+  def self.test_rival_naming(draft)
+    previous_trainer, previous_scene = $Trainer, $scene
+    gender, rival_name, age = pbGet(VAR_TRAINER_GENDER), pbGet(VAR_RIVAL_NAME), pbGet(VAR_TRAINER_AGE)
+    $scene = Struct.new(:spritesetGlobal) { def reset_player_sprite; end }.new
+    [GENDER_FEMALE, GENDER_MALE].each do |player_gender|
+      pbSet(VAR_TRAINER_GENDER, player_gender)
+      renders = [draft, draft.merge("hair_color" => 120, "clothes_color" => 230,
+        "hat2" => draft["hat"], "hat2_color" => 90, "hat_color" => 180)].map do |appearance|
+        $Trainer = Player.new("Player", :POKEMONTRAINER_Red)
+        C.apply(appearance)
+        before = C.capture
+        dyes = Marshal.dump([$Trainer.dyed_clothes, $Trainer.dyed_hats])
+        view = CharacterSelectionMenuView.new
+        presenter = view.instance_variable_get(:@presenter)
+        rendered = []
+        presenter.define_singleton_method(:main) do
+          rendered << @trainerPreview.instance_variable_get(:@playerBitmap).bitmap.raw_data
+          walking = generateClothedBitmapStatic($Trainer)
+          rendered << walking.raw_data
+          walking.dispose
+          @name = "Rival"
+          applyAllSelectedValues
+          close_menu
+        end
+        view.start_rival
+        view.viewport.dispose
+        assert(pbGet(VAR_RIVAL_NAME) == "Rival", "the native rival naming flow commits the chosen name")
+        assert($Trainer.rival_appearance.clothes == getDefaultClothes(player_gender == GENDER_MALE ? GENDER_FEMALE : GENDER_MALE),
+          "the rival keeps the native outfit for this player")
+        assert(C.capture == before && $Trainer.name == "Player" && Marshal.dump([$Trainer.dyed_clothes, $Trainer.dyed_hats]) == dyes,
+          "rival naming preserves the player's equipped look and saved dyes")
+        rendered
+      end
+      assert(renders.first == renders.last, "rival portrait and name-entry walking sprite ignore player dyes and accessories")
+    end
+  ensure
+    $Trainer, $scene = previous_trainer, previous_scene
+    pbSet(VAR_TRAINER_GENDER, gender)
+    pbSet(VAR_RIVAL_NAME, rival_name)
+    pbSet(VAR_TRAINER_AGE, age)
+  end
+
   def self.test_corruption(root)
     profile = C::Profile.new(File.join(root, "corrupt"))
     profile.award("run", "a", 10)
@@ -335,6 +377,7 @@ module IronmonCosmeticRuntimeTests
       test_prices
       draft = test_profile(catalog, C.profile)
       test_unchanged_default_appearance(catalog, C.profile)
+      test_rival_naming(draft)
       test_corruption(root)
       test_achievement_rewards(root)
       test_achievement_reward_retry(root)

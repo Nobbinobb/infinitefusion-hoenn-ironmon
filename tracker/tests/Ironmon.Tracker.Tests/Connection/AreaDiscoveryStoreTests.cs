@@ -1,3 +1,5 @@
+using Ironmon.Tracker.Connection.Lookup;
+
 namespace Ironmon.Tracker.Tests.Connection;
 
 /// <summary>
@@ -17,6 +19,88 @@ public sealed class AreaDiscoveryStoreTests : IDisposable
     private const string _breederType = "Pokémon Breeder";
     private const string _brokenBreederType = "PokÃ©mon Breeder";
     private readonly List<string> _roots = [];
+
+    /// <summary>
+    /// Keeps battle sets confirmed for disclosed rows during archive restoration and rejects sets for hidden rows or partners.
+    /// </summary>
+    /// <param name="hiddenRowSet">Whether the confirmation incorrectly includes a hidden fusion's set.</param>
+    /// <param name="missingPartner">Whether the confirmation incorrectly supplies a partner set without a disclosed partner.</param>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void NativeFusionPageKeepsOnlyDisclosedBattleSetsInArchive(bool hiddenRowSet, bool missingPartner)
+    {
+        const string fusionId = "B1H1:0";
+        const string land = "Land";
+        const string publicEntry = "encounter_fusion:0:standard_same:0:Land:0:0:Land:0";
+        const string hiddenEntry = "encounter_fusion:0:standard_same:0:Land:0:0:Land:1";
+        AreaLookupDetailResponsePayload legacy = CreateEncounterResponse("Ralts");
+        AreaLookupDetailResponsePayload page = new()
+        {
+            AreaId = legacy.AreaId, Name = legacy.Name, Category = legacy.Category, Encounters = legacy.Encounters, FusionPageToken = "page",
+            FusionDescriptors = [
+                new() { Origin = "standard_same", Environment = land, FirstEncounterType = land, SecondEncounterType = land, DetailsRevealed = true, Materials = new() { BodyId = 1, HeadId = 1 } },
+                new() { Origin = "standard_same", Environment = land, FirstEncounterType = land, SecondEncounterType = land, SecondSlot = 1 }
+            ]
+        };
+        AreaEncounterEntryPayload slot = Assert.Single(legacy.Encounters);
+        PokemonRelationSnapshot partner = new() { SpeciesId = _battleSpecies, SpeciesName = _battleSpeciesName, Label = "Combat partner" };
+        Dictionary<string, PokemonRelationSnapshot> partners = new() { [slot.SpeciesId!] = partner };
+        if (!missingPartner)
+            partners[fusionId] = partner;
+
+        AreaEncounterBattleSetsPayload fusionSet = new() { Wild = new(), Partner = new() };
+        AreaEncounterBattleSetsPayload slotSet = new() { Wild = new(), Partner = new() };
+        AreaLookupDetailResponsePayload confirmation = new()
+        {
+            AreaId = page.AreaId, Name = page.Name, Category = page.Category, FusionPageToken = page.FusionPageToken,
+            FusionPresentations = [new() { BodyId = 1, HeadId = 1, SpeciesNumber = 2 }],
+            CatchPartners = partners,
+            EncounterBattleSets = new Dictionary<string, AreaEncounterBattleSetsPayload> { [hiddenRowSet ? hiddenEntry : publicEntry] = fusionSet, [slot.EntryId] = slotSet }
+        };
+        PokemonNameCatalog names = new(new() { ContextToken = "names", GenerationProfileId = "profile", NormalSpeciesCount = 1, Prefixes = [null, "Bulba"], Suffixes = [null, "saur"] });
+        if (hiddenRowSet || missingPartner)
+        {
+            Assert.Throws<TrackerProtocolException>(() => AreaFusionPageAssembler.Assemble(page, confirmation, [new() { BodyId = 1, HeadId = 1, SpeciesNumber = 2 }], names, 1));
+            return;
+        }
+
+        AreaLookupDetailResponsePayload assembled = AreaFusionPageAssembler.Assemble(page, confirmation, [new() { BodyId = 1, HeadId = 1, SpeciesNumber = 2 }], names, 1);
+        AreaDiscoveryStore store = new(new TrackerKnowledgeOptions(CreateRoot()));
+        store.RecordDetails(_battleRun, legacy);
+        AreaLookupDetailResponsePayload restored = store.RestoreArchivedDetails(_battleRun, assembled, false);
+        Assert.Equal(_battleSpecies, restored.CatchPartners[Assert.Single(restored.EncounterFusions, entry => entry.DetailsRevealed).SpeciesId!].SpeciesId);
+        Assert.Equal(_battleSpecies, restored.CatchPartners[Assert.Single(restored.Encounters).SpeciesId!].SpeciesId);
+        Assert.Same(fusionSet, restored.EncounterBattleSets[publicEntry]);
+        Assert.Same(slotSet, restored.EncounterBattleSets[slot.EntryId]);
+        Assert.False(restored.EncounterBattleSets.ContainsKey(hiddenEntry));
+    }
+
+    /// <summary>
+    /// Prevents a reconstructed set for another species or level range from being attached to the recorded catch.
+    /// </summary>
+    /// <param name="speciesId">The reconstructed species and form.</param>
+    /// <param name="maximumLevel">The highest reconstructed encounter level.</param>
+    [Theory]
+    [InlineData(_battleSpecies, 4)]
+    [InlineData("RALTS:0", 5)]
+    public void ArchivedEncounterDropsMismatchedBattleSet(string speciesId, int maximumLevel)
+    {
+        AreaDiscoveryStore store = new(new TrackerKnowledgeOptions(CreateRoot()));
+        AreaLookupDetailResponsePayload recorded = CreateEncounterResponse("Ralts");
+        Assert.True(store.RecordDetails(_battleRun, recorded));
+        AreaEncounterEntryPayload slot = Assert.Single(recorded.Encounters);
+        AreaLookupDetailResponsePayload generated = new()
+        {
+            AreaId = recorded.AreaId, Name = recorded.Name, Category = recorded.Category,
+            Encounters = [new() { EntryId = slot.EntryId, EncounterType = slot.EncounterType, DetailsRevealed = true, SpeciesId = speciesId, MinimumLevel = slot.MinimumLevel, MaximumLevel = maximumLevel }],
+            EncounterBattleSets = new Dictionary<string, AreaEncounterBattleSetsPayload> { [slot.EntryId] = new() { Wild = new() } }
+        };
+        AreaLookupDetailResponsePayload restored = store.RestoreArchivedDetails(_battleRun, generated, false);
+        Assert.Equal(slot.SpeciesId, Assert.Single(restored.Encounters).SpeciesId);
+        Assert.Empty(restored.EncounterBattleSets);
+    }
 
     /// <summary>
     /// Refreshes a trainer class label while preserving the recorded party and progress.
@@ -279,11 +363,12 @@ public sealed class AreaDiscoveryStoreTests : IDisposable
     public void FailedDetailPersistenceDoesNotPublishOrRetainChanges()
     {
         string root = CreateRoot();
-        Directory.CreateDirectory(Path.GetDirectoryName(root)!);
-        File.WriteAllText(root, "persistence root collision");
+        AreaDiscoveryStore store = new(new TrackerKnowledgeOptions(root));
+        const string runId = "run-failed-save";
+        string collision = Path.Combine(root, TrackerStorageNames.RunsDirectory, runId);
+        File.WriteAllText(collision, "run directory collision");
         try
         {
-            AreaDiscoveryStore store = new(new TrackerKnowledgeOptions(root));
             int changes = 0;
             store.Changed += (_, _) => changes++;
             AreaLookupDetailResponsePayload response = new()
@@ -305,15 +390,15 @@ public sealed class AreaDiscoveryStoreTests : IDisposable
                 ]
             };
 
-            Assert.False(store.RecordDetails("run-failed-save", response));
+            Assert.False(store.RecordDetails(runId, response));
             Assert.Equal(0, changes);
-            Assert.Equal(0, store.GetRevision("run-failed-save"));
-            Assert.Empty(store.GetKeys("run-failed-save", "area:10", AreaContentCategory.Item));
+            Assert.Equal(0, store.GetRevision(runId));
+            Assert.Empty(store.GetKeys(runId, "area:10", AreaContentCategory.Item));
             Assert.NotNull(store.LastError);
         }
         finally
         {
-            File.Delete(root);
+            File.Delete(collision);
         }
     }
 

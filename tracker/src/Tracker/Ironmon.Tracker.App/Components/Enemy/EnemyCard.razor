@@ -2,15 +2,16 @@
     @if (Enemies.Count > 1)
     {
         <nav class="obsidian-enemy-selector" aria-label="@Text["Enemy.Card.OpposingPokemon"]">
-            @for (int index = 0; index < Enemies.Count; index++)
+            @foreach (EnemyPokemonSnapshot candidate in Enemies)
             {
-                EnemyPokemonSnapshot candidate = Enemies[index];
-                int enemyNumber = index + 1;
-                <button @key="candidate.EnemyId" type="button" aria-pressed="@((candidate.EnemyId == SelectedEnemy?.EnemyId).ToString().ToLowerInvariant())" @onclick="() => SelectEnemy(candidate.EnemyId)">
-                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@candidate.SpritePath" Label="@candidate.SpeciesName" Size="35" Interactive="false" />
-                    <span class="obsidian-enemy-option"><small>@Text["Enemy.Card.EnemyNumber", enemyNumber]</small><strong>@candidate.SpeciesName</strong></span>
-                    <span class="obsidian-enemy-level">@Text["Enemy.Card.LevelValue", candidate.Level]</span>
-                </button>
+                int enemyNumber = candidate.Position / 2 + 1;
+                <div @key="candidate.EnemyId" class="obsidian-roster-entry">
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@candidate.SpritePath" Label="@candidate.SpeciesName" Size="32" FitVisibleBounds="true" />
+                    <button class="obsidian-enemy-option" type="button" aria-pressed="@((candidate.EnemyId == SelectedEnemy?.EnemyId).ToString().ToLowerInvariant())" @onclick="() => SelectEnemy(candidate.EnemyId)">
+                        <strong title="@candidate.SpeciesName">@candidate.SpeciesName</strong>
+                        <small>@Text["Enemy.Card.EnemyNumber", enemyNumber] · @Text["Enemy.Card.LevelValue", candidate.Level]</small>
+                    </button>
+                </div>
             }
         </nav>
     }
@@ -53,7 +54,11 @@
         </Footer>
     </ObsidianIdentityPanel>
     <EnemyStatNotes Enemy="@SelectedEnemy" />
-    <EnemyMoveList @key="(BattleId, SelectedEnemy?.EnemyId)" Enemy="@SelectedEnemy" BattleId="@BattleId" PlayerTypes="@PlayerTypes" PlayerEvasionStage="@PlayerEvasionStage" />
+    @{ var activeMembers = ActiveMembers; }
+    <EnemyMoveList @key="(BattleId, SelectedEnemy?.EnemyId)" Enemy="@SelectedEnemy" BattleId="@BattleId"
+                   PlayerTypes="@(activeMembers.Count == 1 ? activeMembers[0].Types : PlayerTypes)"
+                   PlayerEvasionStage="@(activeMembers.Count == 1 ? activeMembers[0].StatStages.Evasion : PlayerEvasionStage)"
+                   Targets="@GetMoveTargets(activeMembers)" GameRoot="@GameRoot" />
     <GymBadgeProgress GameRoot="@GameRoot" Badges="Badges" />
 </section>
 

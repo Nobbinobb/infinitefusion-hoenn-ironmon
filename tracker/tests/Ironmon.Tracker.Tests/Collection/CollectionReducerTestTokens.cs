@@ -41,6 +41,7 @@ internal static class CollectionReducerTestTokens
     internal const string Dimensions = "dimensions";
     internal const string DirectItemCapExcess = "direct_item_cap_excess";
     internal const string DyeValue = "dye_value";
+    internal const string EffectsRecordedBy = "effects_recorded_by";
     internal const string EnemyOne = "enemy-one";
     internal const string Evolution = "evolution";
     internal const string FirstObservedBaseline = "first_observed_baseline";
@@ -82,6 +83,7 @@ internal static class CollectionReducerTestTokens
     internal const string OpponentAppearance = "opponent-appearance";
     internal const string POTION = "POTION";
     internal const string Parent = "parent";
+    internal const string PartnerRecovery = "pokemon.partner_recovery";
     internal const string Player = "player";
     internal const string PlayerAppearance = "player-appearance";
     internal const string Playing = "playing";

@@ -92,25 +92,23 @@ module IronmonEvolutionUpwardExpansionRuntimeTests
   end
 
   def self.assert_indexed_candidate_membership
-    original_service = Ironmon.method(:custom_fusion_pool_service)
     accepted_id = NB_POKEMON + 1
     rejected_id = NB_POKEMON + 2
     checked_ids = []
     service = Object.new
-    service.define_singleton_method(:include_number?) do |number|
+    service.define_singleton_method(:include?) do |number|
       checked_ids << number
       number == accepted_id
     end
     service.define_singleton_method(:include_identity?) do |_identity|
       raise "candidate validation must not scan the identity pool"
     end
-    Ironmon.define_singleton_method(:custom_fusion_pool_service) { service }
     values = [
       (accepted_id << 11) | 300, (rejected_id << 11) | 500,
       (accepted_id << 11) | 2047, 0
     ]
     result = Ironmon.tracker_fusion_evolution_candidates_for_assignments(
-      [values.pack("L<*")].pack("m0")
+      [values.pack("L<*")].pack("m0"), service
     )
     assert(result == [{ :target => "B1H1", :target_id => :B1H1,
                         :target_bst => 2047 }],
@@ -118,10 +116,8 @@ module IronmonEvolutionUpwardExpansionRuntimeTests
     assert(checked_ids == [accepted_id, rejected_id, accepted_id],
            "candidate membership uses one numeric lookup per valid assignment")
     assert(Ironmon.tracker_fusion_identity_for_numeric_id(
-             NB_POKEMON * NB_POKEMON + NB_POKEMON + 1
+             NB_POKEMON * NB_POKEMON + NB_POKEMON + 1, service
            ).nil?, "out-of-range targets are rejected before pool lookup")
-  ensure
-    Ironmon.define_singleton_method(:custom_fusion_pool_service, original_service)
   end
 
   def self.run
@@ -226,7 +222,7 @@ module IronmonEvolutionUpwardExpansionRuntimeTests
         end
         native_targets =
           Ironmon.tracker_fusion_evolution_targets_for_assignments(
-            GameData::Species.get(identity), target_assignments
+            GameData::Species.get(identity), target_assignments, Ironmon.custom_fusion_pool_numbers
           )
         native_target_snapshots = native_targets.map do |branch|
           Ironmon.tracker_evolution_target_snapshot(branch)
@@ -247,7 +243,7 @@ module IronmonEvolutionUpwardExpansionRuntimeTests
           candidate_assignments = [packed_candidates.pack("L<*")].pack("m0")
           native_candidates =
             Ironmon.tracker_fusion_evolution_candidates_for_assignments(
-              candidate_assignments
+              candidate_assignments, Ironmon.custom_fusion_pool_numbers
             )
           assert(
             native_candidates.map { |candidate| candidate[:target] }.sort ==

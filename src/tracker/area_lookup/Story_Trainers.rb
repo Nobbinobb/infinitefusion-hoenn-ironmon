@@ -46,22 +46,7 @@ module Ironmon
     wally = trainers && trainers[BATTLED_TRAINER_WALLY_KEY]
     return nil if !wally || wally.currentTeam.length != 2 ||
       wally.currentTeam.map(&:level).sort != [16, 19]
-    copy = Marshal.load(Marshal.dump(wally))
-    copy.currentTeam = trainer_battle_party(
-      copy.currentTeam, [:rematch, copy.trainerType, copy.trainerName]
-    )
-    expand_dynamic_boss_trainer_party(copy)
-    trainer = NPCTrainer.new(copy.trainerName, copy.trainerType)
-    trainer.party = copy.currentTeam
-    if move_access_randomization_active?
-      trainer.party.each { |pokemon| pokemon.reset_moves if !pokemon.shadowPokemon? }
-    end
-    ensure_trainer_party_policy(trainer)
-    scale_trainer_party(trainer)
-    expand_boss_trainer_party(trainer)
-    snapshot = tracker_story_party_snapshot(trainer.party)
-    snapshot.each { |pokemon| pokemon["ability_id"] = "" }
-    return snapshot
+    return tracker_preview_story_party(wally, true)
   end
 
   def self.tracker_story_trainer_recipe
@@ -101,6 +86,19 @@ module Ironmon
     if entry["battle_kind"] == "wally"
       size = trainer_party_expansion_target(trainer, size, version) || size
     end
+    if tracker_area_trainer_allows_partner?(entry, recipe)
+      size = 2 if size == 1
+      if snapshot && snapshot.length == 1
+        primary = snapshot.first
+        anchor = primary["species_id"].split(":")[0].to_sym
+        companion = tracker_area_trainer_partner(anchor, recipe)
+        if companion
+          species = GameData::Species.get(companion)
+          snapshot = snapshot + [{ "species_id" => "#{species.id}:0", "level" => primary["level"],
+                                   "partner_of" => anchor.to_s }]
+        end
+      end
+    end
     revealed = !!snapshot && (full_details || defeated)
     trainer_type = GameData::TrainerType.get(entry["trainer_type"].to_sym)
     return {
@@ -123,16 +121,21 @@ module Ironmon
         "sprite_path" => tracker_lookup_sprite_path(species),
         "abilities_revealed" => abilities_revealed, "moves_revealed" => moves_revealed
       }
+      member["partner_of"] = pokemon["partner_of"] if pokemon["partner_of"]
       if abilities_revealed
-        ability = GameData::Ability.try_get(pokemon["ability_id"].to_sym)
+        ability = pokemon["ability_id"] && GameData::Ability.try_get(pokemon["ability_id"].to_sym)
         member["abilities"] = ability ? [tracker_ability_snapshot(ability)] :
           tracker_area_trainer_abilities(species, {}, recipe)
       end
       if moves_revealed
-        member["moves"] = pokemon["move_ids"].map do |id|
-          move = GameData::Move.get(id.to_sym)
-          { "id" => move.id.to_s, "name" => move.name, "type" => move.type.to_s,
-            "category" => tracker_move_category(move), "description" => move.description }
+        member["moves"] = if !pokemon["move_ids"]
+          tracker_area_trainer_moves(species, pokemon["level"], {}, recipe)
+        else
+          pokemon["move_ids"].map do |id|
+            move = GameData::Move.get(id.to_sym)
+            { "id" => move.id.to_s, "name" => move.name, "type" => move.type.to_s,
+              "category" => tracker_move_category(move), "description" => move.description }
+          end
         end
       end
       member

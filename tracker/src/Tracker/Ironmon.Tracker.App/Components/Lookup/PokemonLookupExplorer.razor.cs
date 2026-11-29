@@ -71,6 +71,12 @@ public partial class PokemonLookupExplorer : IDisposable
     public string? RequestedSpeciesId { get; set; }
 
     /// <summary>
+    /// Gets or sets a disclosed source identity for opening independent tools without requesting a restricted species section.
+    /// </summary>
+    [Parameter]
+    public PokemonSearchMatch? RequestedMatch { get; set; }
+
+    /// <summary>
     /// Gets or sets the optional callback returning to the containing view instead of search results.
     /// </summary>
     [Parameter]
@@ -135,7 +141,7 @@ public partial class PokemonLookupExplorer : IDisposable
             return;
 
         _observedRequestedSpeciesId = RequestedSpeciesId;
-        await LoadPokemonAsync(RequestedSpeciesId);
+        await LoadPokemonAsync(RequestedSpeciesId, RequestedMatch?.SpeciesId == RequestedSpeciesId ? RequestedMatch : null);
     }
 
     /// <summary>
@@ -273,12 +279,14 @@ public partial class PokemonLookupExplorer : IDisposable
                     return;
 
                 HashSet<string> obtainable = new(response.ObtainableSpeciesIds, StringComparer.OrdinalIgnoreCase);
+                HashSet<string> partnerOnly = new(response.PartnerOnlySpeciesIds, StringComparer.OrdinalIgnoreCase);
                 bool complete = response.Complete || response.BackgroundComplete;
                 _matches = [.. _matches.Select(match => new PokemonSearchMatch
                 {
                     SpeciesId = match.SpeciesId,
                     SpeciesName = match.SpeciesName,
                     Fusion = match.Fusion,
+                    PartnerOnly = match.PartnerOnly || partnerOnly.Contains(match.SpeciesId),
                     ObtainabilityStatus = obtainable.Contains(match.SpeciesId)
                         ? PokemonObtainabilityStatus.Obtainable
                         : complete && speciesIds.Contains(match.SpeciesId, StringComparer.OrdinalIgnoreCase)

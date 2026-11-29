@@ -2,15 +2,13 @@
 
 <section class="type-coverage" aria-label="@Text["Lookup.Coverage.Title"]">
     <header class="type-coverage-heading">
-        <div>
-            <p class="card-kicker">@Text["Lookup.Coverage.Kicker"]</p>
-            <h3>@Text["Lookup.Coverage.Title"]</h3>
-        </div>
+        <h3>@Text["Lookup.Coverage.AttackingTypes"]</h3>
         <button type="button" class="coverage-reset obsidian-button" disabled="@(!Selection.IsManual)" @onclick="ResetToCurrentMoves">
             <ObsidianIcon Kind="ObsidianIconKind.Reset" />
             @Text["Lookup.Coverage.CurrentMoves"]
         </button>
     </header>
+    @ChildContent
     <p class="coverage-description">@Text["Lookup.Coverage.Description"]</p>
 
     <div class="coverage-type-grid" aria-label="@Text["Lookup.Coverage.TypeSelection"]">

@@ -3,19 +3,23 @@
 <button class="move-placeholder live-move @MovePresentation.GetMoveTypeClass(Type)" type="button" @onclick="Selected">
     <div class="move-name-line">
         <MoveCategoryIcon Category="@Category" />
-        <strong>@Name</strong>
+        <strong title="@Name">@Name</strong>
         @if (Stab)
         {
             <span class="stab-badge" title="@Text["Common.Move.StabDescription"]">@Text["Common.Move.Stab"]</span>
         }
-        @if (Effectiveness is not null && Effectiveness != MoveEffectiveness.Neutral)
+        @if (Targets.Count < 2 && Effectiveness is not null && Effectiveness != MoveEffectiveness.Neutral)
         {
             <span class="@MovePresentation.GetEffectivenessClass(Effectiveness.Value)"
-                  aria-label="@GetEffectivenessTitle(Effectiveness.Value)">
+                  aria-label="@Text[MovePresentation.GetEffectivenessLabelKey(Effectiveness)]">
                 @MovePresentation.GetEffectivenessSymbol(Effectiveness.Value)
             </span>
         }
     </div>
+    @if (Targets.Count > 1)
+    {
+        <MoveMatchupValues Targets="@Targets" Type="@Type" Category="@Category" />
+    }
     <div class="move-stats">
         <span class="@GetPowerClass()">
             @if (ShouldShowPowerIndicator() && PowerPresentation!.Indicator != MovePowerIndicator.MultiHit)

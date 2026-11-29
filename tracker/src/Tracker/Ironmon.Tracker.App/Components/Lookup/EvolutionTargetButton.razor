@@ -4,7 +4,11 @@
         <button class="evolution-target-action" type="button" title="@GetActionTitle()" @onclick="ActivateAsync">
             <span class="evolution-target-copy">
                 <strong>@Target.SpeciesName</strong>
-                <small>@Text["Lookup.Graph.BstValue", Target.BaseStatTotal] <PokemonObtainabilityMark Status="@Target.ObtainabilityStatus" /></small>
+                @if (Target.CombatPartner is { } partner)
+                {
+                    <small class="combat-partner-name" title="@($"{partner.Label} · {partner.SpeciesName}")">@partner.SpeciesName</small>
+                }
+                <small>@Text["Lookup.Graph.BstValue", Target.BaseStatTotal] <PokemonObtainabilityMark Status="@Target.ObtainabilityStatus" PartnerOnly="@Target.PartnerOnly" /></small>
             </span>
         </button>
     </div>

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Ironmon.Tracker.Protocol.Lookup;
@@ -7,6 +8,10 @@ namespace Ironmon.Tracker.Protocol.Lookup;
 /// </summary>
 public sealed class CompletedRunRecipePayload : RunReproductionRecipePayload
 {
+    private const string _schemaProperty = "schema_version";
+    private const string _fusionProperty = "player_fusion_generator";
+    private const string _versionProperty = "version";
+
     /// <summary>
     /// Initializes an empty completed-run recipe for protocol serialization.
     /// </summary>
@@ -17,7 +22,26 @@ public sealed class CompletedRunRecipePayload : RunReproductionRecipePayload
     /// <summary>
     /// Gets or initializes the completed-run recipe schema version.
     /// </summary>
-    public int SchemaVersion { get; init; } = 1;
+    [JsonRequired]
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+
+    /// <summary>
+    /// Identifies completed-run recipes produced after the fusion compatibility cut.
+    /// </summary>
+    public const int CurrentSchemaVersion = 2;
+
+    /// <summary>
+    /// Verifies archive compatibility without interpreting records using an unavailable generator.
+    /// </summary>
+    /// <param name="root">The decoded completed-run recipe object.</param>
+    /// <returns>Whether both its archive schema and player fusion algorithm are supported.</returns>
+    public static bool HasCurrentFormat(JsonElement root)
+    {
+        return root.ValueKind == JsonValueKind.Object
+            && root.TryGetProperty(_schemaProperty, out JsonElement schema) && schema.ValueKind == JsonValueKind.Number && schema.TryGetInt32(out int schemaVersion) && schemaVersion == CurrentSchemaVersion
+            && root.TryGetProperty(_fusionProperty, out JsonElement fusion) && fusion.ValueKind == JsonValueKind.Object
+            && fusion.TryGetProperty(_versionProperty, out JsonElement version) && version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out int generator) && generator == PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion;
+    }
 
     /// <summary>
     /// Gets or initializes the stable run identifier.
@@ -168,6 +192,12 @@ public sealed class RunConfigurationPayload
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StarterPolicy { get; init; }
+
+    /// <summary>
+    /// Gets the run format for versioned Experimental Doubles runs.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RunFormat { get; init; }
 
     /// <summary>
     /// Gets or initializes the caught-fusion unfusion policy.
@@ -409,6 +439,11 @@ public sealed class TutorSourceRecipePayload
 /// </summary>
 public sealed class PlayerFusionGeneratorRecipePayload
 {
+    /// <summary>
+    /// Identifies the first generator that requires playable material pairs for all admitted fusions.
+    /// </summary>
+    public const int MaterialRecipeVersion = 3;
+
     /// <summary>
     /// Gets or initializes the generator schema version.
     /// </summary>

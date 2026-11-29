@@ -34,9 +34,11 @@ module Ironmon
   end
 
   def self.tracker_recoverable_completed_run_recipe
+    return nil unless $PokemonGlobal && $PokemonGlobal.ironmon_run_format_version == RUN_FORMAT_VERSION
     attempt = current_run_attempt if respond_to?(:current_run_attempt)
     return nil if attempt && attempt["result"] == "active"
     stored = run_ledger["last_completed_recipe"]
+    stored = nil unless current_tracker_recipe_format?(stored)
     return stored if stored.is_a?(Hash) && attempt &&
       stored["run_id"] == attempt["run_id"] && stored["seed"] == attempt["seed"] &&
       stored["result"] == attempt["result"]
@@ -48,11 +50,12 @@ module Ironmon
 
   def self.tracker_completed_run_recipe(result_override = nil)
     return nil if !active? || !$PokemonGlobal
+    return nil unless $PokemonGlobal.ironmon_run_format_version == RUN_FORMAT_VERSION
     result = result_override || $PokemonGlobal.ironmon_run_result
     return nil if !result || result.to_s.empty?
     reproduction = tracker_run_reproduction_recipe
     recipe = {
-      "schema_version" => 1,
+      "schema_version" => RUN_FORMAT_VERSION,
       "run_id" => ensure_tracker_run_id,
       "seed" => reproduction.delete("seed"),
       "result" => result.to_s
@@ -77,6 +80,12 @@ module Ironmon
     end
     recipe["collection_attempt_ids"] = tracker_owned_iv_attempt_ids(recipe, true)
     return recipe
+  end
+
+  def self.current_tracker_recipe_format?(recipe)
+    return recipe.is_a?(Hash) && recipe["schema_version"] == RUN_FORMAT_VERSION &&
+      recipe["player_fusion_generator"].is_a?(Hash) &&
+      recipe["player_fusion_generator"]["version"] == GenerationProfile::PLAYER_FUSION_VERSION
   end
 
   def self.tracker_owned_iv_attempt_ids(recipe, current_attempt = false)
@@ -153,6 +162,10 @@ module Ironmon
         "result_ban_fingerprint" => items["result_ban_fingerprint"],
         "shop_policy_version" => items["shop_policy_version"]
       }
+    end
+    if doubles_recipe?(recipe)
+      manifest["combat_partner_rules"] = Configuration::SCHEMA_3_COMBAT_PARTNER_RULES
+      manifest["partner_machine_rules"] = Configuration::SCHEMA_3_PARTNER_MACHINE_RULES
     end
     return manifest
   end

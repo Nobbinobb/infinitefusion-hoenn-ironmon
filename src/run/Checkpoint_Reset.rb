@@ -114,6 +114,10 @@ module Ironmon
         $Trainer.save_slot = save_slot
         raise "the new attempt could not be saved" if !Game.save(save_slot)
       end
+      if experimental_doubles?
+        CombatPartners.commit_opening_preparation($PokemonGlobal.ironmon_seed, active_generation_profile_id)
+      end
+      CombatPartners.discard_reset_preparation
       @reset_notice = transaction["automatic"] ? :automatic_success : :success
       complete_reset_tracker_transition(transaction)
       return true
@@ -201,8 +205,10 @@ module Ironmon
     return @checkpoint_reset_loading == true
   end
 
-  def self.opening_loss_checkpoint_reset?
-    return @reset_in_progress && @reset_transaction && @reset_transaction["opening_loss"] == true
+  def self.checkpoint_reveal_frames
+    return unless @reset_in_progress && @reset_transaction
+    return 0 if @reset_transaction["opening_loss"]
+    return 6 unless @reset_transaction["automatic"]
   end
 
   def self.show_pending_reset_notice
@@ -245,7 +251,9 @@ module Ironmon
       return true
     else
       number = current_attempt_number
-      pbMessage(_INTL("Ironmon attempt {1} has been generated. Choose your starter.", number))
+      pbMessage(_INTL("Ironmon attempt {1} has been generated. Choose your starter.", number)) do
+        CombatPartners.advance_opening_preparation($PokemonGlobal.ironmon_seed, active_generation_profile_id) if experimental_doubles?
+      end
     end
     return true
   end
@@ -261,7 +269,7 @@ module Ironmon
 
     @tracker_reset_requested = false
     warning = _INTL("Restart this Ironmon run from the starter selection with a new randomization? The current run will be replaced.")
-    return true if !pbConfirmMessage(warning)
+    return true unless pbConfirmMessage(warning) { advance_opening_reset_preparation }
 
     start_checkpoint_reset(false)
     return true
@@ -285,6 +293,7 @@ module Ironmon
 
     begin
       checkpoint_data = SaveData.read_from_file(path)
+      validate_run_save_format!(checkpoint_data)
     rescue Exception => e
       pbMessage(_INTL("The Ironmon checkpoint could not be loaded: {1}", e.message))
       return false
@@ -293,6 +302,11 @@ module Ironmon
     rollback_data = Marshal.load(Marshal.dump(SaveData.compile_save_hash))
     seed_to_avoid = @seed_to_avoid
     begin
+      if opening_loss && experimental_doubles?
+        profile = active_generation_profile_id
+        CombatPartners.cached_table([CombatPartners::RULES_VERSION, $PokemonGlobal.ironmon_seed, profile]) unless
+          CombatPartners.validated_pool?($PokemonGlobal.ironmon_seed, profile)
+      end
       completion = stage_run_completion(:abandoned)
       configuration_snapshot = Ironmon.configuration_snapshot
       remember_current_seed_for_reset

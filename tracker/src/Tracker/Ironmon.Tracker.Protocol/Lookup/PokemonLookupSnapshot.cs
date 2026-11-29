@@ -97,6 +97,11 @@ public sealed class PokemonLookupIdentitySnapshot
 public sealed class PokemonLookupOverviewSnapshot
 {
     /// <summary>
+    /// Gets this species’ reciprocal partner for an Experimental Doubles run.
+    /// </summary>
+    public PokemonRelationSnapshot? CombatPartner { get; init; }
+
+    /// <summary>
     /// Gets or initializes authored wild slots which generate this species.
     /// </summary>
     public WildOccurrenceSearchResponsePayload WildOccurrences { get; init; } = new();
@@ -210,6 +215,11 @@ public sealed class PokemonLookupMovesSnapshot
 /// </summary>
 public sealed class PokemonLookupEvolutionsSnapshot
 {
+    /// <summary>
+    /// Gets this species’ reciprocal partner for an Experimental Doubles run.
+    /// </summary>
+    public PokemonRelationSnapshot? CombatPartner { get; init; }
+
     /// <summary>
     /// Gets or initializes the current Pokemon's stable graph row.
     /// </summary>

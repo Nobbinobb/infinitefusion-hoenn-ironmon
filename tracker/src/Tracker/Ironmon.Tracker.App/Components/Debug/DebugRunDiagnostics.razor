@@ -17,6 +17,7 @@
         <section class="debug-data-section tools-panel">
             <p class="section-label">@Text["Debug.Run.ConfigurationHeading"]</p>
             <dl class="debug-data-grid">
+                <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
                 <div><dt>@Text["Debug.Run.Wild"]</dt><dd>@configuration.WildPolicy</dd></div>
                 <div><dt>@Text["Debug.Run.Trainer"]</dt><dd>@configuration.TrainerPolicy</dd></div>
                 <div><dt>Starter Pokémon</dt><dd>@(configuration.StarterPolicy ?? configuration.WildPolicy)</dd></div>

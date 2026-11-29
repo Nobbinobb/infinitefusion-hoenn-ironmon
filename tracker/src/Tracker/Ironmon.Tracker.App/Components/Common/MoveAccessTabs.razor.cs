@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 namespace Ironmon.Tracker.App.Components.Common;
 
 /// <summary>
-/// Renders shared Learnset, Egg, TM, and Tutor move-access tabs.
+/// Renders the generated move-access channels and filters compatible PMs.
 /// </summary>
 public partial class MoveAccessTabs
 {
@@ -13,6 +13,8 @@ public partial class MoveAccessTabs
     private readonly PaginationState _pagination = new(_pageSize);
     private ElementReference _element;
     private bool _scrollToTop;
+    private string _partnerMachineQuery = string.Empty;
+    private IReadOnlyList<MoveAccessEntrySnapshot> _matchingPartnerMachines = [];
     private string _selectedTab = MoveAccessTabIds.Learnset;
     private MoveAccessEntrySnapshot? _selectedMove;
 
@@ -32,7 +34,50 @@ public partial class MoveAccessTabs
     /// Keeps the selected page within updated move-access bounds.
     /// </summary>
     protected override void OnParametersSet()
-        => _pagination.Clamp(GetRows().Count);
+    {
+        if (_selectedTab == MoveAccessTabIds.PartnerMachine && Access.PartnerMachineMoves is null)
+            SelectTab(MoveAccessTabIds.Learnset);
+        UpdateMatchingPartnerMachines();
+        _pagination.Clamp(GetRows().Count);
+    }
+
+    /// <summary>
+    /// Filters PM compatibility by machine number, move name, type, or damage category.
+    /// </summary>
+    /// <param name="args">The search input.</param>
+    private void FilterPartnerMachines(ChangeEventArgs args)
+    {
+        _partnerMachineQuery = args.Value?.ToString() ?? string.Empty;
+        UpdateMatchingPartnerMachines();
+        _pagination.Reset();
+    }
+
+    /// <summary>
+    /// Applies the search whenever the selected species or filter changes.
+    /// </summary>
+    private void UpdateMatchingPartnerMachines()
+    {
+        string query = _partnerMachineQuery.Trim();
+        IReadOnlyList<MoveAccessEntrySnapshot> moves = Access.PartnerMachineMoves ?? [];
+        if (query.Length == 0)
+        {
+            _matchingPartnerMachines = moves;
+            return;
+        }
+
+        MoveCategory category = query switch
+        {
+            _ when query.Equals(Text["Common.Move.Physical"], StringComparison.OrdinalIgnoreCase) => MoveCategory.Physical,
+            _ when query.Equals(Text["Common.Move.Special"], StringComparison.OrdinalIgnoreCase) => MoveCategory.Special,
+            _ when query.Equals(Text["Common.Move.Status"], StringComparison.OrdinalIgnoreCase) => MoveCategory.Status,
+            _ => MoveCategory.Unknown
+        };
+
+        _matchingPartnerMachines = category != MoveCategory.Unknown
+            ? [.. moves.Where(move => move.Category == category)]
+            : [.. moves.Where(move => move.ItemName?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+                || move.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || move.Type.Contains(query, StringComparison.OrdinalIgnoreCase))];
+    }
 
     /// <summary>
     /// Reveals the first move after a page or category change.
@@ -100,6 +145,7 @@ public partial class MoveAccessTabs
     /// <returns>The selected move-access rows.</returns>
     private IReadOnlyList<MoveAccessEntrySnapshot> GetRows() => _selectedTab switch
     {
+        MoveAccessTabIds.PartnerMachine => _matchingPartnerMachines,
         MoveAccessTabIds.Egg => Access.EggMoves,
         MoveAccessTabIds.Machine => Access.MachineMoves,
         MoveAccessTabIds.Tutor => Access.TutorMoves,
@@ -112,6 +158,7 @@ public partial class MoveAccessTabs
     /// <returns>The visible channel heading.</returns>
     private string GetHeading() => _selectedTab switch
     {
+        MoveAccessTabIds.PartnerMachine => Text["Common.MoveAccess.PartnerMachines"],
         MoveAccessTabIds.Egg => Text["Common.MoveAccess.EggMovesHeading"],
         MoveAccessTabIds.Machine => Text["Common.MoveAccess.TmTrCompatibilityHeading"],
         MoveAccessTabIds.Tutor => Text["Common.MoveAccess.SupportedTutorMovesHeading"],

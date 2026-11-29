@@ -113,7 +113,7 @@ module Ironmon
     profile_id = active_generation_profile_id
     return @tracker_search_fusion_name_parts[profile_id] if
       @tracker_search_fusion_name_parts[profile_id]
-    if generation_profile_context?
+    if generation_profile_context? && profile_id != current_generation_profile_id
       archived = generation_profile_fusion_name_parts(profile_id, work_checkpoint)
       if archived
         @tracker_search_fusion_name_parts[profile_id] = archived
@@ -456,7 +456,7 @@ module Ironmon
     ordinary_supported = tutors.count do |entry|
       entry && entry["source"] == "ordinary_tutor"
     end
-    return {
+    result = {
       "learnset" => learnset,
       "egg_moves" => egg,
       "machine_moves" => machines,
@@ -464,6 +464,25 @@ module Ironmon
       "ordinary_tutor_abstract_count" => abstract_tutor.length,
       "ordinary_tutor_supported_count" => ordinary_supported
     }
+    if doubles_recipe?(recipe)
+      ids = tracker_partner_machine_moves(species, recipe)
+      result["partner_machine_moves"] = ids.each_with_index.map do |move_id, index|
+        tracker_move_access_entry(move_id, "partner_machine", index, "Partner Machine")
+      end
+    end
+    return result
+  end
+
+  def self.tracker_partner_machine_moves(species, recipe)
+    key = [recipe["generation_profile_id"], recipe["seed"], species.id, species.form.to_i, Configuration::SCHEMA_3_PARTNER_MACHINE_RULES]
+    @tracker_partner_machine_lists ||= {}
+    return @tracker_partner_machine_lists[key] if @tracker_partner_machine_lists.key?(key)
+    moves = []
+    GameData::Move.each do |move|
+      moves << move if partner_machine_compatible?(species, move, recipe["seed"], recipe["generation_profile_id"])
+    end
+    @tracker_partner_machine_lists.shift if @tracker_partner_machine_lists.size >= 32
+    @tracker_partner_machine_lists[key] = moves.sort_by(&:id_number).map(&:id).freeze
   end
 
   def self.tracker_move_access_generator(recipe)
@@ -546,7 +565,7 @@ module Ironmon
       "total_pp" => move.total_pp,
       "pp_after_use" => nil,
       "item_id" => item ? item.id.to_s : nil,
-      "item_name" => item ? item.name : nil,
+      "item_name" => source == "partner_machine" ? partner_machine_name(move) : item&.name,
       "tutor_id" => tutor_id,
       "tutor_name" => tutor_name
     }

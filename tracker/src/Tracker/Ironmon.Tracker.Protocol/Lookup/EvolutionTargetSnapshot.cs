@@ -6,6 +6,11 @@ namespace Ironmon.Tracker.Protocol.Lookup;
 public sealed class EvolutionTargetSnapshot
 {
     /// <summary>
+    /// Gets this species’ reciprocal partner for an Experimental Doubles run.
+    /// </summary>
+    public PokemonRelationSnapshot? CombatPartner { get; init; }
+
+    /// <summary>
     /// Initializes an empty evolution target for protocol serialization.
     /// </summary>
     public EvolutionTargetSnapshot()
@@ -51,4 +56,9 @@ public sealed class EvolutionTargetSnapshot
     /// Gets or initializes the passive run-obtainability state when that information domain is available.
     /// </summary>
     public PokemonObtainabilityStatus? ObtainabilityStatus { get; init; }
+
+    /// <summary>
+    /// Gets whether the species must first be acquired as the companion of its reciprocal partner.
+    /// </summary>
+    public bool PartnerOnly { get; init; }
 }

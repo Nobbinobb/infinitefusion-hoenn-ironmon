@@ -127,7 +127,7 @@ public sealed partial class ArchiveNavigationTests
     /// <param name="events">Contiguous producer occurrences.</param>
     /// <returns>The native collection batch.</returns>
     private static JsonElement OverviewBatch(JsonElement[] events)
-        => JsonSerializer.SerializeToElement(new { schema_version = 1, profile_id = _overviewProfile, epoch_id = _overviewEpoch, stream_id = _overviewStream, events });
+        => JsonSerializer.SerializeToElement(new { schema_version = 1, run_history_format = 1, profile_id = _overviewProfile, epoch_id = _overviewEpoch, stream_id = _overviewStream, events });
 
     /// <summary>
     /// Creates complete recorded runner evidence without requiring generated lookup or a connected game.

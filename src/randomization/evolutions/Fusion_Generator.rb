@@ -124,6 +124,7 @@ module Ironmon
       context = source_context_for(species)
       result = { :head => {}, :body => {} }
       context[:branches].each do |branch|
+        next if branch[:component_branch][:identity] == EvolutionCatalog::DUPLICATE_BRANCH_ID
         candidates = candidate_targets_for_branch(
           context, branch
         )
@@ -215,6 +216,7 @@ module Ironmon
         predecessors = []
         branches_by_identity = {}
         @catalog.branch_catalog.each do |branch|
+          next if branch[:identity] == EvolutionCatalog::DUPLICATE_BRANCH_ID
           branches_by_identity[branch[:identity]] = branch
         end
         assignments.each do |assignment|
@@ -278,7 +280,7 @@ module Ironmon
       native = conceptual_branches_for(
         species.id.to_s, species.body_pokemon, species.head_pokemon
       )
-      if generated.length != native.length
+      if generated.length != native.count { |branch| branch[:component_branch][:identity] != EvolutionCatalog::DUPLICATE_BRANCH_ID }
         raise EvolutionRandomizationError,
               "#{species.id} did not receive one target per fusion branch"
       end
@@ -346,6 +348,7 @@ module Ironmon
         @work_checkpoint.call if @work_checkpoint && (index % 32).zero?
         body_id = (source_id - 1) / NB_POKEMON
         head_id = source_id - (body_id * NB_POKEMON)
+        next unless @valid_fusion_identities["B#{body_id}H#{head_id}"]
         body = GameData::Species.get(body_id)
         head = GameData::Species.get(head_id)
         body_family = @family_id_by_family[taxonomy_for(body)[:family]]
@@ -894,7 +897,8 @@ module Ironmon
         raise EvolutionRandomizationError,
               "#{species.id} has no complete valid fusion evolution assignment"
       end
-      return branches.map do |branch|
+      return branches.filter_map do |branch|
+        next if branch[:component_branch][:identity] == EvolutionCatalog::DUPLICATE_BRANCH_ID
         plan_index = assignment[:plan_indexes][branch[:identity]]
         plan = plans_by_branch[branch[:identity]][plan_index]
         target = assignment[:targets][branch[:identity]]
@@ -1423,7 +1427,8 @@ module Ironmon
     def build_target_pools
       return if @target_pools
       cache_key = [
-        RULES_VERSION, @catalog.taxonomy_fingerprint,
+        RULES_VERSION, @seed, @base_stat_generator.source_fingerprint,
+        @catalog.taxonomy_fingerprint, @target_species.length,
         @target_pool_info[:schema_version], @target_pool_info[:size],
         @target_pool_info[:fingerprint]
       ]
@@ -1884,7 +1889,7 @@ module Ironmon
     if !@fusion_evolution_generator || @fusion_evolution_generator_key != key
       @fusion_evolution_generator_key = key
       @fusion_evolution_generator = FusionEvolutionGenerator.new(
-        seed, catalog, custom_fusion_pool, info, base_stat_generator
+        seed, catalog, run_fusion_roster(seed).species, info, base_stat_generator
       )
     end
     return @fusion_evolution_generator

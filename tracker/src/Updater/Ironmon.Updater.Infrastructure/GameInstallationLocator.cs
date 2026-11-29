@@ -1,10 +1,11 @@
+using System.Text.RegularExpressions;
 using Ironmon.Updater.Core;
 namespace Ironmon.Updater.Infrastructure;
 
 /// <summary>
 /// Locates an existing game from a tracker executable and checks its candidate identity without running it.
 /// </summary>
-public static class GameInstallationLocator
+public static partial class GameInstallationLocator
 {
     internal const string GameExecutable = "InfiniteFusion2.exe";
     private const string PerformanceExecutable = "InfiniteFusion2-performance.exe";
@@ -13,6 +14,9 @@ public static class GameInstallationLocator
     private const string GameSection = "[Game]";
     private const string TitleKey = "Title";
     private const string ExpectedTitle = "infinitefusion-hoenn";
+    private const string GameSettings = "Data/Scripts/001_Settings.rb";
+    private const string HoennVersionAssignment = """^[ \t]*HOENN_VERSION_NUMBER[ \t]*=[ \t]*(["'])([0-9]+\.[0-9]+\.[0-9]+)\1[ \t]*(?:#.*)?$""";
+    private const int MaximumSettingsBytes = 128 * 1024;
     private const int MaximumParents = 12;
     private const int MaximumIniBytes = 65536;
 
@@ -20,6 +24,42 @@ public static class GameInstallationLocator
     /// Gets both supported game executables for installation-specific process checks.
     /// </summary>
     public static IReadOnlyList<string> SupportedExecutables { get; } = Array.AsReadOnly(new[] { GameExecutable, PerformanceExecutable });
+
+    /// <summary>
+    /// Reads the installed Hoenn version from the game's settings for display in the tracker.
+    /// </summary>
+    /// <param name="root">The game directory located for the running tracker.</param>
+    /// <returns>The three-part Hoenn version, or <see langword="null"/> if the settings are unavailable or the version is unrecognized.</returns>
+    public static string? ReadHoennVersion(string root)
+    {
+        try
+        {
+            using var file = File.OpenRead(PlainPaths.Child(root, GameSettings));
+            if (file.Length > MaximumSettingsBytes)
+                return null;
+
+            using var reader = new StreamReader(file);
+            while (reader.ReadLine() is { } line)
+            {
+                var match = HoennVersionRegex().Match(line);
+                if (match.Success && Version.TryParse(match.Groups[2].Value, out var version))
+                    return version.ToString();
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Matches a literal Hoenn version assignment in the upstream Ruby settings.
+    /// </summary>
+    /// <returns>The expression that captures the quoted version.</returns>
+    [GeneratedRegex(HoennVersionAssignment, RegexOptions.CultureInvariant)]
+    private static partial Regex HoennVersionRegex();
 
     /// <summary>
     /// Finds the nearest ancestor with a valid executable header and unambiguous game INI title.

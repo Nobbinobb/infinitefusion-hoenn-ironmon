@@ -20,6 +20,7 @@ module Ironmon
   ]
 
   def self.tracker_current_state
+    roster = tracker_player_roster if experimental_doubles?
     payload = {
       "ironmon_active" => active?,
       "badges" => tracker_badge_snapshot,
@@ -29,7 +30,7 @@ module Ironmon
       "battle_id" => tracker_battle_id,
       "sequence" => $PokemonGlobal ? ($PokemonGlobal.ironmon_tracker_sequence || 0) : 0,
       "battle" => tracker_battle_snapshot,
-      "player" => @tracker_player_pokemon ? tracker_player_snapshot : nil,
+      "player" => roster ? nil : (@tracker_player_pokemon ? tracker_player_snapshot : nil),
       "enemies" => tracker_enemy_snapshots,
       "starter_selection" => if respond_to?(:tracker_starter_selection_snapshot)
                                tracker_starter_selection_snapshot
@@ -45,6 +46,7 @@ module Ironmon
       "active_run_preparation_ready" =>
         tracker_active_run_preparation_ready?
     }
+    payload["roster"] = roster if roster
     coverage = tracker_type_coverage_context
     payload["type_coverage"] = coverage if coverage
     assignments = tracker_active_fusion_assignment_recipe
@@ -141,9 +143,49 @@ module Ironmon
     return types.compact.uniq.map { |type| type.to_s }
   end
 
-  def self.tracker_player_snapshot
-    pokemon = @tracker_player_pokemon
-    battler = @tracker_player_battler if @tracker_battle_id
+  # Only retained player-owned members belong to the tracker roster. Native
+  # battle positions can be reused after switching or occupied by a guest.
+  def self.tracker_player_roster
+    context = doubles_battle_context
+    party = context && context[:restricted_party] ? context[:members] : ($Trainer && $Trainer.party ? usable_party : [])
+    @tracker_member_summary_caches ||= {}
+    @tracker_member_summary_caches.delete_if { |member, _| !party.include?(member) }
+    active = @tracker_battle_id && @tracker_battle ? @tracker_battle.battlers.compact : []
+    members = party.map do |pokemon|
+      battler = active.find do |candidate|
+        @tracker_battle.pbOwnedByPlayer?(candidate.index) &&
+          candidate.pokemon.equal?(pokemon)
+      end
+      tracker_roster_member_snapshot(pokemon, battler).merge(
+        "member_id" => doubles_member_id(pokemon),
+        "position" => battler && battler.index
+      )
+    end
+    command = @tracker_battle_command
+    return {
+      "members" => members,
+      "debug_override" => doubles_pair_debug_override?,
+      "catch_partner_revision" => pivot_state.caught_partners_revision,
+      "actor_id" => command && command["actor_id"],
+      "command_id" => command && command["command_id"]
+    }
+  end
+
+  # Each lane has a hot learnset, evolution and species summary. Keep the same
+  # validation as Singles when a member evolves, changes level or reloads.
+  def self.tracker_roster_member_snapshot(pokemon, battler)
+    previous = @tracker_live_summary_species, @tracker_learnset_display_summary, @tracker_evolution_display_summary
+    @tracker_live_summary_species, @tracker_learnset_display_summary, @tracker_evolution_display_summary =
+      @tracker_member_summary_caches[pokemon]
+    return tracker_player_snapshot(pokemon, battler)
+  ensure
+    @tracker_member_summary_caches[pokemon] =
+      [@tracker_live_summary_species, @tracker_learnset_display_summary, @tracker_evolution_display_summary]
+    @tracker_live_summary_species, @tracker_learnset_display_summary, @tracker_evolution_display_summary = previous
+  end
+
+  def self.tracker_player_snapshot(pokemon = @tracker_player_pokemon,
+                                   battler = (@tracker_player_battler if @tracker_battle_id))
     transformed = !!(battler && battler.effects[PBEffects::Transform])
     transform_identity = transformed ?
       battler.instance_variable_get(:@ironmon_tracker_transform_identity) : nil
@@ -177,7 +219,7 @@ module Ironmon
       "current_hp" => pokemon.hp,
       "maximum_hp" => pokemon.totalhp,
       "status" => pokemon.status.to_s,
-      "confused" => tracker_player_confused?,
+      "confused" => tracker_player_confused?(battler),
       "types" => tracker_active_types(pokemon, battler),
       "defensive_overview" => tracker_defense_snapshot(pokemon, battler),
       "ability" => ability ? ability.name : "None",
@@ -198,9 +240,9 @@ module Ironmon
       "nature" => nature ? nature.name : nil,
       "nature_adjustments" => transformed ?
         tracker_neutral_nature_adjustments : tracker_nature_adjustments(pokemon),
-      "moves" => current_moves.map { |move| tracker_move_snapshot(move, battler) },
+      "moves" => current_moves.map { |move| tracker_move_snapshot(move, battler, pokemon) },
       "stored_moves" => battler ?
-        pokemon.moves.map { |move| tracker_move_snapshot(move, nil) } : [],
+        pokemon.moves.map { |move| tracker_move_snapshot(move, nil, pokemon) } : [],
       "level_up_moves" => tracker_player_level_up_moves(pokemon),
       "learnset_progress" => tracker_learnset_progress(pokemon),
       "evolutions" => tracker_evolutions(pokemon),
@@ -216,7 +258,15 @@ module Ironmon
 
   def self.tracker_enemy_snapshots
     return [] if !@tracker_enemy_battlers
-    return @tracker_enemy_battlers.keys.sort.map { |position| tracker_enemy_snapshot(@tracker_enemy_battlers[position]) }
+    return @tracker_enemy_battlers.keys.sort.filter_map do |position|
+      battler = @tracker_enemy_battlers[position]
+      tracker_enemy_snapshot(battler) if tracker_visible_enemy?(battler)
+    end
+  end
+
+  def self.tracker_visible_enemy?(battler)
+    return battler.pokemon && !battler.fainted? &&
+      @tracker_enemy_pokemon_ids[battler.index] == tracker_enemy_id(battler.pokemon)
   end
 
   def self.tracker_enemy_snapshot(battler)
@@ -335,13 +385,14 @@ module Ironmon
     return "enemy-#{pokemon.personalID}"
   end
 
-  def self.tracker_player_confused?
-    return false if !@tracker_battle_id || !@tracker_player_battler
-    confusion = @tracker_player_battler.effects[PBEffects::Confusion]
+  def self.tracker_player_confused?(battler = @tracker_player_battler)
+    return false if !@tracker_battle_id || !battler
+    confusion = battler.effects[PBEffects::Confusion]
     return !!(confusion && confusion > 0)
   end
 
-  def self.tracker_move_snapshot(move, battler = @tracker_player_battler)
+  def self.tracker_move_snapshot(move, battler = @tracker_player_battler,
+                                 pokemon = @tracker_player_pokemon)
     move_data = GameData::Move.get(move.id)
     presentation_move = if move.is_a?(Pokemon::Move)
                           move
@@ -349,7 +400,7 @@ module Ironmon
                           Pokemon::Move.new(move.id).tap { |entry| entry.pp = move.pp }
                         end
     presentation = tracker_move_power_presentation(
-      presentation_move, @tracker_player_pokemon, battler, false
+      presentation_move, pokemon, battler, false
     )
     result = {
       "id" => move_data.id.to_s,
@@ -673,18 +724,21 @@ module Ironmon
   def self.tracker_inventory_display_items(cache)
     return [] if !cache
     items = []
+    doubles = experimental_doubles?
     cache[:items].each do |row|
       quantity = row[1][1]
       next if quantity.to_i <= 0
       template = row[8]
-      items.push({
+      item = {
         "id" => template["id"].dup,
         "name" => tracker_inventory_display_copy(template["name"]),
         "description" => tracker_inventory_display_copy(template["description"]),
         "quantity" => tracker_inventory_display_copy(quantity),
         "category" => template["category"].dup,
         "requires_move" => template["requires_move"]
-      })
+      }
+      item["requires_opponent"] = true if doubles && [4, 9].include?(row[4])
+      items << item
     end
     return items
   end

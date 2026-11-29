@@ -15,6 +15,54 @@ public sealed class AreaLookupPayloadTests
     private const string _trainerMoveDescription = "May lower the target's Speed.";
 
     /// <summary>
+    /// Verifies that an older encounter page omits catch partners and new pages retain species-keyed previews.
+    /// </summary>
+    [Fact]
+    public void CatchPartnersAreOptionalOnEncounterPages()
+    {
+        using JsonDocument legacy = JsonDocument.Parse("""{"area_id":"area:5","name":"Route 101","category":"encounter"}""");
+        Assert.Empty(TrackerJson.DeserializePayload<AreaLookupDetailResponsePayload>(legacy.RootElement).CatchPartners);
+        AreaLookupDetailResponsePayload page = new()
+        {
+            AreaId = _preparationAreaId, Name = _preparationAreaName, Category = AreaContentCategory.Encounter,
+            CatchPartners = new Dictionary<string, PokemonRelationSnapshot> { [_trainerSpecies] = new() { SpeciesId = "PIKACHU:0", SpeciesName = "Pikachu", Label = "Combat partner" } }
+        };
+        AreaLookupDetailResponsePayload restored = TrackerJson.DeserializePayload<AreaLookupDetailResponsePayload>(TrackerJson.SerializePayload(page));
+        Assert.Equal("Pikachu", restored.CatchPartners[_trainerSpecies].SpeciesName);
+    }
+
+    /// <summary>
+    /// Round-trips encounter-specific generated moves and normal or hidden abilities without manufacturing a partner.
+    /// </summary>
+    [Fact]
+    public void DisclosedEncounterSetsRoundTripByRow()
+    {
+        const string slot = "encounter:5:0:Land:1";
+        AreaEncounterBattleSetPayload wild = new()
+        {
+            Moves = [new() { Id = _trainerMove, Name = _trainerMoveName, Type = _trainerMoveType, Source = "level_up", Origin = "encounter", Category = MoveCategory.Special, LearnedLevel = 5 }],
+            MoveSets = [new() { Levels = [5, 7], MoveIds = [_trainerMove] }],
+            Abilities = [new() { Id = _trainerAbility, Name = _trainerAbilityName, Description = string.Empty }],
+            HiddenAbilityIds = [_trainerAbility]
+        };
+        AreaLookupDetailResponsePayload page = new()
+        {
+            AreaId = _preparationAreaId, Name = _preparationAreaName, Category = AreaContentCategory.Encounter,
+            EncounterBattleSets = new Dictionary<string, AreaEncounterBattleSetsPayload> { [slot] = new() { Wild = wild } }
+        };
+        JsonElement payload = TrackerJson.SerializePayload(page);
+        Assert.True(payload.GetProperty("encounter_battle_sets").GetProperty(slot).GetProperty("wild").TryGetProperty("hidden_ability_ids", out _));
+        AreaEncounterBattleSetsPayload sets = TrackerJson.DeserializePayload<AreaLookupDetailResponsePayload>(payload).EncounterBattleSets[slot];
+        Assert.Equal(_trainerMove, Assert.Single(sets.Wild.Moves).Id);
+        AreaEncounterMoveSetPayload moveSet = Assert.Single(sets.Wild.MoveSets);
+        Assert.Equal([5, 7], moveSet.Levels);
+        Assert.Equal(_trainerMove, Assert.Single(moveSet.MoveIds));
+        Assert.Equal(_trainerAbility, Assert.Single(sets.Wild.Abilities).Id);
+        Assert.Equal(_trainerAbility, Assert.Single(sets.Wild.HiddenAbilityIds));
+        Assert.Null(sets.Partner);
+    }
+
+    /// <summary>
     /// Keeps old peers undisclosed while preserving new trainer battle-set fields over the wire.
     /// </summary>
     [Fact]

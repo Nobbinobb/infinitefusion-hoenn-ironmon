@@ -27,6 +27,10 @@ else
     <div class="obsidian-sharing-dialog">
         <ObsidianDialog Title="@Text["Redesign.Seeds.ShareRun"]" Eyebrow="@Text["Redesign.Seeds.TokenReady"]" Closed="CloseDialog">
             <p>@Text["Redesign.Seeds.ShareDescription"]</p>
+            @if (_runFormat == RunManagementProtocol.ExperimentalDoubles)
+            {
+                <p>@Text["Common.RunFormat.ExperimentalDoubles"]</p>
+            }
             <textarea class="obsidian-seed-token" readonly rows="4" aria-label="@Text["Seeds.Export.TokenLabel"]">@_token</textarea>
             <div class="obsidian-settings-actions">
                 <button type="button" class="obsidian-settings-button obsidian-settings-primary" disabled="@(Disabled || _busy)" @onclick="CopyAsync"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@(_copied ? Text["Seeds.Export.Copied"] : Text["Seeds.Export.Copy"])</button>

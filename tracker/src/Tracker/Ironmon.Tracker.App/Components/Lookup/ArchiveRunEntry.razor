@@ -1,5 +1,9 @@
 <span class="archive-run-entry" data-outcome="@Recipe.Result.ToLowerInvariant()">
     <span class="archive-run-entry-title"><strong>@(Recipe.Statistics is RunStatisticsPayload statistics ? Text["Archive.Navigation.Run", statistics.AttemptNumber] : Text["Redesign.Research.Seed", Recipe.Seed])</strong><span class="archive-run-outcome">@ResultLabel</span></span>
+    @if (Recipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles)
+    {
+        <small>@Text["Common.RunFormat.ExperimentalDoubles"]</small>
+    }
     @if (Recipe.Statistics is RunStatisticsPayload details)
     {
         <small>@Text["Archive.Navigation.RunDetails", details.BadgesEarned, FormatDuration(details.ActiveSeconds)]</small>

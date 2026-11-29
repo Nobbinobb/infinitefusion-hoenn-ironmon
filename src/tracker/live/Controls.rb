@@ -6,6 +6,7 @@ module Ironmon
     "left" => Input::LEFT, "right" => Input::RIGHT,
     "confirm" => Input::C, "cancel" => Input::B, "action" => Input::A,
     "interact" => Input::C, "menu" => Input::B, "battle_run" => Input::B,
+    "battle_move_swap" => :ironmon_battle_move_swap,
     "speed" => Input::X, "auxiliary" => Input::Y, "ready" => Input::Z,
     "page_up" => Input::L, "page_down" => Input::R,
     "screenshot" => Input::F8, "reset" => Input::F7,

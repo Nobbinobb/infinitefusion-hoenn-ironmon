@@ -98,7 +98,8 @@ module IronmonTrainerBattleRuntimeTests
     original_temp = $PokemonTemp
     original_global = $PokemonGlobal
     $PokemonTemp = PokemonTemp.new
-    $PokemonGlobal = Struct.new(:partner).new([:IRONMON_TEST_PARTNER])
+    $PokemonGlobal = original_global.dup
+    $PokemonGlobal.partner = [:IRONMON_TEST_PARTNER]
     Ironmon.with_trainer_battle_format_policy(true) do
       setBattleRule("double")
     end
@@ -292,6 +293,28 @@ module IronmonTrainerBattleRuntimeTests
     end
   end
 
+  def self.test_trainer_remaps_use_authored_level
+    with_ironmon_active(true) do
+      source = Pokemon.new(:BLISSEY, 50)
+      expected = Pokemon.new(:DRATINI, 50)
+      assert(expected.growth_rate.level_from_exp(source.exp) != 50, "the fixture crosses growth curves")
+      with_singleton_method_stub(Ironmon, :trainer_species_for, proc { |*_args| :DRATINI }) do
+        result = Ironmon.trainer_battle_party([source]).first
+        trainer = NPCTrainer.new("Growth", :YOUNGSTER)
+        trainer.party = [source.clone]
+        with_singleton_method_stub(Ironmon, :trainer_species_allowed?, proc { |_species| false }) do
+          Ironmon.ensure_trainer_party_policy(trainer)
+        end
+        [result, trainer.party.first].each do |pokemon|
+          assert(pokemon.species == expected.species && pokemon.level == expected.level &&
+            pokemon.exp == expected.exp && pokemon.moves.map(&:id) == expected.moves.map(&:id),
+            "dynamic and final-policy remaps rebuild the replacement at the authored level")
+        end
+        assert(source.species == :BLISSEY && source.level == 50, "a battle clone leaves its source intact")
+      end
+    end
+  end
+
   def self.test_rival_story_generation_version_gate
     with_ironmon_active(true) do
       with_singleton_method_stub(
@@ -429,6 +452,7 @@ module IronmonTrainerBattleRuntimeTests
   end
 
   def self.run
+    test_trainer_remaps_use_authored_level
     test_scoped_one_against_two_rule
     test_story_partner_retains_two_against_two
     test_simultaneous_trainers_are_filtered

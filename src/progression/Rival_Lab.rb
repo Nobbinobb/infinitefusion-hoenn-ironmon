@@ -100,15 +100,16 @@ module Ironmon
   end
 
   def self.finish_rival_lab_fusion(decision)
-    if player_fusion_pairing_ready?
-      number = player_fusion_mapper.species_number(decision[:initial_species], decision[:remaining_species])
-      decision[:species] = fusion_species_identity(number)
-      return
-    end
-
-    request = request_tracker_rival_fusion(decision)
-    deadline = tracker_uptime_seconds + 3.0
-    until request.key?(:species)
+    request = nil
+    until player_fusion_pairing_ready?
+      if !request
+        request = request_tracker_rival_fusion(decision)
+        deadline = tracker_uptime_seconds + 3.0
+      end
+      if request.key?(:species)
+        decision[:species] = request[:species]
+        return
+      end
       raise PlayerFusionMappingError, request[:error] if request[:error]
       if !tracker_connection.rival_fusion_worker_supported? || tracker_uptime_seconds >= deadline
         raise PlayerFusionMappingError, "The tracker did not return the rival's fusion. Restart the matching tracker and game."
@@ -116,10 +117,31 @@ module Ironmon
       Graphics.update
       Input.update
       tracker_connection.update
+      wait_for_tracker_session unless tracker_ready_for_current_format?
     end
-    decision[:species] = request[:species]
+    number = player_fusion_mapper.species_number(decision[:initial_species], decision[:remaining_species])
+    decision[:species] = fusion_species_identity(number)
   ensure
     @tracker_rival_fusion_request = nil
+  end
+
+  def self.rival_fusion_reconnect_needed?
+    return false unless rival_lab_choice_enabled?
+    return false if $PokemonGlobal.ironmon_rival_lab_decision || $PokemonGlobal.ironmon_run_result ||
+      ($game_switches && $game_switches[EARLY_GAME_SWITCH_OPENING_COMPLETE]) ||
+      configuration.trainer_policy == Configuration::POLICY_NORMAL_ONLY
+    offers = $PokemonGlobal.ironmon_starter_species
+    return false unless offers.is_a?(Array) && offers.length == 3
+    normal = proc { |species| GameData::Species.get(species).id_number <= NB_POKEMON }
+    if @tracker_starter_selection
+      return false if offers.count(&normal) < 2
+    else
+      first, second = rival_starter_slots
+      rival = ($PokemonGlobal.battledTrainers || {})[BATTLED_TRAINER_RIVAL_KEY]
+      starter = rival_story_starter(rival)
+      return false unless normal.call(starter ? starter.species : offers[first]) && normal.call(offers[second])
+    end
+    return !player_fusion_pairing_ready?
   end
 
   def self.prepare_tracker_rival_fusion

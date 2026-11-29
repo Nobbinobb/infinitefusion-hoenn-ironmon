@@ -95,10 +95,9 @@
 .research-generator dt{color:#899dbb;font-size:9px}
 .research-generator dd{color:#ccd8e9;font-size:11px;overflow-wrap:anywhere}
 .obsidian-research .base-stat-comparison{grid-template-columns:minmax(60px,1fr) repeat(3,minmax(0,1fr));padding:12px 0;border-bottom:1px solid #29364a;font-size:14px}
-.obsidian-research .base-stat-heading{font-size:10px;padding-top:4px;color:#9eafc6}
+.obsidian-research .base-stat-heading{font-size:10px;padding-block:8px;color:#9eafc6}
 .obsidian-research .base-stat-comparison>span:nth-child(3){color:#ded7ff;font-weight:600}
-.obsidian-research .base-stat-comparison>span:first-child{gap:8px}
-.obsidian-research .base-stat-comparison small{color:#9ca1e8;border:1px solid #414463;border-radius:4px;background:#272638;font-size:9px;padding:1px 4px}
+.obsidian-research .base-stat-source{color:#c0b4fa;border-color:#514a6a;background:#272638}
 .obsidian-research .base-stat-total{border:0;padding-bottom:0;background:none}
 .obsidian-research .base-stat-heading,.obsidian-research .base-stat-table{background:none;border-radius:0;border-left:0;border-right:0}
 .obsidian-research .base-stat-comparison>span{font-weight:500}
@@ -107,7 +106,7 @@
 .obsidian-research .positive{color:#55eaa5}
 .obsidian-research .negative{color:#ff6389}
 .obsidian-research .base-stat-bars{padding:12px;min-width:0;display:grid;gap:16px}
-.obsidian-research .base-stat-bar-row{grid-template-columns:42px minmax(0,1fr) 78px;gap:9px;min-width:0;min-height:32px}
+.obsidian-research .base-stat-bar-row{grid-template-columns:3.4rem minmax(0,1fr) 78px;gap:9px;min-width:0;min-height:32px}
 .obsidian-research .base-stat-bar-value{display:grid;grid-template-columns:3ch 4ch;align-items:center;justify-content:end;gap:8px;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
 .obsidian-research .base-stat-bar-value:not(:has(small)){grid-template-columns:3ch}
 .obsidian-research .base-stat-bar-value small{font-size:10px;line-height:1.2}
@@ -122,6 +121,7 @@
 .obsidian-research .move-list{display:grid;gap:7px}
 .obsidian-research .move-access-row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:8px;background:#141d2b;border:1px solid #2d3b4f;border-left:3px solid currentColor;border-radius:7px;padding:12px 9px;min-height:51px}
 .obsidian-research .move-access-row{border-left-color:var(--move-type)}
+.obsidian-research .move-access-row>.lookup-move-name:last-child{grid-column:2/-1}
 .obsidian-research .move-access-acquisition{font-size:11px;color:#c2cbe0;overflow-wrap:anywhere;font-weight:500}
 .obsidian-research .lookup-move-name{display:flex;align-items:center;gap:7px;min-width:0}
 .obsidian-research .lookup-move-name strong{font-size:14px;font-weight:600;overflow-wrap:anywhere}
@@ -138,6 +138,36 @@
 .obsidian-archive .obsidian-research{flex:1;overflow:hidden}
 .obsidian-research .research-page>.lookup-relations{order:0}
 .obsidian-research .research-page>.lookup-occurrences{order:1}
+.research-page>.lookup-combat-partner { order:-1; flex:none; }
+.lookup-relation.lookup-combat-partner {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    align-items:center;
+    gap:9px;
+    min-height:54px;
+    padding:5px 10px;
+    border:1px solid #40405b;
+    border-radius:8px;
+    background:#1b1d2c;
+    color:#e4eaf7;
+}
+.lookup-combat-partner .lookup-relation-action {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-width:0;
+    padding:2px 0;
+    border:0;
+    background:transparent;
+    color:inherit;
+    text-align:left;
+}
+.lookup-combat-partner .lookup-relation-copy { flex:1; min-width:0; display:grid; gap:2px; padding:0; }
+.lookup-combat-partner .partner-label { font-size:12px; line-height:1.2; color:#c1b0fc; }
+.lookup-relation.lookup-combat-partner strong { font-size:14px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; }
+.lookup-combat-partner .lookup-relation-action>.pokemon-obtainability-mark { position:static; flex:none; }
+.lookup-combat-partner .lookup-relation-action>svg { width:16px; height:16px; flex:none; color:#b5abc9; }
+.lookup-combat-partner:hover,.lookup-combat-partner:focus-within { border-color:#a693e2; }
 @media(max-width:390px){
     .obsidian-research .research-identity{gap:8px;padding:7px 8px}
     .obsidian-research :is(.lookup-relation,.evolution-target){padding:6px;gap:3px}
@@ -176,8 +206,8 @@
     .obsidian .research-search-match { padding:10px 9px; }
 }
 .pokemon-individual-values { min-width: 0; }
-.pokemon-individual-values .iv-description { color: var(--obsidian-muted, #a1a1aa); font-size: .8rem; line-height: 1.45; margin: .45rem 0; overflow-wrap: anywhere; }
-.iv-bars { display: grid; gap: 2px; margin-top: .6rem; }
+.iv-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.iv-bars { display: grid; gap: 2px; }
 .iv-bar-row { display: grid; grid-template-columns: 36px minmax(0,1fr) 68px; align-items: center; gap: 9px; min-height: 32px; min-width: 0; }
 .iv-bar-track { position: relative; height: 9px; overflow: hidden; border-radius: 5px; background: #232e40; }
 .iv-bar-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: inherit; }
@@ -189,6 +219,6 @@
 .iv-bar-legend span::before { content: ''; display: inline-block; width: 10px; height: 6px; margin-right: 5px; border-radius: 2px; }
 .iv-bar-legend .raw::before { background: #a99be8; }
 .iv-bar-legend .effective::before { background: #477b84; }
-.iv-individual-picker label { display: grid; gap: .4rem; min-width: 0; font-size: .8rem; }
-.iv-selected-details { margin: .45rem 0; font-size: .8rem; overflow-wrap: anywhere; }
-.iv-individual-picker select { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: .5rem; color: inherit; background: var(--obsidian-panel, #18181e); border: 1px solid var(--obsidian-border, #34343c); border-radius: .35rem; }
+.iv-individual-picker { flex: 1; min-width: 0; padding: .5rem; color: inherit; background: var(--obsidian-panel, #18181e); border: 1px solid var(--obsidian-border, #34343c); border-radius: .35rem; }
+
+.obsidian-research .pm-lookup-search { width:100%; margin-bottom:8px; padding:7px 9px; border:1px solid #39495d; border-radius:5px; background:#10161f; color:inherit; font:inherit; }

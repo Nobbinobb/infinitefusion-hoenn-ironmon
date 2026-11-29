@@ -1,9 +1,9 @@
 <section class="obsidian obsidian-starters" role="tabpanel" aria-label="@Text["Starter.Selection.StarterSelection"]">
     <header class="obsidian-settings-heading">
         <div><p class="card-kicker">@Text[Selection.AutoSelect ? "Starter.Selection.AutoHeading" : "Starter.Selection.ManualHeading"]</p><h2>@Text["Starter.Selection.ChooseStarter"]</h2></div>
+        @if (Selection.MaximumBaseStatTotal is int ceiling) { <span class="starter-limit">@Text["Starter.Selection.Ceiling"] <strong>@ceiling</strong></span> }
     </header>
     <p class="starter-instructions">@Text[Selection.AutoSelect ? Selection.Choices.Any(choice => choice.CanSelect) ? "Starter.Selection.FavoriteInstructions" : "Starter.Selection.AutomaticInstructions" : "Starter.Selection.ManualInstructions"]</p>
-    <div class="starter-limit"><span>@Text["Starter.Selection.Choices"]</span>@if (Selection.MaximumBaseStatTotal is int ceiling) { <span>@Text["Starter.Selection.Ceiling"] <strong>@ceiling</strong></span> }</div>
     <div class="starter-cards">
         @foreach (StarterChoiceSnapshot choice in Selection.Choices.OrderBy(choice => choice.Index))
         {
@@ -14,11 +14,13 @@
 </section>
 @if (_pending is not null)
 {
-    <ObsidianDialog Title="@Text["Starter.Selection.ConfirmTitle", _pending.SpeciesName ?? string.Empty]" Eyebrow="@Text["Starter.Selection.StarterSelection"]" Closed="CancelChoice">
-        <p>@Text["Starter.Selection.ConfirmDescription", _pending.SpeciesName ?? string.Empty]</p>
+    var partner = _pending.Partner;
+    var name = partner is null ? _pending.SpeciesName ?? string.Empty : Text["Starter.Selection.PairNames", _pending.SpeciesName ?? string.Empty, partner.SpeciesName].Value;
+    <ObsidianDialog Title="@Text["Starter.Selection.ConfirmTitle", name]" Eyebrow="@Text["Starter.Selection.StarterSelection"]" Closed="CancelChoice">
+        <p>@Text[partner is null ? "Starter.Selection.ConfirmDescription" : "Starter.Selection.ConfirmPair", name]</p>
         <div class="starter-confirm-actions">
             <button type="button" class="obsidian-button" disabled="@_busy" @onclick="CancelChoice">@Text["Development.Cancel"]</button>
-            <button type="button" class="obsidian-button obsidian-settings-primary" disabled="@(!CanChoose(_pending))" @onclick="ConfirmChoiceAsync">@Text["Starter.Selection.ChooseNamed", _pending.SpeciesName ?? string.Empty]</button>
+            <button type="button" class="obsidian-button obsidian-settings-primary" disabled="@(!CanChoose(_pending))" @onclick="ConfirmChoiceAsync">@Text["Starter.Selection.ChooseNamed", name]</button>
         </div>
     </ObsidianDialog>
 }

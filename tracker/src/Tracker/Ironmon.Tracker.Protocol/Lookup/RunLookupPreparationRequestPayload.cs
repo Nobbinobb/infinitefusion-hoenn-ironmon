@@ -6,6 +6,11 @@ namespace Ironmon.Tracker.Protocol.Lookup;
 public sealed class RunLookupPreparationRequestPayload
 {
     /// <summary>
+    /// Gets the multipart encoding the tracker accepts for oversized lookup responses.
+    /// </summary>
+    public int LookupResponseEncoding { get; } = TrackerProtocol.LookupResponseEncodingVersion;
+
+    /// <summary>
     /// Gets or initializes the complete native reverse-pair table for optional game-owned installation.
     /// </summary>
     public GameplayFusionPairingPayload? PlayerFusionPairing { get; init; }

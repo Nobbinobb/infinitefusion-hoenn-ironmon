@@ -1,4 +1,5 @@
 using Ironmon.Tracker.Collection;
+using Ironmon.Tracker.Connection.Obtainability;
 using Ironmon.Tracker.Connection.Wardrobe;
 using Ironmon.Tracker.Protocol.Wardrobe;
 using System.Diagnostics;
@@ -78,6 +79,8 @@ public sealed class WardrobeRuntimeTests(ITestOutputHelper output)
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+
+        start.Environment[FusionRecipeServer.PipeEnvironmentVariable] = FusionRecipeServer.PipeNameForPort(service.BoundPort);
         start.Environment[_sourceVariable] = sourceRoot;
         start.Environment[_outputVariable] = runRoot;
         start.Environment[_portVariable] = service.BoundPort.ToString(System.Globalization.CultureInfo.InvariantCulture);

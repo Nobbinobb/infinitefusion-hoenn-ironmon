@@ -12,6 +12,7 @@ module IronmonValidatedSpriteRuntimeTests
   end
 
   def self.run
+    test_base_sheet_alternates
     test_source_pool_filter
     profile = Ironmon.current_generation_profile
     variants = Ironmon::ValidatedCustomSprites.profile_variants
@@ -61,6 +62,32 @@ module IronmonValidatedSpriteRuntimeTests
       assert(Ironmon.validated_pif_sprite(sprite).alt_letter == "old",
         "legacy sprite choices are not rewritten by the new catalogue")
     end
+  end
+
+  def self.test_base_sheet_alternates
+    extractor = BaseSpriteExtracter.new
+    tiles = []
+    read_tile = proc do |sprite|
+      tile = Bitmap.new(2, 2)
+      case sprite.alt_letter
+      when "" then tile.set_pixel(0, 0, Color.new(10, 20, 30, 255))
+      when "k" then tile.set_pixel(1, 1, Color.new(10, 20, 30, 1))
+      end
+      tiles << [sprite.alt_letter, tile]
+      tile
+    end
+    with_method(extractor, :ironmon_sprite_fix_original_load_bitmap_from_spritesheet, read_tile) do
+      selected = PIFSprite.new(:BASE, 154, nil, "r")
+      fallback = extractor.load_bitmap_from_spritesheet(selected)
+      assert(tiles.map(&:first) == ["r", ""] && tiles.first.last.disposed? &&
+        fallback.get_pixel(0, 0).alpha == 255 && selected.alt_letter == "r",
+        "a blank sheet alternate renders the main sprite and retains the saved selection")
+      valid = extractor.load_bitmap_from_spritesheet(PIFSprite.new(:BASE, 154, nil, "k"))
+      assert(tiles.map(&:first) == ["r", "", "k"] && valid.get_pixel(1, 1).alpha > 0,
+        "a visible alternate keeps its own artwork")
+    end
+  ensure
+    tiles.each { |_, tile| tile.dispose unless tile.disposed? }
   end
 
   def self.test_source_pool_filter

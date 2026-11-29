@@ -37,6 +37,11 @@ module Ironmon
   end
 
   def self.tracker_development_revive_player
+    if experimental_doubles?
+      party = usable_party
+      party.each { |member| tracker_development_heal(member) }
+      return !party.empty?
+    end
     pokemon = tracker_development_player
     return false if !pokemon
     tracker_development_heal(pokemon)
@@ -46,7 +51,7 @@ module Ironmon
   def self.tracker_development_state(include_catalogs = true,
                                      include_evolutions = true, payload = nil)
     tracker_validate_any_debug_context(TRACKER_DEVELOPMENT_CAPABILITIES)
-    pokemon = tracker_development_player
+    pokemon = tracker_development_player(payload && payload["member_id"])
     result = {
       "auto_revive_enabled" => tracker_auto_revive_enabled?,
       "player" => pokemon ? tracker_development_player_state(pokemon) : nil
@@ -99,7 +104,11 @@ module Ironmon
       return tracker_development_state(false, false)
     end
     tracker_validate_development_mutation_boundary
-    pokemon = tracker_development_player
+    member_id = payload["member_id"]
+    if experimental_doubles? && action != "give_item" && member_id.to_s.empty?
+      raise TrackerDebugError.new("pokemon_not_found", "Select a current team member first.")
+    end
+    pokemon = tracker_development_player(member_id)
     if !pokemon
       raise TrackerDebugError.new(
         "pokemon_not_found", "The current player Pokemon is not available."
@@ -117,15 +126,17 @@ module Ironmon
     when "give_item"
       tracker_development_give_item(payload["item_id"], payload["quantity"])
     when "evolve", "devolve"
-      tracker_development_change_evolution(
+      pokemon = tracker_development_change_evolution(
         pokemon, payload["species_id"], action == "evolve"
       )
     when "swap_pokemon"
       pokemon = tracker_development_swap_pokemon(pokemon, payload["species_id"])
     end
-    @tracker_player_pokemon = pokemon
+    @tracker_player_pokemon = pokemon unless experimental_doubles?
     @tracker_player_json = nil
-    return tracker_development_state(false, false)
+    return tracker_development_state(false, false, {
+      "member_id" => experimental_doubles? ? doubles_member_id(pokemon) : nil
+    })
   end
 
   def self.tracker_validate_development_mutation_boundary
@@ -138,8 +149,13 @@ module Ironmon
     return true
   end
 
-  def self.tracker_development_player
+  def self.tracker_development_player(member_id = nil)
     return nil if !$Trainer || !$Trainer.party
+    if member_id
+      member = usable_party.find { |candidate| doubles_member_id(candidate) == member_id } if experimental_doubles?
+      raise TrackerDebugError.new("pokemon_not_found", "The selected team member has changed.") unless member
+      return member
+    end
     return usable_party[0] if respond_to?(:usable_party)
     return $Trainer.party.find { |pokemon| pokemon && !pokemon.egg? }
   end
@@ -345,6 +361,11 @@ module Ironmon
         "pokemon_not_found", "The selected Pokemon is not available to this run."
       )
     end
+    if species.is_a?(GameData::FusedSpecies) && !run_fusion_roster.include?(species.id_number)
+      raise TrackerDebugError.new(
+        "pokemon_not_found", "The selected fusion has no material recipe in this run."
+      )
+    end
     return species
   end
 
@@ -373,10 +394,13 @@ module Ironmon
         "The selected Pokemon is not a direct generated evolution in that direction."
       )
     end
+    previous = pokemon
+    pokemon = previous.clone if experimental_doubles?
     pokemon.species = target.id
     pokemon.form_simple = target.form if target.form != 0
     normalize_ability_index(pokemon)
     pokemon.calc_stats
+    replace_doubles_debug_member(previous, pokemon, true) if experimental_doubles?
     return pokemon
   end
 
@@ -392,7 +416,11 @@ module Ironmon
         "pokemon_not_found", "The current player Pokemon is no longer in the party."
       )
     end
-    $Trainer.party[index] = replacement
+    if experimental_doubles?
+      replace_doubles_debug_member(current, replacement)
+    else
+      $Trainer.party[index] = replacement
+    end
     return replacement
   end
 end

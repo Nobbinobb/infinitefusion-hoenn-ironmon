@@ -75,6 +75,11 @@ public sealed class GameCurrentStatePayload
     public PlayerPokemonSnapshot? Player { get; }
 
     /// <summary>
+    /// Gets the complete owned roster for Experimental Doubles recovery.
+    /// </summary>
+    public PlayerRosterSnapshot? Roster { get; init; }
+
+    /// <summary>
     /// Gets the legally visible active opposing Pokemon.
     /// </summary>
     public IReadOnlyList<EnemyPokemonSnapshot> Enemies { get; }

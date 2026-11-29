@@ -1,4 +1,5 @@
 using Ironmon.Sqlite.Definitions;
+using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Collection.Achievements;
 using Ironmon.Tracker.Collection.History;
 using Microsoft.Data.Sqlite;
@@ -23,6 +24,7 @@ internal sealed partial class CollectionDatabase
     private const string _historyClosedFrame = "closed_frame";
     private const string _historyDirect = "direct";
     private const string _historyRecipe = "recipe";
+    private const string _historyRecipeFile = "recipe.json";
     private const string _historyExports = "history_exports";
     private const string _historyImports = "history_imports";
     private const string _historyRoots = "history_value_roots";
@@ -476,6 +478,14 @@ internal sealed partial class CollectionDatabase
             {
                 if (record.Kind is not (_historyFrame or _historyClosedFrame or _historyDirect or _historyRecipe))
                     throw new InvalidDataException("An archive record kind is unsupported.");
+
+                if (record.Kind == _historyRecipe && string.Equals(Path.GetFileName(record.Data.GetProperty(_historyFieldName).GetString()), _historyRecipeFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    using JsonDocument recipe = JsonDocument.Parse(record.Data.GetProperty(_historyFieldPayload).GetBytesFromBase64());
+                    if (!CompletedRunRecipePayload.HasCurrentFormat(recipe.RootElement))
+                        throw new InvalidDataException("This history contains a run from an unsupported fusion generator.");
+                }
+
                 visit?.Invoke(record);
             }
         }

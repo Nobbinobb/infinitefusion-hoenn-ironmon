@@ -75,7 +75,7 @@ module Ironmon
                elsif fusion_evolution_runtime_species?(species) &&
                      assignments.is_a?(Array)
                  tracker_fusion_evolution_targets_for_assignments(
-                   species, assignments
+                   species, assignments, run_fusion_roster(recipe["seed"])
                  )
                elsif fusion_evolution_runtime_species?(species)
                  tracker_fusion_evolution_generator(recipe).branches_for(species)
@@ -184,25 +184,27 @@ module Ironmon
         )["requirement"]
       end
     }
+    result["combat_partner"] = tracker_lookup_combat_partner(source, recipe, obtainability) if doubles_recipe?(recipe)
     if recipe && obtainability
-      result["obtainability_status"] =
-        tracker_obtainability_status(source, recipe)
+      result.merge!(tracker_obtainability_mark(source.id, recipe))
     end
     return result
   end
 
   def self.tracker_fusion_evolution_targets_for_assignments(
-    species, assignments
+    species, assignments, roster
   )
+    return [] unless roster.include?(species.id_number)
     branches_by_identity = {}
     evolution_catalog.branch_catalog.each do |branch|
+      next if branch[:identity] == EvolutionCatalog::DUPLICATE_BRANCH_ID
       branches_by_identity[branch[:identity]] = branch
     end
     result = []
     assignments.each do |assignment|
       next if !assignment.is_a?(Hash)
       target = tracker_fusion_species_for_numeric_id(
-        assignment["target_id"].to_i
+        assignment["target_id"].to_i, roster
       )
       next if !target
       side = assignment["component_side"].to_s
@@ -231,13 +233,13 @@ module Ironmon
     return result
   end
 
-  def self.tracker_fusion_evolution_candidates_for_assignments(packed)
+  def self.tracker_fusion_evolution_candidates_for_assignments(packed, roster)
     decoded = packed.to_s.unpack("m0")[0]
     return [] if !decoded || decoded.bytesize % 4 != 0
     result = {}
     decoded.unpack("L<*").each do |assignment|
       target_identity = tracker_fusion_identity_for_numeric_id(
-        assignment >> 11
+        assignment >> 11, roster
       )
       next if !target_identity
       result[target_identity] = {
@@ -249,17 +251,17 @@ module Ironmon
     return result.values.sort_by { |target| target[:target] }
   end
 
-  def self.tracker_fusion_species_for_numeric_id(numeric_id)
-    identity = tracker_fusion_identity_for_numeric_id(numeric_id)
+  def self.tracker_fusion_species_for_numeric_id(numeric_id, roster)
+    identity = tracker_fusion_identity_for_numeric_id(numeric_id, roster)
     return identity ? GameData::Species.try_get(identity) : nil
   end
 
-  def self.tracker_fusion_identity_for_numeric_id(numeric_id)
+  def self.tracker_fusion_identity_for_numeric_id(numeric_id, roster)
     return nil if numeric_id <= NB_POKEMON ||
       numeric_id > (NB_POKEMON * NB_POKEMON) + NB_POKEMON
     body_id = (numeric_id - 1) / NB_POKEMON
     head_id = numeric_id - (body_id * NB_POKEMON)
-    return nil if !custom_fusion_pool_service.include_number?(numeric_id)
+    return nil unless roster.include?(numeric_id)
     return "B#{body_id}H#{head_id}".to_sym
   end
 
@@ -280,9 +282,9 @@ module Ironmon
         )["requirement"]
       end
     }
+    result["combat_partner"] = tracker_lookup_combat_partner(target, recipe, obtainability) if doubles_recipe?(recipe)
     if recipe && obtainability
-      result["obtainability_status"] =
-        tracker_obtainability_status(target, recipe)
+      result.merge!(tracker_obtainability_mark(target.id, recipe))
     end
     return result
   end
@@ -337,8 +339,7 @@ module Ironmon
       "base_stat_total" => target[:target_bst]
     }
     if recipe && obtainability
-      result["obtainability_status"] =
-        tracker_obtainability_status(species, recipe)
+      result.merge!(tracker_obtainability_mark(species.id, recipe))
     end
     return result
   end
@@ -389,7 +390,7 @@ module Ironmon
       raise TrackerLookupError.new("incompatible_evolutions", "The evolution source data no longer matches this run.")
     end
     generator = FusionEvolutionGenerator.new(
-      recipe["seed"], catalog, custom_fusion_pool,
+      recipe["seed"], catalog, run_fusion_roster(recipe["seed"]).species,
       custom_fusion_pool_info,
       base_stat_generator_for(
         recipe["seed"], recipe["evolution_base_stat_source_fingerprint"]

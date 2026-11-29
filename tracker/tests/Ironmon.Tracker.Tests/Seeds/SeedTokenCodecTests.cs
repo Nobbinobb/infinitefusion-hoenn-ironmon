@@ -42,6 +42,20 @@ public sealed class SeedTokenCodecTests
     }
 
     /// <summary>
+    /// Verifies the new format is signed and differs from Singles for the same seed.
+    /// </summary>
+    [Fact]
+    public async Task DoublesConfigurationRoundTripsWithItsOwnFingerprint()
+    {
+        CompletedRunRecipePayload doubles = CreateRecipe(configuration: CreateConfiguration(schemaVersion: 3, runFormat: RunManagementProtocol.ExperimentalDoubles));
+        string token = _codec.Create(doubles, "doubles", _issuedAt);
+        SeedTokenValidationResult result = await _codec.ValidateAsync(token);
+        Assert.True(result.IsValid);
+        Assert.Equal(RunManagementProtocol.ExperimentalDoubles, result.Data!.Configuration.RunFormat);
+        Assert.NotEqual(RunCompatibilityFingerprint.Create(CreateRecipe()), result.Data.CompatibilityFingerprint);
+    }
+
+    /// <summary>
     /// Verifies independently created ordinary trackers share the public token-family integrity material.
     /// </summary>
     [Fact]
@@ -224,7 +238,8 @@ public sealed class SeedTokenCodecTests
     [Theory]
     [InlineData("other-issuer", SeedTokenConstants.Audience, SeedTokenConstants.ContractVersion)]
     [InlineData(SeedTokenConstants.Issuer, "other-audience", SeedTokenConstants.ContractVersion)]
-    [InlineData(SeedTokenConstants.Issuer, SeedTokenConstants.Audience, 2)]
+    [InlineData(SeedTokenConstants.Issuer, SeedTokenConstants.Audience, 1)]
+    [InlineData(SeedTokenConstants.Issuer, SeedTokenConstants.Audience, 3)]
     public async Task WrongApplicationClaimsAreRejected(string issuer, string audience, int version)
     {
         string token = CreateRawToken(issuer: issuer, audience: audience, version: version);
@@ -365,8 +380,9 @@ public sealed class SeedTokenCodecTests
     /// <param name="seed">The deterministic run seed.</param>
     /// <param name="result">The archived attempt result.</param>
     /// <param name="itemMappings">Optional observed item mappings.</param>
+    /// <param name="configuration">Optional versioned run rules.</param>
     /// <returns>The complete recipe.</returns>
-    private static CompletedRunRecipePayload CreateRecipe(long seed = 42, string result = "active", IReadOnlyDictionary<string, string>? itemMappings = null)
+    private static CompletedRunRecipePayload CreateRecipe(long seed = 42, string result = "active", IReadOnlyDictionary<string, string>? itemMappings = null, RunConfigurationPayload? configuration = null)
     {
         return new CompletedRunRecipePayload
         {
@@ -377,11 +393,11 @@ public sealed class SeedTokenCodecTests
             GenerationProfileId = _testGenerationProfileId,
             GameVersion = "6.7.2",
             IronmonVersion = "0.7.7",
-            Configuration = CreateConfiguration(),
+            Configuration = configuration ?? CreateConfiguration(),
             DataMode = "classic",
             SpeciesGenerator = new SpeciesGeneratorRecipePayload { Version = 1, PoolFingerprint = "species" },
             AbilityGenerator = new AbilityGeneratorRecipePayload { Version = 1, PoolSize = 310, PoolFingerprint = "abilities" },
-            PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 1, PoolSize = 174348, PoolFingerprint = "fusions" }
+            PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 3, PoolSize = 174348, PoolFingerprint = "fusions" }
         };
     }
 
@@ -390,12 +406,14 @@ public sealed class SeedTokenCodecTests
     /// </summary>
     /// <param name="schemaVersion">The configuration schema.</param>
     /// <param name="wildPolicy">The wild-species policy.</param>
+    /// <param name="runFormat">The explicit Doubles format for version three.</param>
     /// <returns>The run configuration.</returns>
-    private static RunConfigurationPayload CreateConfiguration(int schemaVersion = SeedTokenConstants.ConfigurationSchemaVersion, string wildPolicy = "mixed")
+    private static RunConfigurationPayload CreateConfiguration(int schemaVersion = SeedTokenConstants.ConfigurationSchemaVersion, string wildPolicy = "mixed", string? runFormat = null)
     {
         return new RunConfigurationPayload
         {
             SchemaVersion = schemaVersion,
+            RunFormat = runFormat,
             WildPolicy = wildPolicy,
             TrainerPolicy = "custom_fusions_only",
             StarterPolicy = schemaVersion == SeedTokenConstants.LegacyConfigurationSchemaVersion ? null : _normalStarterPolicy,

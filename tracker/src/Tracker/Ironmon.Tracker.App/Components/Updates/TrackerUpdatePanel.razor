@@ -38,7 +38,7 @@
                         <section class="tracker-update-release-card">
                             <p class="tracker-update-kicker">@Text[UpdateText.Available]</p>
                             <div class="tracker-update-release-versions">
-                                <div><small>@Text[UpdateText.InstalledLabel]</small><strong>@Session.CurrentVersion</strong></div>
+                                <div><small>@Text[Session.CanApplyUpdates ? UpdateText.InstalledLabel : UpdateText.RunningTracker]</small><strong>@Session.CurrentVersion</strong></div>
                                 <span aria-hidden="true">→</span>
                                 <div><small>@Text[UpdateText.AvailableLabel]</small><strong>@version</strong></div>
                             </div>
@@ -56,6 +56,10 @@
                                     }
                                 </strong>
                             </div>
+                            @if (!Session.CanApplyUpdates)
+                            {
+                                <p class="tracker-update-muted">@Text[UpdateText.OpenInstalledTracker]</p>
+                            }
                         </section>
                     }
                     @if (!Session.NeedsRecovery)
@@ -67,7 +71,7 @@
                             </label>
                         </section>
                     }
-                    @if (Session.LatestVersion is not null && !Session.NeedsRecovery)
+                    @if (Session.CanApplyUpdates && Session.LatestVersion is not null && !Session.NeedsRecovery)
                     {
                         <section class="tracker-update-versions" aria-labelledby="tracker-update-versions-heading">
                             <button id="tracker-update-versions-heading" type="button" class="tracker-update-version-toggle" aria-expanded="@_versionsExpanded.ToString().ToLowerInvariant()" aria-controls="tracker-update-version-options" disabled="@Session.IsBusy" @onclick="ToggleReleaseChoicesAsync">
@@ -182,16 +186,22 @@
                         {
                             <div class="tracker-update-result tracker-update-result-current">
                                 <span class="tracker-update-result-icon" aria-hidden="true">✓</span>
-                                <div><h2>@Text[UpdateText.CurrentTitle]</h2><p>@Text[UpdateText.UpToDate]</p></div>
+                                <div>
+                                    <h2>@Text[UpdateText.CurrentTitle]</h2>
+                                    @if (Session.CanApplyUpdates)
+                                    {
+                                        <p>@Text[UpdateText.UpToDate]</p>
+                                    }
+                                </div>
                             </div>
                         }
                     </div>
                     @if (!Session.IsBusy && Session.LatestVersion is null && !Session.NeedsRecovery)
                     {
                         <section class="tracker-update-installed" aria-labelledby="tracker-update-installed">
-                            <h2 id="tracker-update-installed">@Text[UpdateText.Installed]</h2>
+                            <h2 id="tracker-update-installed">@Text[Session.CanApplyUpdates ? UpdateText.Installed : UpdateText.CurrentVersions]</h2>
                             <dl>
-                                <div><dt>@Text[UpdateText.TrackerLabel]</dt><dd>@(Session.CurrentVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
+                                <div><dt>@Text[Session.CanApplyUpdates ? UpdateText.TrackerLabel : UpdateText.RunningTracker]</dt><dd>@(Session.CurrentVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
                                 <div><dt>@Text[UpdateText.GameLabel]</dt><dd>@(Session.CurrentGameVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
                             </dl>
                         </section>
@@ -211,7 +221,7 @@
                         <p class="tracker-update-muted">@Text[UpdateText.RetryAt, retry.ToLocalTime().ToString(DateFormat, System.Globalization.CultureInfo.CurrentCulture)]</p>
                     }
                 </div>
-                @if (Session.IsBusy || Session.NeedsRecovery || Session.AvailableVersion is not null)
+                @if (Session.IsBusy || (Session.CanApplyUpdates && (Session.NeedsRecovery || Session.AvailableVersion is not null)))
                 {
                     <div class="tracker-update-actions">
                         @if (Session.IsBusy)

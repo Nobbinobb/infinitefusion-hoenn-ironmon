@@ -42,6 +42,8 @@ public sealed partial class LookupPreparationPriorityTests
     private const string _startSearchRefresh = "StartObtainabilityRefresh";
     private const string _startLookupRefresh = "StartLookupObtainabilityRefresh";
     private const string _parametersSet = "OnParametersSet";
+    private const string _parametersSetAsync = "OnParametersSetAsync";
+    private const string _selectInformationPage = "SelectPageAsync";
     private const BindingFlags _members = BindingFlags.Instance | BindingFlags.NonPublic;
 
     /// <summary>
@@ -211,6 +213,48 @@ public sealed partial class LookupPreparationPriorityTests
     }
 
     /// <summary>
+    /// Cancels a queued evolution lookup before the connection can send it after leaving the detail page.
+    /// </summary>
+    /// <param name="closeCard">Whether navigation closes the card or returns to its cached overview.</param>
+    /// <returns>Completion after the abandoned section has released its wait on the busy connection.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeavingDetailPageCancelsQueuedEvolutionLookup(bool closeCard)
+    {
+        using PriorityConnection connection = new();
+        CompletedRunRecipePayload recipe = CreateRecipe();
+        Task activeRequest = connection.Requests.AdvancePokemonObtainabilityAsync(recipe);
+        TrackerMessage activeMessage = await connection.Stream.ReadRequestAsync();
+        using PokemonLookupCard card = new();
+        ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(PokemonLookupCard.Pokemon)] = CreatePokemon(), [nameof(PokemonLookupCard.Recipe)] = recipe }).SetParameterProperties(card);
+        typeof(PokemonLookupCard).GetProperty(_connection, _members)!.SetValue(card, connection.Requests);
+        await (Task)typeof(PokemonLookupCard).GetMethod(_parametersSetAsync, _members)!.Invoke(card, null)!;
+        MethodInfo selectPage = typeof(PokemonLookupCard).GetMethod(_selectInformationPage, _members)!;
+        Task evolution = (Task)selectPage.Invoke(card, [PokemonInformationPage.Evolutions])!;
+        try
+        {
+            Assert.False(evolution.IsCompleted);
+            if (closeCard)
+            {
+                card.Dispose();
+            }
+            else
+            {
+                await (Task)selectPage.Invoke(card, [PokemonInformationPage.Overview])!;
+            }
+
+            await evolution.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(activeRequest.IsCompleted);
+        }
+        finally
+        {
+            connection.Complete(activeMessage);
+            await activeRequest;
+        }
+    }
+
+    /// <summary>
     /// Creates real Archive selection logic without rendering unrelated data loaders.
     /// </summary>
     /// <param name="requests">The controlled production request client.</param>
@@ -270,7 +314,7 @@ public sealed partial class LookupPreparationPriorityTests
         RunId = _runId, Result = _runId, GenerationProfileId = _profile, GameVersion = _version, IronmonVersion = _version,
         DeferAutomaticPreparation = deferAutomaticPreparation, OpeningRivalContext = openingContext,
         Configuration = new() { SchemaVersion = 1, WildPolicy = _policy, TrainerPolicy = _policy, UnfusionSetting = _policy },
-        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profile }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profile }, PlayerFusionGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profile }
+        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profile }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profile }, PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _profile }
     };
 
     /// <summary>

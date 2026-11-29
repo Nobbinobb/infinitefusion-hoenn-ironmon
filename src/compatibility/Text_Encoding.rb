@@ -17,7 +17,8 @@ def _INTL(*arg)
   rescue StandardError
     string = arg[0]
   end
-  string = Ironmon.compatible_display_text(string).clone
+  # The native message renderer expands control codes in place.
+  string = Ironmon.compatible_display_text(string).dup
   for i in 1...arg.length
     replacement = Ironmon.compatible_display_text("#{arg[i]}")
     string.gsub!(/\{#{i}\}/, replacement)

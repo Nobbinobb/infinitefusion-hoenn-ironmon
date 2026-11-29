@@ -21,6 +21,8 @@ internal sealed partial class CollectionDatabase
     private const string _historyTransformation = "transformation_kind";
     private const string _historyReasons = "change_reasons";
     private const string _historyEvolution = "evolution";
+    private const string _historyPartnerReplacement = "partner_replacement";
+    private const string _historyCombatPartner = "combat_partner";
     private const string _historyFuse = "fuse";
     private const string _historyReverseTake = "reverse_and_take";
     private const string _historySwapReverse = "swap_and_reverse";
@@ -42,6 +44,29 @@ internal sealed partial class CollectionDatabase
     {
         IEnumerable<RunPokemonHistoryHeader> headers = attempts.SelectMany(HistoryTimeline)
             .OrderBy(row => CollectionEncoding.ReadRevision(row.Recorded)).ThenBy(row => CollectionEncoding.ReadRevision(row.Sequence));
+        Dictionary<long, int?> lanes = [];
+        int? LaneFor(RunPokemonHistoryHeader header)
+        {
+            if (lanes.TryGetValue(header.Individual, out int? recorded))
+                return recorded;
+
+            JsonElement lane = HistoryProperty(HistoryProperty(ReadStoredBlock(header.Detail), _historyContext), "runner_lane");
+            int? resolved = lane.ValueKind == JsonValueKind.Number && lane.TryGetInt32(out int value) && value is 0 or 1 ? value : null;
+            lanes[header.Individual] = resolved;
+            return resolved;
+        }
+
+        return JsonSerializer.SerializeToElement(headers.GroupBy(LaneFor).OrderBy(group => group.Key).SelectMany(group => BuildRunnerStages(group, group.Key)).ToArray());
+    }
+
+    /// <summary>
+    /// Collapses one runner lane on the selected save branch.
+    /// </summary>
+    /// <param name="headers">Chronologically ordered snapshots belonging to the same lane.</param>
+    /// <param name="lane">Optional recorded Doubles team lane.</param>
+    /// <returns>The newest stages first.</returns>
+    private List<RunPokemonHistoryEntry> BuildRunnerStages(IEnumerable<RunPokemonHistoryHeader> headers, int? lane)
+    {
         List<(RunPokemonHistoryHeader First, RunPokemonHistoryHeader Last, int Peak)> stages = [];
         foreach (RunPokemonHistoryHeader row in headers)
         {
@@ -66,11 +91,11 @@ internal sealed partial class CollectionDatabase
             string name = HistoryProperty(display, _historyName).GetString() ?? HistoryProperty(display, _historyNickname).GetString() ?? canonical;
             string? sprite = HistoryProperty(display, _historySprite).GetString() ?? HistoryProperty(HistoryProperty(first, _historyDisplay), _historySprite).GetString();
             RunPokemonTransition transition = HistoryTransition(first, index > 0 ? stages[index - 1].Last : null, First);
-            result.Add(new(index + 1, lookup, name, sprite, Peak, transition));
+            result.Add(new(index + 1, lookup, name, sprite, Peak, transition) { RunnerLane = lane });
         }
 
         result.Reverse();
-        return JsonSerializer.SerializeToElement(result);
+        return result;
     }
 
     /// <summary>
@@ -125,17 +150,22 @@ internal sealed partial class CollectionDatabase
     /// <returns>The supported transition, with an explicit first-recorded fallback for missing history.</returns>
     private static RunPokemonTransition HistoryTransition(JsonElement first, RunPokemonHistoryHeader? previous, RunPokemonHistoryHeader current)
     {
+        JsonElement reasons = HistoryProperty(first, _historyReasons);
+        bool replacement = reasons.ValueKind == JsonValueKind.Array && reasons.EnumerateArray().Any(value => value.ToString() == _historyPartnerReplacement);
         if (previous?.Individual == current.Individual)
         {
             if (previous.Species == current.Species && previous.Form != current.Form)
                 return RunPokemonTransition.FormChange;
 
-            JsonElement reasons = HistoryProperty(first, _historyReasons);
-            return reasons.ValueKind == JsonValueKind.Array && reasons.EnumerateArray().Any(value => value.ToString().Contains(_historyEvolution, StringComparison.OrdinalIgnoreCase))
+            return replacement || reasons.ValueKind == JsonValueKind.Array && reasons.EnumerateArray().Any(value => value.ToString().Contains(_historyEvolution, StringComparison.OrdinalIgnoreCase))
                 ? RunPokemonTransition.Evolution : RunPokemonTransition.SpeciesChange;
         }
 
-        if (HistoryProperty(HistoryProperty(first, _historyAcquisition), _historySource).ToString() == _historyStarter)
+        string source = HistoryProperty(HistoryProperty(first, _historyAcquisition), _historySource).ToString();
+        if (source == _historyCombatPartner || replacement)
+            return RunPokemonTransition.CombatPartner;
+
+        if (source == _historyStarter)
             return RunPokemonTransition.Starter;
 
         string transformation = HistoryProperty(HistoryProperty(first, _lineageProperty), _historyTransformation).ToString();

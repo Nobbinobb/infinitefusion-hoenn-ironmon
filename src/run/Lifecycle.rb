@@ -190,7 +190,8 @@ module Ironmon
     number = ledger["next_attempt_number"]
     profile_id = pin_current_generation_profile
     $PokemonGlobal.ironmon_seed = seed
-    $PokemonGlobal.ironmon_run_id = new_tracker_run_id
+    # Replaying the same seed must create a distinct archive and collection history.
+    $PokemonGlobal.ironmon_run_id = "run-#{seed}-#{number}-#{Random.new_seed.to_s(36)}"
     attempt = {
       "attempt_number" => number,
       "run_id" => $PokemonGlobal.ironmon_run_id,
@@ -292,6 +293,7 @@ module Ironmon
   end
 
   def self.tick_active_run_duration
+    return if @waiting_for_tracker
     attempt = current_run_attempt
     if !attempt || attempt["result"] != "active"
       @run_duration_identity = nil

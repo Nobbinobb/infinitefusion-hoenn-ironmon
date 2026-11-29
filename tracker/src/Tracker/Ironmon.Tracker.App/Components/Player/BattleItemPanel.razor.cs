@@ -49,6 +49,24 @@ public partial class BattleItemPanel
     public int? TargetPosition { get; set; }
 
     /// <summary>
+    /// Gets the current Doubles command window.
+    /// </summary>
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
+    /// Gets the selected party recipient.
+    /// </summary>
+    [Parameter]
+    public string? RecipientId { get; set; }
+
+    /// <summary>
+    /// Gets the visible opponents available for targeted item use.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<EnemyPokemonSnapshot> Enemies { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the callback raised when the panel should close.
     /// </summary>
     [Parameter]
@@ -57,7 +75,7 @@ public partial class BattleItemPanel
     /// <summary>
     /// Gets whether item requests can currently be submitted.
     /// </summary>
-    private bool CanUseItems => InBattle && BattleId is not null && !_busy;
+    private bool CanUseItems => InBattle && BattleId is not null && !_busy && (Roster is null || Roster.ActorId is not null && Roster.CommandId is not null);
 
     /// <summary>
     /// Closes the item panel.
@@ -119,8 +137,9 @@ public partial class BattleItemPanel
     /// </summary>
     /// <param name="item">The selected item stack.</param>
     /// <param name="moveIndex">The selected move index when required.</param>
+    /// <param name="opponent">The visible opponent chosen for this item.</param>
     /// <returns>A task representing request delivery.</returns>
-    private async Task UseItem(BattleItemSnapshot item, int? moveIndex)
+    private async Task UseItem(BattleItemSnapshot item, int? moveIndex, EnemyPokemonSnapshot? opponent = null)
     {
         if (!CanUseItems)
             return;
@@ -129,7 +148,16 @@ public partial class BattleItemPanel
         _status = null;
         try
         {
-            BattleItemUseRequestPayload request = new() { ItemId = item.Id, MoveIndex = moveIndex, TargetPosition = TargetPosition };
+            BattleItemUseRequestPayload request = new()
+            {
+                ItemId = item.Id,
+                MoveIndex = moveIndex,
+                TargetPosition = opponent?.Position ?? TargetPosition,
+                RecipientId = RecipientId,
+                ActorId = Roster?.ActorId,
+                CommandId = Roster?.CommandId,
+                EnemyId = opponent?.EnemyId
+            };
             BattleItemUseResponsePayload response = await Requests.UseBattleItemAsync(request, BattleId!);
             if (response.Accepted)
             {

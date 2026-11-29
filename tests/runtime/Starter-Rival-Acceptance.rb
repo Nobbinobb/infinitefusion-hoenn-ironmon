@@ -33,6 +33,7 @@ begin
   $PokemonGlobal.autogen_sprites_cache = {}
   pbSet(VAR_TRAINER_GENDER, GENDER_MALE)
   $PokemonGlobal.ironmon_mode = true
+  $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
   $PokemonGlobal.ironmon_seed = 123456
   $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.new
   Ironmon.activate_run_generation_profile(Ironmon.current_generation_profile_id)
@@ -40,14 +41,20 @@ begin
   def Ironmon.tracker_ready?; true; end
   load File.join(source_root, "tests/runtime/Starter-Rival.rb")
   regression_mode = ENV["IRONMON_RIVAL_REGRESSIONS"]
-  if ["1", "management"].include?(regression_mode)
+  if regression_mode == "reconnect"
+    IronmonStarterRivalTests.test_reconnect(output_root, original_tracker_ready)
+    File.binwrite(File.join(output_root, "starter-rival-result.txt"), "Passed native tracker restart.\n")
+  elsif ["1", "management", "seed"].include?(regression_mode)
     $ironmon_early_game_test_output_path = File.join(output_root, "early-game-result.txt")
     $ironmon_trainer_battle_test_output_path = File.join(output_root, "trainer-battle-result.txt")
     $ironmon_seeded_run_import_test_output_path = File.join(output_root, "seed-import-result.txt")
     $ironmon_game_management_test_output_path = File.join(output_root, "game-management-result.txt")
     $ironmon_game_management_test_save_root = File.join(output_root, "management-saves-#{Process.pid}-#{Time.now.to_i}")
-    files = regression_mode == "management" ? ["Game-Management.rb"] :
-      ["Early-Game.rb", "Trainer-Battles.rb", "Seeded-Run-Import.rb", "Game-Management.rb"]
+    files = case regression_mode
+            when "management" then ["Game-Management.rb"]
+            when "seed" then ["Seeded-Run-Import.rb"]
+            else ["Early-Game.rb", "Trainer-Battles.rb", "Seeded-Run-Import.rb", "Game-Management.rb"]
+            end
     files.each do |name|
       if name == "Game-Management.rb"
         Ironmon.define_singleton_method(:tracker_ready?, original_tracker_ready)

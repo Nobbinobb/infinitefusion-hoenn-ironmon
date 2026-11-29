@@ -7,7 +7,9 @@ namespace Ironmon.Tracker.App.Components.Lookup;
 /// </summary>
 public partial class PokemonLookupCard
 {
+    private string? _pendingMemberId;
     private readonly Dictionary<PokemonInformationPage, PokemonLookupSnapshot> _sections = [];
+    private readonly LatestRequestCoordinator<PokemonInformationPage> _sectionRequests = new();
     private PokemonInformationPage _selectedPage = PokemonInformationPage.Overview;
     private PokemonInformationPage? _loadingPage;
     private string? _observedSpeciesId;
@@ -80,13 +82,23 @@ public partial class PokemonLookupCard
     public EventCallback<PokemonInformationPage> InformationPageSelected { get; set; }
 
     /// <summary>
+    /// Gets the explicit owned member selected for active-run development commands.
+    /// </summary>
+    [CascadingParameter(Name = "SelectedDebugMember")]
+    public string? SelectedDebugMember { get; set; }
+
+    /// <summary>
     /// Refreshes the local sprite when the lookup result changes.
     /// </summary>
     protected override async Task OnParametersSetAsync()
     {
+        if (_pendingDevelopmentAction is not null && _pendingMemberId != SelectedDebugMember)
+            CancelDevelopmentAction();
+
         bool speciesChanged = !string.Equals(_observedSpeciesId, Pokemon.Identity.SpeciesId, StringComparison.Ordinal);
         if (speciesChanged)
         {
+            CancelSectionLoad();
             _observedSpeciesId = Pokemon.Identity.SpeciesId;
             _sections.Clear();
             _selectedAbility = null;
@@ -179,19 +191,25 @@ public partial class PokemonLookupCard
         SpeciesId = ActivePokemon.Identity.SpeciesId,
         SpeciesName = ActivePokemon.Identity.SpeciesName,
         SpritePath = ActivePokemon.Identity.SpritePath,
+        CombatPartner = EvolutionSection.CombatPartner,
         BaseStatTotal = EvolutionSection.CurrentBaseStatTotal,
         StageLevel = EvolutionSection.CurrentStageLevel,
-        ObtainabilityStatus = CanShowObtainability ? _obtainability.Status : null
+        ObtainabilityStatus = CanShowObtainability ? _obtainability.Status : null,
+        PartnerOnly = CanShowObtainability && _obtainability.PartnerOnly
     };
 
     /// <summary>
     /// Selects one shared Pokemon information page.
     /// </summary>
     /// <param name="page">The requested page.</param>
+    /// <returns>A task representing the selected page's information requests.</returns>
     private async Task SelectPageAsync(PokemonInformationPage page)
     {
         if (!CanShowPage(page))
             return;
+
+        if (_selectedPage != page)
+            CancelSectionLoad();
 
         _selectedPage = page;
         _selectedAbility = null;
@@ -206,6 +224,15 @@ public partial class PokemonLookupCard
         {
             await Task.WhenAll(InformationPageSelected.InvokeAsync(page), LoadSectionAsync(page));
         }
+    }
+
+    /// <summary>
+    /// Cancels the previous section lookup when its species or page is no longer visible.
+    /// </summary>
+    private void CancelSectionLoad()
+    {
+        _sectionRequests.CancelAll();
+        _loadingPage = null;
     }
 
     /// <summary>
@@ -228,24 +255,29 @@ public partial class PokemonLookupCard
             return;
 
         string speciesId = Pokemon.Identity.SpeciesId;
+        LatestRequestLease<PokemonInformationPage> request = _sectionRequests.Begin(page);
         _loadingPage = page;
         try
         {
             PokemonLookupSection section = (PokemonLookupSection)(int)page;
             PokemonLookupSnapshot snapshot = DebugMode
-                ? await Connection.LookupDebugPokemonAsync(speciesId, section)
-                : await Connection.LookupPokemonAsync(Recipe!, speciesId, section);
+                ? await Connection.LookupDebugPokemonAsync(speciesId, section, request.CancellationToken)
+                : await Connection.LookupPokemonAsync(Recipe!, speciesId, section, request.CancellationToken);
 
-            if (string.Equals(Pokemon.Identity.SpeciesId, speciesId, StringComparison.Ordinal))
+            if (request.IsCurrent)
                 _sections[page] = snapshot;
+        }
+        catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or TimeoutException or TrackerProtocolException)
         {
-            _sectionError = exception.Message;
+            if (request.IsCurrent)
+                _sectionError = exception.Message;
         }
         finally
         {
-            if (_loadingPage == page)
+            if (request.Complete())
                 _loadingPage = null;
         }
     }
@@ -359,6 +391,7 @@ public partial class PokemonLookupCard
     {
         _developmentError = null;
         _pendingDevelopmentAction = action;
+        _pendingMemberId = SelectedDebugMember;
     }
 
     /// <summary>
@@ -402,7 +435,7 @@ public partial class PokemonLookupCard
         _developmentError = null;
         try
         {
-            await Connection.ApplyDebugDevelopmentActionAsync(new DebugDevelopmentActionRequestPayload { Action = action, SpeciesId = Pokemon.Identity.SpeciesId });
+            await Connection.ApplyDebugDevelopmentActionAsync(new DebugDevelopmentActionRequestPayload { Action = action, MemberId = _pendingMemberId, SpeciesId = Pokemon.Identity.SpeciesId });
             _pendingDevelopmentAction = null;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or TimeoutException or TrackerProtocolException)

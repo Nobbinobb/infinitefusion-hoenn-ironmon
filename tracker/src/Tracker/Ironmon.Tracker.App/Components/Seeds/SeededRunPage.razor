@@ -34,6 +34,7 @@
             <p class="obsidian-sharing-validated"><ObsidianIcon Kind="ObsidianIconKind.CheckCircle" />@Text["Redesign.Seeds.Recognized"]</p>
             <dl class="obsidian-sharing-details">
                 <div><dt>@Text["Seeds.Details.Seed"]</dt><dd>@_validatedToken.Seed</dd></div>
+                <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(_validatedToken.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
                 <div><dt>@Text["Seeds.Details.Mode"]</dt><dd>@_validatedToken.DataMode</dd></div>
                 <div><dt>@Text["Seeds.Details.GameVersion"]</dt><dd>@_validatedToken.GameVersion</dd></div>
                 <div><dt>@Text["Seeds.Details.IronmonVersion"]</dt><dd>@_validatedToken.IronmonVersion</dd></div>

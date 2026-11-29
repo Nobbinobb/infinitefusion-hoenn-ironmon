@@ -1,15 +1,26 @@
 # Ironmon for Pokémon Infinite Fusion 2
 
 Ironmon is a seeded, fusion-aware challenge mode for **Pokémon Infinite Fusion
-2: Hoenn**, with a single-Pokémon pivot system and a companion tracker.
+2: Hoenn**, with Singles, Experimental Doubles and a companion tracker.
 
 > [!IMPORTANT]
-> The [Ironmon 0.10.2 test release](docs/releases/RELEASE_NOTES_0.10.2.md)
+> The [Ironmon 0.11.0 test release](docs/releases/RELEASE_NOTES_0.11.0.md)
 > targets **Pokémon Infinite Fusion 2: Hoenn 1.3.2** (engine 6.9.1).
-> The tracker requires Windows x64.
+> The tracker requires Windows x64. To try this build, select **0.11.0 (Test release)**
+> in Setup’s advanced version selector. Setup defaults to the latest stable release.
 
 This README describes the current source tree. Published downloads may contain
 fewer features; see the [release notes](docs/releases/) for each version.
+
+> [!WARNING]
+> **Ironmon 0.11.0 requires a new save.** On its first launch the updated
+> tracker clears the old Run Archive. Gameplay collection records, achievements
+> and settings carry forward. Earlier Ironmon saves, starter checkpoints, seed
+> tokens and history exports cannot be opened with the new generator. To revisit an earlier run,
+> keep its matching game and tracker and back up their data **before launching
+> the update**.
+> [0.11.0 release notes, including Experimental Doubles](docs/releases/RELEASE_NOTES_0.11.0.md)
+
 The current Alpha challenge ends after defeating Wattson in his normal Hoenn
 Gym battle.
 

@@ -34,10 +34,6 @@ module GameData
   end
 end
 
-Events.onTrainerPartyLoad += proc do |_sender, event_args|
-  Ironmon.ensure_trainer_party_policy(event_args[0])
-end
-
 module Ironmon
   RIVAL_STORY_STARTER_MARKER = :@ironmon_rival_story_starter
 
@@ -49,7 +45,7 @@ module Ironmon
   end
 
   def self.rival_story_fusion_plan
-    pool = custom_fusion_pool
+    pool = run_fusion_roster.numbers
     if !pool || pool.empty?
       raise SpeciesGenerationError,
             "the rival's story needs a custom-sprite fusion"
@@ -58,8 +54,7 @@ module Ironmon
       :hoenn_rival_story_fusion, 0
     ) % pool.length
     fusion = GameData::Species.get(pool[index])
-    body = GameData::Species.get(fusion.get_body_species_symbol)
-    head = GameData::Species.get(fusion.get_head_species_symbol)
+    body, head = player_fusion_mapper.canonical_material_ids(fusion.id_number).map { |id| GameData::Species.get(id) }
     return {
       :fusion => fusion.id,
       :body => body.id,
@@ -112,13 +107,7 @@ module Ironmon
 
   def self.prepare_rival_story_starter(pokemon)
     return pokemon if !pokemon
-    species = rival_story_initial_species
-    if pokemon.species != species
-      pokemon.species = species
-      pokemon.pif_sprite = nil if pokemon.respond_to?(:pif_sprite=)
-      pokemon.reset_moves
-      pokemon.calc_stats
-    end
+    set_trainer_species(pokemon, rival_story_initial_species)
     return mark_rival_story_starter(pokemon)
   end
 
@@ -132,13 +121,7 @@ module Ironmon
        GameData::Species.get(species).id_number <= NB_POKEMON
       species = rival_story_fusion_plan[:fusion]
     end
-    if starter.species != species
-      starter.species = species
-      starter.pif_sprite = nil if starter.respond_to?(:pif_sprite=)
-      starter.reset_moves
-    end
-    starter.level = replacement.level
-    starter.calc_stats
+    set_trainer_species(starter, species, replacement.level)
     trainer.currentTeam[-1] = mark_rival_story_starter(starter)
     return trainer
   end
@@ -147,13 +130,7 @@ module Ironmon
     return trainer if !trainer || !trainer.currentTeam || !starter
     replacement = trainer.currentTeam[-1]
     return trainer if !replacement
-    if starter.species != replacement.species
-      starter.species = replacement.species
-      starter.pif_sprite = nil if starter.respond_to?(:pif_sprite=)
-      starter.reset_moves
-    end
-    starter.level = replacement.level
-    starter.calc_stats
+    set_trainer_species(starter, replacement.species, replacement.level)
     trainer.currentTeam[-1] = mark_rival_story_starter(starter)
     return trainer
   end
@@ -161,9 +138,9 @@ module Ironmon
   def self.with_trainer_battle_format_policy(one_against_two = false)
     previous_separate_trainers = @separate_simultaneous_trainers
     previous_one_against_two = @one_against_two_trainer_battle
-    @separate_simultaneous_trainers = true
+    @separate_simultaneous_trainers = !experimental_doubles?
     @one_against_two_trainer_battle = (
-      previous_one_against_two || one_against_two
+      !experimental_doubles? && (previous_one_against_two || one_against_two)
     )
     return yield
   ensure
@@ -386,6 +363,8 @@ def wally_fuse_pokemon(with_fusion_screen = true)
       preview_head = head_pokemon.clone
       preview_body.species = fusion_plan[:body]
       preview_head.species = fusion_plan[:head]
+      preview_body.level = body_pokemon.level
+      preview_head.level = head_pokemon.level
       preview_body.pif_sprite = nil if preview_body.respond_to?(:pif_sprite=)
       preview_head.pif_sprite = nil if preview_head.respond_to?(:pif_sprite=)
       preview_body.reset_moves

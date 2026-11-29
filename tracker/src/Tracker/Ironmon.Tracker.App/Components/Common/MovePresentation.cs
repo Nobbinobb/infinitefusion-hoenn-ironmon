@@ -105,4 +105,19 @@ internal static class MovePresentation
         _ => "effectiveness"
     };
 
+    /// <summary>
+    /// Gets the localization key describing a visible type matchup.
+    /// </summary>
+    /// <param name="effectiveness">The calculated matchup, or null when the target's typing is unavailable.</param>
+    /// <returns>The resource key for the tooltip and accessible description.</returns>
+    public static string GetEffectivenessLabelKey(MoveEffectiveness? effectiveness) => effectiveness switch
+    {
+        MoveEffectiveness.Double => "Common.Move.SuperEffectiveDouble",
+        MoveEffectiveness.Quadruple => "Common.Move.SuperEffectiveQuadruple",
+        MoveEffectiveness.Half => "Common.Move.NotVeryEffectiveHalf",
+        MoveEffectiveness.Quarter => "Common.Move.NotVeryEffectiveQuarter",
+        MoveEffectiveness.Immune => "Common.Move.NoEffect",
+        MoveEffectiveness.Neutral => "Common.Move.NormallyEffective",
+        _ => "Common.Move.Unknown"
+    };
 }

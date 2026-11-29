@@ -24,6 +24,8 @@ module Ironmon
     context = options[:context] || :required_progression
 
     if species
+      # A scripted trade may require an exact outgoing species. This temporary
+      # party entry is excluded from the runners and removed after the trade.
       species_data = GameData::Species.try_get(species)
       if !species_data || species_data.id_number <= 0 ||
          species_data.id_number >= Settings::ZAPMOLCUNO_NB
@@ -38,14 +40,13 @@ module Ironmon
       return mark_progression_trade_pokemon(pokemon)
     end
 
-    pools = if fusion == true
-              [custom_fusion_pool]
-            elsif fusion == false
-              [normal_species_pool]
-            else
-              [normal_species_pool, custom_fusion_pool]
+    kinds = case fusion
+            when true then [:fusion]
+            when false then [:normal]
+            else [:normal, :fusion]
             end
-    pools.each_with_index do |pool, pool_index|
+    kinds.each_with_index do |kind, pool_index|
+      pool = kind == :fusion ? run_fusion_roster.numbers : normal_species_pool
       next if !pool || pool.empty?
       start = progression_random_value(context, pool_index) % pool.length
       pool.length.times do |offset|

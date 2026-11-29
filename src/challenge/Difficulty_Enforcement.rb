@@ -47,9 +47,19 @@ module Ironmon
     return pokemon
   end
 
-  def self.scale_trainer_party(trainer)
+  def self.prepare_trainer_battle_party(trainer)
     return trainer if !active? || !trainer || !trainer.party
-    trainer.party.each { |pokemon| scale_battle_pokemon(pokemon) }
+    ensure_trainer_party_policy(trainer)
+    randomized_moves = move_access_randomization_active?
+    trainer.party.each do |pokemon|
+      previous_level = pokemon.level
+      scale_battle_pokemon(pokemon)
+      next if pokemon.shadowPokemon?
+      if randomized_moves || (pokemon.level != previous_level &&
+          pokemon.instance_variable_get(:@ironmon_scripted_moves_species) != pokemon.species)
+        pokemon.reset_moves
+      end
+    end
     return trainer
   end
 
@@ -281,13 +291,24 @@ module GameData
       # ordinary parties. Suppress only that calculation, then restore Hard
       # Mode before the trainer can enter battle so its AI remains enabled.
       begin
+        $game_switches[SWITCH_GAME_DIFFICULTY_EASY] = false
         $game_switches[SWITCH_GAME_DIFFICULTY_HARD] = false
         trainer = ironmon_difficulty_original_to_trainer
       ensure
         $game_switches[SWITCH_GAME_DIFFICULTY_EASY] = false
         $game_switches[SWITCH_GAME_DIFFICULTY_HARD] = true
       end
-      return Ironmon.scale_trainer_party(trainer)
+      trainer.party.each_with_index do |pokemon, slot|
+        previous_level = pokemon.level
+        Ironmon.scale_battle_pokemon(pokemon)
+        next if pokemon.level == previous_level || Ironmon.move_access_randomization_active? || pokemon.shadowPokemon?
+        source = @pokemon.fetch(slot)
+        # The native builder keeps explicit moves only for the original species.
+        next if GameData::Species.get(source[:species]).species == pokemon.species &&
+          source[:moves] && !source[:moves].empty?
+        pokemon.reset_moves
+      end
+      return trainer
     end
   end
 end
@@ -295,11 +316,12 @@ end
 Events.onWildPokemonCreate += proc do |_sender, event_args|
   Ironmon.enforce_difficulty_settings if Ironmon.active?
   Ironmon.scale_battle_pokemon(event_args[0])
+  Ironmon.set_wild_starting_moves(event_args[0])
 end
 
 Events.onTrainerPartyLoad += proc do |_sender, event_args|
   Ironmon.enforce_difficulty_settings if Ironmon.active?
-  Ironmon.scale_trainer_party(event_args[0])
+  Ironmon.prepare_trainer_battle_party(event_args[0])
 end
 
 Events.onStartBattle += proc do |_sender, _event_args|

@@ -1,0 +1,35 @@
+<span class="@(ShowNames ? "matchup-details" : "matchup-values")">
+    @if (Category != MoveCategory.Status)
+    {
+        @foreach (MoveMatchupTarget target in Targets)
+        {
+            MoveEffectiveness? effect = MovePresentation.CalculateEffectiveness(Type, Category, target.Types);
+            string label = Text["Common.Move.MatchupSlot", target.Slot, target.Name];
+            string description = Text["Common.Move.MatchupValue", label, Text[MovePresentation.GetEffectivenessLabelKey(effect)]];
+            <span @key="target.Position" class="matchup-value" role="@(ShowNames ? "group" : "img")" title="@description" aria-label="@description">
+                @if (ShowNames)
+                {
+                    @if (target.SpritePath is not null)
+                    {
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@target.SpritePath" Label="@target.Name" Size="32" FitVisibleBounds="true" />
+                    }
+                    <span class="matchup-name">@target.Name</span>
+                }
+                <span class="matchup-result" aria-hidden="true">
+                    @if (effect is not null && effect != MoveEffectiveness.Neutral)
+                    {
+                        <span class="@MovePresentation.GetEffectivenessClass(effect.Value)">@MovePresentation.GetEffectivenessSymbol(effect.Value)</span>
+                    }
+                    @if (ShowNames)
+                    {
+                        @Text[GetShortResultKey(effect)]
+                    }
+                    else if (effect is null)
+                    {
+                        <span>—</span>
+                    }
+                </span>
+            </span>
+        }
+    }
+</span>

@@ -3,7 +3,10 @@
 #===============================================================================
 
 module Ironmon
-  VERSION = "0.10.2"
+  VERSION = "0.11.0"
+  RUN_FORMAT_VERSION = 2
+  RUN_HISTORY_FORMAT = 1
+  INCOMPATIBLE_RUN_MESSAGE = "This Ironmon run uses an incompatible fusion generator. Start a new Ironmon save, or open the run with its original game and tracker.".freeze
   SUPPORTED_GAME_VERSION = "6.9.1".freeze
   SUPPORTED_HOENN_VERSION = "1.3.2".freeze
   RESET_KEY = Input::F7
@@ -62,6 +65,7 @@ end
 
 class PokemonGlobalMetadata
   attr_accessor :ironmon_mode
+  attr_accessor :ironmon_run_format_version
   attr_accessor :ironmon_seed
   attr_accessor :ironmon_checkpoint_id
   attr_accessor :ironmon_configuration

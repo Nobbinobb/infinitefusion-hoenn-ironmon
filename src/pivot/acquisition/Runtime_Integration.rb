@@ -2,6 +2,25 @@
 # Ironmon acquisition and trade engine integration
 #===============================================================================
 
+module Ironmon
+  module PivotGiftStorage
+    def self.store(pokemon)
+      ironmon_pivot_original_pb_nickname_and_store(pokemon)
+    end
+
+    # Defer this gift's native pre-storage question until its pivot has committed.
+    def self.pbNickname(_pokemon); end
+    private_class_method :pbNickname
+  end
+end
+
+alias ironmon_pivot_original_pb_nickname_and_store pbNicknameAndStore
+def pbNicknameAndStore(pokemon)
+  return ironmon_pivot_original_pb_nickname_and_store(pokemon) unless
+    Ironmon.active? && !Ironmon.current_acquisition_exclusion && !pokemon.egg?
+  return Ironmon::PivotGiftStorage.store(pokemon)
+end
+
 alias ironmon_pivot_original_prompt_caught_pokemon_action promptCaughtPokemonAction
 def promptCaughtPokemonAction(pokemon)
   return false if Ironmon.block_failed_run_action
@@ -9,6 +28,9 @@ def promptCaughtPokemonAction(pokemon)
     !Ironmon.active?
   if pokemon.egg? || Ironmon.current_acquisition_exclusion
     return ironmon_pivot_original_prompt_caught_pokemon_action(pokemon)
+  end
+  if Ironmon.doubles_battle_context
+    return Ironmon.queue_doubles_capture(pokemon)
   end
   return Ironmon.intercept_acquisition(pokemon)
 end
@@ -29,7 +51,7 @@ alias ironmon_pivot_original_pb_add_pokemon pbAddPokemon
 def pbAddPokemon(pokemon, level = 1, see_form = true, dontRandomize = false,
                  variableToSave = nil)
   return false if Ironmon.block_failed_run_action
-  return false if !Ironmon.confirm_gift_acquisition(pokemon)
+  return false if !Ironmon.confirm_gift_acquisition(pokemon, dontRandomize || $game_switches[SWITCH_DONT_RANDOMIZE])
   return Ironmon.with_acquisition_source(:gift_or_static) do
     ironmon_pivot_original_pb_add_pokemon(
       pokemon, level, see_form, dontRandomize, variableToSave
@@ -40,7 +62,7 @@ end
 alias ironmon_pivot_original_pb_add_to_party pbAddToParty
 def pbAddToParty(pokemon, level = 1, see_form = true, dontRandomize = false)
   return false if Ironmon.block_failed_run_action
-  return false if !Ironmon.confirm_gift_acquisition(pokemon)
+  return false if !Ironmon.confirm_gift_acquisition(pokemon, dontRandomize || $game_switches[SWITCH_DONT_RANDOMIZE])
   return Ironmon.with_acquisition_source(:gift_or_static) do
     ironmon_pivot_original_pb_add_to_party(
       pokemon, level, see_form, dontRandomize
@@ -120,6 +142,7 @@ end
 alias ironmon_pivot_original_pb_generate_egg pbGenerateEgg
 def pbGenerateEgg(pokemon, obtain_text = "")
   return false if Ironmon.block_failed_run_action
+  return false if Ironmon.reject_unbacked_acquisition(pokemon, :egg)
   result = ironmon_pivot_original_pb_generate_egg(pokemon, obtain_text)
   if result && Ironmon.active?
     Ironmon.record_excluded_acquisition(pokemon, :egg, :egg)
@@ -144,6 +167,10 @@ def pbStartTrade(pokemonIndex, newpoke, nickname, trainerName,
     return nil
   end
   if Ironmon.active?
+    if Ironmon.reject_unbacked_acquisition(newpoke, :trade)
+      Ironmon.cleanup_progression_trade_pokemon
+      return nil
+    end
     outgoing = $Trainer.party[pokemonIndex]
     if !Ironmon.progression_trade_pokemon?(outgoing)
       outgoing = Ironmon.prepare_progression_trade_pokemon({

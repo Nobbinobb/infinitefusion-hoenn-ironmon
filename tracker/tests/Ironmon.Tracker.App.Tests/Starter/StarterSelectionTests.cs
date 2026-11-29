@@ -5,6 +5,7 @@ using Ironmon.Tracker.Connection.Knowledge;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Connection;
 using Ironmon.Tracker.Protocol.Live;
+using Ironmon.Tracker.Protocol.Transport;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -21,6 +22,8 @@ namespace Ironmon.Tracker.App.Tests.Starter;
 public sealed class StarterSelectionTests
 {
     private const string _speciesName = "Cyndaquil";
+    private const string _partnerName = "Eevee";
+    private const string _partnerId = "EEVEE:0";
     private const string _storageName = "IronmonStarterTests";
     private const string _version = "test";
     private const string _publish = "Publish";
@@ -68,6 +71,40 @@ public sealed class StarterSelectionTests
 
             await component.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(StarterSelection.Selection)] = new StarterSelectionSnapshot { Active = true, SelectionId = _nextScene, Choices = [choice] } }));
             Assert.DoesNotContain("role=\"dialog\"", html());
+        });
+    }
+
+    /// <summary>
+    /// Verifies each revealed pair has its own partner identity and that confirmation names only the selected pair.
+    /// </summary>
+    /// <returns>A task representing the rendered card and dialog checks.</returns>
+    [Fact]
+    public async Task RevealedPairSurvivesTheProtocolAndConfirmation()
+    {
+        const string otherStarter = "Pikachu";
+        const string otherPartner = "Lapras";
+        const string otherPartnerId = "LAPRAS:0";
+        const string hiddenStarter = "hidden-starter";
+        const string hiddenPartner = "hidden-partner";
+        StarterChoiceSnapshot[] choices =
+        [
+            new() { Index = 0, Revealed = true, SpeciesName = _speciesName, CanSelect = true, Partner = new(_partnerId, _partnerName, null, 325) },
+            new() { Index = 1, Revealed = true, SpeciesName = otherStarter, CanSelect = true, Partner = new(otherPartnerId, otherPartner, null, 535) },
+            new() { Index = 2, Revealed = false, SpeciesName = hiddenStarter, Partner = new(_partnerId, hiddenPartner, null, 999) }
+        ];
+        StarterSelectionSnapshot selection = new() { Active = true, SelectionId = _scene, Choices = choices };
+        selection = TrackerJson.DeserializePayload<StarterSelectionSnapshot>(TrackerJson.SerializePayload(selection));
+        await RenderAsync<StarterSelection>(new() { [nameof(StarterSelection.Selection)] = selection }, false, async (component, html) =>
+        {
+            Assert.Contains(_partnerName, html());
+            Assert.Contains(otherPartner, html());
+            Assert.Contains("325", html());
+            Assert.Contains("535", html());
+            Assert.DoesNotContain(hiddenPartner, html());
+            Assert.DoesNotContain(hiddenStarter, html());
+            await InvokeAsync(component, _request, selection.Choices[1]);
+            Assert.Contains("Pikachu and Lapras will be your starting pair.", html());
+            Assert.DoesNotContain("Cyndaquil and Eevee will be your starting pair.", html());
         });
     }
 

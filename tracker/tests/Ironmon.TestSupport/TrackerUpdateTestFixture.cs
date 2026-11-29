@@ -62,6 +62,21 @@ internal sealed partial class TrackerUpdateTestFixture : ITrackerUpdateHost, IAr
     internal string? ObservedGameCommit { get; set; }
 
     /// <summary>
+    /// Gets or sets whether this tracker can hand off changes to the observed installation.
+    /// </summary>
+    internal bool CanApplyUpdates { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the version reported by the local game before release discovery.
+    /// </summary>
+    internal string? ObservedGameVersion { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether resolving the local installation fails during the next observation.
+    /// </summary>
+    internal bool FailObservation { get; set; }
+
+    /// <summary>
     /// Gets the number of release metadata transport requests.
     /// </summary>
     internal int MetadataRequests { get; private set; }
@@ -182,7 +197,21 @@ internal sealed partial class TrackerUpdateTestFixture : ITrackerUpdateHost, IAr
     /// </summary>
     /// <returns>The fixture selection.</returns>
     public IronmonUpdateRequest Observe()
-        => Release.Request() with { HasActiveRun = ActiveRun, CurrentVersion = ObservedVersion, GameCommit = ObservedGameCommit ?? Release.Request().GameCommit };
+        => CanApplyUpdates ? ObserveForCheck().Installation : throw new InvalidOperationException("This tracker can only check releases.");
+
+    /// <summary>
+    /// Supplies the tracker and game observations available for a signed release check.
+    /// </summary>
+    /// <returns>The fixture installation, application capability, and local version label.</returns>
+    public (IronmonUpdateRequest Installation, bool CanApplyUpdates, string? GameVersion) ObserveForCheck()
+    {
+        if (FailObservation)
+            throw new InvalidOperationException("The local installation could not be observed.");
+
+        var installation = Release.Request();
+        installation = installation with { HasActiveRun = ActiveRun, CurrentVersion = ObservedVersion, GameCommit = ObservedGameCommit ?? installation.GameCommit };
+        return (installation, CanApplyUpdates, ObservedGameVersion);
+    }
 
     /// <summary>
     /// Records handoff without ever closing a real tracker or game process.

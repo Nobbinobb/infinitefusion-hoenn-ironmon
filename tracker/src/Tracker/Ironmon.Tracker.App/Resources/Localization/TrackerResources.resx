@@ -255,6 +255,13 @@
   <data name="Common.Move.NoDescriptionAvailable" xml:space="preserve">
     <value>No description is available.</value>
   </data>
+  <data name="Common.Move.Matchups" xml:space="preserve"><value>Type matchups by field slot</value></data>
+  <data name="Common.Move.MatchupSlot" xml:space="preserve"><value>Slot {0} · {1}</value></data>
+  <data name="Common.Move.MatchupValue" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Common.Move.TypeEffectiveness" xml:space="preserve"><value>Type effectiveness</value></data>
+  <data name="Common.Move.Weak" xml:space="preserve"><value>Weak</value></data>
+  <data name="Common.Move.Resists" xml:space="preserve"><value>Resists</value></data>
+  <data name="Common.Move.Neutral" xml:space="preserve"><value>Neutral</value></data>
   <data name="Common.Move.NoEffect" xml:space="preserve">
     <value>No effect</value>
   </data>
@@ -347,6 +354,30 @@
   </data>
   <data name="Common.MoveAccess.MoveCount" xml:space="preserve">
     <value>{0} moves</value>
+  </data>
+  <data name="Common.RunFormat.Label" xml:space="preserve">
+    <value>Run format</value>
+  </data>
+  <data name="Common.RunFormat.Singles" xml:space="preserve">
+    <value>Singles</value>
+  </data>
+  <data name="Common.RunFormat.ExperimentalDoubles" xml:space="preserve">
+    <value>Experimental Doubles</value>
+  </data>
+  <data name="Common.RunFormat.Description" xml:space="preserve">
+    <value>In Experimental Doubles, you play with two Pokémon and face trainers in double battles.</value>
+  </data>
+  <data name="Common.MoveAccess.FilterPM" xml:space="preserve">
+    <value>Search by PM number, move, type, or damage category</value>
+  </data>
+  <data name="Lookup.Areas.PartnerOnCatch" xml:space="preserve">
+    <value>Partner on catch</value>
+  </data>
+  <data name="Common.MoveAccess.NoMatchingPM" xml:space="preserve">
+    <value>No compatible moves match your search.</value>
+  </data>
+  <data name="Common.MoveAccess.PartnerMachines" xml:space="preserve">
+    <value>PM</value>
   </data>
   <data name="Common.MoveAccess.NoSupportedMoves" xml:space="preserve">
     <value>No supported moves in this channel.</value>
@@ -1017,6 +1048,9 @@
   <data name="Lookup.Card.SlotNumber" xml:space="preserve">
     <value>Slot {0}</value>
   </data>
+  <data name="Lookup.Card.TrainerPartnerOf" xml:space="preserve">
+    <value>Partner of {0}</value>
+  </data>
   <data name="Lookup.Card.TrainerOccurrenceSummary" xml:space="preserve">
     <value>Party slot {0} · Lv. {1} · {2}</value>
   </data>
@@ -1370,7 +1404,6 @@
   <data name="Lookup.Runs.RunLookup" xml:space="preserve"><value>Run lookup</value></data>
   <data name="Lookup.Runs.LookupHeading" xml:space="preserve"><value>RUN DATA</value></data>
   <data name="Lookup.Runs.CurrentRun" xml:space="preserve"><value>Current run</value></data>
-  <data name="Lookup.Live.Kicker" xml:space="preserve"><value>ACTIVE RUN</value></data>
   <data name="Lookup.Live.Title" xml:space="preserve"><value>World lookup</value></data>
   <data name="Lookup.Live.PrepareDescription" xml:space="preserve"><value>Calculate this run's lookup data to open the world lookup, or keep playing and let it prepare automatically.</value></data>
   <data name="Lookup.Live.PrepareBackground" xml:space="preserve"><value>Lookup data is preparing in the background. You can prioritize the calculation now.</value></data>
@@ -1382,10 +1415,12 @@
   <data name="Lookup.Live.NoActiveRun" xml:space="preserve"><value>No active run</value></data>
   <data name="Lookup.Live.NoActiveRunDescription" xml:space="preserve"><value>Start or load an Ironmon run to inspect its world progress.</value></data>
   <data name="Lookup.Coverage.Tab" xml:space="preserve"><value>Type Coverage</value></data>
-  <data name="Lookup.Coverage.Kicker" xml:space="preserve"><value>ATTACKING TYPES</value></data>
+  <data name="Lookup.Coverage.AttackingTypes" xml:space="preserve"><value>Attacking types</value></data>
   <data name="Lookup.Coverage.Title" xml:space="preserve"><value>Type coverage</value></data>
   <data name="Lookup.Coverage.Description" xml:space="preserve"><value>See the best damage multiplier your selected move types can reach across the complete eligible trainer pool.</value></data>
   <data name="Lookup.Coverage.CurrentMoves" xml:space="preserve"><value>Current Moves</value></data>
+  <data name="Lookup.Coverage.MovesFrom" xml:space="preserve"><value>Moves from</value></data>
+  <data name="Lookup.Coverage.BothPokemon" xml:space="preserve"><value>Both Pokémon</value></data>
   <data name="Lookup.Coverage.TypeSelection" xml:space="preserve"><value>Attacking type selection</value></data>
   <data name="Lookup.Coverage.CurrentMoveIndicator" xml:space="preserve"><value>Available from a current damaging move</value></data>
   <data name="Lookup.Coverage.CurrentType" xml:space="preserve"><value>{0} is available from a current damaging move.</value></data>
@@ -1430,11 +1465,12 @@
   <data name="Archive.PokemonHistory.Transition.FormChange" xml:space="preserve"><value>Form change</value></data>
   <data name="Archive.PokemonHistory.Transition.FirstRecorded" xml:space="preserve"><value>First recorded Pokémon</value></data>
   <data name="Archive.PokemonHistory.Transition.SpeciesChange" xml:space="preserve"><value>Species change</value></data>
+  <data name="Archive.PokemonHistory.Transition.CombatPartner" xml:space="preserve"><value>Joined as partner</value></data>
   <data name="Archive.SaveSlots.Kicker" xml:space="preserve"><value>SAVE SLOTS</value></data>
   <data name="Archive.SaveSlots.Title" xml:space="preserve"><value>Attempt history</value></data>
   <data name="Archive.SaveSlots.Tabs" xml:space="preserve"><value>Save-slot attempt histories</value></data>
   <data name="Archive.SaveSlots.LatestAttempt" xml:space="preserve"><value>Latest archived attempt: {0}</value></data>
-  <data name="Archive.NoCompletedRun" xml:space="preserve"><value>No completed run yet</value></data>
+  <data name="Archive.NoCompletedRun" xml:space="preserve"><value>No runs recorded with this fusion generator</value></data>
   <data name="Archive.NoCompletedRunDescription" xml:space="preserve"><value>A lost, won, or abandoned Ironmon run will appear here.</value></data>
   <data name="Diagnostics.Page.Title" xml:space="preserve"><value>Diagnostic access and tools</value></data>
   <data name="Diagnostics.Page.Tabs" xml:space="preserve"><value>Diagnostic pages</value></data>
@@ -1623,6 +1659,7 @@
   <data name="Lookup.Graph.UnavailableBstRange" xml:space="preserve"><value>⊘ {0}</value></data>
   <data name="Lookup.Graph.UnavailableBstRangeTitle" xml:space="preserve"><value>Evolution-unreachable · {0}</value></data>
   <data name="Lookup.Graph.HiddenConnections" xml:space="preserve"><value>{0} connections to hidden Pokémon</value></data>
+  <data name="Lookup.Graph.RouteCount" xml:space="preserve"><value>{0} routes</value></data>
   <data name="Lookup.Graph.ShowOnlyObtainable" xml:space="preserve"><value>Show only evolution-reachable Pokémon</value></data>
   <data name="Lookup.Graph.ShowAvailabilityRows" xml:space="preserve"><value>Separate reachable and unreachable evolutions</value></data>
   <data name="Lookup.Graph.ShowAllPossible" xml:space="preserve"><value>Show all valid evolutions</value></data>
@@ -2061,6 +2098,9 @@
   <data name="Starter.Selection.Choose" xml:space="preserve"><value>Choose</value></data>
   <data name="Starter.Selection.ChooseNamed" xml:space="preserve"><value>Choose {0}</value></data>
   <data name="Starter.Selection.ConfirmTitle" xml:space="preserve"><value>Choose {0}?</value></data>
+  <data name="Starter.Selection.Partner" xml:space="preserve"><value>Partner</value></data>
+  <data name="Starter.Selection.PairNames" xml:space="preserve"><value>{0} and {1}</value></data>
+  <data name="Starter.Selection.ConfirmPair" xml:space="preserve"><value>{0} will be your starting pair.</value></data>
   <data name="Starter.Selection.ConfirmDescription" xml:space="preserve"><value>{0} will become your starter.</value></data>
   <data name="Starter.Selection.Accepted" xml:space="preserve"><value>Selection accepted. Waiting for the game.</value></data>
   <data name="Starter.Selection.Rejected" xml:space="preserve"><value>This starter is no longer available for selection. Check the current choices.</value></data>
@@ -2096,6 +2136,13 @@
   <data name="Lookup.Trainer.MovesRestricted" xml:space="preserve"><value>Moves require Diagnostic Tools access.</value></data>
   <data name="Lookup.Trainer.LookupRestricted" xml:space="preserve"><value>Pokémon lookup · access required</value></data>
   <data name="Lookup.Trainer.Back" xml:space="preserve"><value>Back to trainers</value></data>
+  <data name="Lookup.Areas.BackToEncounters" xml:space="preserve"><value>Back to encounters</value></data>
+  <data name="Lookup.Areas.StartingMoves" xml:space="preserve"><value>Starting moves</value></data>
+  <data name="Lookup.Areas.EncounterLevel" xml:space="preserve"><value>Encounter level</value></data>
+  <data name="Lookup.Areas.UnrevealedAbility" xml:space="preserve"><value>Unrevealed</value></data>
+  <data name="Lookup.Areas.SpeciesAbilities" xml:space="preserve"><value>Species abilities</value></data>
+  <data name="Lookup.Areas.HiddenAbility" xml:space="preserve"><value>{0} (hidden)</value></data>
+  <data name="Lookup.Areas.HighestObservedLevel" xml:space="preserve"><value>Highest level seen · {0}</value></data>
   <data name="Updates.Updates" xml:space="preserve">
     <value>Updates</value>
   </data>
@@ -2219,11 +2266,20 @@
   <data name="Updates.Installed" xml:space="preserve">
     <value>Installed versions</value>
   </data>
+  <data name="Updates.CurrentVersions" xml:space="preserve">
+    <value>Current versions</value>
+  </data>
+  <data name="Updates.RunningTracker" xml:space="preserve">
+    <value>Running tracker</value>
+  </data>
+  <data name="Updates.OpenInstalledTracker" xml:space="preserve">
+    <value>To install this update, open the tracker from your game installation.</value>
+  </data>
   <data name="Updates.TrackerLabel" xml:space="preserve">
     <value>Ironmon tracker</value>
   </data>
   <data name="Updates.GameLabel" xml:space="preserve">
-    <value>Infinite Fusion</value>
+    <value>Infinite Fusion Hoenn</value>
   </data>
   <data name="Updates.UnknownVersion" xml:space="preserve">
     <value>Not available</value>
@@ -2346,12 +2402,11 @@
   <data name="Stats.IVs.Heading" xml:space="preserve"><value>Individual values (IVs)</value></data>
   <data name="Stats.IVs.Tab" xml:space="preserve"><value>IVs</value></data>
   <data name="Stats.IVs.Range" xml:space="preserve"><value>Each IV ranges from 0 to 31.</value></data>
+  <data name="Stats.IVs.RangeHelp" xml:space="preserve"><value>IV range</value></data>
   <data name="Stats.IVs.Raw" xml:space="preserve"><value>IV</value></data>
   <data name="Stats.IVs.Effective" xml:space="preserve"><value>Effective</value></data>
-  <data name="Stats.IVs.EffectiveDescription" xml:space="preserve"><value>Effective IVs include Hyper Training.</value></data>
   <data name="Stats.IVs.Unknown" xml:space="preserve"><value>—</value></data>
   <data name="Stats.IVs.OwnedPokemon" xml:space="preserve"><value>Owned Pokémon</value></data>
-  <data name="Stats.IVs.RecordedDescription" xml:space="preserve"><value>Latest recorded values during this run. Earlier team members are included.</value></data>
   <data name="Stats.IVs.RecordLabel" xml:space="preserve"><value>#{3} · {1} · Lv. {2} · {0}</value></data>
   <data name="Stats.IVs.Runner" xml:space="preserve"><value>Runner</value></data>
   <data name="Stats.IVs.Owned" xml:space="preserve"><value>Owned</value></data>
@@ -2496,8 +2551,22 @@
   <data name="Startup.Preparation.World" xml:space="preserve"><value>Preparing the world…</value></data>
   <data name="Startup.Preparation.Pokemon" xml:space="preserve"><value>Preparing Pokémon data…</value></data>
   <data name="Startup.Preparation.Fusions" xml:space="preserve"><value>Preparing fusion choices…</value></data>
+  <data name="Startup.Preparation.FusionRecipes" xml:space="preserve"><value>Preparing fusion recipes…</value></data>
   <data name="Startup.Preparation.Checking" xml:space="preserve"><value>Checking fusion choices…</value></data>
   <data name="Startup.Preparation.Finishing" xml:space="preserve"><value>Finishing up…</value></data>
   <data name="Startup.Preparation.Other" xml:space="preserve"><value>Preparing your game…</value></data>
   <data name="Startup.Preparation.Back" xml:space="preserve"><value>Back to tracker</value></data>
+  <data name="Player.Roster.Choose" xml:space="preserve"><value>Choose a team member</value></data>
+  <data name="Player.Roster.Selected" xml:space="preserve"><value>{0} selected.</value></data>
+  <data name="Player.Roster.DuplicateName" xml:space="preserve"><value>{0} · {1} · slot {2}</value></data>
+  <data name="Player.Roster.DebugOverride" xml:space="preserve"><value>Team changed by a debug swap.</value></data>
+  <data name="Player.Roster.ItemAction" xml:space="preserve"><value>{0} is acting. Party items target {1}.</value></data>
+  <data name="Player.Roster.ChooseOpponent" xml:space="preserve"><value>Choose an opponent</value></data>
+  <data name="Player.Roster.UseOn" xml:space="preserve"><value>Use on {0} · foe {1}</value></data>
+  <data name="Player.Roster.Hp" xml:space="preserve"><value>HP</value></data>
+  <data name="Archive.PokemonHistory.Member" xml:space="preserve"><value>Team member {0}</value></data>
+  <data name="Lookup.Obtainability.PartnerOnly" xml:space="preserve"><value>Via partner only</value></data>
+  <data name="Lookup.Graph.FindPartnerOnly" xml:space="preserve"><value>Focus the next loaded Pokémon obtainable only through its partner</value></data>
+  <data name="Lookup.Graph.PartnerOnlyCount" xml:space="preserve"><value>Via partner only ({0})</value></data>
+  <data name="Lookup.Graph.AcquirePartner" xml:space="preserve"><value>Obtain through partner</value></data>
 </root>

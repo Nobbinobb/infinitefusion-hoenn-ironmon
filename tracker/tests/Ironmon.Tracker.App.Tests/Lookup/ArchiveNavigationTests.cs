@@ -61,6 +61,32 @@ public sealed partial class ArchiveNavigationTests
     private const string _historyStarterName = "Pikachu";
 
     /// <summary>
+    /// Keeps the latest and historical species in their own stable team lanes after an evolution.
+    /// </summary>
+    /// <returns>The rendered history verification task.</returns>
+    [Fact]
+    public async Task DoublesHistoryGroupsEachMemberAndMarksBothLatestStages()
+    {
+        await RenderAsync<ArchiveHost>([], async (components, html) =>
+        {
+            ArchivePokemonHistory history = components.Get<ArchivePokemonHistory>();
+            Collection.RunPokemonHistoryEntry[] entries =
+            [
+                new(3, _historyPokemonId, _historyPokemonName, null, 27, Collection.RunPokemonTransition.FusionPivot) { RunnerLane = 1 },
+                new(2, _historyEvolutionId, _historyEvolutionName, null, 19, Collection.RunPokemonTransition.Evolution) { RunnerLane = 0 },
+                new(1, _historyStarterId, _historyStarterName, null, 10, Collection.RunPokemonTransition.Starter) { RunnerLane = 0 }
+            ];
+            typeof(ArchivePokemonHistory).GetField(_historyEntries, _members)!.SetValue(history, entries);
+            await InvokeAsync(history, _render);
+            string markup = html();
+            Assert.Contains("<h4>Team member 1</h4>", markup);
+            Assert.Contains("<h4>Team member 2</h4>", markup);
+            Assert.Equal(2, markup.Split("Last Pokémon · ", StringSplitOptions.None).Length - 1);
+            Assert.True(markup.IndexOf(_historyStarterName, StringComparison.Ordinal) < markup.IndexOf("<h4>Team member 2", StringComparison.Ordinal));
+        });
+    }
+
+    /// <summary>
     /// Opens recorded runners through the normal selected-run Pokemon tab, including repeated selections.
     /// </summary>
     /// <returns>The rendered history and integrated navigation verification task.</returns>
@@ -210,20 +236,21 @@ public sealed partial class ArchiveNavigationTests
     {
         RunId = id, Result = _result, GenerationProfileId = new string('a', 64), GameVersion = _fixture, IronmonVersion = _fixture,
         Configuration = new() { SchemaVersion = 1, WildPolicy = _fixture, TrainerPolicy = _fixture, UnfusionSetting = _fixture },
-        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _fixture }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _fixture }, PlayerFusionGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _fixture },
+        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _fixture }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _fixture }, PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _fixture },
         Statistics = slot is null ? null : new() { SchemaVersion = 1, Result = _result, SaveSlot = slot, AttemptNumber = attempt, AttemptsStarted = 7 },
         CollectionAttemptIds = collectionAttempts ?? []
     };
 
     /// <summary>
-    /// Renders production components with isolated persistence and no live game transport.
+    /// Renders production components with isolated persistence and an optional fixture transport.
     /// </summary>
     /// <typeparam name="T">The root component type.</typeparam>
     /// <param name="parameters">The component parameters.</param>
     /// <param name="check">The rendered interaction checks.</param>
     /// <param name="prepareCollection">Optional durable ownership fixture preparation before rendering.</param>
+    /// <param name="connect">Optional setup for a test-owned game connection.</param>
     /// <returns>The complete rendering and verification task.</returns>
-    private static async Task RenderAsync<T>(Dictionary<string, object?> parameters, Func<CapturingActivator, Func<string>, Task> check, Func<Ironmon.Tracker.Collection.GameplayCollectionStore, Task>? prepareCollection = null) where T : IComponent
+    private static async Task RenderAsync<T>(Dictionary<string, object?> parameters, Func<CapturingActivator, Func<string>, Task> check, Func<Ironmon.Tracker.Collection.GameplayCollectionStore, Task>? prepareCollection = null, Action<TrackerRequestSession, TrackerConnectionState, DiagnosticAccessService>? connect = null) where T : IComponent
     {
         string directory = Path.Combine(Path.GetTempPath(), _fixture, Guid.NewGuid().ToString());
         TrackerKnowledgeOptions storage = new(directory);
@@ -232,7 +259,9 @@ public sealed partial class ArchiveNavigationTests
         archive.Store(CreateRecipe(_secondRun, _secondSlot, 2), false);
         TrackerConnectionState state = new();
         using TrackerRequestSession session = new(new TrackerDiagnosticsStore());
-        TrackerRequestClient requests = new(session, new TrackerConnectionOptions(0, _fixture, false, TimeSpan.FromSeconds(1)), state, new AreaDiscoveryStore(storage));
+        using DiagnosticAccessService access = new(storage, new(new([])), false);
+        connect?.Invoke(session, state, access);
+        TrackerRequestClient requests = new(session, new TrackerConnectionOptions(0, _fixture, false, TimeSpan.FromSeconds(1)), state, new AreaDiscoveryStore(storage), access);
         CapturingActivator components = new();
         ServiceCollection services = new();
         services.AddLogging();
@@ -240,12 +269,14 @@ public sealed partial class ArchiveNavigationTests
         services.AddSingleton<IStringLocalizer<TrackerResources>, Localizer>();
         services.AddSingleton<IJSRuntime, SettingsJsRuntime>();
         services.AddSingleton<Ironmon.Tracker.App.Components.Common.PokemonSpriteDialogService>();
+        services.AddSingleton<TrackerWindowService>();
         services.AddSingleton(archive);
         services.AddSingleton(_ => new Ironmon.Tracker.Collection.GameplayCollectionStore(storage.RootDirectory));
         services.AddSingleton(state);
         services.AddSingleton(requests);
         services.AddSingleton(new AreaDiscoveryStore(storage));
-        services.AddSingleton(new DiagnosticAccessService(storage, new(new([])), false));
+        services.AddSingleton(new TrackerKnowledgeStore(storage));
+        services.AddSingleton(access);
         services.AddSingleton(new SeedTokenCodec(SeedTokenSharedKey.Material));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<SeedTokenFileSaver>();

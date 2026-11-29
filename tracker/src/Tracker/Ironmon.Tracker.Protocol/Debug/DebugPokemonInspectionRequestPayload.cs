@@ -8,6 +8,11 @@ namespace Ironmon.Tracker.Protocol.Debug;
 public sealed class DebugPokemonInspectionRequestPayload
 {
     /// <summary>
+    /// Gets the owned Doubles member selected for player inspection.
+    /// </summary>
+    public string? MemberId { get; init; }
+
+    /// <summary>
     /// Initializes an empty debug inspection request for protocol serialization.
     /// </summary>
     public DebugPokemonInspectionRequestPayload()

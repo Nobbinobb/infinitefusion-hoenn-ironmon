@@ -23,7 +23,7 @@ public partial class AreaLookupExplorer
     private UpdateSelection CaptureUpdateNavigation()
     {
         UpdateArea[] areas = [.. _expandedAreas.Take(8).Select(area => new UpdateArea(area, GetDetailPagination(area).PageIndex, [.. _updateEnvironments.Where(environment => IsEnvironmentExpanded(area, environment)).Select(environment => new UpdateEnvironment(environment, GetDetailPagination(area, environment).PageIndex))]))];
-        return new UpdateSelection(RunId, _selectedCategory, _areaPagination.PageIndex, areas, _selectedPokemonId, _returnTrainerId);
+        return new UpdateSelection(RunId, _selectedCategory, _areaPagination.PageIndex, areas, _selectedPokemonId, _returnEntryId);
     }
 
     /// <summary>
@@ -55,11 +55,45 @@ public partial class AreaLookupExplorer
             }
         }
 
-        if (CanLookupPokemon && saved.Pokemon is { Length: > 0 and <= 64 } && saved.Trainer is { Length: > 0 and <= 128 })
+        if (saved.Pokemon is not { Length: > 0 and <= 64 } || saved.Trainer is not { Length: > 0 and <= 256 })
+            return;
+
+        if (saved.Category == AreaContentCategory.Trainer && CanLookupPokemon)
         {
             _selectedPokemonId = saved.Pokemon;
-            _returnTrainerId = saved.Trainer;
+            _returnEntryId = saved.Trainer;
         }
+        else if (saved.Category == AreaContentCategory.Encounter)
+        {
+            foreach (AreaLookupDetailResponsePayload page in _details.Values)
+            {
+                AreaEncounterSpecies? member = FindEncounterMember(page, saved.Trainer, saved.Pokemon);
+                if (member is null)
+                    continue;
+                OpenEncounterPokemon(saved.Trainer, member);
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Resolves the currently disclosed wild encounter or catch partner on a refreshed page.
+    /// </summary>
+    /// <param name="page">The freshly authorized encounter page.</param>
+    /// <param name="entryId">The selected encounter row.</param>
+    /// <param name="speciesId">The selected species and form.</param>
+    /// <returns>The matching disclosed member with its current battle set, or null.</returns>
+    private static AreaEncounterSpecies? FindEncounterMember(AreaLookupDetailResponsePayload page, string entryId, string speciesId)
+    {
+        AreaEncounterBattleSetsPayload? sets = page.EncounterBattleSets.GetValueOrDefault(entryId);
+        AreaEncounterSpecies? member = AreaEncounterSpecies.From(
+            page.Encounters.FirstOrDefault(entry => entry.EntryId == entryId),
+            page.EncounterFusions.FirstOrDefault(entry => entry.EntryId == entryId), sets?.Wild);
+        if (member is null || member.SpeciesId == speciesId)
+            return member;
+
+        return GetCatchPartner(page, member.SpeciesId) is { } partner && partner.SpeciesId == speciesId
+            ? member.ForPartner(partner, sets?.Partner) : null;
     }
 
     /// <summary>
@@ -72,8 +106,8 @@ public partial class AreaLookupExplorer
     /// <param name="Category">The selected area category.</param>
     /// <param name="Page">The summary page.</param>
     /// <param name="Areas">At most eight expanded areas.</param>
-    /// <param name="Pokemon">The selected trainer species.</param>
-    /// <param name="Trainer">The trainer return identity.</param>
+    /// <param name="Pokemon">The selected trainer, encounter or partner species.</param>
+    /// <param name="Trainer">The return entry identity stored under the updater's existing navigation field.</param>
     private sealed record UpdateSelection(string Run, AreaContentCategory Category, int Page, UpdateArea[] Areas, string? Pokemon, string? Trainer);
 
     /// <summary>

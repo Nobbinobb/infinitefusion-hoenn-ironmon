@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Shared/Ironmon.Sqlite/Ironmon.Sqlite.csproj" />
+    <ProjectReference Include="../Ironmon.Tracker.Protocol/Ironmon.Tracker.Protocol.csproj" />
     <ProjectReference Include="../../../tools/Ironmon.Sqlite.QueryGenerator/Ironmon.Sqlite.QueryGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>

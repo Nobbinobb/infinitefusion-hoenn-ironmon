@@ -30,6 +30,7 @@ module Ironmon
       initial_configuration = copy_configuration(stored_configuration)
       @wild_policy = initial_configuration.wild_policy
       @trainer_policy = initial_configuration.trainer_policy
+      @doubles = initial_configuration.doubles?
       @starter_policy = initial_configuration.starter_policy
       @unfusion_setting = initial_configuration.unfusion_setting
       @automatic_reset = initial_configuration.automatic_reset
@@ -43,11 +44,12 @@ module Ironmon
           _INTL("Starter Pokemon: {1}", policy_label(@starter_policy)),
           _INTL("Caught-fusion unfusion: {1}", unfusion_label(@unfusion_setting)),
           _INTL("Automatic reset: {1}", automatic_reset_label),
+          _INTL("Run format: {1}", format_label),
           _INTL("Confirm"),
           _INTL("Back")
         ]
         message = _INTL("Configure this Ironmon run. Settings are applied only after final confirmation.")
-        choice = pbMessage(message, commands, 7)
+        choice = pbMessage(message, commands, commands.size)
         case choice
         when 0
           selected_policy = choose_policy(@wild_policy, _INTL("Choose the wild Pokemon fusion policy."))
@@ -64,9 +66,11 @@ module Ironmon
         when 4
           @automatic_reset = !@automatic_reset
         when 5
+          @doubles = !@doubles
+        when 6
           configuration = confirmed_configuration
           return configuration if configuration
-        when 6
+        when 7
           return nil
         end
       end
@@ -97,6 +101,10 @@ module Ironmon
       return policy_ids[choice]
     end
 
+    def format_label
+      return @doubles ? _INTL("Experimental Doubles") : _INTL("Singles")
+    end
+
     def confirmed_configuration
       summary = _INTL(
         "Begin Ironmon with these settings?\nWild Pokemon: {1}\nTrainer Pokemon: {2}\nStarter Pokemon: {5}\nCaught-fusion unfusion: {3}\nAutomatic reset: {4}\n\nLeave Download data enabled. Installing the spritepack is optional and reduces downloads during play. Disable Download data only if sprite loading causes performance problems.",
@@ -106,10 +114,12 @@ module Ironmon
         automatic_reset_label,
         policy_label(@starter_policy)
       )
+      summary = _INTL("Run format: {1}\n{2}", format_label, summary)
       commands = [_INTL("Back"), _INTL("Begin Ironmon")]
       return nil if pbMessage(summary, commands, 1) != 1
       return Configuration.new(@wild_policy, @trainer_policy,
-                               @unfusion_setting, @automatic_reset, @starter_policy)
+                               @unfusion_setting, @automatic_reset, @starter_policy,
+                               @doubles ? Configuration::DOUBLES_FORMAT : nil)
     end
 
     def choose_unfusion_setting(current_setting)

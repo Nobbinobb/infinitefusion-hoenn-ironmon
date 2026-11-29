@@ -245,7 +245,8 @@ function Invoke-IronmonGameRuntime {
         [string]$ErrorReportPath,
         [string]$ProgressPath,
         [string]$ProgressActivity = "Bundled-runtime operation",
-        [switch]$ShowGameWindow
+        [switch]$ShowGameWindow,
+        [string]$DotnetHostScript
     )
 
     $resolvedGameRoot = [IO.Path]::GetFullPath($GameRoot)
@@ -255,6 +256,12 @@ function Invoke-IronmonGameRuntime {
     ) | Where-Object { Test-Path -LiteralPath $_ })
     if ($candidateExecutables.Count -eq 0) {
         throw "An Infinite Fusion executable was not found in '$resolvedGameRoot'."
+    }
+    if ($DotnetHostScript) {
+        $dotnet = (Get-Command dotnet -CommandType Application).Source
+        $hostBuildOptions = @('-c', 'Release', '-p:IronmonQuickTests=true')
+        & $dotnet build $DotnetHostScript @hostBuildOptions --nologo --verbosity quiet
+        if ($LASTEXITCODE -ne 0) { throw "The catalogue export host did not build." }
     }
     $runningGame = Get-Process | Where-Object {
         try {
@@ -293,6 +300,11 @@ function Invoke-IronmonGameRuntime {
             WorkingDirectory = $resolvedGameRoot
             PassThru = $true
         }
+        if ($DotnetHostScript) {
+            $startArguments.FilePath = $dotnet
+            $startArguments.ArgumentList = @('run', '--no-build', '--file', ('"' + $DotnetHostScript + '"')) +
+                $hostBuildOptions + @('--', ('"' + $gameExecutable + '"'))
+        }
         if (-not $ShowGameWindow) {
             $startArguments.WindowStyle = "Hidden"
         }
@@ -314,7 +326,7 @@ function Invoke-IronmonGameRuntime {
         $lastProgressText = $null
         while (-not $gameProcess.WaitForExit(250)) {
             if ($runtimeTimer.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
-                Stop-Process -Id $gameProcess.Id
+                $gameProcess.Kill($true)
                 $gameProcess.WaitForExit()
                 throw "The game runtime did not finish $OperationName within $TimeoutSeconds seconds."
             }
@@ -387,7 +399,7 @@ function Invoke-IronmonGameRuntime {
             Write-Progress -Activity $ProgressActivity -Completed
         }
         if ($gameProcess -and -not $gameProcess.HasExited) {
-            Stop-Process -Id $gameProcess.Id
+            $gameProcess.Kill($true)
             $gameProcess.WaitForExit()
         }
         if ($env:GITHUB_ACTIONS -eq 'true') {

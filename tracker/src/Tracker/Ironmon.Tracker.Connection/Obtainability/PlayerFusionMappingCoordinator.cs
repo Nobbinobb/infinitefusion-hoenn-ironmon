@@ -6,7 +6,7 @@ namespace Ironmon.Tracker.Connection.Obtainability;
 /// <summary>
 /// Caches parallel player-fusion jobs and returns one compact final result to the game.
 /// </summary>
-internal sealed class PlayerFusionMappingCoordinator
+internal sealed partial class PlayerFusionMappingCoordinator
 {
     private const int GameplayBaseStatGeneratorVersion = 1;
     private const char FusionBodyPrefix = 'B';
@@ -45,6 +45,25 @@ internal sealed class PlayerFusionMappingCoordinator
     /// Gets the initialized worker contexts, including each historical formula.
     /// </summary>
     private ConcurrentDictionary<string, PlayerFusionWorkerContext> WorkerContexts => _catalogState.Value.Contexts;
+
+    /// <summary>
+    /// Validates the game's supplied pool and shares its recipe generator with subsequent tracker lookups.
+    /// </summary>
+    /// <param name="normalCount">Number of normal species encoded by the game.</param>
+    /// <param name="poolVersion">Pinned pool format.</param>
+    /// <param name="poolSize">Number of eligible custom fusions before recipe assignment.</param>
+    /// <param name="poolFingerprint">Expected identity of the supplied fusion catalogue.</param>
+    /// <param name="membership">Base64-encoded pool membership bitmap.</param>
+    /// <param name="statFingerprint">Pinned base stat source identity.</param>
+    /// <returns>The worker for this validated pool and stat formula.</returns>
+    internal PlayerFusionMappingWorker GetRuntimeRecipeWorker(int normalCount, int poolVersion, int poolSize, string poolFingerprint, string membership, string statFingerprint)
+    {
+        if (Catalog.NormalSpeciesCount != normalCount)
+            throw new InvalidDataException("The embedded normal species catalogue differs from the game.");
+
+        PlayerFusionMappingWorkerCatalog runtimeCatalog = Catalog.WithRuntimeFusionPool(poolVersion, poolSize, poolFingerprint, membership, statFingerprint);
+        return WorkerContexts.GetOrAdd(WorkerContextKey(poolFingerprint, statFingerprint), _ => new PlayerFusionWorkerContext(runtimeCatalog)).MappingWorker;
+    }
 
     /// <summary>
     /// Loads both generated catalogs and publishes their complete historical worker contexts together.
@@ -159,12 +178,15 @@ internal sealed class PlayerFusionMappingCoordinator
     /// <param name="work">The game-owned job description.</param>
     /// <param name="cancellationToken">The token that cancels waiting for the worker.</param>
     /// <param name="runId">The run identifier that may reuse the assignment index for graph lookups.</param>
-    /// <returns>The final result, or null when the embedded catalog is incompatible.</returns>
+    /// <returns>The worker result, or null when the catalog is incompatible or a final request omits its material acquisition proofs.</returns>
     internal async Task<PlayerFusionClosureResultPayload?> CreateResultAsync(PlayerFusionClosureWorkPayload work, CancellationToken cancellationToken, string? runId = null)
     {
         ArgumentNullException.ThrowIfNull(work);
         if (work.SourceCatalogFingerprint != SourceCatalog.Fingerprint)
             throw new InvalidOperationException("The game and tracker obtainability source catalogs do not match.");
+
+        if (!work.DirectEncounterOnly && (work.CombatIncomingProofs is null || work.FusionBodyProofs is null))
+            return null;
 
         PlayerFusionWorkerContext? context = ResolveWorkerContext(work);
         if (context is null)
@@ -186,8 +208,12 @@ internal sealed class PlayerFusionMappingCoordinator
             return new PlayerFusionClosureResultPayload
             {
                 JobId = work.JobId,
+                IncomingHeadChecked = result.FusionBodyChecked && work.CombatPartners is null,
+                FusionBodyChecked = result.FusionBodyChecked,
                 ObtainableFusionWords = result.ObtainableFusionWords,
+                PartnerOnlyWords = result.PartnerOnlyWords,
                 DirectEncounterFusionIds = result.DirectEncounterFusionIds,
+                PackedDirectUnfusionMaterials = result.PackedDirectUnfusionMaterials,
                 PackedExecutableEvolutionEdges = result.PackedExecutableEvolutionEdges,
                 ObtainableCount = result.ObtainableCount
             };
@@ -406,6 +432,27 @@ internal sealed class PlayerFusionMappingCoordinator
     }
 
     /// <summary>
+    /// Resolves an archived fusion's reverse before its overview request reaches the game.
+    /// </summary>
+    /// <param name="recipe">The archived run's deterministic recipe.</param>
+    /// <param name="speciesId">The selected species and form identifier.</param>
+    /// <param name="cancellationToken">The token cancelling this lookup's wait for shared pairing work.</param>
+    /// <returns>The exact reverse fusion, or null when the game must handle the lookup.</returns>
+    internal Task<int?> GetArchivedReverseFusionAsync(CompletedRunRecipePayload recipe, string speciesId, CancellationToken cancellationToken)
+    {
+        return Task.Run<int?>(() =>
+        {
+            if (!TryParseFusionComponents(speciesId, out int bodyId, out int headId) || !Compatible(recipe))
+                return null;
+
+            PlayerFusionMaterialKey key = PlayerFusionMaterialKey.From(recipe);
+            PlayerFusionWorkerContext context = WorkerContext(key.TargetPoolFingerprint, key.BaseStatFingerprint);
+            int targetId = bodyId * context.Catalog.NormalSpeciesCount + headId;
+            return context.MappingWorker.GetPlayableReversePartner(key.Seed, key.GeneratorVersion, targetId);
+        }, cancellationToken).WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Reads a reverse partner from completed mapping work without starting or waiting for preparation.
     /// </summary>
     /// <param name="runId">The active or archived run identifier.</param>
@@ -468,12 +515,27 @@ internal sealed class PlayerFusionMappingCoordinator
         IReadOnlyList<FusionEvolutionSourceAssignment> generatedAssignments = (await evolutionJob.ConfigureAwait(false)).Assignments;
         await materialJob.ConfigureAwait(false);
 
-        IReadOnlyList<FusionEvolutionSourceAssignment> executableAssignments = CloseFusionEvolutions(provenDirect.PlansBySpecies, generatedAssignments, work.ResourceSupply, provenDirect.NextPlanOrder, context);
-        uint[] obtainableFusionWords = BuildObtainableFusionWords(provenDirect.PlansBySpecies);
+        int[]? partners = work.CombatPartners is null ? null : DecodeCombatPartners(work.CombatPartners, context.Catalog.NormalSpeciesCount, context.MappingWorker.RecipeSpeciesIds(work.Seed, work.GeneratorVersion));
+        IReadOnlyList<FusionEvolutionSourceAssignment> executableAssignments = partners is null
+            ? CloseFusionEvolutions(provenDirect.PlansBySpecies, generatedAssignments, work.ResourceSupply, provenDirect.NextPlanOrder, context)
+            : CloseCombatPartnerEvolutions(provenDirect.PlansBySpecies, generatedAssignments, work.ResourceSupply, provenDirect.NextPlanOrder,
+                context.Catalog, partners);
+
+        uint[] obtainableFusionWords = BuildMembershipWords(provenDirect.PlansBySpecies.Where(entry => entry.Value.Count > 0 && entry.Key > Catalog.NormalSpeciesCount).Select(entry => entry.Key));
+        uint[]? partnerOnlyWords = null;
+        if (provenDirect.NonPartnerSpecies is { } nonPartner)
+        {
+            HashSet<int> independent = IndependentEvolutionEntries(nonPartner, executableAssignments, partners!, context.Catalog, work.ResourceSupply);
+            partnerOnlyWords = BuildMembershipWords(provenDirect.PlansBySpecies.Where(entry => entry.Value.Count > 0 && !independent.Contains(entry.Key)).Select(entry => entry.Key));
+        }
         byte[] packedExecutableEdges = PackExecutableEvolutionEdges(executableAssignments);
         int obtainableCount = provenDirect.PlansBySpecies.Count(entry => entry.Value.Count > 0);
 
-        return new PlayerFusionWorkerResult(obtainableFusionWords, provenDirect.DirectEncounterFusionIds, packedExecutableEdges, obtainableCount);
+        return new PlayerFusionWorkerResult(obtainableFusionWords, provenDirect.DirectEncounterFusionIds, packedExecutableEdges, obtainableCount)
+        {
+            PartnerOnlyWords = partnerOnlyWords,
+            FusionBodyChecked = true
+        };
     }
 
     /// <summary>
@@ -503,9 +565,7 @@ internal sealed class PlayerFusionMappingCoordinator
     {
         _ = GetEvolutionAssignmentIndex(evolutionKey);
         _ = GetMaterialIndex(new PlayerFusionMaterialKey(work.Seed, work.GeneratorVersion, work.BaseStatSourceFingerprint, work.CustomFusionPoolFingerprint));
-        IReadOnlyList<int> directEncounterFusionIds = await Task.Run(() => MapDirectEncounterFusions(work, context), CancellationToken.None).ConfigureAwait(false);
-
-        return new PlayerFusionWorkerResult([], directEncounterFusionIds, [], 0);
+        return await Task.Run(() => MapDirectEncounterFusions(work, context), CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -513,44 +573,59 @@ internal sealed class PlayerFusionMappingCoordinator
     /// </summary>
     /// <param name="work">The validated first-stage game-owned mapping input.</param>
     /// <param name="context">The workers bound to the pinned target pool.</param>
-    /// <returns>The distinct mapped encounter fusion identifiers in numeric order.</returns>
-    private static IReadOnlyList<int> MapDirectEncounterFusions(PlayerFusionClosureWorkPayload work, PlayerFusionWorkerContext context)
+    /// <returns>The distinct encounter fusions in numeric order and each fusion's canonical unfusion materials.</returns>
+    private static PlayerFusionWorkerResult MapDirectEncounterFusions(PlayerFusionClosureWorkPayload work, PlayerFusionWorkerContext context)
     {
         int materialCount = work.MaterialIds.Count;
         int expectedPairCount = checked(materialCount * (materialCount + 1) / 2);
         if (work.TotalPairs != expectedPairCount)
             throw new InvalidDataException("The derived-encounter mapping job no longer matches the game-owned pair count.");
 
-        if (!work.MaterialIds.SequenceEqual(work.MaterialIds.Distinct().Order()))
+        if (!work.MaterialIds.SequenceEqual(work.MaterialIds.Distinct().Order()) || work.MaterialIds.Any(id => id < 1 || id > context.Catalog.NormalSpeciesCount))
             throw new InvalidDataException("The derived-encounter material list is not in stable numeric order.");
 
-        HashSet<int> directOffsets = [.. work.DirectPairOffsets];
-        if (directOffsets.Count == 0 || directOffsets.Count != work.DirectPairOffsets.Count
-            || directOffsets.Any(offset => offset < 0 || offset >= expectedPairCount))
-        {
+        int[] directOffsets = [.. work.DirectPairOffsets.Order()];
+        if (directOffsets.Length == 0 || directOffsets[0] < 0 || directOffsets[^1] >= expectedPairCount)
             throw new InvalidDataException("The derived-encounter mapping job contains invalid pair offsets.");
-        }
 
         HashSet<int> results = [];
-        int offset = 0;
-        for (int firstIndex = 0; firstIndex < materialCount; firstIndex++)
+        int previousOffset = -1;
+        int firstIndex = 0;
+        int rowStart = 0;
+        int nextRowStart = materialCount;
+        foreach (int offset in directOffsets)
         {
-            for (int secondIndex = firstIndex; secondIndex < materialCount; secondIndex++)
-            {
-                if (directOffsets.Contains(offset))
-                {
-                    int first = work.MaterialIds[firstIndex];
-                    int second = work.MaterialIds[secondIndex];
-                    results.Add(context.MappingWorker.MapOrderedPair(work.Seed, work.GeneratorVersion, first, second));
-                    if (first != second)
-                        results.Add(context.MappingWorker.MapOrderedPair(work.Seed, work.GeneratorVersion, second, first));
-                }
+            if (offset == previousOffset)
+                throw new InvalidDataException("The derived-encounter mapping job contains duplicate pair offsets.");
 
-                offset++;
+            previousOffset = offset;
+            while (offset >= nextRowStart)
+            {
+                firstIndex++;
+                rowStart = nextRowStart;
+                nextRowStart += materialCount - firstIndex;
             }
+
+            int first = work.MaterialIds[firstIndex];
+            int second = work.MaterialIds[firstIndex + offset - rowStart];
+            results.Add(context.MappingWorker.MapOrderedPair(work.Seed, work.GeneratorVersion, first, second));
+            if (first != second)
+                results.Add(context.MappingWorker.MapOrderedPair(work.Seed, work.GeneratorVersion, second, first));
         }
 
-        return [.. results.Order()];
+        int[] fusionIds = [.. results.Order()];
+        int[] canonical = context.MappingWorker.ExportRecipeTable(work.Seed).Canonical;
+        byte[] packed = new byte[checked(fusionIds.Length * sizeof(uint))];
+        for (int index = 0; index < fusionIds.Length; index++)
+        {
+            int materials = canonical[fusionIds[index]];
+            if (materials == 0)
+                throw new InvalidDataException("A derived wild fusion has no canonical unfusion materials.");
+
+            BinaryPrimitives.WriteUInt32LittleEndian(packed.AsSpan(index * sizeof(uint)), checked((uint)materials));
+        }
+
+        return new PlayerFusionWorkerResult([], fusionIds, [], 0) { PackedDirectUnfusionMaterials = packed };
     }
 
     /// <summary>
@@ -677,7 +752,11 @@ internal sealed class PlayerFusionMappingCoordinator
     {
         PlayerFusionWorkerContext context = WorkerContext(key.TargetPoolFingerprint, key.BaseStatFingerprint);
         PlayerFusionMappingWorkerCatalog catalog = context.Catalog;
-        int[] packedSources = [.. catalog.CustomFusionPool.Select(target => target.PackedComponents)];
+        int[] packedSources = [.. context.MappingWorker.RecipeSpeciesIds(key.Seed, catalog.PlayerFusionGeneratorVersion).Select(id =>
+        {
+            int body = (id - 1) / catalog.NormalSpeciesCount;
+            return PackComponents(body, id - body * catalog.NormalSpeciesCount);
+        })];
         IReadOnlyList<FusionEvolutionSourceAssignment> assignments = context.EvolutionWorker.GenerateAll(key.Seed, packedSources, CancellationToken.None);
 
         Dictionary<int, int> bodyRanks = catalog.NormalSpecies
@@ -857,17 +936,17 @@ internal sealed class PlayerFusionMappingCoordinator
         => checked(bodyId << 10 | headId);
 
     /// <summary>
-    /// Packs final custom-fusion membership into fixed numeric bit words.
+    /// Packs a species membership set into fixed numeric bit words.
     /// </summary>
-    /// <param name="plansBySpecies">The final nondominated acquisition proofs keyed by numeric species identifier.</param>
-    /// <returns>The fixed-size membership words with one bit for each proven custom fusion.</returns>
-    private uint[] BuildObtainableFusionWords(IReadOnlyDictionary<int, List<PlayerFusionProofPlan>> plansBySpecies)
+    /// <param name="speciesIds">The proven species identifiers to include.</param>
+    /// <returns>The fixed-size membership words with one bit per included species.</returns>
+    private uint[] BuildMembershipWords(IEnumerable<int> speciesIds)
     {
         int maximumSpeciesId = checked(Catalog.NormalSpeciesCount * Catalog.NormalSpeciesCount + Catalog.NormalSpeciesCount);
         uint[] words = new uint[(maximumSpeciesId >> 5) + 1];
-        foreach ((int speciesId, List<PlayerFusionProofPlan> plans) in plansBySpecies)
+        foreach (int speciesId in speciesIds)
         {
-            if (speciesId <= Catalog.NormalSpeciesCount || speciesId > maximumSpeciesId || plans.Count == 0)
+            if (speciesId <= 0 || speciesId > maximumSpeciesId)
                 continue;
 
             words[speciesId >> 5] |= 1U << (speciesId & 31);
@@ -883,15 +962,16 @@ internal sealed class PlayerFusionMappingCoordinator
     /// <returns>The distinct sorted source-target edges encoded as unsigned delta varints.</returns>
     private byte[] PackExecutableEvolutionEdges(IReadOnlyList<FusionEvolutionSourceAssignment> assignments)
     {
+        long speciesRadix = (long)Catalog.NormalSpeciesCount * (Catalog.NormalSpeciesCount + 1) + 1;
         long[] edges = [.. assignments.SelectMany(assignment =>
         {
             int body = assignment.PackedSourceComponents >> 10;
             int head = assignment.PackedSourceComponents & 0x3FF;
             uint source = checked((uint)(body * Catalog.NormalSpeciesCount + head));
-            return assignment.Branches.Select(branch => ((long)source << 32) | (uint)branch.TargetId);
+            return assignment.Branches.Select(branch => source * speciesRadix + branch.TargetId);
         }).Distinct().Order()];
 
-        List<byte> packed = new(edges.Length * 4);
+        List<byte> packed = [with(edges.Length * 4)];
         ulong previous = 0;
         foreach (long edge in edges)
         {
@@ -936,9 +1016,28 @@ internal sealed class PlayerFusionMappingCoordinator
         if (directOffsets.Any(offset => offset < 0 || offset >= mappings.Count))
             throw new InvalidDataException("The player-fusion mapping job contains an invalid direct pair offset.");
 
-        Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies = BuildBasePlans(work.BaseProofs, out long nextPlanOrder);
+        IReadOnlyList<PlayerFusionProofSpeciesPayload> baseProofs = ExpandSimpleFusionProofs(work.BaseProofs, work.PackedSimpleBaseProofs, context.Catalog.NormalSpeciesCount, work.CombatPartners is not null);
+        Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies = BuildBasePlans(baseProofs, out long nextPlanOrder);
+        Dictionary<int, List<PlayerFusionProofPlan>> bodies = BuildBasePlans(work.FusionBodyProofs!, out _, false);
+        Dictionary<int, List<PlayerFusionProofPlan>> incoming = BuildBasePlans(work.CombatIncomingProofs!, out _, false);
         HashSet<int> directEncounterFusionIds = [];
-        AddCaughtFusionReversalProofs(work, plansBySpecies, ref nextPlanOrder, context);
+        Dictionary<int, List<IReadOnlyDictionary<string, int>>>? nonPartner = work.CombatPartners is null ? null : [];
+        if (nonPartner is not null)
+        {
+            foreach (PlayerFusionProofSpeciesPayload row in baseProofs.Where(row => !row.PartnerOnly))
+            {
+                if (row.EntryItemCosts.Count == 0)
+                {
+                    RetainItemCost(nonPartner, row.SpeciesId, _emptyItemCost);
+                }
+                else
+                {
+                    foreach (IReadOnlyDictionary<string, int> cost in row.EntryItemCosts)
+                        RetainItemCost(nonPartner, row.SpeciesId, cost);
+                }
+            }
+        }
+        AddCaughtFusionReversalProofs(work, plansBySpecies, ref nextPlanOrder, context, nonPartner);
         HashSet<int> itemFreeDirectProofIds =
         [
             .. plansBySpecies.Where(entry => entry.Value.Any(plan => plan.Items.Count == 0 && plan.Constraints.Count == 0 && plan.SourceUses.Count == 0)).Select(entry => entry.Key)
@@ -962,12 +1061,15 @@ internal sealed class PlayerFusionMappingCoordinator
             if (excludedOffsets.Contains(index))
                 continue;
 
-            AddDirectFusionProof(plansBySpecies, itemFreeDirectProofIds, mapping.FirstResultId, mapping.FirstMaterialId, mapping.SecondMaterialId, work.ResourceSupply, work.NativeMaterialPairPreparation, ref nextPlanOrder);
-            if (mapping.FirstMaterialId != mapping.SecondMaterialId)
-                AddDirectFusionProof(plansBySpecies, itemFreeDirectProofIds, mapping.SecondResultId, mapping.SecondMaterialId, mapping.FirstMaterialId, work.ResourceSupply, work.NativeMaterialPairPreparation, ref nextPlanOrder);
+            AddCombatMaterialProofs(mapping, plansBySpecies, bodies, incoming, itemFreeDirectProofIds, work.ResourceSupply, ref nextPlanOrder, nonPartner);
         }
 
-        return new PlayerFusionDirectProofResult(plansBySpecies, [.. directEncounterFusionIds.Order()], nextPlanOrder);
+        if (nonPartner is not null)
+        {
+            foreach (int id in directEncounterFusionIds)
+                RetainItemCost(nonPartner, id, _emptyItemCost);
+        }
+        return new PlayerFusionDirectProofResult(plansBySpecies, [.. directEncounterFusionIds.Order()], nextPlanOrder) { NonPartnerSpecies = nonPartner };
     }
 
     /// <summary>
@@ -1009,15 +1111,27 @@ internal sealed class PlayerFusionMappingCoordinator
     /// <param name="plansBySpecies">The mutable run-wide proof states.</param>
     /// <param name="nextPlanOrder">The next stable plan order.</param>
     /// <param name="context">The workers bound to the pinned target pool.</param>
-    private static void AddCaughtFusionReversalProofs(PlayerFusionClosureWorkPayload work, Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies, ref long nextPlanOrder, PlayerFusionWorkerContext context)
+    /// <param name="nonPartner">The optional set of species with any acquisition apart from receiving a partner.</param>
+    private static void AddCaughtFusionReversalProofs(PlayerFusionClosureWorkPayload work, Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies, ref long nextPlanOrder, PlayerFusionWorkerContext context, Dictionary<int, List<IReadOnlyDictionary<string, int>>>? nonPartner)
     {
         if (work.ReversibleFusionIds.Count != work.ReversibleFusionIds.Distinct().Count())
             throw new InvalidDataException("The caught-fusion reversal list contains duplicate species.");
 
+        Dictionary<int, List<PlayerFusionProofPlan>> eligible = plansBySpecies;
+        if (work.CombatPartners is not null)
+        {
+            IReadOnlyList<PlayerFusionProofSpeciesPayload> caught = work.CombatCaughtProofs ?? throw new InvalidDataException("Doubles requires direct catch witnesses.");
+            eligible = BuildBasePlans(ExpandSimpleFusionProofs(caught, work.PackedSimpleCaughtProofs, context.Catalog.NormalSpeciesCount, false), out _, false);
+        }
+        else if (work.PackedSimpleCaughtProofs is { Length: > 0 })
+        {
+            throw new InvalidDataException("Packed direct catch witnesses require a Doubles job.");
+        }
+
         Dictionary<int, PlayerFusionProofPlan[]> seedPlans = [];
         foreach (int sourceId in work.ReversibleFusionIds)
         {
-            if (!plansBySpecies.TryGetValue(sourceId, out List<PlayerFusionProofPlan>? plans))
+            if (!eligible.TryGetValue(sourceId, out List<PlayerFusionProofPlan>? plans))
                 throw new InvalidDataException("A caught fusion marked for reversal has no base proof.");
 
             seedPlans.Add(sourceId, [.. plans]);
@@ -1030,6 +1144,8 @@ internal sealed class PlayerFusionMappingCoordinator
             {
                 PlayerFusionProofPlan reversed = new(plan.Items, plan.Constraints, plan.SourceUses, checked(plan.PathLength + 1), nextPlanOrder++);
                 AddPlan(plansBySpecies, reverseId, reversed);
+                if (nonPartner is not null)
+                    RetainItemCost(nonPartner, reverseId, reversed.Items);
             }
         }
     }
@@ -1047,18 +1163,67 @@ internal sealed class PlayerFusionMappingCoordinator
     }
 
     /// <summary>
+    /// Merges compact source-free fusion witnesses into the same numeric species order as the expanded game payload.
+    /// </summary>
+    /// <param name="ordinary">The remaining expanded rows in the proof list.</param>
+    /// <param name="packed">Pairs of little-endian species and path/partner words, or null for fully expanded input.</param>
+    /// <param name="normalCount">The normal species count of the run's catalog.</param>
+    /// <param name="allowPartnerOnly">Whether the list can contain ownership obtained only from a combat partner.</param>
+    /// <returns>The proof list for seeding stable worker proof order.</returns>
+    internal static IReadOnlyList<PlayerFusionProofSpeciesPayload> ExpandSimpleFusionProofs(IReadOnlyList<PlayerFusionProofSpeciesPayload> ordinary, byte[]? packed, int normalCount, bool allowPartnerOnly)
+    {
+        if (packed is null || packed.Length == 0)
+            return ordinary;
+
+        const int RecordBytes = 2 * sizeof(uint);
+        int count = packed.Length / RecordBytes;
+        int maxFusion = checked(normalCount * (normalCount + 1));
+        if (packed.Length % RecordBytes != 0 || count > maxFusion - normalCount)
+            throw new InvalidDataException("The packed fusion proof list has an invalid length.");
+
+        List<PlayerFusionProofSpeciesPayload> combined = new(checked(ordinary.Count + count));
+        combined.AddRange(ordinary);
+        for (int offset = 0; offset < packed.Length; offset += RecordBytes)
+        {
+            uint species = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(offset));
+            uint metadata = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(offset + sizeof(uint)));
+            int pathLength = (int)(metadata >> 1);
+            bool partnerOnly = (metadata & 1) != 0;
+            if (species <= normalCount || species > maxFusion || pathLength == 0 || (partnerOnly && !allowPartnerOnly))
+                throw new InvalidDataException("A packed fusion proof contains an invalid species, path length, or partner flag.");
+
+            combined.Add(new PlayerFusionProofSpeciesPayload
+            {
+                SpeciesId = (int)species,
+                Plans = [new PlayerFusionProofPlanPayload { PathLength = pathLength }],
+                PartnerOnly = partnerOnly
+            });
+        }
+
+        combined.Sort((left, right) => left.SpeciesId.CompareTo(right.SpeciesId));
+        for (int index = 1; index < combined.Count; index++)
+        {
+            if (combined[index - 1].SpeciesId == combined[index].SpeciesId)
+                throw new InvalidDataException("The fusion proof list contains duplicate species.");
+        }
+
+        return combined;
+    }
+
+    /// <summary>
     /// Converts the game-owned seed proofs into tracker-owned feasibility states.
     /// </summary>
     /// <param name="baseProofs">The normal and caught-fusion proof payloads.</param>
     /// <param name="nextPlanOrder">The next stable plan order after the imported states.</param>
+    /// <param name="bounded">Whether the input represents the bounded general species proof list.</param>
     /// <returns>The proof states keyed by numeric species identifier.</returns>
-    private static Dictionary<int, List<PlayerFusionProofPlan>> BuildBasePlans(IReadOnlyList<PlayerFusionProofSpeciesPayload> baseProofs, out long nextPlanOrder)
+    private static Dictionary<int, List<PlayerFusionProofPlan>> BuildBasePlans(IReadOnlyList<PlayerFusionProofSpeciesPayload> baseProofs, out long nextPlanOrder, bool bounded = true)
     {
         Dictionary<int, List<PlayerFusionProofPlan>> result = [];
         long order = 0;
         foreach (PlayerFusionProofSpeciesPayload species in baseProofs)
         {
-            if (species.SpeciesId <= 0 || species.Plans.Count is < 1 or > MaximumPlansPerSpecies || result.ContainsKey(species.SpeciesId))
+            if (species.SpeciesId <= 0 || species.Plans.Count < 1 || (bounded && species.Plans.Count > MaximumPlansPerSpecies) || result.ContainsKey(species.SpeciesId))
                 throw new InvalidDataException("The player-fusion proof seed is malformed.");
 
             List<PlayerFusionProofPlan> plans = [];
@@ -1083,87 +1248,6 @@ internal sealed class PlayerFusionMappingCoordinator
 
         nextPlanOrder = order;
         return result;
-    }
-
-    /// <summary>
-    /// Adds every feasible material-plan combination for one mapped direct fusion result.
-    /// </summary>
-    /// <param name="plansBySpecies">The mutable run-wide proof states.</param>
-    /// <param name="itemFreeDirectProofIds">Targets already retaining a dominating item-free direct proof.</param>
-    /// <param name="resultId">The mapped fusion result identifier.</param>
-    /// <param name="bodyId">The body material identifier.</param>
-    /// <param name="headId">The head material identifier.</param>
-    /// <param name="resourceSupply">The run-wide evolution-item supply.</param>
-    /// <param name="allowIncompatibleMaterials">Whether native preparation should skip infeasible pairs instead of rejecting contradictory legacy input.</param>
-    /// <param name="nextPlanOrder">The next stable plan order.</param>
-    private static void AddDirectFusionProof(Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies, HashSet<int> itemFreeDirectProofIds, int resultId, int bodyId, int headId, IReadOnlyDictionary<string, int> resourceSupply, bool allowIncompatibleMaterials, ref long nextPlanOrder)
-    {
-        if (!plansBySpecies.TryGetValue(bodyId, out List<PlayerFusionProofPlan>? bodyPlans) || !plansBySpecies.TryGetValue(headId, out List<PlayerFusionProofPlan>? headPlans))
-            throw new InvalidDataException("A player-fusion material has no base proof.");
-
-        PlayerFusionProofPlan? itemFreeBody = null;
-        PlayerFusionProofPlan? itemFreeHead = null;
-        foreach (PlayerFusionProofPlan bodyPlan in bodyPlans)
-        {
-            if (bodyPlan.Items.Count != 0)
-                continue;
-
-            foreach (PlayerFusionProofPlan headPlan in headPlans)
-            {
-                if (headPlan.Items.Count != 0)
-                    continue;
-
-                if (!MaterialPlansCompatible(bodyPlan, headPlan, resourceSupply))
-                    continue;
-
-                itemFreeBody = bodyPlan;
-                itemFreeHead = headPlan;
-                break;
-            }
-
-            if (itemFreeBody is not null)
-                break;
-        }
-
-        if (itemFreeBody is not null && itemFreeHead is not null)
-        {
-            long order = nextPlanOrder;
-            nextPlanOrder = checked(nextPlanOrder + (long)bodyPlans.Count * headPlans.Count);
-            if (itemFreeDirectProofIds.Add(resultId))
-            {
-                PlayerFusionProofPlan itemFree = new(_emptyCounts, _emptyConstraints, _emptyCounts, checked(itemFreeBody.PathLength + itemFreeHead.PathLength + 1), order);
-                AddPlan(plansBySpecies, resultId, itemFree);
-            }
-
-            return;
-        }
-
-        bool feasible = false;
-        foreach (PlayerFusionProofPlan bodyPlan in bodyPlans)
-        {
-            foreach (PlayerFusionProofPlan headPlan in headPlans)
-            {
-                if (!MaterialPlansCompatible(bodyPlan, headPlan, resourceSupply))
-                    continue;
-
-                feasible = true;
-                long order = nextPlanOrder++;
-                if (bodyPlan.Items.Count == 0 && headPlan.Items.Count == 0 && itemFreeDirectProofIds.Contains(resultId))
-                    continue;
-
-                IReadOnlyDictionary<string, int> items = bodyPlan.Items.Count == 0 && headPlan.Items.Count == 0
-                    ? _emptyCounts
-                    : MergeCounts(bodyPlan.Items, headPlan.Items);
-                PlayerFusionProofPlan combined = new(items, _emptyConstraints, _emptyCounts, checked(bodyPlan.PathLength + headPlan.PathLength + 1), order);
-                AddPlan(plansBySpecies, resultId, combined);
-                if (items.Count == 0)
-                    itemFreeDirectProofIds.Add(resultId);
-            }
-        }
-
-        if (!feasible && !allowIncompatibleMaterials)
-            throw new InvalidDataException("A non-excluded player-fusion pair has no compatible proof state.");
-
     }
 
     /// <summary>
@@ -1557,7 +1641,7 @@ internal sealed class PlayerFusionWorkerContext
     {
         Catalog = catalog;
         MappingWorker = new PlayerFusionMappingWorker(catalog);
-        EvolutionWorker = new FusionEvolutionAssignmentWorker(catalog);
+        EvolutionWorker = new FusionEvolutionAssignmentWorker(catalog, MappingWorker);
     }
 }
 
@@ -1693,7 +1777,13 @@ internal sealed record FusionEvolutionIndexedBranch(FusionEvolutionSourceAssignm
 /// <param name="PlansBySpecies">The nondominated proof states keyed by numeric species identifier.</param>
 /// <param name="DirectEncounterFusionIds">The mapped fusion results available through derived wild encounters.</param>
 /// <param name="NextPlanOrder">The next stable proof order after direct fusion closure.</param>
-internal sealed record PlayerFusionDirectProofResult(Dictionary<int, List<PlayerFusionProofPlan>> PlansBySpecies, IReadOnlyList<int> DirectEncounterFusionIds, long NextPlanOrder);
+internal sealed record PlayerFusionDirectProofResult(Dictionary<int, List<PlayerFusionProofPlan>> PlansBySpecies, IReadOnlyList<int> DirectEncounterFusionIds, long NextPlanOrder)
+{
+    /// <summary>
+    /// Gets the non-partner entry species and their alternative evolution-item costs.
+    /// </summary>
+    public Dictionary<int, List<IReadOnlyDictionary<string, int>>>? NonPartnerSpecies { get; init; }
+}
 
 /// <summary>
 /// Stores the compact feasibility state of one tracker-owned acquisition proof.
@@ -1718,4 +1808,20 @@ internal sealed record PlayerFusionProofPlan(IReadOnlyDictionary<string, int> It
 /// <param name="DirectEncounterFusionIds">The mapped fusion results available through derived wild encounters.</param>
 /// <param name="PackedExecutableEvolutionEdges">The sorted executable source-target edge index.</param>
 /// <param name="ObtainableCount">The final normal and fusion species count.</param>
-internal sealed record PlayerFusionWorkerResult(IReadOnlyList<uint> ObtainableFusionWords, IReadOnlyList<int> DirectEncounterFusionIds, byte[] PackedExecutableEvolutionEdges, int ObtainableCount);
+internal sealed record PlayerFusionWorkerResult(IReadOnlyList<uint> ObtainableFusionWords, IReadOnlyList<int> DirectEncounterFusionIds, byte[] PackedExecutableEvolutionEdges, int ObtainableCount)
+{
+    /// <summary>
+    /// Gets the optional first-stage canonical material word for each wild fusion in the direct encounter list.
+    /// </summary>
+    public byte[]? PackedDirectUnfusionMaterials { get; init; }
+
+    /// <summary>
+    /// Gets whether this result was produced by a final closure with eligible retained-body proofs.
+    /// </summary>
+    public bool FusionBodyChecked { get; init; }
+
+    /// <summary>
+    /// Gets the optional final membership for species acquired exclusively as partners.
+    /// </summary>
+    public IReadOnlyList<uint>? PartnerOnlyWords { get; init; }
+}

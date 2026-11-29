@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using Ironmon.Tracker.Collection;
+using Ironmon.Tracker.Connection.Obtainability;
 using Ironmon.Tracker.Connection.Presentation;
 
 namespace Ironmon.Tracker.Connection.Transport;
@@ -22,6 +24,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     private readonly GameplayCollectionStore? _collection;
     private CancellationTokenSource? _cancellation;
     private TcpListener? _listener;
+    private FusionRecipeServer? _fusionRecipes;
     private Task? _runTask;
     private bool _disposed;
 
@@ -50,7 +53,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
         _options = options;
         _diagnostics = diagnostics;
         _requests = new TrackerRequestSession(diagnostics);
-        Requests = new TrackerRequestClient(_requests, options, state, areaDiscoveries, diagnosticAccess);
+        Requests = new TrackerRequestClient(_requests, options, state, areaDiscoveries, diagnosticAccess, knowledge);
         _state = state;
         _collection = collection;
         _events = new TrackerGameEventProcessor(state, runState, knowledge, areaDiscoveries, completedRuns, _requests, Requests);
@@ -91,12 +94,17 @@ public sealed class TrackerConnectionService : IAsyncDisposable
                 _listener = new TcpListener(IPAddress.Loopback, _options.Port);
                 _listener.Start();
                 BoundPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
+                _fusionRecipes = new FusionRecipeServer(FusionRecipeServer.PipeNameForPort(BoundPort), Requests.FusionMappings);
+                _fusionRecipes.Start();
                 _state.Publish(TrackerConnectionStatus.Waiting);
                 _diagnostics.RecordLifecycle(TrackerDiagnosticConstants.Listening, $"{IPAddress.Loopback}:{BoundPort}");
                 _runTask = RunAsync(_listener, _cancellation.Token);
             }
-            catch (SocketException exception)
+            catch (Exception exception) when (exception is SocketException or IOException or UnauthorizedAccessException)
             {
+                _fusionRecipes?.Dispose();
+                _fusionRecipes = null;
+                _listener?.Stop();
                 _cancellation?.Dispose();
                 _cancellation = null;
                 _listener = null;
@@ -114,6 +122,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     public async ValueTask StopAsync()
     {
         Task? runTask;
+        ValueTask recipeShutdown;
         CancellationTokenSource? cancellation;
         lock (_lifecycleSync)
         {
@@ -124,9 +133,12 @@ public sealed class TrackerConnectionService : IAsyncDisposable
             cancellation?.Cancel();
             _listener?.Stop();
             _listener = null;
+            recipeShutdown = _fusionRecipes?.DisposeAsync() ?? ValueTask.CompletedTask;
+            _fusionRecipes = null;
             BoundPort = 0;
         }
 
+        await recipeShutdown.ConfigureAwait(false);
         if (runTask is null)
             return;
 
@@ -227,6 +239,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
         TrackerMessage handshakeMessage = await ReadHandshakeAsync(reader, cancellationToken).ConfigureAwait(false);
         _diagnostics.RecordIncoming(handshakeMessage);
         GameHandshakePayload game = ValidateGameHandshake(handshakeMessage);
+        writer.LookupRequestEncoding = game.LookupRequestEncoding;
         _events.SelectRun(game.RunId);
         Requests.ObtainabilityProgress.Reset();
         IReadOnlyList<string> diagnosticCapabilities = Requests.GetNegotiatedDiagnosticCapabilities(game);
@@ -246,6 +259,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
             SessionId = game.SessionId,
             SimpleMovePowerSupported = TrackerSimpleMovePowerPresentation.SupportsCatalogue(game.SimpleMovePowerCatalogueFingerprint),
             DefenseDamageProfileVersion = TrackerDefenseDamageProfilePresentation.SupportedVersion(game.DefenseDamageProfileVersion),
+            DoublesRosterVersion = game.DoublesRosterVersion == 1 ? 1 : 0,
             SimpleMovePowerCatalogueFingerprint = TrackerSimpleMovePowerPresentation.SupportsCatalogue(game.SimpleMovePowerCatalogueFingerprint) ? game.SimpleMovePowerCatalogueFingerprint : null,
             GameRoot = game.GameRoot
         };
@@ -310,32 +324,21 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     /// <returns>A task representing the background polling loop.</returns>
     private async Task RunObtainabilityPrecalculationAsync(CancellationToken cancellationToken)
     {
-        string? observedRunId = null;
-        string? terminalFailureRunId = null;
         while (!cancellationToken.IsCancellationRequested)
         {
             TrackerConnectionSnapshot snapshot = _state.Snapshot;
             string? runId = snapshot.CurrentState?.RunId ?? snapshot.Game?.RunId;
-            if (!string.Equals(observedRunId, runId, StringComparison.Ordinal))
-            {
-                observedRunId = runId;
-                terminalFailureRunId = null;
-            }
-
             bool runCompleted = snapshot.CurrentState?.CompletedRun is not null;
             bool activeRunPrepared = Requests.ObtainabilityProgress
                 .GetActiveRunSnapshot(runId)
                 .Status == TrackerObtainabilityProgressStatus.Complete;
-
-            if (activeRunPrepared && string.Equals(terminalFailureRunId, runId, StringComparison.Ordinal))
-                terminalFailureRunId = null;
 
             bool precalculationEligible = IsActiveRunObtainabilityPrecalculationEligible(
                 snapshot.CurrentState?.IronmonActive == true,
                 snapshot.CurrentState?.ActiveRunPreparationReady == true,
                 runCompleted,
                 runId,
-                activeRunPrepared ? runId : terminalFailureRunId,
+                activeRunPrepared ? runId : Requests.PausedPreparationRunId,
                 Requests.ArchiveObtainabilityPrecalculationSelected);
 
             if (precalculationEligible)
@@ -344,12 +347,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
                 {
                     await Requests.AdvanceActiveRunPreparationAsync(foreground: false, cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
-                catch (Exception exception) when (IsObtainabilityPrecalculationTerminalFailure(exception))
-                {
-                    _diagnostics.RecordError(exception);
-                    terminalFailureRunId = runId;
-                }
-                catch (Exception exception) when (exception is IOException or TimeoutException or TrackerProtocolException)
+                catch (Exception exception) when (exception is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
                 {
                     _diagnostics.RecordError(exception);
                 }
@@ -400,7 +398,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(exception);
         return exception is InvalidOperationException
             || exception is TrackerProtocolException protocolException
-                && protocolException.ErrorCode is ObtainabilityIncompleteErrorCode or TrackerErrorCodes.InvalidQuery;
+                && protocolException.ErrorCode is ObtainabilityIncompleteErrorCode or TrackerErrorCodes.InvalidQuery or TrackerErrorCodes.ResponseTooLarge;
     }
 
     /// <summary>
@@ -435,6 +433,16 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     {
         if (message.Type != TrackerMessageType.Event || message.Event != TrackerEvents.GameConnected)
             throw new TrackerProtocolException("The first game message must be game_connected.");
+
+        const string historyFormat = "run_history_format";
+        if (message.Payload.ValueKind != JsonValueKind.Object
+            || !message.Payload.TryGetProperty(historyFormat, out JsonElement format)
+            || format.ValueKind != JsonValueKind.Number
+            || !format.TryGetInt32(out int version)
+            || version != GameHandshakePayload.CurrentRunHistoryFormat)
+        {
+            throw new TrackerProtocolException("This game uses an incompatible Ironmon run format. Update the game and start a new Ironmon save.");
+        }
 
         return TrackerJson.DeserializePayload<GameHandshakePayload>(message.Payload);
     }
@@ -493,7 +501,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
             if (message.Success != true)
                 throw new TrackerProtocolException(message.Error?.Message ?? "The current_state request failed.");
 
-            GameCurrentStatePayload currentState = TrackerJson.DeserializePayload<GameCurrentStatePayload>(message.Payload);
+            GameCurrentStatePayload currentState = TrackerGameEventProcessor.ReadSnapshot(message.Payload);
             _events.RecoverCurrentState(game, currentState);
         }
     }

@@ -109,6 +109,19 @@ function Test-PlayerDistribution {
 
   $trackerConnectionAssemblyPath = Join-Path $DistributionPath "Ironmon Tracker\Ironmon.Tracker.Connection.dll"
   $trackerConnectionAssembly = [Reflection.Assembly]::LoadFile($trackerConnectionAssemblyPath)
+  $categoryFiles = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'resources/fusion/material_categories') -Filter '*.json' -File)
+  if (!$categoryFiles.Count) { throw "The release has no fusion material category tables." }
+  foreach ($file in $categoryFiles) {
+    $resource = $trackerConnectionAssembly.GetManifestResourceStream("Ironmon.Tracker.Connection.Resources.FusionMaterialCategories.$($file.Name)")
+    if ($null -eq $resource) { throw "The published tracker is missing fusion material categories $($file.Name)." }
+    try {
+      if ((Get-FileHash -InputStream $resource).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+        throw "The published fusion material categories differ from $($file.Name)."
+      }
+    } finally {
+      $resource.Dispose()
+    }
+  }
   $workerResourceName = "Ironmon.Tracker.Connection.Resources.player_fusion_worker_catalog.json"
   $workerResource = $trackerConnectionAssembly.GetManifestResourceStream($workerResourceName)
   if ($null -eq $workerResource) {
@@ -278,24 +291,6 @@ if (-not $reusedGeneration) {
     Remove-Item -LiteralPath $generatedGameAdoptionInventory, $generatedGameAdoptionManifest -Force -ErrorAction SilentlyContinue
   }
 
-  $generatedPlayerFusionWorkerCatalog = "$playerFusionWorkerCatalog.release.tmp"
-  try {
-    & (Join-Path $PSScriptRoot "generation\Generate-Player-Fusion-Worker-Catalog.ps1") `
-      -GameRoot $gameRoot `
-      -OutputPath $generatedPlayerFusionWorkerCatalog
-    if (-not (Test-Path -LiteralPath $generatedPlayerFusionWorkerCatalog) -or
-        (Get-Item -LiteralPath $generatedPlayerFusionWorkerCatalog).Length -eq 0) {
-      throw "Release generation did not produce the player-fusion worker catalog."
-    }
-    if (-not (Test-Path -LiteralPath $playerFusionWorkerCatalog) -or
-        (Get-FileHash -LiteralPath $generatedPlayerFusionWorkerCatalog -Algorithm SHA256).Hash -ne
-          (Get-FileHash -LiteralPath $playerFusionWorkerCatalog -Algorithm SHA256).Hash) {
-      Copy-Item -LiteralPath $generatedPlayerFusionWorkerCatalog -Destination $playerFusionWorkerCatalog -Force
-    }
-  } finally {
-    Remove-Item -LiteralPath $generatedPlayerFusionWorkerCatalog -Force -ErrorAction SilentlyContinue
-  }
-
   $generationStarted = [DateTime]::UtcNow.AddSeconds(-2)
   try {
     & (Join-Path $PSScriptRoot "generation\Generate-Cosmetic-Audit.ps1") `
@@ -356,6 +351,25 @@ if (-not $reusedGeneration) {
 
   & (Join-Path $PSScriptRoot "generation\Generate-Generation-Profile.ps1") `
     -GameRoot $gameRoot
+  & (Join-Path $PSScriptRoot "generation\Generate-Fusion-MaterialCategories.ps1") -Check
+
+  $generatedPlayerFusionWorkerCatalog = "$playerFusionWorkerCatalog.release.tmp"
+  try {
+    & (Join-Path $PSScriptRoot "generation\Generate-Player-Fusion-Worker-Catalog.ps1") `
+      -GameRoot $gameRoot `
+      -OutputPath $generatedPlayerFusionWorkerCatalog
+    if (-not (Test-Path -LiteralPath $generatedPlayerFusionWorkerCatalog) -or
+        (Get-Item -LiteralPath $generatedPlayerFusionWorkerCatalog).Length -eq 0) {
+      throw "Release generation did not produce the player-fusion worker catalog."
+    }
+    if (-not (Test-Path -LiteralPath $playerFusionWorkerCatalog) -or
+        (Get-FileHash -LiteralPath $generatedPlayerFusionWorkerCatalog -Algorithm SHA256).Hash -ne
+          (Get-FileHash -LiteralPath $playerFusionWorkerCatalog -Algorithm SHA256).Hash) {
+      Copy-Item -LiteralPath $generatedPlayerFusionWorkerCatalog -Destination $playerFusionWorkerCatalog -Force
+    }
+  } finally {
+    Remove-Item -LiteralPath $generatedPlayerFusionWorkerCatalog -Force -ErrorAction SilentlyContinue
+  }
 
   & (Join-Path $PSScriptRoot "Build-Distribution.ps1")
 

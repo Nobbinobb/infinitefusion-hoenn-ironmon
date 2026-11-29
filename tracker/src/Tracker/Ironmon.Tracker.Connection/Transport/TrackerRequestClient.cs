@@ -25,6 +25,17 @@ public sealed partial class TrackerRequestClient
     private readonly TrackerConnectionState _state;
     private readonly PlayerFusionMappingCoordinator _fusionMappings = new();
     private string? _selectedArchiveObtainabilityRunId;
+    private volatile string? _pausedPreparationRunId;
+
+    /// <summary>
+    /// Gets the fusion tables shared by the recipe connection and tracker lookup requests.
+    /// </summary>
+    internal PlayerFusionMappingCoordinator FusionMappings => _fusionMappings;
+
+    /// <summary>
+    /// Gets the active run awaiting an explicit retry after a deterministic preparation failure.
+    /// </summary>
+    internal string? PausedPreparationRunId => _pausedPreparationRunId;
 
     /// <summary>
     /// Occurs when the game reports a queued, started, or failed seeded-run import transition.
@@ -39,7 +50,8 @@ public sealed partial class TrackerRequestClient
     /// <param name="state">The shared connection state.</param>
     /// <param name="areaDiscoveries">The tracker-owned area discovery store.</param>
     /// <param name="diagnosticAccess">The current signed diagnostic access, when configured.</param>
-    internal TrackerRequestClient(TrackerRequestSession session, TrackerConnectionOptions options, TrackerConnectionState state, AreaDiscoveryStore areaDiscoveries, DiagnosticAccessService? diagnosticAccess = null)
+    /// <param name="knowledge">The active run’s observed abilities and catch-partner revision.</param>
+    internal TrackerRequestClient(TrackerRequestSession session, TrackerConnectionOptions options, TrackerConnectionState state, AreaDiscoveryStore areaDiscoveries, DiagnosticAccessService? diagnosticAccess = null, TrackerKnowledgeStore? knowledge = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
@@ -51,7 +63,7 @@ public sealed partial class TrackerRequestClient
         _authorization = new TrackerDiagnosticAuthorizer(options, state, diagnosticAccess);
         _nameSearch = new TrackerPokemonNameSearch(session, state, _nameCatalogs);
         _trainerLocations = new TrackerTrainerLocationIndex(state);
-        _areaRequests = new TrackerAreaRequestClient(session, areaDiscoveries, _authorization, _cache, _fusionMappings, _nameCatalogs);
+        _areaRequests = new TrackerAreaRequestClient(session, areaDiscoveries, _authorization, _cache, _fusionMappings, _nameCatalogs, knowledge);
         _completedRunRequests = new TrackerCompletedRunRequestClient(session, _cache, _fusionMappings, _nameSearch, _trainerLocations);
         _diagnosticRequests = new TrackerDiagnosticRequestClient(session, _authorization, _fusionMappings, _nameSearch, _trainerLocations);
         _runPreparation = new TrackerRunPreparationClient(session, _fusionMappings, state);
@@ -417,14 +429,21 @@ public sealed partial class TrackerRequestClient
     public async Task<PokemonObtainabilityResponsePayload> AdvanceActiveRunPreparationAsync(bool foreground = false, CancellationToken cancellationToken = default)
     {
         string? runId = GetConnectedRunId();
-        ObtainabilityProgress.Begin(runId, TrackerObtainabilityProgressScope.ActiveRun);
         await _obtainabilityRequestGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (runId is not null && !foreground && runId == _pausedPreparationRunId)
+                throw new InvalidOperationException("Automatic preparation is paused. Retry from Lookup.");
+
+            _pausedPreparationRunId = null;
+            ObtainabilityProgress.Begin(runId, TrackerObtainabilityProgressScope.ActiveRun);
             return await _runPreparation.AdvanceAsync(foreground, response => ObtainabilityProgress.Report(runId, TrackerObtainabilityProgressScope.ActiveRun, response), runId, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
         {
+            if (TrackerConnectionService.IsObtainabilityPrecalculationTerminalFailure(exception))
+                _pausedPreparationRunId = runId;
+
             ObtainabilityProgress.Fail(runId, TrackerObtainabilityProgressScope.ActiveRun, exception.Message);
             throw;
         }
@@ -566,6 +585,17 @@ public sealed partial class TrackerRequestClient
     /// <returns>The requested development-control state.</returns>
     public Task<DebugDevelopmentStateSnapshot> GetDebugDevelopmentStateAsync(bool includeCatalogs, bool includeEvolutions, CancellationToken cancellationToken = default)
         => _diagnosticRequests.GetDevelopmentStateAsync(GetConnectedRunId(), includeCatalogs, includeEvolutions, cancellationToken);
+
+    /// <summary>
+    /// Reads development controls for the selected Doubles member or the Singles player.
+    /// </summary>
+    /// <param name="memberId">The selected owned member identity.</param>
+    /// <param name="includeCatalogs">Whether to include authorized editing catalogs.</param>
+    /// <param name="includeEvolutions">Whether to include evolution directions.</param>
+    /// <param name="cancellationToken">The request cancellation token.</param>
+    /// <returns>The authoritative state for this member.</returns>
+    public Task<DebugDevelopmentStateSnapshot> GetMemberDevelopmentStateAsync(string? memberId, bool includeCatalogs, bool includeEvolutions, CancellationToken cancellationToken = default)
+        => _diagnosticRequests.GetDevelopmentStateAsync(GetConnectedRunId(), includeCatalogs, includeEvolutions, cancellationToken, memberId);
 
     /// <summary>
     /// Sends one individually authorized development action.
@@ -722,6 +752,7 @@ public sealed partial class TrackerRequestClient
     /// </summary>
     internal void Disconnect()
     {
+        _pausedPreparationRunId = null;
         ResetAchievementOverlay();
         _session.Disconnect();
         _cache.Clear();

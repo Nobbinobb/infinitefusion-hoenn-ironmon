@@ -26,4 +26,24 @@ public sealed class BattleItemUseRequestPayload
     /// Gets or initializes the selected opposing battler position when relevant.
     /// </summary>
     public int? TargetPosition { get; init; }
+
+    /// <summary>
+    /// Gets the acting member identity for a Doubles battle.
+    /// </summary>
+    public string? ActorId { get; init; }
+
+    /// <summary>
+    /// Gets the game-issued battle command window identity.
+    /// </summary>
+    public string? CommandId { get; init; }
+
+    /// <summary>
+    /// Gets the chosen owned recipient for a party-targeted item.
+    /// </summary>
+    public string? RecipientId { get; init; }
+
+    /// <summary>
+    /// Gets the visible enemy identity for an opponent-targeted item.
+    /// </summary>
+    public string? EnemyId { get; init; }
 }

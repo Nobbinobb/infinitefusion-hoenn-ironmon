@@ -141,6 +141,7 @@ internal sealed partial class CollectionDatabase : IDisposable
     public JsonElement Accept(JsonElement batch)
     {
         int receivedBytes = ValidateBatch(batch);
+        bool currentHistory = GameplayCollectionStore.HasCurrentRunHistoryFormat(batch);
         _currentBatch = batch;
         byte[] profile = CollectionEncoding.Identifier(RequiredString(batch, _profileProperty));
         byte[] epoch = CollectionEncoding.Identifier(RequiredString(batch, _epochProperty));
@@ -161,7 +162,7 @@ internal sealed partial class CollectionDatabase : IDisposable
         try
         {
             Bind(profile, epoch);
-            RegisterStream(batch, stream);
+            RegisterStream(batch, stream, currentHistory);
             ulong prefix = Receipt(stream);
             ulong previous = 0;
             bool first = true;
@@ -259,6 +260,11 @@ internal sealed partial class CollectionDatabase : IDisposable
         }
 
         if (!Eligible(occurrence))
+            return;
+
+        // Older producers could observe a party before binding the loaded attempt.
+        // Its ownership cannot be attributed, but later records in the stream can.
+        if (type == _ownedConfiguration && attempt is null)
             return;
 
         if (attempt is not null)

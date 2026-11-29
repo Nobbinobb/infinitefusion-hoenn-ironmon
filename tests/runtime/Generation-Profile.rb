@@ -68,6 +68,7 @@ module IronmonGenerationProfileRuntimeTests
     original_global = $PokemonGlobal
     $PokemonGlobal = PokemonGlobalMetadata.new
     $PokemonGlobal.ironmon_mode = true
+    $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
     $PokemonGlobal.ironmon_run_ledger = Ironmon.default_run_ledger
     attempt = Ironmon.begin_run_attempt(12345)
     profile_id = Ironmon.current_generation_profile_id
@@ -140,6 +141,7 @@ module IronmonGenerationProfileRuntimeTests
     original_global = $PokemonGlobal
     global = PokemonGlobalMetadata.new
     global.ironmon_mode = true
+    global.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
     global.ironmon_run_ledger = Ironmon.default_run_ledger
     global.ironmon_run_ledger["current_attempt"] = {
       "attempt_number" => 1,
@@ -268,8 +270,14 @@ module IronmonGenerationProfileRuntimeTests
   end
 
   def self.test_archived_profile_rejection
+    previous_global = $PokemonGlobal
+    $PokemonGlobal = PokemonGlobalMetadata.new
+    $PokemonGlobal.ironmon_mode = true
+    $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
+    $PokemonGlobal.ironmon_run_id = "current-run"
     base_recipe = {
-      "schema_version" => 1,
+      "schema_version" => Ironmon::RUN_FORMAT_VERSION,
+      "player_fusion_generator" => { "version" => Ironmon::GenerationProfile::PLAYER_FUSION_VERSION },
       "run_id" => "archived-run",
       "result" => "lost"
     }
@@ -286,6 +294,14 @@ module IronmonGenerationProfileRuntimeTests
         unavailable, "archived-run"
       )
     end
+    current = base_recipe.merge("run_id" => "current-run")
+    assert_lookup_error("run_active") { Ironmon.tracker_validate_completed_recipe(current, "current-run") }
+    Ironmon.run_ledger["current_attempt"] = { "run_id" => "current-run", "result" => "active" }
+    assert_lookup_error("run_active") { Ironmon.tracker_validate_completed_recipe(current, "current-run") }
+    Ironmon.run_ledger["current_attempt"]["result"] = "lost"
+    assert_lookup_error("invalid_recipe") { Ironmon.tracker_validate_completed_recipe(current, "current-run") }
+  ensure
+    $PokemonGlobal = previous_global
   end
 
   def self.run

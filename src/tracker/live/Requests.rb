@@ -7,6 +7,15 @@ module Ironmon
   TRACKER_DISCOVERY_RETRY_SECONDS = 1.0
   TRACKER_MAXIMUM_DIAGNOSTIC_CAPABILITIES = 128
   TRACKER_MAXIMUM_DIAGNOSTIC_CAPABILITY_CHARACTERS = 128
+  TRACKER_MULTIPART_LOOKUP_COMMANDS = %w[
+    prepare_run_lookup debug_pokemon_obtainability pokemon_obtainability
+  ].freeze
+  TRACKER_LIVE_LOOKUP_COMMANDS = %w[
+    prepare_run_lookup debug_pokemon_search debug_pokemon_lookup
+    debug_pokemon_obtainability debug_evolution_candidate_search
+    debug_evolution_predecessor_search debug_fusion_material_search
+    debug_wild_occurrence_search debug_trainer_occurrence_search debug_fusion_preview
+  ].freeze
 
   def self.tracker_information_diagnostic_capability(section)
     return "pokemon.abilities" if section.to_s == "abilities"
@@ -53,6 +62,7 @@ module Ironmon
           payload["defense_damage_profile_version"] == DEFENSE_DAMAGE_PROFILE_VERSION ?
           DEFENSE_DAMAGE_PROFILE_VERSION : 0
         @last_heartbeat = Ironmon.tracker_uptime_seconds
+        @doubles_roster_version = @session_ready && payload["doubles_roster_version"] == 1 ? 1 : 0
         @debug_requested = payload["debug_requested"] == true
         @diagnostic_capabilities = normalize_diagnostic_capabilities(
           payload["diagnostic_capabilities"]
@@ -70,7 +80,6 @@ module Ironmon
         )
         Ironmon.refresh_tracker_starter_rules
         Ironmon.reset_tracker_obtainability_worker_failures
-        Ironmon.prepare_tracker_rival_fusion if Ironmon.active? && Ironmon.rival_lab_choice_enabled?
       elsif message["type"] == "event" && message["event"] == "tracker_heartbeat"
         @last_heartbeat = Ironmon.tracker_uptime_seconds if
           (message["payload"] || {})["session_id"] == Ironmon.game_session_id
@@ -92,6 +101,8 @@ module Ironmon
             message["event"] == "area_discovery_acknowledged"
         acknowledge_area_discovery(message)
       elsif message["type"] == "request"
+        @lookup_request_transfer = nil unless message["payload"].is_a?(Hash) &&
+          message["payload"].key?("lookup_request_part")
         handle_request(message)
       end
     end
@@ -138,11 +149,22 @@ module Ironmon
       request_id = message["request_id"]
       raise "Tracker request_id is missing." if !request_id.is_a?(String) || request_id.empty?
       request_payload = message["payload"]
+      if request_payload.is_a?(Hash) && request_payload.key?("lookup_request_part")
+        request_payload = receive_lookup_request_part(message, request_payload["lookup_request_part"])
+        return unless request_payload
+        message = message.merge("payload" => request_payload)
+      end
       request_recipe = request_payload["recipe"] if request_payload.is_a?(Hash)
-      if request_recipe.is_a?(Hash) && Ironmon.tracker_lookup_transition_pending?
+      archived = request_recipe.is_a?(Hash)
+      if archived && !Ironmon.current_tracker_recipe_format?(request_recipe)
+        raise TrackerLookupError.new("invalid_recipe", INCOMPATIBLE_RUN_MESSAGE)
+      end
+      if (archived && Ironmon.tracker_lookup_transition_pending?) ||
+         ((archived || TRACKER_LIVE_LOOKUP_COMMANDS.include?(message["command"])) &&
+           Ironmon.tracker_lookup_animation_active?)
         @deferred_lookup_requests ||= []
         if @deferred_lookup_requests.length >= TRACKER_MAXIMUM_DEFERRED_LOOKUP_REQUESTS
-          raise TrackerLookupError.new("lookup_busy", "Archive lookup is waiting for the game transition.")
+          raise TrackerLookupError.new("lookup_busy", "Lookup is waiting for the game transition.")
         end
         @deferred_lookup_requests << message
         return
@@ -231,7 +253,7 @@ module Ironmon
         payload = Ironmon.tracker_run_lookup_preparation(
           message["payload"], message["run_id"]
         )
-        queue_message(success_response(request_id, payload, message["run_id"]))
+        queue_obtainability_response(message, payload)
       elsif message["command"] == "area_lookup_summary"
         payload = Ironmon.tracker_area_lookup_summary(
           message["payload"], message["run_id"]
@@ -257,7 +279,7 @@ module Ironmon
         payload = Ironmon.tracker_obtainability(
           message["payload"], message["run_id"]
         )
-        queue_message(success_response(request_id, payload, message["run_id"]))
+        queue_obtainability_response(message, payload)
       elsif message["command"] == "evolution_candidate_search"
         payload = Ironmon.tracker_evolution_candidate_search(
           message["payload"], message["run_id"]
@@ -322,6 +344,9 @@ module Ironmon
         action = development_payload["action"].to_s
         capability = Ironmon::TRACKER_DEVELOPMENT_ACTION_CAPABILITIES[action]
         require_diagnostic_capabilities([capability].compact)
+        if Ironmon.experimental_doubles? && message["run_id"].to_s != Ironmon.ensure_tracker_run_id.to_s
+          raise Ironmon::TrackerDebugError.new("run_changed", "The active run has changed.")
+        end
         payload = Ironmon.tracker_development_action(development_payload)
         queue_message(success_response(request_id, payload, message["run_id"]))
       elsif message["command"] == "debug_pokemon_search"
@@ -344,7 +369,7 @@ module Ironmon
           Ironmon::TRACKER_OBTAINABILITY_DIAGNOSTIC_CAPABILITIES
         )
         payload = Ironmon.tracker_debug_obtainability(message["payload"])
-        queue_message(success_response(request_id, payload, message["run_id"]))
+        queue_obtainability_response(message, payload)
       elsif message["command"] == "debug_evolution_candidate_search"
         require_diagnostic_capabilities([
           pokemon_source_diagnostic_capability(message["payload"] || {}),
@@ -404,10 +429,54 @@ module Ironmon
       queue_message(error_response(request_id, "lookup_failed", e.message, message["run_id"]))
     end
 
+    def receive_lookup_request_part(message, part)
+      unless TRACKER_MULTIPART_LOOKUP_COMMANDS.include?(message["command"]) &&
+          part.is_a?(Hash) && part["version"] == LOOKUP_REQUEST_ENCODING_VERSION
+        raise ArgumentError
+      end
+      total, index, count = part.values_at("uncompressed_bytes", "index", "count")
+      unless total.is_a?(Integer) && total.between?(1, LOOKUP_REQUEST_MAXIMUM_BYTES) &&
+          count == (total + LOOKUP_REQUEST_PART_BYTES - 1) / LOOKUP_REQUEST_PART_BYTES &&
+          index.is_a?(Integer) && index.between?(0, count - 1)
+        raise ArgumentError
+      end
+      identity = message.values_at("request_id", "command", "run_id", "battle_id")
+      if index == 0 && (!@lookup_request_transfer || @lookup_request_transfer[:identity] != identity)
+        @lookup_request_transfer = { identity: identity, total: total, index: 0, bytes: "".b }
+      end
+      transfer = @lookup_request_transfer
+      unless transfer && transfer[:identity] == identity && transfer[:total] == total && transfer[:index] == index
+        raise ArgumentError
+      end
+      length = [LOOKUP_REQUEST_PART_BYTES, total - index * LOOKUP_REQUEST_PART_BYTES].min
+      data = part["data"]
+      raise ArgumentError unless data.is_a?(String) && data.bytesize == ((length + 2) / 3) * 4
+      decoded = data.unpack1("m0")
+      raise ArgumentError unless decoded.bytesize == length
+      transfer[:bytes] << decoded
+      transfer[:index] += 1
+      return nil if transfer[:index] < count
+
+      @lookup_request_transfer = nil
+      payload = normalize_json(HTTPLite::JSON.parse(transfer[:bytes].force_encoding(Encoding::UTF_8)))
+      raise ArgumentError unless payload.is_a?(Hash) && !payload.key?("lookup_request_part")
+      return payload
+    rescue StandardError
+      @lookup_request_transfer = nil
+      raise TrackerLookupError.new("invalid_query", "The tracker lookup request parts were invalid.")
+    end
+
     def resume_deferred_lookup_request
-      return if Ironmon.tracker_lookup_transition_pending? ||
-        !@deferred_lookup_requests || @deferred_lookup_requests.empty?
-      handle_request(@deferred_lookup_requests.shift)
+      return if !@deferred_lookup_requests || @deferred_lookup_requests.empty?
+      return if Ironmon.tracker_lookup_animation_active? || Ironmon.tracker_lookup_transition_pending?
+      message = @deferred_lookup_requests.shift
+      if TRACKER_LIVE_LOOKUP_COMMANDS.include?(message["command"]) && message["run_id"] &&
+         message["run_id"] != Ironmon.ensure_tracker_run_id
+        queue_message(error_response(message["request_id"], "run_mismatch",
+          "The active Ironmon run changed during the transition.", message["run_id"]))
+        return
+      end
+      handle_request(message)
     end
 
     def normalize_favorite_species_ids(values)

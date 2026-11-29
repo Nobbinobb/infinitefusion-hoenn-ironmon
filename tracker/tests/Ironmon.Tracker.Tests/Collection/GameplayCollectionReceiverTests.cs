@@ -147,7 +147,7 @@ public sealed class GameplayCollectionReceiverTests
     /// </summary>
     /// <returns>The UTF-8 JSON bytes of one ordinary fixture batch with no imported history.</returns>
     private static byte[] BatchBytes()
-        => JsonSerializer.SerializeToUtf8Bytes(new { schema_version = 1, profile_id = _profile, epoch_id = _epoch, stream_id = _stream, predecessor_stream_id = (string?)null, predecessor_final_sequence = (string?)null, events = new[] { new { sequence = _one, type = _sourceType, attempt_id = (string?)null, branch_id = (string?)null, battle_id = (string?)null, occurred_at_us = _one, context = new { }, payload = new { state_after = _connected, reason = _boot } } } });
+        => JsonSerializer.SerializeToUtf8Bytes(new { schema_version = 1, run_history_format = 1, profile_id = _profile, epoch_id = _epoch, stream_id = _stream, predecessor_stream_id = (string?)null, predecessor_final_sequence = (string?)null, events = new[] { new { sequence = _one, type = _sourceType, attempt_id = (string?)null, branch_id = (string?)null, battle_id = (string?)null, occurred_at_us = _one, context = new { }, payload = new { state_after = _connected, reason = _boot } } } });
 
     /// <summary>
     /// Creates a bounded physical fragment with its whole-batch digest.

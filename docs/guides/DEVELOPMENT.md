@@ -102,6 +102,12 @@ compiled data, and small window-skin assets. It never rewrites the installed
 loader or generates gameplay catalogs. Logs and per-group timing stay in ignored
 `data/ruby-smoke`. The owned engine is stopped on failure or timeout.
 
+For a standalone visual test that loads a copy of a player's save, set
+`IRONMON_GAMEPLAY_COLLECTION_TEST_MODE=suspended` in the test process before
+loading the Ironmon scripts. The game keeps its event journal under
+`%LOCALAPPDATA%\IronmonTracker` even when the save directory is redirected
+and the tracker is disconnected. The bundled test launcher sets this flag.
+
 Native smoke, rival, and wardrobe tests launch their disposable engines from
 short GUID directories under ignored `data/n` and remove them afterward. Keep
 the engine separate from the named evidence directories: the bundled engine
@@ -174,12 +180,28 @@ output.
 
 ## Fusion-generation compatibility
 
-New profiles use player-fusion version 2: retry the complete reverse roster with
-5-BST tolerance increases, capped at the full target-BST span. Shared components
-remain forbidden. Version 1 stays unchanged for pinned runs and archives; it can
-still reject strength-isolated targets such as seed `1271448503`, fusion `271035`.
-There is no automatic migration. Any future repair of existing data must require
-explicit opt-in and a backup while preserving old implementations and mappings.
+Player-fusion generator 3 is the first supported run generation. The game
+pins its generation profile, and game and tracker share the same seed-wide
+recipe allocator. Input species data, the full sprite catalogue, the playable
+roster and the caught-unfusion material index have distinct roles. Eligibility
+comes from actual ordered material recipes. Keep recipe lookup, combat partners,
+encounters, evolution targets and the tracker workers on the same seed and profile.
+
+The seven material BST categories ship as data in the tracker assembly. When
+the category boundaries, normal species or their BSTs change, run
+`pwsh -File tools/generation/Generate-Fusion-MaterialCategories.ps1` and review
+the generated file in `resources/fusion/material_categories/`. The generator
+reads the species totals from `data/generation_base_catalog.json`. Keep the
+tables for supported profiles. The filename identifies the ordered species BSTs, and each
+row identifies one unordered pair, including pairs of the same species. The
+release build uses `-Check` to verify the table. At play time, the tracker reads
+the matching table and uses the run seed to shuffle the groups and assign recipes.
+
+Legacy Ironmon saves and checkpoints cannot resume. Seed import and tracker
+history have their own format checks. The first upgraded tracker startup clears
+pre-cut run recipes and per-run caches. Reconnect and import reject legacy
+recipes. Collection observations keep their original attempt IDs. A saved
+profile from an earlier generator cannot opt a run back into support.
 
 ## Gameplay collection
 
@@ -211,10 +233,10 @@ and their witnesses remain resident. Whole SQL measure rows are retained or
 archived together; there is no column-level pruning. Stable identity and tuple
 scaffolding remains resident to support continued gameplay and restoration.
 
-The version-2 archive starts with `IRMHIST2`, a random sixteen-byte HKDF salt
+The version-3 archive starts with `IRMHIST3`, a random sixteen-byte HKDF salt
 and eight-byte nonce prefix. The tracker derives the originating profile and
 epoch key through its existing private-state protection, then uses HKDF-SHA256
-with the `Ironmon.HistoryArchive.v2` context to derive a separate AES-256 archive
+with the `Ironmon.HistoryArchive.v3` context to derive a separate AES-256 archive
 key. The player neither chooses nor receives a password or key. Brotli
 `SmallestSize` output is streamed through 256-KiB AES-GCM chunks. Each chunk
 authenticates the header, ordinal and length; a separately authenticated empty
@@ -225,10 +247,11 @@ plaintext temporary export files are never created.
 This follows the existing public-client spoiler barrier: the application owns
 the protection material, so a determined person reverse-engineering the client
 can recover it. It does not promise secrecy against the device owner. The old
-password-based `IRMHIST1` development format is rejected without importing data;
-it is not reinterpreted as a version-2 archive. No collection schema or profile
-identity changes are needed, and restarts or compatible achievement updates do
-not replace the archive protection.
+password-based `IRMHIST1` development format and pre-cut `IRMHIST2` archives
+are rejected before importing any records. The fusion cutoff preserves the
+collection database, including ownership observations, achievement evidence
+and maintenance records. Pending events from older journal streams still
+advance the collection using their original delivery receipts.
 
 The sole collection worker writes and flushes the external archive, authenticates
 it completely, then removes its source rows in a transaction. The database is

@@ -22,9 +22,10 @@ module IronmonStoryTrainerRuntimeTests
     ledger = Ironmon.default_run_ledger
     attempt = { "run_id" => $PokemonGlobal.ironmon_run_id, "seed" => $PokemonGlobal.ironmon_seed,
       "generation_profile_id" => $PokemonGlobal.ironmon_generation_profile_id,
-      "result" => "active", "attempt_number" => 7, "statistics" => nil }
+      "result" => "active", "attempt_number" => 7, "active_seconds" => 0.0, "statistics" => nil }
     ledger["current_attempt"] = attempt
     $PokemonGlobal.ironmon_run_ledger = ledger
+    Ironmon.species_generator(:trainer)
     wally = wally_initialize
     wally.currentTeam = [Ironmon.mark_persistent_trainer_species(Pokemon.new(:SQUIRTLE, 10, nil))]
     $game_self_switches[[73, 53, "A"]] = false
@@ -89,12 +90,13 @@ module IronmonStoryTrainerRuntimeTests
     ledger = Ironmon.default_run_ledger
     ledger["current_attempt"] = { "run_id" => $PokemonGlobal.ironmon_run_id,
       "generation_profile_id" => $PokemonGlobal.ironmon_generation_profile_id, "seed" => 123456,
-      "result" => "active", "attempt_number" => 1, "statistics" => nil }
+      "result" => "active", "attempt_number" => 1, "active_seconds" => 0.0, "statistics" => nil }
     $PokemonGlobal.ironmon_run_ledger = ledger
     timings = []
     [:mixed, :custom_fusions_only].each do |policy|
       $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.new(:mixed, policy)
       Ironmon.reset_species_generator_cache
+      Ironmon.species_generator(:trainer)
       $PokemonGlobal.ironmon_rival_lab_decision = nil
       wally = wally_initialize
       wally.currentTeam = [Ironmon.mark_persistent_trainer_species(Pokemon.new(:B1H4, 7))]

@@ -11,6 +11,11 @@
 
     <DebugInspectorTabs Pages="@_visiblePages" SelectedPage="@_selectedPage" SelectedPageChanged="SelectPageAsync" />
 
+    @if (HasAnyPage && (_selectedPage is DebugInspectorPage.Development or DebugInspectorPage.Lookup || (_selectedPage == DebugInspectorPage.Pokemon && _selectedTarget == DebugTargetIds.Player && CanInspectPlayer)))
+    {
+        @MemberSelector
+    }
+
     @if (!HasAnyPage)
     {
         <div class="lookup-empty">
@@ -33,7 +38,9 @@
 
     @if (HasAnyPage && _selectedPage == DebugInspectorPage.Lookup)
     {
-        <DebugActiveRunLookup GameRoot="@GameRoot" InitialSpeciesId="@_requestedLookupSpeciesId" />
+        <CascadingValue Name="SelectedDebugMember" Value="@Player?.MemberId">
+            <DebugActiveRunLookup GameRoot="@GameRoot" InitialSpeciesId="@_requestedLookupSpeciesId" />
+        </CascadingValue>
     }
     else if (HasAnyPage && _selectedPage == DebugInspectorPage.Protocol)
     {
@@ -41,7 +48,7 @@
     }
     else if (HasAnyPage && _selectedPage == DebugInspectorPage.Development)
     {
-        <DebugDevelopmentControls />
+        <DebugDevelopmentControls @key="Player?.MemberId" MemberId="@Player?.MemberId" />
     }
     else if (HasAnyPage && _error is not null)
     {

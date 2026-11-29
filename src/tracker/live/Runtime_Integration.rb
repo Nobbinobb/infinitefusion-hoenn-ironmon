@@ -110,7 +110,8 @@ module Ironmon
 
   def self.tracker_player_target_changed(position)
     return if !@tracker_player_target_selection_active
-    opponent_position = if position.is_a?(Integer) && position >= 0 && position.odd?
+    opponent_position = if position.is_a?(Integer) && position >= 0 &&
+                           (position.odd? || experimental_doubles?)
                           position
                         else
                           nil
@@ -147,7 +148,7 @@ module IronmonTrackerBattleHooks
       index = entry[0]
       next if !pbOwnedByPlayer?(index)
       Ironmon.tracker_player_sent_out(@battlers[index])
-      break
+      break unless Ironmon.experimental_doubles?
     end
     send_outs.each do |entry|
       index = entry[0]
@@ -191,9 +192,27 @@ module IronmonTrackerBattleHooks
     target_index = battler.pokemonIndex
     target_battler = battler
     target_pokemon = battler.pokemon
+    if Ironmon.experimental_doubles?
+      return false if selection["actor_id"] != Ironmon.doubles_member_id(battler.pokemon)
+      if [1, 2, 3, 6, 7, 8].include?(use_type)
+        target_pokemon = Ironmon.usable_party.find do |member|
+          Ironmon.doubles_member_id(member) == selection["recipient_id"]
+        end
+        return false if !target_pokemon
+        target_index = pbParty(idxBattler).index(target_pokemon)
+        return false if !target_index
+        target_battler = pbFindBattler(target_index, idxBattler)
+        return false if [3, 8].include?(use_type) && !target_battler
+      end
+    end
     if [4, 9].include?(use_type)
       requested_position = selection["target_position"]
       target_battler = @battlers[requested_position] if requested_position.is_a?(Integer)
+      if Ironmon.experimental_doubles?
+        return false if !target_battler || target_battler.fainted? ||
+          !target_battler.opposes?(idxBattler) ||
+          Ironmon.tracker_enemy_id(target_battler.pokemon) != selection["enemy_id"]
+      end
       if !target_battler || target_battler.fainted? || !target_battler.opposes?(idxBattler)
         target_battler = nil
         eachOtherSideBattler(idxBattler) { |candidate| target_battler ||= candidate }
@@ -208,11 +227,18 @@ module IronmonTrackerBattleHooks
       return false if !pbCanUseItemOnPokemon?(item.id, target_pokemon, target_battler, @scene)
     end
     move_index = selection["move_index"] || -1
+    # A Ball takes the team's whole turn. In a two-runner battle the second
+    # command may replace the first, but a rejected throw must leave it intact.
+    replace_first_choice = !firstAction && Ironmon.experimental_doubles? &&
+      item.is_poke_ball? && pbNumPositions(0, 0) == 2 && idxBattler == 2 &&
+      pbOwnedByPlayer?(0) && @choices[0][0] != :None
     return false if !ItemHandlers.triggerCanUseInBattle(
-      item.id, target_pokemon, target_battler, move_index, firstAction,
+      item.id, target_pokemon, target_battler, move_index, firstAction || replace_first_choice,
       self, @scene
     )
-    return pbRegisterItem(idxBattler, item.id, target_index, move_index)
+    return false unless pbRegisterItem(idxBattler, item.id, target_index, move_index)
+    pbCancelChoice(0) if replace_first_choice
+    return true
   end
 
   def pbShowAbilitySplash(battler, delay = false, logTrigger = true, abilityName = nil)

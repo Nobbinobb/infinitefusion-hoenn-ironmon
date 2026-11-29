@@ -4871,6 +4871,37 @@
           "type": "{retired:bool,reason:Id?,terminal_attempt_outcome:Id?}"
         }
       ]
+    },
+    {
+      "id": 104,
+      "key": "pokemon.partner_recovery",
+      "fields": [
+        {
+          "name": "donor_ref",
+          "type": "PokemonInstanceId"
+        },
+        {
+          "name": "recipient_ref",
+          "type": "PokemonInstanceId"
+        },
+        {
+          "name": "donor_hp",
+          "type": "uint"
+        },
+        {
+          "name": "recipient_hp",
+          "type": "uint"
+        },
+        {
+          "name": "one_hp_grace",
+          "type": "bool"
+        }
+      ],
+      "effects_recorded_by": [
+        "hp.healing_resolved",
+        "hp.loss_applied",
+        "pokemon.owned_configuration_committed"
+      ]
     }
   ],
   "families": [

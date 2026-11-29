@@ -1,6 +1,9 @@
 using Ironmon.Tracker.Connection.Obtainability;
+using System.Buffers.Binary;
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 
 namespace Ironmon.Tracker.Tests.Connection;
 
@@ -12,11 +15,13 @@ public sealed class TrackerConnectionServiceTests : IDisposable
     private const string _starterScene = "run-2:starter-1";
     private const string _activeRunId = "active-run";
     private const string _archivedRunId = "archived-run";
+    private const string _lookupResponseEncoding = "lookup_response_encoding";
     private const string _preparationTestGameVersion = "6.8.0";
     private const string _preparationTestIronmonVersion = "0.8.5";
     private const string _preparationTestTrackerVersion = "0.1.0";
     private const string _fusionPreparationFailureCode = "fusion_lookup_failed";
     private const string _testGenerationProfileId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    private const string _fourCategoryPoolMagic = "IRFPOOL3";
     private const string _startupIdentity = "startup-service";
     private const string _startupLoadingPhase = "loading_save";
     private const string _startupWorldPhase = "world_data";
@@ -29,6 +34,111 @@ public sealed class TrackerConnectionServiceTests : IDisposable
     /// </summary>
     public TrackerConnectionServiceTests()
     {
+    }
+
+    /// <summary>
+    /// Verifies recipe generation over the tracker's private pipe before the game handshake, including a disconnected client.
+    /// </summary>
+    /// <returns>Completion when the accepted prototype's complete recipe and inverse tables have been checked.</returns>
+    [Fact]
+    public async Task RecipePipeRecoversFromAbandonedAndInvalidRequestsBeforeHandshake()
+    {
+        TrackerConnectionOptions options = new(0, _preparationTestTrackerVersion, false, TimeSpan.FromSeconds(2));
+        await using TrackerConnectionService service = new(options, new TrackerDiagnosticsStore(), new TrackerConnectionState(), new TrackerRunState(), CreateKnowledgeStore(), CreateAreaDiscoveryStore(), CreateCompletedRunArchive());
+        service.Start();
+        Assert.NotEqual(0, service.BoundPort);
+        string name = FusionRecipeServer.PipeNameForPort(service.BoundPort);
+        using CancellationTokenSource deadline = new(TimeSpan.FromMinutes(2));
+        byte[] header = new byte[sizeof(int)];
+        using (NamedPipeClientStream abandoned = new(".", name, PipeDirection.InOut, PipeOptions.Asynchronous))
+        {
+            await abandoned.ConnectAsync(deadline.Token);
+            BinaryPrimitives.WriteInt32LittleEndian(header, 400);
+            await abandoned.WriteAsync(header, deadline.Token);
+        }
+        using (NamedPipeClientStream invalid = new(".", name, PipeDirection.InOut, PipeOptions.Asynchronous))
+        {
+            await invalid.ConnectAsync(deadline.Token);
+            BinaryPrimitives.WriteInt32LittleEndian(header, int.MaxValue);
+            await invalid.WriteAsync(header, deadline.Token);
+            await invalid.ReadExactlyAsync(header, deadline.Token);
+            int errorLength = -BinaryPrimitives.ReadInt32LittleEndian(header);
+            Assert.InRange(errorLength, 1, 4096);
+            await invalid.ReadExactlyAsync(new byte[errorLength], deadline.Token);
+        }
+
+        using NamedPipeClientStream paused = new(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await paused.ConnectAsync(deadline.Token);
+        BinaryPrimitives.WriteInt32LittleEndian(header, 400);
+        await paused.WriteAsync(header, deadline.Token);
+
+        using NamedPipeClientStream valid = new(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await valid.ConnectAsync(deadline.Token);
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        byte[] request = CreateRecipeRequest(catalog);
+        BinaryPrimitives.WriteInt32LittleEndian(header, request.Length);
+        await valid.WriteAsync(header, deadline.Token);
+        await valid.WriteAsync(request, deadline.Token);
+        await valid.ReadExactlyAsync(header, deadline.Token);
+        int normalCount = catalog.NormalSpeciesCount;
+        int orderedSlots = normalCount * (normalCount + 1);
+        int forwardCount = orderedSlots / 2;
+        int mapBytes = 84 + sizeof(int) * (forwardCount + 2 * (orderedSlots + 1));
+        Assert.Equal(mapBytes, BinaryPrimitives.ReadInt32LittleEndian(header));
+        byte[] map = new byte[mapBytes];
+        await valid.ReadExactlyAsync(map, deadline.Token);
+        Assert.True(map.AsSpan(0, 8).SequenceEqual("IRFMAP04"u8));
+        Assert.Equal(SHA256.HashData(request), map[8..40]);
+        Assert.Equal(SHA256.HashData(map[..^32]), map[^32..]);
+        foreach (PlayerFusionReferenceMapping reference in catalog.VerificationMappings)
+        {
+            int first = reference.FirstMaterialId;
+            int index = (first - 1) * (2 * normalCount - first + 2) / 2 + reference.SecondMaterialId - first;
+            Assert.Equal(reference.FirstResultId, BinaryPrimitives.ReadInt32LittleEndian(map.AsSpan(52 + index * sizeof(int))));
+            int canonicalIndex = forwardCount + reference.FirstResultId;
+            Assert.NotEqual(0, BinaryPrimitives.ReadInt32LittleEndian(map.AsSpan(52 + canonicalIndex * sizeof(int))));
+        }
+
+        await service.StopAsync().AsTask().WaitAsync(deadline.Token);
+    }
+
+    /// <summary>
+    /// Verifies that a valid four-category recipe request cannot receive a map built with the current schedule.
+    /// </summary>
+    [Fact]
+    public void RecipeMapRejectsFourCategoryPoolRequest()
+    {
+        byte[] request = CreateRecipeRequest(PlayerFusionMappingWorkerCatalog.Load());
+        System.Text.Encoding.ASCII.GetBytes(_fourCategoryPoolMagic, request);
+        Assert.Throws<InvalidDataException>(() => FusionRecipeMap.Generate(request, new PlayerFusionMappingCoordinator()));
+    }
+
+    /// <summary>
+    /// Encodes the pinned production reference seed and sprite pool in the game's compact request format.
+    /// </summary>
+    /// <param name="catalog">The generated reference catalogue.</param>
+    /// <returns>The complete little-endian pool request.</returns>
+    private static byte[] CreateRecipeRequest(PlayerFusionMappingWorkerCatalog catalog)
+    {
+        using MemoryStream buffer = new();
+        using BinaryWriter writer = new(buffer);
+        writer.Write("IRFPOOL4"u8);
+        writer.Write(catalog.VerificationSeed);
+        writer.Write(catalog.NormalSpeciesCount);
+        writer.Write(catalog.CustomFusionPoolVersion);
+        writer.Write(catalog.CustomFusionPool.Count);
+        writer.Write(System.Text.Encoding.ASCII.GetBytes(catalog.BaseStatSourceFingerprint));
+        writer.Write(System.Text.Encoding.ASCII.GetBytes(catalog.CustomFusionPoolFingerprint));
+        writer.Write(Convert.FromHexString(_testGenerationProfileId));
+        byte[] membership = new byte[(catalog.NormalSpeciesCount * catalog.NormalSpeciesCount + 7) / 8];
+        foreach (PlayerFusionTargetSpecies target in catalog.CustomFusionPool)
+        {
+            int position = ((target.PackedComponents >> 10) - 1) * catalog.NormalSpeciesCount + (target.PackedComponents & 1023) - 1;
+            membership[position >> 3] |= (byte)(1 << (position & 7));
+        }
+
+        writer.Write(membership);
+        return buffer.ToArray();
     }
 
     /// <summary>
@@ -315,6 +425,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
         Assert.Equal(TrackerCommands.PrepareRunLookup, preparationRequest.Command);
         Assert.Equal(_activeRunId, preparationRequest.RunId);
         Assert.True(TrackerJson.DeserializePayload<RunLookupPreparationRequestPayload>(preparationRequest.Payload).Foreground);
+        Assert.Equal(TrackerProtocol.LookupResponseEncodingVersion, preparationRequest.Payload.GetProperty(_lookupResponseEncoding).GetInt32());
         FusionAssignmentRecipePayload recipe = CreateCompatibleFusionAssignmentRecipe();
         GameCurrentStatePayload readyState = new(true, _activeRunId, battleId, 1, fusionAssignments: recipe, activeRunPreparationReady: true);
         await writer.WriteAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.ActiveRunPreparationReady, 1, readyState, _activeRunId));
@@ -325,6 +436,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
         Assert.Equal(TrackerCommands.PrepareRunLookup, pairingRequest.Command);
         RunLookupPreparationRequestPayload pairingPayload = TrackerJson.DeserializePayload<RunLookupPreparationRequestPayload>(pairingRequest.Payload);
         Assert.True(pairingPayload.Foreground);
+        Assert.Equal(TrackerProtocol.LookupResponseEncodingVersion, pairingRequest.Payload.GetProperty(_lookupResponseEncoding).GetInt32());
         GameplayFusionPairingPayload pairing = Assert.IsType<GameplayFusionPairingPayload>(pairingPayload.PlayerFusionPairing);
         Assert.Equal(sessionId, pairing.SessionId);
         Assert.Equal(recipe.Seed, pairing.Recipe.Seed);
@@ -334,6 +446,150 @@ public sealed class TrackerConnectionServiceTests : IDisposable
 
         Assert.Equal(TrackerObtainabilityProgressStatus.Complete, service.Requests.ObtainabilityProgress.GetActiveRunSnapshot(_activeRunId).Status);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.Requests.AdvanceDebugPokemonObtainabilityAsync());
+    }
+
+    /// <summary>
+    /// Verifies that archived and active Debug lookup requests also carry the multipart capability on the wire.
+    /// </summary>
+    [Fact]
+    public void ObtainabilityRequestsAdvertiseMultipartResponses()
+    {
+        PokemonObtainabilityRequestPayload archived = new() { Recipe = CreateRecipe(_archivedRunId) };
+        TrackerMessage archiveRequest = TrackerMessageFactory.CreateRequest("archive-request", TrackerCommands.PokemonObtainability, archived, _archivedRunId);
+        TrackerMessage debugRequest = TrackerMessageFactory.CreateRequest("debug-request", TrackerCommands.DebugPokemonObtainability, new DebugPokemonObtainabilityRequestPayload(), _activeRunId);
+
+        Assert.Equal(TrackerProtocol.LookupResponseEncodingVersion, archiveRequest.Payload.GetProperty(_lookupResponseEncoding).GetInt32());
+        Assert.Equal(TrackerProtocol.LookupResponseEncodingVersion, debugRequest.Payload.GetProperty(_lookupResponseEncoding).GetInt32());
+    }
+
+    /// <summary>
+    /// Verifies a deterministic opening-battle error suspends automatic polling while explicit retry and the next run remain usable.
+    /// </summary>
+    /// <returns>The asynchronous request and progress assertions.</returns>
+    [Fact]
+    public async Task OversizedForegroundPreparationWaitsForExplicitRetry()
+    {
+        TrackerConnectionState state = new();
+        TrackerConnectionOptions options = new(0, _preparationTestTrackerVersion, false, TimeSpan.FromSeconds(2));
+        await using TrackerConnectionService service = new(options, new(), state, new(), CreateKnowledgeStore(), CreateAreaDiscoveryStore(), CreateCompletedRunArchive());
+        service.Start();
+        using TcpClient client = new();
+        await client.ConnectAsync(IPAddress.Loopback, service.BoundPort);
+        NetworkStream stream = client.GetStream();
+        using TrackerMessageReader reader = new(stream, leaveOpen: true);
+        await using TrackerMessageWriter writer = new(stream, leaveOpen: true);
+        GameHandshakePayload game = new(_preparationTestGameVersion, _preparationTestIronmonVersion, true, true, TrackerTestPaths.GameRoot, _activeRunId, null);
+        await writer.WriteAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.GameConnected, 0, game, _activeRunId));
+        _ = await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout);
+        TrackerMessage recover = Assert.IsType<TrackerMessage>(await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout));
+        GameCurrentStatePayload unready = new(true, _activeRunId, null, 0);
+        await writer.WriteAsync(TrackerMessageFactory.CreateResponse(recover.RequestId!, unready, _activeRunId));
+        await WaitForSnapshotAsync(state, snapshot => snapshot.CurrentState is not null);
+
+        Task<PokemonObtainabilityResponsePayload> foreground = service.Requests.AdvanceActiveRunPreparationAsync(foreground: true);
+        TrackerMessage first = Assert.IsType<TrackerMessage>(await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout));
+        GameCurrentStatePayload ready = new(true, _activeRunId, null, 1, activeRunPreparationReady: true);
+        await writer.WriteAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.ActiveRunPreparationReady, 1, ready, _activeRunId));
+        await WaitForSnapshotAsync(state, snapshot => snapshot.CurrentState?.ActiveRunPreparationReady == true);
+        Task<PokemonObtainabilityResponsePayload> queuedBackground = service.Requests.AdvanceActiveRunPreparationAsync();
+        TrackerProtocolError error = new(TrackerErrorCodes.ResponseTooLarge, "The tracker response required 2087334 bytes and was not sent.");
+        await writer.WriteAsync(TrackerMessageFactory.CreateErrorResponse(first.RequestId!, error, _activeRunId));
+        await Assert.ThrowsAsync<TrackerProtocolException>(() => foreground);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => queuedBackground);
+        Task<TrackerMessage?> next = reader.ReadAsync().AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(800));
+        Assert.False(next.IsCompleted);
+        Assert.Equal(error.Message, service.Requests.ObtainabilityProgress.GetActiveRunSnapshot(_activeRunId).Error);
+
+        Task<PokemonObtainabilityResponsePayload> retry = service.Requests.AdvanceActiveRunPreparationAsync(foreground: true);
+        TrackerMessage second = Assert.IsType<TrackerMessage>(await next.WaitAsync(_backgroundRequestTimeout));
+        Assert.True(TrackerJson.DeserializePayload<RunLookupPreparationRequestPayload>(second.Payload).Foreground);
+        await writer.WriteAsync(TrackerMessageFactory.CreateErrorResponse(second.RequestId!, error, _activeRunId));
+        await Assert.ThrowsAsync<TrackerProtocolException>(() => retry);
+
+        GameCurrentStatePayload newRun = new(true, _archivedRunId, null, 2, activeRunPreparationReady: true);
+        await writer.WriteAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.RunStarted, 2, newRun, _archivedRunId));
+        TrackerMessage resumed = Assert.IsType<TrackerMessage>(await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout));
+        Assert.Equal(_archivedRunId, resumed.RunId);
+        Assert.False(TrackerJson.DeserializePayload<RunLookupPreparationRequestPayload>(resumed.Payload).Foreground);
+        await writer.WriteAsync(TrackerMessageFactory.CreateResponse(resumed.RequestId!, new PokemonObtainabilityResponsePayload { BackgroundComplete = true }, _archivedRunId));
+        await WaitForObtainabilityProgressAsync(service.Requests.ObtainabilityProgress, _archivedRunId, TrackerObtainabilityProgressStatus.Complete);
+    }
+
+    /// <summary>
+    /// Verifies that ordinary encounter requests reuse unchanged observations and scope large observation lists to the disclosed page.
+    /// </summary>
+    /// <returns>Completion after the actual area client refreshes the page over the loopback connection.</returns>
+    [Fact]
+    public async Task EncounterPageRefreshesObservedAbilitiesAndBoundsTheRetry()
+    {
+        const string area = "area:5";
+        const string grass = "grass";
+        const string species = "CHINGLING:0";
+        const string otherForm = "CHINGLING:1";
+        const string partner = "EEVEE:0";
+        const string ability = "FRISK";
+        const string enemy = "enemy-1";
+        TrackerConnectionState state = new();
+        TrackerKnowledgeStore knowledge = CreateKnowledgeStore();
+        TrackerConnectionOptions options = new(0, _preparationTestTrackerVersion, false, _backgroundRequestTimeout);
+        await using TrackerConnectionService service = new(options, new(), state, new(), knowledge, CreateAreaDiscoveryStore(), CreateCompletedRunArchive());
+        service.Start();
+        using TcpClient client = new();
+        await client.ConnectAsync(IPAddress.Loopback, service.BoundPort);
+        using TrackerMessageReader reader = new(client.GetStream(), leaveOpen: true);
+        await using TrackerMessageWriter writer = new(client.GetStream(), leaveOpen: true);
+        GameHandshakePayload game = new(_preparationTestGameVersion, _preparationTestIronmonVersion, true, false, TrackerTestPaths.GameRoot, _activeRunId, null);
+        await writer.WriteAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.GameConnected, 0, game, _activeRunId));
+        _ = await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout);
+        TrackerMessage current = Assert.IsType<TrackerMessage>(await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout));
+        await writer.WriteAsync(TrackerMessageFactory.CreateResponse(current.RequestId!, new GameCurrentStatePayload(true, _activeRunId, null, 0), _activeRunId));
+        await WaitForSnapshotAsync(state, snapshot => snapshot.CurrentState?.RunId == _activeRunId);
+
+        AreaLookupDetailResponsePayload page = new()
+        {
+            AreaId = area, Category = AreaContentCategory.Encounter, Name = "Route 101", EncounterEnvironment = grass,
+            Encounters = [new() { EntryId = "encounter:5:0:Land:1", EncounterType = "Land", DetailsRevealed = true, SpeciesId = species }],
+            CatchPartners = new Dictionary<string, PokemonRelationSnapshot> { [species] = new() { SpeciesId = partner, SpeciesName = "Eevee", Label = "Combat partner" } }
+        };
+        AbilitySnapshot frisk = new() { Id = ability, Name = "Frisk", Description = string.Empty };
+        knowledge.ObserveEnemyAbility(new() { SpeciesId = species, EnemyId = enemy, Ability = frisk });
+        Task<AreaLookupDetailResponsePayload> initial = service.Requests.GetAreaDetailsAsync(area, page.Category, encounterEnvironment: grass);
+        var initialEvidence = await AnswerEncounterAbilityRequestAsync(reader, writer, page);
+        Assert.Equal([ability], Assert.Single(initialEvidence).Value);
+        Assert.Contains(species, initialEvidence.Keys);
+        Assert.Same(await initial, await service.Requests.GetAreaDetailsAsync(area, page.Category, encounterEnvironment: grass).WaitAsync(_backgroundRequestTimeout));
+
+        knowledge.ObserveEnemyAbility(new() { SpeciesId = partner, EnemyId = enemy, Ability = frisk });
+        knowledge.ObserveEnemyAbility(new() { SpeciesId = otherForm, EnemyId = enemy, Ability = frisk });
+        for (int number = 1; number <= 2 * TrackerProtocol.MaximumSearchPageSize; number++)
+            knowledge.ObserveEnemyAbility(new() { SpeciesId = $"B1H{number}:0", EnemyId = enemy, Ability = frisk });
+
+        Task<AreaLookupDetailResponsePayload> refreshed = service.Requests.GetAreaDetailsAsync(area, page.Category, encounterEnvironment: grass);
+        Assert.Empty(await AnswerEncounterAbilityRequestAsync(reader, writer, page));
+        var scoped = await AnswerEncounterAbilityRequestAsync(reader, writer, page);
+        Assert.Equal(2, scoped.Count);
+        Assert.Equal([ability], scoped[species]);
+        Assert.Equal([ability], scoped[partner]);
+        Assert.NotSame(await initial, await refreshed);
+        Assert.Same(await refreshed, await service.Requests.GetAreaDetailsAsync(area, page.Category, encounterEnvironment: grass).WaitAsync(_backgroundRequestTimeout));
+    }
+
+    /// <summary>
+    /// Reads and acknowledges one area request and returns the species and ability IDs carried on the wire.
+    /// </summary>
+    /// <param name="reader">The game's reader on the loopback connection.</param>
+    /// <param name="writer">The game's writer on the same connection.</param>
+    /// <param name="page">The area page to return to the tracker.</param>
+    /// <returns>The encounter observations received by the game.</returns>
+    private static async Task<IReadOnlyDictionary<string, string[]>> AnswerEncounterAbilityRequestAsync(TrackerMessageReader reader, TrackerMessageWriter writer, AreaLookupDetailResponsePayload page)
+    {
+        TrackerMessage request = Assert.IsType<TrackerMessage>(await reader.ReadAsync().AsTask().WaitAsync(_backgroundRequestTimeout));
+        Assert.Equal(TrackerCommands.AreaLookupDetail, request.Command);
+        Assert.Equal(_activeRunId, request.RunId);
+        var detail = TrackerJson.DeserializePayload<AreaLookupDetailRequestPayload>(request.Payload);
+        await writer.WriteAsync(TrackerMessageFactory.CreateResponse(request.RequestId!, page, request.RunId));
+        return detail.ObservedAbilityIds;
     }
 
     /// <summary>
@@ -385,7 +641,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
             Configuration = CreateConfiguration(),
             SpeciesGenerator = new SpeciesGeneratorRecipePayload { Version = 1, PoolFingerprint = "species" },
             AbilityGenerator = new AbilityGeneratorRecipePayload { Version = 1, PoolSize = 10, PoolFingerprint = "abilities" },
-            PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 1, PoolSize = 10, PoolFingerprint = "fusions" },
+            PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 3, PoolSize = 10, PoolFingerprint = "fusions" },
             Mappings = new DebugMappingDiagnosticsSnapshot()
         };
 
@@ -490,6 +746,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
         Assert.Equal("grass", encounterPagePayload.EncounterEnvironment);
         Assert.Equal(10, encounterPagePayload.Offset);
         Assert.Equal(TrackerProtocol.AreaLookupPageSize, encounterPagePayload.Limit);
+        const string fusionEntry = "encounter_fusion:4:standard_same:0:Land:1:0:Land:2";
         AreaLookupDetailResponsePayload encounterPageResponse = new()
         {
             AreaId = "area:4",
@@ -509,7 +766,9 @@ public sealed class TrackerConnectionServiceTests : IDisposable
                     EncounterType = "Land",
                     Slot = 11
                 }
-            ]
+            ],
+            EncounterFusions = [new() { EntryId = fusionEntry, Origin = "standard_same", Environment = "grass", FirstEncounterType = "Land", SecondEncounterType = "Land", DetailsRevealed = true, SpeciesId = "B1H2:0", MinimumLevel = 3, MaximumLevel = 6 }],
+            EncounterBattleSets = new Dictionary<string, AreaEncounterBattleSetsPayload> { [fusionEntry] = new() { Wild = new() { Abilities = [new() { Id = "FRISK", Name = "Frisk", Description = string.Empty }] } } }
         };
 
         AreaLookupDetailResponsePayload pendingEncounterPage = new()
@@ -533,6 +792,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
         Assert.Equal(10, receivedEncounterPage.Offset);
         Assert.Equal(24, receivedEncounterPage.TotalCount);
         Assert.Equal("grass", receivedEncounterPage.EncounterEnvironment);
+        Assert.Equal("FRISK", Assert.Single(receivedEncounterPage.EncounterBattleSets[fusionEntry].Wild.Abilities).Id);
         Assert.Same(receivedEncounterPage, await service.Requests.GetAreaDetailsAsync("area:4", AreaContentCategory.Encounter, cancellationToken: default, encounterEnvironment: "grass", offset: 10));
 
         using CancellationTokenSource encounterCancellation = new();
@@ -1070,7 +1330,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
             Configuration = CreateConfiguration(),
             SpeciesGenerator = new SpeciesGeneratorRecipePayload { Version = 1, PoolFingerprint = "species" },
             AbilityGenerator = new AbilityGeneratorRecipePayload { Version = 1, PoolSize = 10, PoolFingerprint = "abilities" },
-            PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 1, PoolSize = 10, PoolFingerprint = "fusions" },
+            PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 3, PoolSize = 10, PoolFingerprint = "fusions" },
             Mappings = new DebugMappingDiagnosticsSnapshot()
         };
 
@@ -1585,7 +1845,7 @@ public sealed class TrackerConnectionServiceTests : IDisposable
         Configuration = CreateConfiguration(),
         SpeciesGenerator = new SpeciesGeneratorRecipePayload { Version = 1, PoolFingerprint = "species" },
         AbilityGenerator = new AbilityGeneratorRecipePayload { Version = 1, PoolSize = 10, PoolFingerprint = "abilities" },
-        PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 1, PoolSize = 10, PoolFingerprint = "fusions" }
+        PlayerFusionGenerator = new PlayerFusionGeneratorRecipePayload { Version = 3, PoolSize = 10, PoolFingerprint = "fusions" }
     };
 
     /// <summary>

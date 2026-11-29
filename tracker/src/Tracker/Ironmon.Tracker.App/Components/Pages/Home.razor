@@ -85,7 +85,11 @@
     }
     else if (_accessOpen)
     {
-        <DiagnosticToolsPage Player="@_run.Player" Enemies="@_run.Enemies" GameRoot="@_connection.Game?.GameRoot" />
+        <DiagnosticToolsPage Player="@_selectedMember" Enemies="@_run.Enemies" GameRoot="@_connection.Game?.GameRoot">
+            <MemberSelector>
+                <PlayerRosterSelector GameRoot="@_connection.Game?.GameRoot" Roster="@_run.Roster" SelectedMemberId="@_selectedMember?.MemberId" SelectedMemberIdChanged="id => _selectedMemberId = id" />
+            </MemberSelector>
+        </DiagnosticToolsPage>
     }
     else if (_playOpen)
     {
@@ -107,12 +111,13 @@
         }
         else
         {
-            <PlayerCard Player="@_run.Player"
+            <PlayerCard Player="@_selectedMember" Roster="@_run.Roster" SelectedMemberIdChanged="id => _selectedMemberId = id" Enemies="@_run.Enemies"
                         Badges="@_connection.CurrentState?.Badges"
                         GameRoot="@_connection.Game?.GameRoot"
-                        TargetTypes="@GetMoveTargetEnemy()?.Types"
-                        TargetEvasionStage="@(GetMoveTargetEnemy()?.StatStages.Evasion ?? 0)"
+                        TargetTypes="@(GetMoveTargetMember()?.Types ?? GetMoveTargetEnemy()?.Types)"
+                        TargetEvasionStage="@(GetMoveTargetMember()?.StatStages.Evasion ?? GetMoveTargetEnemy()?.StatStages.Evasion ?? 0)"
                         InBattle="@(_run.Battle is not null)"
+                        HighlightedPosition="@MoveTargetPosition"
                         BattleId="@_run.Battle?.BattleId"
                         TargetPosition="@GetSelectedEnemy()?.Position" />
         }
@@ -120,16 +125,17 @@
     else if (_selectedView == TrackerView.Enemy)
     {
         <EnemyCard Enemies="@_run.Enemies"
+                   Roster="@_run.Roster"
                    Badges="@_connection.CurrentState?.Badges"
                    BattleId="@_run.Battle?.BattleId"
-                   PlayerTypes="@_run.Player?.Types"
-                   PlayerEvasionStage="@(_run.Player?.StatStages.Evasion ?? 0)"
+                   PlayerTypes="@_selectedMember?.Types"
+                   PlayerEvasionStage="@(_selectedMember?.StatStages.Evasion ?? 0)"
                    GameRoot="@_connection.Game?.GameRoot"
                    @bind-SelectedEnemyId="_selectedEnemyId" />
     }
     else if (_selectedView == TrackerView.Lookup)
     {
-        <LiveLookup GameRoot="@_connection.Game?.GameRoot" />
+        <LiveLookup GameRoot="@_connection.Game?.GameRoot" Roster="@_run.Roster" SelectedMemberId="@_selectedMember?.MemberId" SelectedMemberChanged="id => _selectedMemberId = id" />
     }
     else
     {

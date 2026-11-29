@@ -35,12 +35,31 @@ public partial class AreaLookupExplorer : IDisposable
     private string? _error;
     private bool _loadingSummaries;
     private string? _selectedPokemonId;
-    private string? _returnTrainerId;
+    private string? _returnEntryId;
+    private AreaEncounterSpecies? _selectedEncounter;
+    private long _observedAbilityRevision;
+    private string? _observedCatchPartnerRevision;
+
+    /// <summary>
+    /// Gets the disclosed encounter identity for live lookup configurations that permit only independent tools.
+    /// </summary>
+    private PokemonSearchMatch? _selectedEncounterMatch => _selectedEncounter is { } member
+        ? new PokemonSearchMatch { SpeciesId = member.SpeciesId, SpeciesName = member.Name, Fusion = member.Fusion }
+        : null;
 
     /// <summary>
     /// Gets whether species lookup is available under the existing Diagnostic Tools rules or an archive.
     /// </summary>
     private bool CanLookupPokemon => Recipe is not null || TrackerDiagnosticCapabilityRules.CanUseActivePokemonLookup(Connection);
+
+    /// <summary>
+    /// Gets the disclosed partner shown for catching this species on the current encounter page.
+    /// </summary>
+    /// <param name="page">The active or archived encounter page.</param>
+    /// <param name="speciesId">The revealed species and form, or null for a hidden encounter.</param>
+    /// <returns>The partner when the current access settings allow the preview.</returns>
+    private static PokemonRelationSnapshot? GetCatchPartner(AreaLookupDetailResponsePayload page, string? speciesId)
+        => speciesId is null ? null : page.CatchPartners.GetValueOrDefault(speciesId);
 
     /// <summary>
     /// Gets whether the current source authorizes trainer ability information.
@@ -62,19 +81,33 @@ public partial class AreaLookupExplorer : IDisposable
         if (CanLookupPokemon)
         {
             _selectedPokemonId = speciesId;
-            _returnTrainerId = trainerId;
+            _returnEntryId = trainerId;
             _pendingScrollKey = string.Empty;
         }
     }
 
     /// <summary>
-    /// Returns to the retained trainer list.
+    /// Opens a disclosed encounter or partner while preserving the area and its scroll position.
+    /// </summary>
+    /// <param name="entryId">The encounter row to return to.</param>
+    /// <param name="member">The species identity disclosed by that row.</param>
+    private void OpenEncounterPokemon(string entryId, AreaEncounterSpecies member)
+    {
+        _selectedEncounter = member;
+        _selectedPokemonId = member.SpeciesId;
+        _returnEntryId = entryId;
+        _pendingScrollKey = string.Empty;
+    }
+
+    /// <summary>
+    /// Returns to the retained trainer or encounter entry.
     /// </summary>
     private void ClosePokemon()
     {
         _selectedPokemonId = null;
-        _pendingScrollKey = _returnTrainerId;
-        _returnTrainerId = null;
+        _selectedEncounter = null;
+        _pendingScrollKey = _returnEntryId;
+        _returnEntryId = null;
     }
 
     /// <summary>
@@ -94,6 +127,12 @@ public partial class AreaLookupExplorer : IDisposable
     /// </summary>
     [Inject]
     private AreaDiscoveryStore Discoveries { get; set; } = null!;
+
+    /// <summary>
+    /// Gets observed encounter abilities and catch-confirmed partnership revisions for the active run.
+    /// </summary>
+    [Inject]
+    private TrackerKnowledgeStore Knowledge { get; set; } = null!;
 
     /// <summary>
     /// Gets or initializes tracker-owned diagnostic access.
@@ -142,6 +181,9 @@ public partial class AreaLookupExplorer : IDisposable
     /// </summary>
     protected override void OnInitialized()
     {
+        _observedAbilityRevision = Knowledge.AbilityRevision;
+        _observedCatchPartnerRevision = Knowledge.CatchPartnerRevision;
+        Knowledge.Changed += HandleEncounterKnowledgeChanged;
         Discoveries.Changed += HandleDiscoveryChanged;
         AccessService.Changed += HandleDiagnosticAccessChanged;
     }
@@ -180,20 +222,15 @@ public partial class AreaLookupExplorer : IDisposable
         if (!sourceChanged && !categoryChanged)
             return;
 
+        ResetAreaNavigation();
         if (sourceChanged)
         {
-            _selectedPokemonId = null;
-            ResetPendingRequests();
             _observedSourceKey = SourceKey;
             _areas = [];
             _details.Clear();
             _detailPagination.Clear();
             _detailErrors.Clear();
             _expandedEnvironments.Clear();
-        }
-        else if (categoryChanged)
-        {
-            ResetPendingRequests();
         }
 
         _selectedCategory = desiredCategory;
@@ -212,7 +249,7 @@ public partial class AreaLookupExplorer : IDisposable
     /// <param name="category">The selected category.</param>
     private async Task SelectCategory(AreaContentCategory category)
     {
-        ResetPendingRequests();
+        ResetAreaNavigation();
         _selectedCategory = category;
         _areaPagination.Reset();
         _detailPagination.Clear();
@@ -265,6 +302,13 @@ public partial class AreaLookupExplorer : IDisposable
                 return;
 
             _details[key] = response;
+            if (_selectedEncounter is { } selected && _returnEntryId is { } entryId
+                && response.EncounterBattleSets.ContainsKey(entryId))
+            {
+                _selectedEncounter = FindEncounterMember(response, entryId, selected.SpeciesId);
+                if (_selectedEncounter is null)
+                    ClosePokemon();
+            }
             if (requestedPage is int page)
             {
                 GetDetailPagination(areaId, encounterEnvironment).Select(page);
@@ -327,10 +371,14 @@ public partial class AreaLookupExplorer : IDisposable
     }
 
     /// <summary>
-    /// Cancels work owned by the previous run or category.
+    /// Releases the previous area's requests, nested trainer Pokémon detail and scroll target on navigation.
     /// </summary>
-    private void ResetPendingRequests()
+    private void ResetAreaNavigation()
     {
+        _selectedPokemonId = null;
+        _returnEntryId = null;
+        _selectedEncounter = null;
+        _pendingScrollKey = null;
         _summaryRequests.CancelAll();
         _loadingSummaries = false;
         CancelDetailRequests();
@@ -343,6 +391,57 @@ public partial class AreaLookupExplorer : IDisposable
     {
         _detailRequests.CancelAll();
         _loadingDetails.Clear();
+    }
+
+    /// <summary>
+    /// Refreshes visible encounter pages when a catch or an observed ability changes what they can reveal.
+    /// </summary>
+    /// <param name="sender">The run knowledge store.</param>
+    /// <param name="args">The empty change arguments.</param>
+    private void HandleEncounterKnowledgeChanged(object? sender, EventArgs args)
+    {
+        if (Recipe is not null || (_observedAbilityRevision == Knowledge.AbilityRevision
+            && _observedCatchPartnerRevision == Knowledge.CatchPartnerRevision))
+            return;
+
+        _ = InvokeAsync(async () =>
+        {
+            long abilityRevision = Knowledge.AbilityRevision;
+            string? pairRevision = Knowledge.CatchPartnerRevision;
+            if (_observedAbilityRevision == abilityRevision && _observedCatchPartnerRevision == pairRevision)
+                return;
+
+            bool abilitiesChanged = _observedAbilityRevision != abilityRevision && !CanViewTrainerAbilities;
+            bool pairChanged = _observedCatchPartnerRevision != pairRevision
+                && !(Connection.HasDiagnosticCapability(DiagnosticCapabilities.WorldWildEncounters)
+                    && Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonAllActive)
+                    && Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview));
+            _observedAbilityRevision = abilityRevision;
+            _observedCatchPartnerRevision = pairRevision;
+            if (!abilitiesChanged && !pairChanged)
+                return;
+
+            foreach ((string key, AreaLookupDetailResponsePayload page) in _details.ToArray())
+            {
+                if (page.EncounterEnvironment is { } environment
+                    && (pairChanged || !_expandedAreas.Contains(page.AreaId) || !IsEnvironmentExpanded(page.AreaId, environment)))
+                    _details.Remove(key);
+            }
+
+            if (_selectedCategory != AreaContentCategory.Encounter || Knowledge.RunId != RunId)
+                return;
+
+            // Restoring a save can also withdraw a previously confirmed partner.
+            if (pairChanged && _selectedEncounter?.Partner == true)
+                ClosePokemon();
+
+            Task[] requests = [.. from area in _expandedAreas from environment in _updateEnvironments
+                where IsEnvironmentExpanded(area, environment)
+                select LoadAreaDetailsAsync(area, true, environment)];
+            StateHasChanged();
+            await Task.WhenAll(requests);
+            StateHasChanged();
+        });
     }
 
     /// <summary>
@@ -387,6 +486,8 @@ public partial class AreaLookupExplorer : IDisposable
             return;
 
         _selectedPokemonId = null;
+        _selectedEncounter = null;
+        _returnEntryId = null;
         CancelDetailRequests();
         _details.Clear();
         _detailPagination.Clear();
@@ -692,6 +793,7 @@ public partial class AreaLookupExplorer : IDisposable
     {
         UpdateNavigation?.Unregister(UpdateNavigationKey);
         Discoveries.Changed -= HandleDiscoveryChanged;
+        Knowledge.Changed -= HandleEncounterKnowledgeChanged;
         AccessService.Changed -= HandleDiagnosticAccessChanged;
         _summaryRequests.Dispose();
         _detailRequests.Dispose();

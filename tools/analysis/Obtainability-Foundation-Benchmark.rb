@@ -340,7 +340,7 @@ module IronmonObtainabilityFoundationBenchmark
       "material_species" => identities.length,
       "unordered_pairs" => pair_count,
       "oriented_queries" => orientation_count,
-      "stored_mappings" => mapper.instance_variable_get(:@mappings).length,
+      "stored_mappings" => mapper.instance_variable_get(:@recipe_table)&.fetch(:forward)&.length || 0,
       "unique_fusion_results" => unique_results.length,
       "elapsed_milliseconds" => elapsed
     }

@@ -43,6 +43,8 @@ public sealed class LookupPresentationTests
     private const string _moveName = "Bubble Beam";
     private const string _moveType = "WATER";
     private const string _moveDescription = "May lower the target's Speed.";
+    private static readonly (string Id, string Name)[] _equippedMoves =
+        [("WATERPULSE", "Water Pulse"), (_moveId, _moveName), ("SURF", "Surf"), ("BRINE", "Brine")];
     private const string _togglePokemon = "TogglePokemon";
     private const string _selectDescription = "SelectDescription";
     private const string _openPokemon = "OpenPokemonAsync";
@@ -75,7 +77,7 @@ public sealed class LookupPresentationTests
                 Slot = slot, SpeciesId = _speciesId, SpeciesName = _longSpeciesName, Level = 100,
                 AbilitiesRevealed = true, MovesRevealed = true,
                 Abilities = [new() { Id = _abilityId, Name = _abilityName, Description = _moveDescription }],
-                Moves = [.. Enumerable.Range(1, 4).Select(_ => new AreaTrainerMovePayload { Id = _moveId, Name = _moveName, Type = _moveType, Category = MoveCategory.Special, Description = _moveDescription })]
+                Moves = [.. _equippedMoves.Select(move => new AreaTrainerMovePayload { Id = move.Id, Name = move.Name, Type = _moveType, Category = MoveCategory.Special, Description = _moveDescription })]
             })]
         };
         string html = await RenderAsync<ObsidianLookupTrainer>(new()
@@ -91,7 +93,11 @@ public sealed class LookupPresentationTests
             typeof(ComponentBase).GetMethod(_stateHasChanged, _privateInstance)!.Invoke(component, null);
             Assert.Equal(6, markup().Split(_partyChoiceMarkup, StringSplitOptions.None).Length - 1);
             Assert.Equal(6, markup().Split(_partyLinkMarkup, StringSplitOptions.None).Length - 1);
-            Assert.Equal(4, markup().Split(_battleMoveMarkup, StringSplitOptions.None).Length - 1);
+            string[] buttons = [.. markup().Split(_battleMoveMarkup, StringSplitOptions.None).Skip(1)];
+            Assert.Equal(_equippedMoves.Length, buttons.Length);
+            foreach (var (button, move) in buttons.Zip(_equippedMoves))
+                Assert.Contains($"<strong>{move.Name}</strong>", button);
+
             Assert.Single(markup().Split(_expandedMarkup, StringSplitOptions.None).Skip(1));
             return Task.CompletedTask;
         });

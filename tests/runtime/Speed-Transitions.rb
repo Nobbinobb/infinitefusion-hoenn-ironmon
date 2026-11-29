@@ -150,7 +150,7 @@ module IronmonSpeedTransitionsTests
     end
 
     $scene = Scene_Map.new
-    $scene.instance_variable_set(:@opening_loss_reveal, true)
+    $scene.instance_variable_set(:@checkpoint_reveal_frames, 0)
     judge = Graphics.method(:judge_special_transition)
     durations = []
     Graphics.define_singleton_method(:judge_special_transition) do |duration, filename|
@@ -162,6 +162,9 @@ module IronmonSpeedTransitionsTests
       Graphics.transition(20)
     end
     assert(durations == [0, 20], "the replacement checkpoint skips its fade once")
+    $scene.instance_variable_set(:@checkpoint_reveal_frames, 6)
+    2.times { Graphics.freeze; Graphics.transition(20) }
+    assert(durations.last(2) == [6, 20], "a manual reset shortens only the first map reveal")
   ensure
     Graphics.define_singleton_method(:judge_special_transition, judge) if judge
     $scene = original_scene

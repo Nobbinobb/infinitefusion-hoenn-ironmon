@@ -48,8 +48,9 @@ module Ironmon
       end
 
       def transition(duration = 8, filename = "", vague = 20)
-        if filename == "" && $scene.is_a?(Scene_Map) && $scene.consume_opening_loss_reveal
-          duration = 0
+        if filename == "" && $scene.is_a?(Scene_Map)
+          reveal = $scene.consume_checkpoint_reveal_frames
+          duration = [duration, reveal].min if reveal
         end
         return Ironmon::SpeedTransitions.with_visual_speed { super(duration, filename, vague) }
       end

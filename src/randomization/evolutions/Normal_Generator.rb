@@ -97,6 +97,7 @@ module Ironmon
       identity = normalize_identity(source)
       candidates = {}
       @branches_by_source[identity].each do |branch|
+        next if branch[:identity] == EvolutionCatalog::DUPLICATE_BRANCH_ID
         candidate_plans(identity, branch).each do |plan|
           plan[:candidates].each do |target|
             candidates[target[:identity]] = {
@@ -131,7 +132,8 @@ module Ironmon
       generated_branch_count = 0
       @branches_by_source.each do |source, native_branches|
         generated = graph_to_validate[source]
-        if !generated || generated.length != native_branches.length
+        playable_count = native_branches.count { |branch| branch[:identity] != EvolutionCatalog::DUPLICATE_BRANCH_ID }
+        if !generated || generated.length != playable_count
           raise EvolutionRandomizationError,
                 "#{source} did not receive one target per conceptual branch"
         end
@@ -150,7 +152,7 @@ module Ironmon
           validate_generated_branch(source, branch)
         end
       end
-      if generated_branch_count != @catalog.branch_catalog.length
+      if generated_branch_count != @catalog.branch_catalog.count { |branch| branch[:identity] != EvolutionCatalog::DUPLICATE_BRANCH_ID }
         raise EvolutionRandomizationError,
               "normal evolution graph has an incomplete branch count"
       end
@@ -172,7 +174,8 @@ module Ironmon
         raise EvolutionRandomizationError,
               "#{source} has no complete valid normal evolution assignment"
       end
-      return branches.map do |branch|
+      return branches.filter_map do |branch|
+        next if branch[:identity] == EvolutionCatalog::DUPLICATE_BRANCH_ID
         target = assignment[:targets][branch[:identity]]
         plan_index = assignment[:plan_indexes][branch[:identity]]
         plan = plans_by_branch[branch[:identity]][plan_index]

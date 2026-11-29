@@ -30,6 +30,8 @@ public sealed class IndividualValuesTests
     private const string _zeroCell = "iv-bar-value\">0";
     private const string _perfectCell = "iv-bar-value\">31";
     private const string _effectiveHeading = "Effective";
+    private const string _effectiveValue = "class=\"iv-effective-value\"";
+    private const string _rangeHint = "popover=\"auto\">Each IV ranges from 0 to 31.</span>";
     private const string _table = "<table";
     private const string _attemptId = "11111111111111111111111111111111";
     private const string _otherAttemptId = "22222222222222222222222222222222";
@@ -109,6 +111,8 @@ public sealed class IndividualValuesTests
             Assert.Contains(_zeroCell, html);
             Assert.Contains(_perfectCell, html);
             Assert.Contains(_effectiveHeading, html);
+            Assert.Contains(_rangeHint, html);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, _effectiveValue));
             Assert.Contains(_emptyWidth, html);
             Assert.Contains(_fullWidth, html);
             Assert.DoesNotContain(_table, html);
@@ -154,7 +158,7 @@ public sealed class IndividualValuesTests
         foreign[_displayMetadata]![_nicknameProperty] = _foreignNickname;
         foreign.Remove(_trainingTraits);
         JsonElement[] occurrences = [OwnedOccurrence(first, 1, _attemptId), OwnedOccurrence(second, 2, _attemptId), OwnedOccurrence(foreign, 3, _otherAttemptId)];
-        await store.AcceptBatchAsync(JsonSerializer.SerializeToElement(new { schema_version = 1, profile_id = _profileId, epoch_id = _epochId, stream_id = _streamId, events = occurrences }));
+        await store.AcceptBatchAsync(JsonSerializer.SerializeToElement(new { schema_version = 1, run_history_format = 1, profile_id = _profileId, epoch_id = _epochId, stream_id = _streamId, events = occurrences }));
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {

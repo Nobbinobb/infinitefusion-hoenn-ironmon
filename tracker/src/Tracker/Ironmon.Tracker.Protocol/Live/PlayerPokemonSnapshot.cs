@@ -18,6 +18,16 @@ public sealed class PlayerPokemonSnapshot
     public required string PokemonId { get; init; }
 
     /// <summary>
+    /// Gets the stable Doubles runner identity assigned by the game.
+    /// </summary>
+    public string? MemberId { get; init; }
+
+    /// <summary>
+    /// Gets the current battlefield position, or null for a benched or overworld member.
+    /// </summary>
+    public int? Position { get; init; }
+
+    /// <summary>
     /// Gets or initializes the stable species and form identifier.
     /// </summary>
     public required string SpeciesId { get; init; }

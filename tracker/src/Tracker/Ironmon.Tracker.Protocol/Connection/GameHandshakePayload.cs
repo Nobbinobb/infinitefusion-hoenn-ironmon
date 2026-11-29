@@ -6,6 +6,21 @@ namespace Ironmon.Tracker.Protocol.Connection;
 public sealed class GameHandshakePayload
 {
     /// <summary>
+    /// Identifies producers that distinguish runs and collection streams created after the fusion cutoff.
+    /// </summary>
+    public const int CurrentRunHistoryFormat = 1;
+
+    /// <summary>
+    /// Gets the producer's supported run-history format.
+    /// </summary>
+    public int RunHistoryFormat { get; init; } = CurrentRunHistoryFormat;
+
+    /// <summary>
+    /// Gets or initializes the lookup request encoding supported by the game, or zero for single-frame requests.
+    /// </summary>
+    public int LookupRequestEncoding { get; init; }
+
+    /// <summary>
     /// Gets or initializes support for game-issued tracker wardrobe sessions.
     /// </summary>
     public int WardrobeProtocolVersion { get; init; }
@@ -95,6 +110,11 @@ public sealed class GameHandshakePayload
     public bool ControlOverridesSupported { get; init; }
 
     /// <summary>
+    /// Gets whether the game accepts the battle move reorder action in control snapshots.
+    /// </summary>
+    public bool BattleMoveSwapSupported { get; init; }
+
+    /// <summary>
     /// Gets or initializes the game's lowercase SHA-256 catalogue fingerprint offered for stateless move-display negotiation.
     /// </summary>
     /// <remarks>
@@ -111,6 +131,11 @@ public sealed class GameHandshakePayload
     /// Gets or initializes the numeric defense-profile facts version offered by the game, or zero when unavailable.
     /// </summary>
     public int DefenseDamageProfileVersion { get; init; }
+
+    /// <summary>
+    /// Gets the Experimental Doubles roster and command contract offered by the game.
+    /// </summary>
+    public int DoublesRosterVersion { get; init; }
 
     /// <summary>
     /// Gets or initializes the trainer-location assignment version supported by the game, or zero for native Ruby lookup.

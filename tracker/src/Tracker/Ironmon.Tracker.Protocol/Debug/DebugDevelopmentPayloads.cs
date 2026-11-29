@@ -8,6 +8,11 @@ namespace Ironmon.Tracker.Protocol.Debug;
 public sealed class DebugDevelopmentStateRequestPayload
 {
     /// <summary>
+    /// Gets the selected owned Doubles member identity.
+    /// </summary>
+    public string? MemberId { get; init; }
+
+    /// <summary>
     /// Initializes a request for the complete authorized development state.
     /// </summary>
     public DebugDevelopmentStateRequestPayload()
@@ -106,6 +111,11 @@ public enum DebugDevelopmentAction
 /// </summary>
 public sealed class DebugDevelopmentActionRequestPayload
 {
+    /// <summary>
+    /// Gets or sets the owned identity captured when the user selected the target.
+    /// </summary>
+    public string? MemberId { get; set; }
+
     /// <summary>
     /// Initializes an empty development-action request for protocol serialization.
     /// </summary>

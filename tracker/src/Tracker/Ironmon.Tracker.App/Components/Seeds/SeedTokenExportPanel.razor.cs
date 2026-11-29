@@ -11,6 +11,7 @@ public partial class SeedTokenExportPanel
     private string _token = string.Empty;
     private string? _message;
     private long _seed;
+    private string? _runFormat;
     private bool _succeeded;
     private bool _copied;
     private bool _busy;
@@ -100,6 +101,7 @@ public partial class SeedTokenExportPanel
             RunReproductionRecipePayload recipe = Recipe ?? await (RecipeProvider?.Invoke()
                 ?? throw new InvalidOperationException("No seeded-run recipe is available."));
             _seed = recipe.Seed;
+            _runFormat = recipe.Configuration.RunFormat;
             _token = Codec.Create(recipe, Guid.NewGuid().ToString(_tokenIdFormat), TimeProvider.GetUtcNow());
             _succeeded = true;
             _message = null;

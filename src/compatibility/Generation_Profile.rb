@@ -3,6 +3,7 @@ require "digest/sha2"
 module Ironmon
   module GenerationProfile
     SCHEMA_VERSION = 1
+    PLAYER_FUSION_VERSION = 3
     SHA256_PATTERN = /\A[0-9a-f]{64}\z/
     NAME_PATTERN = /\A[a-z][a-z0-9_]*\z/
     ALGORITHM_FAMILIES = [
@@ -23,7 +24,8 @@ module Ironmon
     CURRENT_ALGORITHM_VERSIONS = ALGORITHM_FAMILIES.each_with_object({}) do |name, result|
       result[name] = case name
                      when "base_stats" then 3
-                     when "species_mapping", "gym_party_expansion", "custom_fusion_eligibility", "player_fusion_reversal" then 2
+                     when "player_fusion_reversal" then PLAYER_FUSION_VERSION
+                     when "species_mapping", "gym_party_expansion", "custom_fusion_eligibility" then 2
                      else 1
                      end
     end.freeze

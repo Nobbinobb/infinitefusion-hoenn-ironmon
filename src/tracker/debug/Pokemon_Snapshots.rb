@@ -6,7 +6,7 @@ module Ironmon
   def self.tracker_debug_resolve_pokemon(payload)
     target = payload["target"].to_s
     pokemon = if target == "player"
-                @tracker_player_pokemon
+                experimental_doubles? ? tracker_development_player(payload["member_id"]) : @tracker_player_pokemon
               elsif target == "enemy"
                 position = payload["enemy_position"]
                 battler = @tracker_enemy_battlers[position.to_i] if

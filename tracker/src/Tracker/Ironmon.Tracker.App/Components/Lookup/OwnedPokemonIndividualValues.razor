@@ -12,19 +12,15 @@
         @if (Selected is not null)
         {
             <PokemonIndividualValues Ivs="@Selected.Ivs" EffectiveIvs="@Selected.EffectiveIvs">
-                <div class="iv-individual-picker">
-                    <label>
-                        <span>@Text["Stats.IVs.OwnedPokemon"]</span>
-                        <select @bind="_selectedIndex" aria-label="@Text["Stats.IVs.OwnedPokemon"]">
-                            @for (int index = 0; index < _records.Count; index++)
-                            {
-                                <option value="@index">@RecordLabel(_records[index], index)</option>
-                            }
-                        </select>
-                    </label>
-                    <p class="iv-selected-details">@RecordLabel(Selected, _selectedIndex)</p>
-                    <p class="iv-description">@Text["Stats.IVs.RecordedDescription"]</p>
-                </div>
+                @if (_records.Count > 1)
+                {
+                    <select class="iv-individual-picker" @bind="_selectedIndex" aria-label="@Text["Stats.IVs.OwnedPokemon"]">
+                        @for (int index = 0; index < _records.Count; index++)
+                        {
+                            <option value="@index">@RecordLabel(_records[index], index)</option>
+                        }
+                    </select>
+                }
             </PokemonIndividualValues>
         }
     </IndividualValuesContent>

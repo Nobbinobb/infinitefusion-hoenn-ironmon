@@ -18,7 +18,7 @@ $errorPath = "$resolvedOutputPath.error"
 . (Join-Path $PSScriptRoot "GameRuntime-Tooling.ps1")
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $resolvedOutputPath) | Out-Null
-Remove-Item -LiteralPath $resolvedOutputPath, $errorPath, "$resolvedOutputPath.tmp" -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $errorPath, "$resolvedOutputPath.tmp" -Force -ErrorAction SilentlyContinue
 
 $loaderSource = [IO.File]::ReadAllText($loaderPath, [Text.Encoding]::UTF8)
 $rubyOutput = $resolvedOutputPath.Replace('\', '/')
@@ -50,7 +50,8 @@ try {
         -GameRoot $resolvedGameRoot `
         -RubySource $bootstrapSource `
         -TimeoutSeconds $TimeoutSeconds `
-        -OperationName "player-fusion worker catalog generation" `
+        -OperationName "player-fusion catalog generation" `
+        -DotnetHostScript (Join-Path $PSScriptRoot 'Export-FusionCatalog.cs') `
         -ErrorReportPath $errorPath
 
     if (-not (Test-Path -LiteralPath $resolvedOutputPath)) {

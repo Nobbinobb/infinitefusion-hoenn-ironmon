@@ -43,6 +43,11 @@ public sealed class StarterChoiceSnapshot
     public int? BaseStatTotal { get; init; }
 
     /// <summary>
+    /// Gets or initializes the combat partner shown with a revealed Experimental Doubles starter.
+    /// </summary>
+    public StarterPartnerSnapshot? Partner { get; init; }
+
+    /// <summary>
     /// Gets or initializes whether the revealed starter satisfies the configured BST ceiling.
     /// </summary>
     public bool BstEligible { get; init; }
@@ -57,3 +62,15 @@ public sealed class StarterChoiceSnapshot
     /// </summary>
     public bool CanSelect { get; init; }
 }
+
+/// <summary>
+/// Describes the species offered alongside a revealed Experimental Doubles starter.
+/// </summary>
+/// <remarks>
+/// Creates the preview from the species and base-stat total reported by the game's seeded partner table.
+/// </remarks>
+/// <param name="SpeciesId">The stable partner species and form identifier.</param>
+/// <param name="SpeciesName">The localized species name.</param>
+/// <param name="SpritePath">The game-relative sprite path, or null when the sprite is unavailable.</param>
+/// <param name="BaseStatTotal">The partner species' generated base-stat total.</param>
+public sealed record StarterPartnerSnapshot(string SpeciesId, string SpeciesName, string? SpritePath, int BaseStatTotal);

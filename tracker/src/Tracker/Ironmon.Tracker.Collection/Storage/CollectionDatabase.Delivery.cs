@@ -23,14 +23,16 @@ internal sealed partial class CollectionDatabase
     /// </summary>
     /// <param name="batch">The incoming batch with the stream's immutable predecessor descriptor.</param>
     /// <param name="stream">The producer stream UUID in its 16-byte database representation.</param>
-    private void RegisterStream(JsonElement batch, byte[] stream)
+    /// <param name="currentHistory">Whether this producer stream was created after the fusion history cutoff.</param>
+    private void RegisterStream(JsonElement batch, byte[] stream, bool currentHistory)
     {
         string? predecessorText = batch.TryGetProperty(_predecessorProperty, out JsonElement predecessorValue) && predecessorValue.ValueKind == JsonValueKind.String ? predecessorValue.GetString() : null;
         string? requiredText = batch.TryGetProperty(_predecessorSequenceProperty, out JsonElement sequenceValue) && sequenceValue.ValueKind == JsonValueKind.String ? sequenceValue.GetString() : null;
         if ((predecessorText is null) != (requiredText is null))
             throw new InvalidDataException("Predecessor identity and frontier must be supplied together.");
 
-        byte[] digest = SHA256.HashData(CollectionEncoding.Canonical(new { profile_id = CollectionEncoding.Identifier(_profile!), epoch_id = CollectionEncoding.Identifier(_epoch!), stream_id = CollectionEncoding.Identifier(stream), predecessor_stream_id = predecessorText, predecessor_final_sequence = requiredText }));
+        var identity = new { profile_id = CollectionEncoding.Identifier(_profile!), epoch_id = CollectionEncoding.Identifier(_epoch!), stream_id = CollectionEncoding.Identifier(stream), predecessor_stream_id = predecessorText, predecessor_final_sequence = requiredText };
+        byte[] digest = currentHistory ? SHA256.HashData(CollectionEncoding.Canonical(new { run_history_format = GameplayCollectionStore.CurrentRunHistoryFormat, identity })) : SHA256.HashData(CollectionEncoding.Canonical(identity));
         StreamDescriptorRecord? descriptor = CollectionQueries.ReadStreamDescriptor(_db, _transaction, stream);
         if (descriptor is not null)
         {

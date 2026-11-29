@@ -276,6 +276,29 @@ module IronmonCosmeticBattleHooks
 end
 PokeBattle_Battle.prepend(IronmonCosmeticBattleHooks)
 
+module IronmonRivalNamingAppearance
+  PREVIEW_DYES = [:@hair_color, :@clothes_color, :@hat_color, :@hat2_color].freeze
+  BORROWED_FIELDS = ([:@hair, :@clothes, :@hat, :@hat2, :@skin_tone, :@name] + PREVIEW_DYES).freeze
+
+  def main_rival
+    return super unless Ironmon.active?
+    # Both the portrait and the name-entry walking sprite read the player's
+    # equipped layers while the native presenter borrows them for the rival.
+    # Dye setters would also write these temporary colors to the player's wardrobe.
+    trainer = $Trainer
+    saved = BORROWED_FIELDS.to_h { |field| [field, trainer.instance_variable_get(field)] }
+    trainer.instance_variable_set(:@hat2, nil)
+    PREVIEW_DYES.each { |field| trainer.instance_variable_set(field, 0) }
+    super
+  ensure
+    if saved
+      saved.each { |field, value| trainer.instance_variable_set(field, value) }
+      Ironmon::Cosmetics.refresh_sprite
+    end
+  end
+end
+CharacterSelectMenuPresenter.prepend(IronmonRivalNamingAppearance)
+
 alias ironmon_cosmetic_original_trainer_battle_core pbTrainerBattleCore
 def pbTrainerBattleCore(*arguments)
   previous = Ironmon::Cosmetics.battle_source

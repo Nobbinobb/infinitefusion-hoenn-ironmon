@@ -226,14 +226,16 @@ module Ironmon
       def self.actor_aliases(reference, battler)
         role = reference["owner_role"]
         pokemon = read(battler, :pokemon)
-        usable = role == "player" && Ironmon.respond_to?(:usable_party) && Ironmon.usable_party[0].equal?(pokemon)
-        return reference.merge(
+        usable = role == "player" && Ownership.usable?(pokemon)
+        actor = reference.merge(
           "side" => role, "controller_ref" => "#{reference['battle_instance_id']}:#{role}",
           "usable_runner" => usable,
           "species_id" => native_id(read(battler, :species)),
           "species_id_if_observed" => read(battler, :dummy, false) ? nil : native_id(read(battler, :species)),
           "form_id" => native_id(read(battler, :form)), "level" => read(battler, :level)
         )
+        actor["runner_lane"] = Ironmon.doubles_member_lane(pokemon) if usable && Ironmon.experimental_doubles?
+        return actor
       end
 
       def self.actor_snapshot(battler)

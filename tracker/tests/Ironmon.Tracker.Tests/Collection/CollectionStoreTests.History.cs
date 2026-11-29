@@ -12,8 +12,8 @@ public sealed partial class CollectionStoreTests
 {
     private const string _historyPool = "pool";
     private const string _historyPokemon = "pokemon";
-    private const string _historyMagic = "IRMHIST2";
-    private const string _historyLegacyMagic = "IRMHIST1";
+    private const string _historyMagic = "IRMHIST3";
+    private const string _historyLegacyMagic = "IRMHIST2";
     private const string _historyPlaintext = "Private history must remain encrypted outside the tracker.";
     private const string _historyProfileProperty = "profile_id";
     private const string _historyEpochProperty = "epoch_id";
@@ -25,8 +25,8 @@ public sealed partial class CollectionStoreTests
     private const string _historyConsumerSql = "SELECT ciphertext FROM private_consumers" + _achievementConsumerFilter;
     private const string _historyMeasureCountSql = "SELECT COUNT(*) FROM aggregate_cells";
     private const string _historyRecipeName = "recipe.json";
-    private const string _historyRecipeOriginal = "{\"run_id\":\"old-run\"}";
-    private const string _historyRecipeNewer = "{\"run_id\":\"newer-run\"}";
+    private const string _historyRecipeOriginal = "{\"run_id\":\"old-run\",\"schema_version\":2,\"player_fusion_generator\":{\"version\":3}}";
+    private const string _historyRecipeNewer = "{\"run_id\":\"newer-run\",\"schema_version\":2,\"player_fusion_generator\":{\"version\":3}}";
     private const string _historyWalSuffix = "-wal";
     private const string _historyShmSuffix = "-shm";
 
@@ -87,7 +87,7 @@ public sealed partial class CollectionStoreTests
             await initial.AcceptBatchAsync(Batch(_stream, [Occurrence(_damageEvent, HistoryDamage(40), 1)]));
 
         string recipe = Path.Combine(runs.Path, _historyRecipeName);
-        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(new { payload = Convert.ToBase64String(RandomNumberGenerator.GetBytes(2 * 1024 * 1024)) });
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(new { schema_version = 2, player_fusion_generator = new { version = 3 }, payload = Convert.ToBase64String(RandomNumberGenerator.GetBytes(2 * 1024 * 1024)) });
         await File.WriteAllBytesAsync(recipe, payload);
         await using GameplayCollectionStore store = new(directory.Path, runs.Path);
         await store.GetMeasurementsAsync();
