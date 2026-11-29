@@ -145,8 +145,29 @@ module IronmonPlayerFusionPacingTests
     background.cancel_recipe_request if background
   end
 
+  def self.test_recipe_wait_frame_owner
+    mapper = Ironmon::PlayerFusionMapper.allocate
+    mapper.instance_variable_set(:@recipe_deadline, now + 5.0)
+    foreground = Fiber.current
+    rendered = []
+    updates = TracePoint.new(:call, :c_call) do |event|
+      rendered << Fiber.current if event.method_id == :update && event.self.equal?(Graphics)
+    end
+    work = Fiber.new { mapper.send(:wait_for_recipe_io) }
+    updates.enable do
+      work.resume
+      assert(work.alive? && rendered.empty?, "an archive recipe wait returns to the outer frame without drawing")
+      work.resume
+      assert(!work.alive?, "the outer game loop can resume the archive recipe wait")
+      mapper.send(:wait_for_recipe_io)
+    end
+    assert(!rendered.empty? && rendered.all? { |fiber| fiber.equal?(foreground) },
+      "a foreground recipe wait still updates native graphics on the game frame")
+  end
+
   def self.run
     test_wall_clock_background
+    test_recipe_wait_frame_owner
     test_paused_recipe_reader
     order = Ironmon::BaseStatGenerator::STAT_ORDER
     body = order.zip([45, 49, 49, 65, 65, 45]).to_h

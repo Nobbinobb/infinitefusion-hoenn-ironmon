@@ -8,6 +8,7 @@ module Ironmon
     RECIPE_IO_CHUNK = 64 * 1024
     RECIPE_REPLY_LIMIT = 11 * 1024 * 1024
     RECIPE_ERROR_LIMIT = 4096
+    GAME_FRAME_FIBER = Fiber.current
 
     class RecipeCatalogueError < PlayerFusionMappingError; end
 
@@ -115,12 +116,16 @@ module Ironmon
       end
       if @work_checkpoint
         @work_checkpoint.call
-        # A foreground consumer may resume the same Fiber immediately.
-        sleep(0.001) if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started < 0.001
+      elsif Thread.current.equal?(Thread.main) && !Fiber.current.equal?(GAME_FRAME_FIBER)
+        # The outer game loop owns rendering while an archive or lookup Fiber waits.
+        Fiber.yield
       else
         sleep(0.008)
-        Graphics.update if defined?(Graphics)
+        Graphics.update if defined?(Graphics) && Fiber.current.equal?(GAME_FRAME_FIBER)
+        return
       end
+      # A foreground consumer may resume the same Fiber immediately.
+      sleep(0.001) if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started < 0.001
     end
 
     def write_recipe_bytes(bytes)

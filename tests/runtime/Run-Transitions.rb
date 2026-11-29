@@ -349,6 +349,7 @@ module IronmonRunTransitionRuntimeTests
         end
         assert(!service.instance_variable_get(:@configuration).nil? && service.snapshot["phase"] != "prepare_generators",
           "real archived generator preparation makes progress at the title screen without live game globals")
+        assert(Thread.new { true }.join(1.0), "archive preparation leaves the game's journal and tracker threads runnable")
         completed_active = Ironmon.tracker_obtainability_service(active_recipe.merge("active_run" => false, "result" => "lost"))
         assert(completed_active.equal?(active_service) && completed_active.archived?,
           "a completed run reuses its existing calculation when it later opens in Archive at the title screen")

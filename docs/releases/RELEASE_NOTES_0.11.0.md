@@ -108,6 +108,8 @@ Singles seed.
   game builds the route descriptions when you view them. Opening lookup
   during Birch’s rescue or the rival fight can complete a large calculation.
   Graph requests wait until an encounter transition finishes.
+  You can also open an archive from the title screen and then start or reset
+  a run without getting stuck waiting for the collection journal.
 
 ## Battle controls and lookup
 
