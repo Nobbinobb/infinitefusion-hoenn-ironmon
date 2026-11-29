@@ -173,6 +173,7 @@ module IronmonRunTransitionRuntimeTests
       $PokemonGlobal.ironmon_run_ledger = ledger_fixture
       $PokemonGlobal.ironmon_seed = 44
       $PokemonGlobal.ironmon_run_id = "run-four"
+      $PokemonGlobal.ironmon_species_generator_version = Ironmon::SpeciesGenerator::SCHEMA_VERSION
       $PokemonGlobal.ironmon_generation_profile_id =
         Ironmon.current_generation_profile_id
       $PokemonGlobal.ironmon_run_ledger["current_attempt"]["generation_profile_id"] =
@@ -343,12 +344,12 @@ module IronmonRunTransitionRuntimeTests
 
         service.singleton_class.send(:remove_method, :advance_for_milliseconds)
         deadline = Ironmon.tracker_uptime_seconds + 15.0
-        while service.snapshot["phase"] == "prepare_generators" && Ironmon.tracker_uptime_seconds < deadline
+        while !service.instance_variable_get(:@species_generator) && Ironmon.tracker_uptime_seconds < deadline
           service.request_background
           Ironmon.update_tracker_obtainability
         end
-        assert(!service.instance_variable_get(:@configuration).nil? && service.snapshot["phase"] != "prepare_generators",
-          "real archived generator preparation makes progress at the title screen without live game globals")
+        assert(service.instance_variable_get(:@species_generator),
+          "the archived encounter generator completes its recipe-backed roster at the title screen without live game globals")
         assert(Thread.new { true }.join(1.0), "archive preparation leaves the game's journal and tracker threads runnable")
         completed_active = Ironmon.tracker_obtainability_service(active_recipe.merge("active_run" => false, "result" => "lost"))
         assert(completed_active.equal?(active_service) && completed_active.archived?,
