@@ -44,6 +44,7 @@ public sealed class BundledRubySmokeTests(ITestOutputHelper output)
     private const string _dllPattern = "*.dll";
     private const string _allFiles = "*";
     private const string _mapPattern = @"^Map\d+\.rxdata$";
+    private const string _starterEncounterMap = "Map005.rxdata";
     private const string _datExtension = ".dat";
     private const string _jsonExtension = ".json";
     private const string _rxdataExtension = ".rxdata";
@@ -154,7 +155,7 @@ public sealed class BundledRubySmokeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Copies the native engine and compiled base data, excluding maps and installed mod scripts.
+    /// Copies the native engine, compiled base data and the Route 101 map used by the opening rescue.
     /// </summary>
     /// <param name="source">The selected upstream game installation.</param>
     /// <param name="destination">The owned fixture game directory.</param>
@@ -170,6 +171,7 @@ public sealed class BundledRubySmokeTests(ITestOutputHelper output)
 
         string data = Path.Combine(destination, _dataDirectory);
         Directory.CreateDirectory(data);
+        File.Copy(Path.Combine(source, _dataDirectory, _starterEncounterMap), Path.Combine(data, _starterEncounterMap));
         foreach (string path in Directory.EnumerateFiles(Path.Combine(source, _dataDirectory)))
         {
             if (Path.GetExtension(path) is not (_datExtension or _jsonExtension or _rxdataExtension) || Regex.IsMatch(Path.GetFileName(path), _mapPattern))

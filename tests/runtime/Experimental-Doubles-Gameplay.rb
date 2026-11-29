@@ -604,7 +604,6 @@ module IronmonDoublesGameplayTests
     test_rescue_battlers(pair)
     pair.each { |member| member.hp = 1 }
     assert(Ironmon.heal_after_first_rival_victory(true, true) && pair.all? { |member| member.hp == member.totalhp }, "first actual rival reward heals both members")
-    return unless File.file?("Data/Map005.rxdata")
     map = load_data("Data/Map005.rxdata")
     commands = map.events.values.flat_map { |event| event.pages.flat_map(&:list) }
     deletions = commands.select { |command| [355,655].include?(command.code) && command.parameters[0] == "$Trainer.party.delete_at(0)" }
