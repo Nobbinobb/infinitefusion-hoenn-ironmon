@@ -42,6 +42,9 @@ class PokeBattle_RealBattlePeer
   alias ironmon_pivot_original_peer_store_pokemon pbStorePokemon
   def pbStorePokemon(player, pokemon)
     if Ironmon.active?
+      if Ironmon.doubles_battle_context
+        return Ironmon.queue_doubles_capture(pokemon) ? -1 : pbCurrentBox
+      end
       result = Ironmon.intercept_acquisition(pokemon, :wild_catch)
       if !result
         pbMessage(_INTL("The Pokemon could not be added, so your current Pokemon was preserved."))
@@ -53,6 +56,17 @@ class PokeBattle_RealBattlePeer
 end
 
 class PokemonStorageScreen
+  alias ironmon_doubles_original_release pbRelease
+  def pbRelease(selected, heldpoke)
+    return ironmon_doubles_original_release(selected, heldpoke) unless Ironmon.experimental_doubles?
+    pokemon = heldpoke || (selected && @storage[selected[0], selected[1]])
+    if pokemon && Ironmon.usable_party.include?(pokemon)
+      Ironmon.pc_movement_message(self)
+      return false
+    end
+    return ironmon_doubles_original_release(selected, heldpoke)
+  end
+
   alias ironmon_pivot_original_withdraw pbWithdraw
   def pbWithdraw(selected, heldpoke)
     pokemon = heldpoke || @storage[selected[0], selected[1]]

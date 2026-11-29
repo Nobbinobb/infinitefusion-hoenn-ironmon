@@ -128,6 +128,7 @@ module Ironmon
       !prepare_custom_fusion_pool
 
     $PokemonGlobal.ironmon_mode = true
+    $PokemonGlobal.ironmon_run_format_version = RUN_FORMAT_VERSION if context == :new_run
     configuration
     $PokemonGlobal.ironmon_seed = if seed_override.nil?
                                     generate_run_seed
@@ -154,6 +155,23 @@ module Ironmon
       !prepare_item_randomization
     return rollback_preset_transaction(transaction) if
       !prepare_species_mappings
+    if configuration.doubles?
+      raise "Experimental Doubles requires a tracker with two-runner support." unless tracker_doubles_supported?
+      if context == :f7_reset && @reset_in_progress
+        CombatPartners.validate_reset_pool($PokemonGlobal.ironmon_seed, active_generation_profile_id)
+      else
+        next_pump = 0.0
+        prepare_combat_partners($PokemonGlobal.ironmon_seed, active_generation_profile_id, Configuration::SCHEMA_3_COMBAT_PARTNER_RULES) do
+          now = StartupPreparation.now
+          if now >= next_pump
+            StartupPreparation.pump_connection
+            Graphics.update
+            next_pump = now + StartupPreparation::PUMP_INTERVAL_SECONDS
+          end
+        end
+      end
+      reset_partner_machines
+    end
     prepare_rival_lab_resources if context != :f7_reset
     if expected_compatibility_fingerprint &&
        tracker_compatibility_fingerprint != expected_compatibility_fingerprint

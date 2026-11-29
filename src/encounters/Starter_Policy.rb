@@ -8,7 +8,7 @@ module Ironmon
     seed ||= $PokemonGlobal.ironmon_seed
     version ||= $PokemonGlobal.ironmon_species_generator_version || SpeciesGenerator::SCHEMA_VERSION
     return SpeciesGenerator.new(seed, :starter, rules.starter_policy,
-      normal_species_pool, custom_fusion_pool, {}, version)
+      normal_species_pool, mapping_fusion_pool(rules.starter_policy, seed), {}, version)
   end
 
   def self.starter_offer_species(index)
@@ -46,18 +46,18 @@ module Ironmon
     return GameData::Species.get(species).base_stats.values.inject(0, :+)
   end
 
-  def self.rival_lab_decision(current_species, remaining_species, resolve_fusion = true)
+  def self.rival_lab_decision(current_species, remaining_species, resolve_fusion = true, &fusion_mapper)
     current = GameData::Species.get(current_species)
     remaining = GameData::Species.get(remaining_species)
     current_fused = current.id_number > NB_POKEMON
     remaining_fused = remaining.id_number > NB_POKEMON
     policy = configuration.trainer_policy
+    fusion_mapper ||= method(:player_fusion_mapper)
     action = :keep
     target = current.id
     if policy == Configuration::POLICY_NORMAL_ONLY
       if current_fused
-        body = GameData::Species.get(current.get_body_species_symbol).id
-        head = GameData::Species.get(current.get_head_species_symbol).id
+        body, head = fusion_mapper.call.canonical_material_ids(current.id_number).map { |id| GameData::Species.get(id).id }
         target = rival_species_bst(head) > rival_species_bst(body) ? head : body
         action = :unfuse
       elsif !remaining_fused && rival_species_bst(remaining.id) > rival_species_bst(current.id)
@@ -66,7 +66,7 @@ module Ironmon
       end
     elsif !current_fused && !remaining_fused
       action = :fuse
-      target = resolve_fusion ? player_fusion_mapper.species(current.id, remaining.id) : nil
+      target = resolve_fusion ? fusion_mapper.call.species(current.id, remaining.id) : nil
     elsif remaining_fused || policy == Configuration::POLICY_MIXED
       action = :swap
       target = remaining.id
@@ -92,11 +92,8 @@ module Ironmon
     slot = trainer.currentTeam.index(starter)
     if decision[:action] == :swap
       starter = Pokemon.new(decision[:species], starter.level, trainer.trainerName)
-    elsif starter.species != decision[:species]
-      starter.species = decision[:species]
-      starter.pif_sprite = nil
-      starter.reset_moves
-      starter.calc_stats
+    else
+      set_trainer_species(starter, decision[:species])
     end
     trainer.currentTeam[slot] = mark_rival_story_starter(starter)
     $PokemonGlobal.ironmon_rival_lab_decision = decision

@@ -22,6 +22,7 @@ module Ironmon
       :favorites => pokemon.map { |candidate| tracker_favorite_pokemon?(candidate) },
       :accepting => false,
       :pokemon => pokemon,
+      :partners => experimental_doubles? ? Array.new(pokemon.length) : nil,
       :sprites => if auto_select
                     tracker_select_starter_sprites(pokemon)
                   else
@@ -140,6 +141,12 @@ module Ironmon
           choice["base_stat_total"] <= ceiling
         choice["favorite"] = selection[:favorites][index]
         choice["can_select"] = tracker_starter_selectable?(index)
+        partner = tracker_starter_partner(index)
+        if partner
+          choice["species_name"] = partner[:starter_name]
+          choice["sprite_path"] ||= tracker_starter_icon_path(pokemon.species_data)
+          choice["partner"] = partner[:snapshot]
+        end
       end
       choice
     end
@@ -151,6 +158,48 @@ module Ironmon
       "maximum_base_stat_total" => selection[:ceiling],
       "choices" => choices
     }
+  end
+
+  def self.tracker_starter_partner(index)
+    selection = @tracker_starter_selection
+    return unless selection && selection[:partners] && index.is_a?(Integer) &&
+      index >= 0 && selection[:revealed][index]
+    selection[:partners][index] ||= begin
+      candidate = selection[:pokemon][index]
+      species = GameData::Species.get(combat_partner_species(candidate.species))
+      sprite = BattleSpriteLoader.new.get_pif_sprite_from_species(species.id)
+      {
+        :starter_name => tracker_species_display_name(candidate.species_data) || candidate.species_data.name,
+        :sprite => sprite,
+        :snapshot => {
+          "species_id" => "#{species.id}:#{species.form}",
+          "species_name" => tracker_species_display_name(species) || species.name,
+          "sprite_path" => tracker_resolved_sprite_path(sprite) || tracker_starter_icon_path(species),
+          "base_stat_total" => species.base_stats.values.sum
+        }
+      }
+    end
+  end
+
+  def self.tracker_starter_icon_path(species)
+    return unless species.id_number.between?(1, NB_POKEMON)
+    path = "#{TRACKER_SPRITE_CACHE_FOLDER}/starter-icon-#{species.id_number}-#{species.form}.png"
+    return path if File.file?(path)
+    icon = GameData::Species.icon_filename(species.id, species.form) ||
+      pbResolveBitmap(sprintf("Graphics/Icons/icon%03d", species.id_number))
+    return unless icon
+    image = AnimatedBitmap.new(icon)
+    size = [image.bitmap.height, image.bitmap.width].min
+    frame = Bitmap.new(size, size)
+    frame.blt(0, 0, image.bitmap, Rect.new(0, 0, size, size))
+    ensure_tracker_sprite_cache_folder
+    frame.save_to_png(path)
+    return path
+  rescue StandardError
+    return nil
+  ensure
+    frame.dispose if frame
+    image.dispose if image
   end
 
   def self.tracker_starter_random_pick(choice_count)
@@ -256,11 +305,24 @@ module Ironmon
 end
 
 class StartersSelectionScene
+  # The native bag keeps its label bitmaps. Retain their sprites while the
+  # tracker resolves the additional Doubles portraits and Ruby may collect them.
+  class BitmapSprite < ::BitmapSprite
+    def initialize(width, height, viewport = nil)
+      super
+      bitmap.instance_variable_set(:@ironmon_starter_label_sprite, self) if
+        Ironmon.starter_acquisition? && Ironmon.experimental_doubles?
+    end
+  end
+  private_constant :BitmapSprite
+
   alias ironmon_tracker_original_initialize initialize
   def initialize(starters = [])
     ironmon_tracker_original_initialize(starters)
     if self.class == StartersSelectionScene && Ironmon.starter_acquisition?
-      Ironmon.begin_tracker_starter_selection(@starter_pokemon)
+      @preparing_opening_partners = Ironmon.experimental_doubles? &&
+        Ironmon::CombatPartners.opening_preparation?($PokemonGlobal.ironmon_seed, Ironmon.active_generation_profile_id)
+      Ironmon.begin_tracker_starter_selection(@starter_pokemon) unless @preparing_opening_partners
     end
   end
 
@@ -269,16 +331,42 @@ class StartersSelectionScene
     return ironmon_tracker_original_start_scene if
       self.class != StartersSelectionScene || !Ironmon.starter_acquisition?
     begin
-      return ironmon_tracker_auto_select_starter if
+      if @preparing_opening_partners
+        initializeGraphics
+        unless ironmon_wait_for_starter_partners
+          ironmon_tracker_dispose_unopened_graphics
+          return nil
+        end
+        Ironmon.begin_tracker_starter_selection(@starter_pokemon)
+      end
+      return ironmon_tracker_auto_select_starter(@preparing_opening_partners) if
         Ironmon.tracker_starter_selection_auto_select?
-      return ironmon_tracker_manual_select_starter
+      return ironmon_tracker_manual_select_starter(@preparing_opening_partners)
     ensure
       Ironmon.end_tracker_starter_selection
     end
   end
 
-  def ironmon_tracker_manual_select_starter
-    initializeGraphics
+  def ironmon_wait_for_starter_partners
+    seed = $PokemonGlobal.ironmon_seed
+    profile = Ironmon.active_generation_profile_id
+    window = pbCreateMessageWindow
+    window.letterbyletter = false
+    window.text = _INTL("Preparing starter partners...")
+    while Ironmon::CombatPartners.opening_preparation?(seed, profile)
+      Graphics.update
+      Input.update
+      return false if Input.trigger?(Input::BACK)
+      window.update
+      Ironmon::CombatPartners.advance_opening_preparation(seed, profile, true)
+    end
+    true
+  ensure
+    pbDisposeMessageWindow(window) if window
+  end
+
+  def ironmon_tracker_manual_select_starter(graphics_ready = false)
+    initializeGraphics unless graphics_ready
     @index = nil
     Ironmon.set_tracker_starter_accepting(true)
     loop do
@@ -325,8 +413,8 @@ class StartersSelectionScene
     end
   end
 
-  def ironmon_tracker_auto_select_starter
-    initializeGraphics
+  def ironmon_tracker_auto_select_starter(graphics_ready = false)
+    initializeGraphics unless graphics_ready
     eligible_indices = @starter_pokemon.each_index.select do |index|
       Ironmon.tracker_starter_eligible?(index)
     end
@@ -450,6 +538,8 @@ class StartersSelectionScene
     end
     Ironmon.set_tracker_starter_accepting(false)
     chosen_pokemon = @starter_pokemon[@index]
+    partner = Ironmon.tracker_starter_partner(@index)
+    @spritesLoader.registerSpriteSubstitution(partner[:sprite]) if partner && partner[:sprite]
     @spritesLoader.registerSpriteSubstitution(@pif_sprite)
     disposeGraphics
     pbSet(VAR_HOENN_CHOSEN_STARTER_INDEX, @index)

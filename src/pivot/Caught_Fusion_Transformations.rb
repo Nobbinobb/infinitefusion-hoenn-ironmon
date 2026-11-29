@@ -18,12 +18,11 @@ module Ironmon
 
   def self.caught_fusion_components(candidate)
     validate_caught_fusion_right(candidate)
-    body_id = getBasePokemonID(candidate.species, true)
-    head_id = getBasePokemonID(candidate.species, false)
+    body_id, head_id = player_fusion_mapper.canonical_material_ids(candidate.species_data.id_number)
     if !body_id || !head_id || body_id <= 0 || head_id <= 0 ||
        body_id > NB_POKEMON || head_id > NB_POKEMON
       raise CaughtFusionTransformationError,
-            "this special fusion has no two normal components"
+            "this fusion has no playable material recipe in this run"
     end
     components = [
       {:species_id => body_id, :role => :body},
@@ -107,7 +106,7 @@ module Ironmon
     original = role == :body ? candidate.original_body :
       candidate.original_head
     if original.is_a?(Pokemon)
-      result = original.clone
+      result = clone_pivot_material(original)
       result.species = species_id if result.species_data.id_number != species_id
       gained_exp = candidate.exp_gained_since_fused || 0
       result.exp += gained_exp if gained_exp > 0
@@ -145,7 +144,7 @@ module Ironmon
     learned_moves.each { |move| result.add_learned_move(move) }
     result.obtain_method = 0
     result.ironmon_fusion_origin = nil
-    result.ironmon_transformation_right = TRANSFORMATION_RIGHT_NONE
+    result.ironmon_transformation_right = TRANSFORMATION_RIGHT_UNFUSED
     result.calc_stats
     return result
   end
@@ -194,3 +193,39 @@ module Ironmon
     install_use_in_field_item_block(item, original_handler)
   end
 end
+
+# These native menus call the splicing and reversal routines directly,
+# bypassing the Bag's item handlers.
+module IronmonPartyFusionItems
+  private
+
+  def playerHasFusionItems
+    return !Ironmon.active? && super
+  end
+
+  def selectSplicer
+    return super unless Ironmon.active?
+    Ironmon.display_transformation_item_block(@scene)
+    return nil
+  end
+end
+
+module IronmonStorageFusionItems
+  def pbFuseFromPC(selected, heldpoke)
+    return super unless Ironmon.active?
+    return Ironmon.display_transformation_item_block(self)
+  end
+
+  def pbUnfuseFromPC(selected)
+    return super unless Ironmon.active?
+    return Ironmon.display_transformation_item_block(self)
+  end
+
+  def reverseFromPC(selected)
+    return super unless Ironmon.active?
+    return Ironmon.display_transformation_item_block(self)
+  end
+end
+
+PokemonPartyScreen.prepend(IronmonPartyFusionItems)
+PokemonStorageScreen.prepend(IronmonStorageFusionItems)

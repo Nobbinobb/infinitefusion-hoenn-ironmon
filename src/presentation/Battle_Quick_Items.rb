@@ -206,12 +206,18 @@ module IronmonBattleQuickItemSceneHooks
     selected = @ironmon_quick_items.item
     icon.visible = !selected.nil?
     icon.item = selected && selected.id
-    bottom = @sprites["cmdBar_bg"].y
-    pokemon = @sprites["pokemon_#{@ironmon_quick_item_battler}"]
+    command_bar = @sprites["cmdBar_bg"]
     box.visible = icon.visible
     box.x = 0
-    box.y = bottom - box.bitmap.height
-    box.z = pokemon ? pokemon.z - 3 : 47
+    box.y = command_bar.y - box.bitmap.height
+    # In doubles the nearest back sprite can cover the entire lower-left corner.
+    # Keep the selector on the command layer for both runners.
+    if @battle.pbSideSize(0) > 1
+      box.z = command_bar.z
+    else
+      pokemon = @sprites["pokemon_#{@ironmon_quick_item_battler}"]
+      box.z = pokemon ? pokemon.z - 3 : 47
+    end
     box.refresh(@ironmon_quick_items.quantity)
     icon.x = box.x + box.bitmap.width / 2
     icon.y = box.y + box.bitmap.height / 2
@@ -264,23 +270,45 @@ module IronmonBattleQuickItemSceneHooks
   def ironmon_quick_item_payload(item)
     index = @ironmon_quick_item_battler
     payload = { "item_id" => item.id.to_s }
-    return payload if ![2, 7, 4, 9].include?(item.battle_use)
+    doubles = Ironmon.experimental_doubles?
+    if doubles
+      payload.merge!(Ironmon.tracker_item_command_identity)
+      payload["recipient_id"] = payload["actor_id"]
+    end
+    choose_recipient = doubles && [1, 2, 3, 6, 7, 8].include?(item.battle_use)
+    return payload if !choose_recipient && ![2, 7, 4, 9].include?(item.battle_use)
     window = @sprites["fightWindow"].visible ? PokeBattle_Scene::FIGHT_BOX : PokeBattle_Scene::COMMAND_BOX
     begin
       @ironmon_quick_item_battler = nil
       ironmon_hide_quick_items
       return Ironmon.without_tracker_battle_item_command do
+        recipient = @battle.battlers[index].pokemon
+        if choose_recipient
+          members = Ironmon.usable_party
+          choices = members.map { |member| member.name } + [_INTL("Cancel")]
+          selected = pbShowCommands(_INTL("Use on which Pokémon?"), choices, members.index(recipient) || 0)
+          next nil if selected < 0 || selected >= members.length
+          recipient = members[selected]
+          payload["recipient_id"] = Ironmon.doubles_member_id(recipient)
+        end
         if [2, 7].include?(item.battle_use)
-          moves = @battle.battlers[index].pokemon.moves
+          moves = recipient.moves
           choices = moves.map { |move| _INTL("{1} (PP {2}/{3})", move.name, move.pp, move.total_pp) }
           choices.push(_INTL("Cancel"))
           selected = pbShowCommands(_INTL("Restore which move?"), choices, moves.length)
           next nil if selected < 0 || selected >= moves.length
           payload["move_index"] = selected
-        elsif @battle.pbOpposingBattlerCount(index) > 1
+        elsif [4, 9].include?(item.battle_use) && @battle.pbOpposingBattlerCount(index) > 1
           target = pbChooseTarget(index, GameData::Target.get(:Foe))
           next nil if target < 0
           payload["target_position"] = target
+        end
+        if doubles && [4, 9].include?(item.battle_use)
+          foe = @battle.battlers[payload["target_position"]] if payload["target_position"]
+          @battle.eachOtherSideBattler(index) { |candidate| foe ||= candidate }
+          next nil if !foe
+          payload["target_position"] = foe.index
+          payload["enemy_id"] = Ironmon.tracker_enemy_id(foe.pokemon)
         end
         next payload
       end

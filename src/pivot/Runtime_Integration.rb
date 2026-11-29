@@ -35,29 +35,3 @@ def pbDayCareDeposit(index)
   end
   return ironmon_integration_original_daycare_deposit(index)
 end
-
-class << PokemonEvolutionScene
-  alias ironmon_integration_original_duplicate_pokemon pbDuplicatePokemon
-  def pbDuplicatePokemon(pokemon, new_species)
-    return ironmon_integration_original_duplicate_pokemon(
-      pokemon, new_species
-    ) if !Ironmon.active?
-
-    duplicate = pokemon.clone
-    experience = Ironmon.generated_evolution_experience_state(duplicate) if
-      Ironmon.evolution_randomization_active?
-    duplicate.species = new_species
-    Ironmon.restore_generated_evolution_experience(duplicate, experience) if
-      experience
-    duplicate.name = nil
-    duplicate.markings = 0
-    duplicate.poke_ball = :POKEBALL
-    duplicate.item = nil
-    duplicate.clearAllRibbons
-    duplicate.calc_stats
-    duplicate.heal
-    $Trainer.pokedex.register(duplicate)
-    $Trainer.pokedex.set_owned(new_species)
-    return Ironmon.intercept_acquisition(duplicate, :evolution_duplicate)
-  end
-end

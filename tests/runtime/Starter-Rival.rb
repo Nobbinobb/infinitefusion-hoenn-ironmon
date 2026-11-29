@@ -62,6 +62,89 @@ module IronmonStarterRivalTests
     pbSet(VAR_HOENN_CHOSEN_STARTER_INDEX, 0)
   end
 
+  def self.starter_bag_pixels
+    bitmap = Graphics.snap_to_bitmap
+    return bitmap.raw_data
+  ensure
+    bitmap.dispose if bitmap
+  end
+
+  def self.test_doubles_starter_previews
+    previous_configuration = Ironmon.configuration
+    previous_offers = $PokemonGlobal.ironmon_starter_species
+    previous_stats = Ironmon.instance_variable_get(:@base_stat_randomization_ready)
+    forms = [:CYNDAQUIL, :EEVEE, :B1H4].map { |id| GameData::Species.get(id) }
+    $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.from(
+      previous_configuration.to_h.merge(:schema_version => 3, :run_format => Ironmon::Configuration::DOUBLES_FORMAT))
+    Ironmon.prepare_base_stat_randomization
+    assert(forms.last.id_number > NB_POKEMON, "the native preview fixture includes a fused starter")
+    auto = false
+    stub(Ironmon, :tracker_auto_select_starter?, proc { auto }) do
+      Ironmon.with_starter_acquisition do
+        scene = StartersSelectionScene.new(forms)
+        scene.initializeGraphics
+        Graphics.transition(0)
+        initial = Ironmon.tracker_starter_selection_snapshot["choices"]
+        assert(initial.all? { |slot| slot.keys.sort == ["index", "revealed"] }, "unopened slots hide both members")
+        forms.each_with_index do |species, index|
+          scene.instance_variable_set(:@index, index)
+          native_draw = scene.method(:ironmon_tracker_original_update_starter_selection_graphics)
+          native_pixels = nil
+          stub(scene, :ironmon_tracker_original_update_starter_selection_graphics, proc {
+            native_draw.call
+            native_pixels = IronmonStarterRivalTests.starter_bag_pixels
+          }) { scene.updateStarterSelectionGraphics }
+          GC.start
+          assert(native_pixels == starter_bag_pixels, "slot #{index} keeps the native starter bag when its tracker partner is revealed")
+          slots = Ironmon.tracker_starter_selection_snapshot["choices"]
+          shown = slots[index].fetch("partner")
+          expected = GameData::Species.get(Ironmon.combat_partner_species(species.id))
+          assert(slots[index]["species_name"] == Ironmon.tracker_species_display_name(species), "slot #{index} uses the actual displayed fusion identity")
+          assert(shown["species_id"] == "#{expected.id}:#{expected.form}" && shown["species_name"] == Ironmon.tracker_species_display_name(expected) &&
+                 shown["base_stat_total"] == expected.base_stats.values.sum, "slot #{index} reveals the pinned partner and its own BST")
+          assert(Ironmon.doubles_companion(species.id, 5, $Trainer).species == expected.id, "slot #{index} previews the species that acquisition creates")
+          assert(slots.drop(index+1).none? { |slot| slot.key?("partner") }, "revealing a pair keeps the remaining partners hidden")
+        end
+        scene.disposeGraphics
+        Ironmon.end_tracker_starter_selection
+        auto = true
+        candidates = forms.map { |species| Pokemon.new(species, 5) }
+        Ironmon.begin_tracker_starter_selection(candidates)
+        pairs = Ironmon.tracker_starter_selection_snapshot["choices"]
+        assert(pairs.all? { |slot| slot["revealed"] && slot["partner"] }, "autoselect reveals all three pairs immediately")
+        assert(pairs == Ironmon.tracker_starter_selection_snapshot["choices"], "reconnection preserves each preview")
+        automatic_scene = StartersSelectionScene.new(forms)
+        unopened_pixels = nil
+        initialize_graphics = automatic_scene.method(:initializeGraphics)
+        open_ball = automatic_scene.method(:updateOpenPokeballPosition)
+        selected = stub(automatic_scene, :initializeGraphics, proc {
+          initialize_graphics.call
+          unopened_pixels = IronmonStarterRivalTests.starter_bag_pixels
+        }) do
+          stub(automatic_scene, :updateOpenPokeballPosition, proc {
+            if unopened_pixels
+              IronmonStarterRivalTests.assert(unopened_pixels == IronmonStarterRivalTests.starter_bag_pixels, "automatic selection keeps the unopened native bag while the tracker previews all pairs")
+              unopened_pixels = nil
+            end
+            open_ball.call
+          }) { automatic_scene.startScene }
+        end
+        selected_slot = pbGet(VAR_HOENN_CHOSEN_STARTER_INDEX)
+        assert(selected.species == forms[selected_slot].id &&
+          pairs[selected_slot]["partner"]["species_id"] == "#{Ironmon.combat_partner_species(selected.species)}:0",
+          "the native automatic selection commits the pair from the preview")
+        $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.new
+        Ironmon.begin_tracker_starter_selection(candidates)
+        assert(Ironmon.tracker_starter_selection_snapshot["choices"].none? { |slot| slot.key?("partner") }, "Singles retains the single starter payload")
+      end
+    end
+  ensure
+    Ironmon.end_tracker_starter_selection
+    $PokemonGlobal.ironmon_configuration = previous_configuration
+    $PokemonGlobal.ironmon_starter_species = previous_offers
+    Ironmon.instance_variable_set(:@base_stat_randomization_ready, previous_stats)
+  end
+
   def self.matrix_cases
     return [
       [:mixed, :BULBASAUR, :CHARMANDER, :fuse, :B1H4],
@@ -75,15 +158,21 @@ module IronmonStarterRivalTests
       [:normal_only, :MAGIKARP, :MEWTWO, :swap, :MEWTWO],
       [:normal_only, :MEWTWO, :MAGIKARP, :keep, :MEWTWO],
       [:normal_only, :BULBASAUR, :B7H1, :keep, :BULBASAUR],
-      [:normal_only, :B1H4, :SQUIRTLE, :unfuse, :BULBASAUR],
-      [:normal_only, :B1H4, :B7H1, :unfuse, :BULBASAUR]
+      [:normal_only, :B1H4, :SQUIRTLE, :unfuse, :MEWTWO],
+      [:normal_only, :B1H4, :B7H1, :unfuse, :MEWTWO]
     ]
   end
 
-  def self.test_matrix
+  def self.lab_mapper_fixture
     mapper = Object.new
     mapper.define_singleton_method(:species) { |_body, _head| :B1H4 }
-      mapper.define_singleton_method(:species_number) { |_body, _head| NB_POKEMON + 4 }
+    mapper.define_singleton_method(:species_number) { |_body, _head| NB_POKEMON + 4 }
+    mapper.define_singleton_method(:canonical_material_ids) { |_result| [150, 129] }
+    mapper
+  end
+
+  def self.test_matrix
+    mapper = lab_mapper_fixture
     stub(Ironmon, :player_fusion_mapper, proc { mapper }) do
       matrix_cases.each do |policy, current, remaining, action, species|
         rules(policy)
@@ -194,9 +283,7 @@ module IronmonStarterRivalTests
     Ironmon.position_rival_for_lab_battle(rival)
     assert(rival.x == 8 && rival.y == 8 && rival.direction == 6, "rival returns beside the player and faces them for battle")
     capture("02-ready-for-battle")
-    mapper = Object.new
-    mapper.define_singleton_method(:species) { |_body, _head| :B1H4 }
-    mapper.define_singleton_method(:species_number) { |_body, _head| NB_POKEMON + 4 }
+    mapper = lab_mapper_fixture
     stub(Ironmon, :player_fusion_mapper, proc { mapper }) do
       stub(Ironmon, :player_fusion_pairing_ready?, proc { true }) do
       stub(Ironmon, :show_rival_lab_fusion, proc do |_body, _head, _species|
@@ -254,6 +341,8 @@ module IronmonStarterRivalTests
       File.binwrite(File.join(output, "starter-rival-result.txt"), "Passed #{@assertions} native worker/animation assertions.\n")
       return
     end
+    test_doubles_starter_previews
+    test_lab_starter_nicknames
     test_configuration
     test_starter_policies
     test_matrix
@@ -266,6 +355,84 @@ module IronmonStarterRivalTests
     File.binwrite(File.join(output, "starter-rival-result.txt"), "Passed #{@assertions} assertions, #{@frames} native movement frames.\n")
   end
 
+  def self.test_lab_starter_nicknames
+    previous_rules = Ironmon.configuration
+    previous_prompt = $PokemonSystem.prompt_nicknames
+    previous_party = $Trainer.party
+    previous_pivots = $PokemonGlobal.ironmon_pivot_state
+    $PokemonGlobal.ironmon_pivot_state = nil
+    $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.from(previous_rules.to_h.merge(
+      :schema_version => 3, :run_format => Ironmon::Configuration::DOUBLES_FORMAT))
+    starter = Ironmon.mark_starter_pokemon(Pokemon.new(:PIKACHU, 5))
+    partner = Pokemon.new(:EEVEE, 5)
+    helper = Pokemon.new(:SQUIRTLE, 5)
+    helper.ironmon_party_exclusion = :rental
+    $Trainer.party = [starter, helper, partner]
+    returned = Marshal.load(Marshal.dump(starter))
+    confirmations = []
+    entries = []
+    names = []
+    accept = false
+    methods = {
+      :pbMessage => proc { |_text, *args| args.first.is_a?(Array) ? 0 : nil },
+      :pbConfirmMessageSerious => proc { |_text| true },
+      :pbConfirmMessage => proc { |text| confirmations << text; accept },
+      :pbEnterPokemonName => proc { |_text, _min, _max, _initial, member| entries << member; names.shift }
+    }
+    originals = methods.keys.to_h { |key| [key, Object.instance_method(key)] }
+    methods.each { |key, implementation| Object.send(:define_method, key, &implementation) }
+    $PokemonSystem.prompt_nicknames = false
+    assert(Ironmon.give_lab_starter(returned) && confirmations.empty? && entries.empty?,
+      "disabling Prompt Nicknames skips the Birch question and both entries")
+    $PokemonSystem.prompt_nicknames = true
+    assert(Ironmon.give_lab_starter(returned) && confirmations.size == 1 && entries.empty?,
+      "declining a single pair nickname prompt opens neither entry screen")
+    confirmations.clear
+    accept = true
+    names.replace(["Spark", "Scout"])
+    Ironmon.give_lab_starter(returned)
+    assert(confirmations.size == 1 && entries == [starter, partner] && !returned.nicknamed?,
+      "the returning gift names the retained runners once in party order and skips helpers")
+    assert([starter.name, partner.name] == ["Spark", "Scout"], "both starter nicknames are applied")
+    entries.clear
+    names.replace(["", "New Scout"])
+    Ironmon.give_lab_starter(returned)
+    assert(entries == [starter, partner] && [starter.name, partner.name] == ["Spark", "New Scout"],
+      "leaving the first name blank retains it and opens the second entry")
+    rules
+    $Trainer.party = []
+    entries.clear
+    confirmations.clear
+    names.replace(["Solo"])
+    Ironmon.give_lab_starter(returned)
+    assert(confirmations.size == 1 && confirmations.first.include?(returned.speciesName) &&
+      entries == Ironmon.usable_party && entries.first.name == "Solo", "Singles names its retained runner once")
+    $PokemonSystem.prompt_nicknames = false
+    $Trainer.party = []
+    confirmations.clear
+    entries.clear
+    assert(Ironmon.give_lab_starter(returned) && confirmations.empty? && entries.empty?,
+      "disabling Prompt Nicknames also skips the Singles gift prompt")
+    $PokemonSystem.prompt_nicknames = true
+    names.replace(["Petal"])
+    gift = Pokemon.new(:BULBASAUR, 5)
+    assert(pbAddPokemon(gift, 5, true, true) && confirmations.size == 1 &&
+      entries == Ironmon.usable_party && entries.first.name == "Petal" && !gift.nicknamed?,
+      "a regular gift asks after the Singles pivot and names the retained Pokémon once")
+    confirmations.clear
+    entries.clear
+    $PokemonSystem.prompt_nicknames = false
+    pbNicknameAndStore(Pokemon.new(:EEVEE, 5))
+    assert(Ironmon.usable_party.first.species == :EEVEE && confirmations.empty? && entries.empty?,
+      "direct scripted rewards respect a disabled nickname prompt before and after storage")
+  ensure
+    originals&.each { |key, original| Object.send(:define_method, key, original) }
+    $Trainer.party = previous_party
+    $PokemonGlobal.ironmon_configuration = previous_rules
+    $PokemonGlobal.ironmon_pivot_state = previous_pivots
+    $PokemonSystem.prompt_nicknames = previous_prompt
+  end
+
   def self.test_story_preview_after_reload
     rules(:mixed, :normal_only)
     pbSet(VAR_HOENN_CHOSEN_STARTER_INDEX, 0)
@@ -276,12 +443,17 @@ module IronmonStarterRivalTests
     decision = Ironmon.rival_lab_decision(:BULBASAUR, :CHARMANDER, false)
     decision[:species] = :B1H4
     Ironmon.apply_rival_lab_decision(decision)
+    previous_win = $game_switches[Ironmon::EARLY_GAME_SWITCH_FIRST_RIVAL_WON]
+    $game_switches[Ironmon::EARLY_GAME_SWITCH_FIRST_RIVAL_WON] = true
     before = Marshal.dump($PokemonGlobal)
     entries = (1..3).map { |stage| { "battle_kind" => "rival", "entry_id" => stage.to_s, "story_stage" => stage } }
     Ironmon.instance_variable_set(:@tracker_story_trainer_preview_cache, {})
     stub(Ironmon, :tracker_area_catalog, proc { [{ "trainers" => entries }] }) do
       stub(Ironmon, :player_fusion_pairing_ready?, proc { false }) do
         stub(Ironmon, :player_fusion_mapper, proc { raise "Story preview must reuse the saved rival decision" }) do
+          context = Ironmon.tracker_opening_rival_context(:abandoned)
+          assert(context && context["lab_species_id"] == "B1H4", "a manual reset after the rival victory retains the committed fusion even when pairing is cold")
+          assert(!Ironmon.tracker_opening_rival_context(:lost), "later losses retain their existing history behavior")
           result = Ironmon.tracker_current_story_trainer_previews
           assert(result["1"] && result["1"].first["species_id"] == "BULBASAUR:0", "opening story preview shows the counter offer")
           assert(result["2"] && result["2"].last["species_id"] == "B1H4:0", "later story preview reuses the saved fusion before pairing is ready")
@@ -289,12 +461,20 @@ module IronmonStarterRivalTests
       end
     end
     assert(Marshal.dump($PokemonGlobal) == before, "story previews do not change the saved rival or run state")
+    wally_initialize
+    assert(!Ironmon.tracker_opening_rival_context(:abandoned), "a saved Wally keeps the established story archive capture")
+    $PokemonGlobal.battledTrainers.delete(BATTLED_TRAINER_WALLY_KEY)
+    trainer.currentTeam << Pokemon.new(:SQUIRTLE, 15)
+    assert(!Ironmon.tracker_opening_rival_context(:abandoned), "a later rival team keeps its saved roster in the archive")
+    trainer.currentTeam.pop
+  ensure
+    $game_switches[Ironmon::EARLY_GAME_SWITCH_FIRST_RIVAL_WON] = previous_win
   end
 
   def self.test_readonly_fusion_preview
     mappings = {}
-    pool = [2 * NB_POKEMON + 5, 3 * NB_POKEMON + 6]
-    mapper = Ironmon::PlayerFusionMapper.new(42, pool, mappings, {}, Ironmon.base_stat_generator, 2)
+    mapper = Ironmon::PlayerFusionMapper.new($PokemonGlobal.ironmon_seed,
+      Ironmon.custom_fusion_pool_numbers, mappings, {}, Ironmon.base_stat_generator)
     mapper.prepare
     preview = mapper.preview_species(:BULBASAUR, :CHARMANDER)
     assert(mappings.empty?, "fusion previews do not add material mappings to the saved run")
@@ -303,9 +483,7 @@ module IronmonStarterRivalTests
 
   def self.test_complete_lab_sequence
     originals = nil
-    mapper = Object.new
-    mapper.define_singleton_method(:species) { |_body, _head| :B1H4 }
-    mapper.define_singleton_method(:species_number) { |_body, _head| NB_POKEMON + 4 }
+    mapper = lab_mapper_fixture
     cases = [
       [:normal_only, :BULBASAUR, :B7H1, :keep],
       [:normal_only, :MAGIKARP, :MEWTWO, :swap],
@@ -323,7 +501,7 @@ module IronmonStarterRivalTests
       announcement = []
       stubs = { :pbMessage => proc { |*_args| 0 }, :pbCallBub => proc { |*_args| },
         :pbWait => proc { |frames| IronmonStarterRivalTests.advance_frames(frames) },
-        :pbAddPokemon => proc { |*_args| true }, :pbUnlockDex => proc {},
+        :pbAddPokemon => proc { |*_args| true }, :pbConfirmMessage => proc { |_text| false }, :pbUnlockDex => proc {},
         :pbReceiveItem => proc { |*args| rewards << args; true },
         :hoennRivalBattle => proc do |*_args|
           trainer = initializeRivalBattledTrainer
@@ -416,7 +594,7 @@ module IronmonStarterRivalTests
     capture_patch.send(:remove_method, :update) if capture_patch
   end
 
-  def self.test_native_tracker_fusion
+  def self.connect_native_tracker
     setup_lab
     $PokemonGlobal.ironmon_generation_profile_id = Ironmon.current_generation_profile_id
     pool = Ironmon::ProfileCustomFusionPool.new(Ironmon.generation_profile_component_path("custom_fusion_pool"))
@@ -441,6 +619,92 @@ module IronmonStarterRivalTests
     # Complete current-state recovery before requesting work for this run.
     10.times { connection.update; Graphics.update }
     assert(connection.rival_fusion_worker_supported?, "native tracker negotiates single-pair fusion support")
+    return connection
+  end
+
+  def self.test_reconnect(output, original_tracker_ready)
+    @output = output
+    Ironmon.begin_run_attempt($PokemonGlobal.ironmon_seed)
+    connection = connect_native_tracker
+    run = Ironmon.ensure_tracker_run_id
+    offers = [:SQUIRTLE, :BULBASAUR, :CHARMANDER].map { |species| Pokemon.new(species, 5) }
+    Ironmon.begin_tracker_starter_selection(offers)
+    Ironmon.end_tracker_starter_selection
+    pbSet(VAR_HOENN_CHOSEN_STARTER_INDEX, 0)
+    $game_switches[Ironmon::EARLY_GAME_SWITCH_STARTER_RECEIVED] = true
+    $Trainer.party = [offers.first]
+    assert(!Ironmon.player_fusion_pairing_ready?, "the running game still has a cold recipe table")
+    assert(Ironmon.rival_fusion_reconnect_needed?, "the two remaining unfused starters can trigger a rival fusion")
+
+    phases = []
+    attempt_times = []
+    interrupted = false
+    progress = connection.method(:send_startup_preparation_progress)
+    connection.define_singleton_method(:send_startup_preparation_progress) do |payload|
+      phases << [payload["phase"], payload["status"], Ironmon.instance_variable_get(:@waiting_for_tracker)]
+      attempt = Ironmon.current_run_attempt
+      Ironmon.tracker_attempt_statistics(attempt)
+      attempt_times << attempt["active_seconds"]
+      sent = progress.call(payload)
+      if !interrupted && payload["phase"] == "fusion_recipes" && payload["status"] == "running"
+        interrupted = true
+        send(:disconnect)
+      end
+      sent
+    end
+    Ironmon.define_singleton_method(:tracker_ready?, original_tracker_ready)
+    File.binwrite(File.join(output, "restart-tracker.txt"), run)
+    deadline = Ironmon.tracker_uptime_seconds + 10
+    while connection.session_ready?
+      connection.update
+      Graphics.ironmon_runtime_hooks_original_update
+      raise "Native tracker did not stop" if Ironmon.tracker_uptime_seconds > deadline
+    end
+    Ironmon.wait_for_tracker_session
+    assert(connection.session_ready? && Ironmon.ensure_tracker_run_id == run, "reconnect resumes the same running game")
+    assert(Ironmon.player_fusion_pairing_ready?, "the game owns its prepared recipe map when the pause returns")
+    assert(phases.count { |phase, status, paused| phase == "fusion_recipes" && status == "running" && paused } == 2,
+      "losing the first preparation connection retries while gameplay stays paused")
+    assert(phases.any? { |_phase, status, paused| status == "complete" && paused }, "completion precedes control returning to the game")
+    assert(attempt_times.first > 0 && attempt_times.uniq.length == 1, "recovery snapshots keep the attempt clock frozen through both preparation attempts")
+
+    decision = Ironmon.rival_lab_decision(:BULBASAUR, :CHARMANDER, false)
+    started = Ironmon.tracker_uptime_seconds
+    stub(Ironmon, :request_tracker_rival_fusion, proc { raise "Rival requested a new recipe after reconnect" }) do
+      Ironmon.finish_rival_lab_fusion(decision)
+    end
+    elapsed = Ironmon.tracker_uptime_seconds - started
+    assert(Ironmon.custom_fusion_species?(decision[:species]), "the rival resolves a playable fusion from the prepared map")
+    test_rival_request_interrupted_by_reconnect(connection, decision[:species])
+
+    phases.clear
+    connection.send(:disconnect)
+    Ironmon.wait_for_tracker_session
+    assert(phases.none? { |phase, _status, _paused| phase == "fusion_recipes" }, "a second reconnect reuses the ready game table")
+    stub(Ironmon, :player_fusion_pairing_ready?, proc { false }) do
+      $PokemonGlobal.ironmon_rival_lab_decision = decision
+      assert(!Ironmon.rival_fusion_reconnect_needed?, "a completed rival decision needs no reconnect preparation")
+    end
+    File.binwrite(File.join(output, "fusion-worker-timing.txt"), "Rival after reconnect: #{(elapsed*1000).round(1)} ms; result #{decision[:species]}\n")
+  end
+
+  def self.test_rival_request_interrupted_by_reconnect(connection, expected)
+    ready = false
+    requested = false
+    decision = Ironmon.rival_lab_decision(:BULBASAUR, :CHARMANDER, false)
+    stub(Ironmon, :player_fusion_pairing_ready?, proc { ready }) do
+      stub(Ironmon, :request_tracker_rival_fusion, proc { |_decision| requested = true; {} }) do
+        stub(Ironmon, :tracker_uptime_seconds, proc { ready ? 10.0 : 1.0 }) do
+          stub(connection, :update, proc { ready = true }) { Ironmon.finish_rival_lab_fusion(decision) }
+        end
+      end
+    end
+    assert(requested && decision[:species] == expected,
+      "an outstanding rival request uses the prepared game result when reconnect lasts beyond its original deadline")
+  end
+
+  def self.test_native_tracker_fusion
+    connection = connect_native_tracker
     timings = []
     stub(Ironmon, :player_fusion_pairing_ready?, proc { false }) do
       stub(Ironmon, :player_fusion_mapper, proc { raise "Rival must not build the Ruby fusion catalogue" }) do

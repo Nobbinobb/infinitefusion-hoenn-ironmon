@@ -6,6 +6,12 @@ module Ironmon
   class Configuration
     SCHEMA_VERSION = 2
     LEGACY_SCHEMA_VERSION = 1
+    DOUBLES_SCHEMA_VERSION = 3
+    # Schema 3 always replays these rules, including after a newer generator ships.
+    SCHEMA_3_COMBAT_PARTNER_RULES = 1
+    SCHEMA_3_PARTNER_MACHINE_RULES = 1
+    DOUBLES_FORMAT = "experimental_doubles".freeze
+    SUPPORTED_SCHEMAS = [LEGACY_SCHEMA_VERSION, SCHEMA_VERSION, DOUBLES_SCHEMA_VERSION].freeze
 
     POLICY_MIXED = :mixed
     POLICY_CUSTOM_FUSIONS_ONLY = :custom_fusions_only
@@ -39,8 +45,10 @@ module Ironmon
                    trainer_policy = DEFAULT_TRAINER_POLICY,
                    unfusion_setting = DEFAULT_UNFUSION_SETTING,
                    automatic_reset = DEFAULT_AUTOMATIC_RESET,
-                   starter_policy = DEFAULT_STARTER_POLICY)
-      @schema_version = SCHEMA_VERSION
+                   starter_policy = DEFAULT_STARTER_POLICY,
+                   run_format = nil)
+      raise ArgumentError, "Unknown run format" unless [nil, DOUBLES_FORMAT].include?(run_format)
+      @schema_version = run_format == DOUBLES_FORMAT ? DOUBLES_SCHEMA_VERSION : SCHEMA_VERSION
       self.wild_policy = wild_policy
       self.trainer_policy = trainer_policy
       self.starter_policy = starter_policy
@@ -76,11 +84,15 @@ module Ironmon
       @automatic_reset = value == true
     end
 
+    def doubles?
+      return @schema_version == DOUBLES_SCHEMA_VERSION
+    end
+
     def current?
-      return false if ![LEGACY_SCHEMA_VERSION, SCHEMA_VERSION].include?(@schema_version)
+      return false if !SUPPORTED_SCHEMAS.include?(@schema_version)
       return false if !POLICY_IDS.include?(@wild_policy)
       return false if !POLICY_IDS.include?(@trainer_policy)
-      return false if @schema_version == SCHEMA_VERSION && !POLICY_IDS.include?(@starter_policy)
+      return false if @schema_version >= SCHEMA_VERSION && !POLICY_IDS.include?(@starter_policy)
       return false if !UNFUSION_SETTING_IDS.include?(@unfusion_setting)
       return false if ![true, false].include?(@automatic_reset)
       return true
@@ -94,7 +106,8 @@ module Ironmon
         :unfusion_setting => @unfusion_setting,
         :automatic_reset => @automatic_reset
       }
-      result[:starter_policy] = starter_policy if @schema_version == SCHEMA_VERSION
+      result[:starter_policy] = starter_policy if @schema_version >= SCHEMA_VERSION
+      result[:run_format] = DOUBLES_FORMAT if doubles?
       return result
     end
 
@@ -108,7 +121,7 @@ module Ironmon
         trainer_policy = value[:trainer_policy] || value["trainer_policy"]
         starter_policy = value[:starter_policy] || value["starter_policy"] || wild_policy
         schema_version = value[:schema_version] || value["schema_version"] || SCHEMA_VERSION
-        if ![LEGACY_SCHEMA_VERSION, SCHEMA_VERSION].include?(schema_version)
+        if !SUPPORTED_SCHEMAS.include?(schema_version)
           raise ArgumentError, "the saved Ironmon configuration is incompatible"
         end
         unfusion_setting = value[:unfusion_setting] ||
@@ -118,8 +131,13 @@ module Ironmon
                           else
                             value["automatic_reset"]
                           end
+        format = value[:run_format] || value["run_format"]
+        if (schema_version == DOUBLES_SCHEMA_VERSION && format != DOUBLES_FORMAT) ||
+           (schema_version != DOUBLES_SCHEMA_VERSION && format)
+          raise ArgumentError, "the saved Ironmon run format is incompatible"
+        end
         result = new(wild_policy, trainer_policy, unfusion_setting,
-                     automatic_reset, starter_policy)
+                     automatic_reset, starter_policy, format)
         result.instance_variable_set(:@schema_version, schema_version)
         return result
       end
@@ -154,6 +172,18 @@ module Ironmon
     $PokemonGlobal.ironmon_configuration = Configuration.from(value)
   end
 
+  def self.experimental_doubles?
+    return active? && configuration.doubles?
+  end
+
+  def self.doubles_recipe?(recipe)
+    rules = recipe && recipe["configuration"]
+    return rules.doubles? if rules.is_a?(Configuration)
+    return false unless rules.is_a?(Hash)
+    return (rules["schema_version"] || rules[:schema_version]) == Configuration::DOUBLES_SCHEMA_VERSION &&
+      (rules["run_format"] || rules[:run_format]) == Configuration::DOUBLES_FORMAT
+  end
+
   def self.configuration_snapshot
     return configuration.to_h
   end
@@ -167,7 +197,8 @@ module Ironmon
   end
 
   def self.generate_run_seed
-    seed = rand(2_147_483_647)
+    seed = CombatPartners.prepared_reset_seed(@seed_to_avoid, current_generation_profile_id) if @seed_to_avoid && experimental_doubles?
+    seed ||= rand(2_147_483_647)
     seed = rand(2_147_483_647) while seed == @seed_to_avoid
     @seed_to_avoid = nil
     return seed

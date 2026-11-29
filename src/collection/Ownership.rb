@@ -3,11 +3,13 @@ module Ironmon
     def self.owned_actor_ref(pokemon)
       return nil if !pokemon
       identifier = pokemon_instance_id(pokemon)
-      return {
+      actor = {
         "pokemon_instance_id" => identifier, "party_instance_id" => identifier,
         "owned_entity_id" => identifier, "owner_role" => "player", "side" => "player",
-        "usable_runner" => Ironmon.respond_to?(:usable_party) && Ironmon.usable_party[0].equal?(pokemon)
+        "usable_runner" => Ownership.usable?(pokemon)
       }
+      actor["runner_lane"] = Ironmon.doubles_member_lane(pokemon) if Ironmon.experimental_doubles? && actor["usable_runner"]
+      return actor
     end
 
     module Ownership
@@ -21,7 +23,7 @@ module Ironmon
       }
 
       def self.active?
-        return World.collecting? && $Trainer
+        return World.collecting? && GameplayCollection.attempt_id && $Trainer
       end
 
       def self.observe
@@ -33,11 +35,22 @@ module Ironmon
       end
 
       def self.owned?(pokemon)
-        return $Trainer && $Trainer.party.any? { |entry| entry.equal?(pokemon) }
+        return false unless $Trainer
+        return true if $Trainer.party.any? { |entry| entry.equal?(pokemon) }
+        context = Ironmon.doubles_battle_context
+        return !!(context && context[:restricted_party] && context[:members].include?(pokemon))
+      end
+
+      def self.retained_runners
+        context = Ironmon.doubles_battle_context
+        return context[:members] if context && context[:restricted_party]
+        return Ironmon.usable_party
       end
 
       def self.usable?(pokemon)
-        return Ironmon.respond_to?(:usable_party) && Ironmon.usable_party[0].equal?(pokemon)
+        return false unless Ironmon.respond_to?(:usable_party)
+        party = retained_runners
+        return Ironmon.experimental_doubles? ? party.include?(pokemon) : party[0].equal?(pokemon)
       end
 
       def self.vector(values)
@@ -152,6 +165,10 @@ module Ironmon
           },
           "retirement" => { "retired" => false, "reason" => nil, "terminal_attempt_outcome" => nil }
         }
+        if Ironmon.experimental_doubles? && usable?(pokemon)
+          configuration["runner_lane"] = Ironmon.doubles_member_lane(pokemon)
+          configuration["runner_member_id"] = Ironmon.doubles_member_id(pokemon)
+        end
         return configuration
       end
 
@@ -171,6 +188,7 @@ module Ironmon
         return if !force && previous && previous[:signature] == digest
         record["display_metadata"]["sprite_path"] = archived_sprite_path(pokemon)
         record["history_context"] = { "branch_id" => GameplayCollection.branch_id, "saved_parent" => @history_parent, "ancestry_known" => @history_ancestry_known != false }
+        record["history_context"]["runner_lane"] = record["runner_lane"] if record.key?("runner_lane")
         record["configuration_revision"] = @revisions.fetch(identifier, 0) + 1
         GameplayCollection.emit("pokemon.owned_configuration_committed", record)
         @revisions[identifier] = record["configuration_revision"]
@@ -195,10 +213,18 @@ module Ironmon
           @records = {}
           @revisions = {}
           @runner = nil
+          @doubles_runners = {}
           update_favorites
           $Trainer.party.each { |pokemon| commit(pokemon, "first_observed_baseline", [reason], nil, true) }
           runner = Ironmon.respond_to?(:usable_party) ? Ironmon.usable_party[0] : nil
           @runner = runner ? { "id" => GameplayCollection.pokemon_instance_id(runner), "species" => species_ref(runner) } : nil
+          if Ironmon.experimental_doubles?
+            Ironmon.usable_party.each do |member|
+              @doubles_runners[Ironmon.doubles_member_lane(member)] = {
+                "id" => GameplayCollection.pokemon_instance_id(member), "species" => species_ref(member)
+              }
+            end
+          end
         end
       end
 
@@ -230,7 +256,10 @@ module Ironmon
           update_favorites
           @records ||= {}
           present = {}
-          $Trainer.party.each do |pokemon|
+          party = $Trainer.party
+          context = Ironmon.doubles_battle_context
+          party = party | context[:members] if context && context[:restricted_party]
+          party.each do |pokemon|
             identifier = GameplayCollection.pokemon_instance_id(pokemon)
             present[identifier] = true
             commit(pokemon, terminal ? "terminal" : "configuration_change", [reason], nil, terminal || force)
@@ -250,6 +279,27 @@ module Ironmon
       end
 
       def self.runner_changed(reason, cause_ref = nil)
+        if Ironmon.experimental_doubles?
+          @doubles_runners ||= {}
+          current = {}
+          retained_runners.each do |member|
+            lane = Ironmon.doubles_member_lane(member)
+            current[lane] = { "id" => GameplayCollection.pokemon_instance_id(member), "species" => species_ref(member) }
+          end
+          (current.keys | @doubles_runners.keys).each do |lane|
+            old = @doubles_runners[lane]
+            entry = current[lane]
+            next if old == entry
+            GameplayCollection.emit("pokemon.runner_changed", {
+              "runner_lane" => lane, "runner_before_ref" => old && old["id"],
+              "runner_after_ref" => entry && entry["id"], "species_before_ref" => old && old["species"],
+              "species_after_ref" => entry && entry["species"], "cause_kind" => reason,
+              "cause_ref" => cause_ref, "favorite_set_revision" => @favorite_revision, "favorite_component_ids" => @favorites
+            })
+          end
+          @doubles_runners = current
+          return
+        end
         pokemon = Ironmon.respond_to?(:usable_party) ? Ironmon.usable_party[0] : nil
         next_runner = pokemon ? { "id" => GameplayCollection.pokemon_instance_id(pokemon), "species" => species_ref(pokemon) } : nil
         return if @runner == next_runner
@@ -260,6 +310,17 @@ module Ironmon
           "favorite_component_ids" => @favorites
         })
         @runner = next_runner
+      end
+
+      def self.record_doubles_recovery(donor, recipient, donor_hp, recipient_hp, grace)
+        observe do
+          GameplayCollection.emit("pokemon.partner_recovery", {
+            "donor_ref" => GameplayCollection.pokemon_instance_id(donor),
+            "recipient_ref" => GameplayCollection.pokemon_instance_id(recipient),
+            "donor_hp" => donor_hp, "recipient_hp" => recipient_hp, "one_hp_grace" => grace
+          })
+          [donor, recipient].each { |member| commit(member, "configuration_change", ["partner_recovery"], nil, true) }
+        end
       end
 
       def self.update_favorites
@@ -479,6 +540,14 @@ module Ironmon
             }
           end
           commit(result_pokemon, "acquisition", [source, action.to_s], acquisition, true)
+          if Ironmon.experimental_doubles?
+            partner = Ironmon.usable_party.find { |member| !member.equal?(result_pokemon) }
+            if partner
+              partner_acquisition = acquisition.merge("source_kind" => "combat_partner",
+                "partner_of" => GameplayCollection.pokemon_instance_id(result_pokemon))
+              commit(partner, "acquisition", ["combat_partner"], partner_acquisition, true)
+            end
+          end
           if source == "starter"
             marker = {
               "boundary" => boundary, "map_id" => map, "acquisition_id" => identifier
@@ -634,7 +703,7 @@ module IronmonCollectionOwnedAcquisitionHooks
     ownership.observe { identifier = Ironmon::GameplayCollection.current_context["ownership_transaction_id"] || Ironmon::GameplayCollection.next_id("ownership_transaction") }
     return super if !identifier
     pending = pivot_state.pending_pivot.dup
-    previous = usable_party[0]
+    previous = pending[:fusion_material] || usable_party[pending[:chosen_pair_slot] || 0]
     boundary = ownership.boundary
     return Ironmon::GameplayCollection.with_context({ "ownership_transaction_id" => identifier }) do
       ownership.with_transaction do
@@ -662,7 +731,7 @@ module IronmonCollectionOwnedAcquisitionHooks
     return result
   end
 
-  def record_excluded_acquisition(pokemon, reason, source = nil)
+  def record_excluded_acquisition(pokemon, reason, source = nil, reserved_id = nil)
     result = super
     Ironmon::GameplayCollection::Ownership.observe do
       Ironmon::GameplayCollection.emit("pokemon.acquisition_resolved", {

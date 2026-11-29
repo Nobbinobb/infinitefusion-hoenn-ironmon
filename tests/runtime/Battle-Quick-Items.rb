@@ -55,36 +55,56 @@ module IronmonBattleQuickItemRuntimeTests
     end
   end
 
-  def self.create_scene
+  def self.create_scene(doubles = false, enemy_count = 1, with_ally = false)
     pokemon = Pokemon.new(:BULBASAUR, 20, nil, false)
     enemy = Pokemon.new(:PIDGEY, 20, nil, false)
     pokemon.moves.replace([Pokemon::Move.new(:TACKLE), Pokemon::Move.new(:GROWL)])
     pokemon.hp = pokemon.totalhp / 2
     scene = PokeBattle_Scene.new
     trainer = Player.new("Quick items", :POKEMONTRAINER_Red)
-    trainer.party = [pokemon]
+    allies = [pokemon]
+    foes = [enemy]
+    if doubles
+      allies << Pokemon.new(:SNORLAX, 20, nil, false)
+      allies.each_with_index { |member, i| member.instance_variable_set(:@ironmon_doubles_member_id, "runner-#{i}") }
+      foes << Pokemon.new(:ZUBAT, 20, nil, false) if enemy_count == 2
+    end
+    trainer.party = allies.dup
     $Trainer = trainer
-    battle = PokeBattle_Battle.new(scene, [pokemon], [enemy], trainer, nil)
+    trainers = [trainer]
+    if with_ally
+      partner = NPCTrainer.new("Partner", :POKEMONTRAINER_Red)
+      partner.party = [Pokemon.new(:PIKACHU, 20, nil, false)]
+      partner.party.first.moves << Pokemon::Move.new(:TACKLE)
+      trainers << partner
+      allies.concat(partner.party)
+    end
+    battle = PokeBattle_Battle.new(scene, allies, foes, trainers, nil)
+    battle.party1starts = [0, 2] if with_ally
+    battle.setBattleMode("#{allies.size}v#{enemy_count}") if doubles
     battle.backdrop = "indoora"
-    battle.define_singleton_method(:pbOwnedByPlayer?) { |index| index.even? }
-    [pokemon, enemy].each_with_index do |individual, index|
+    allies.zip(foes).flatten.each_with_index do |individual, index|
+      next unless individual
       battle.positions[index] = PokeBattle_ActivePosition.new
       battler = PokeBattle_Battler.new(battle, index)
       battle.battlers[index] = battler
-      battler.pbInitialize(individual, 0)
+      battler.pbInitialize(individual, index / 2)
       battle.choices[index] = [:None, 0, nil, -1]
     end
     scene.define_singleton_method(:pbBattleIntroAnimation) { }
     scene.define_singleton_method(:pbCreateTrainerBackSprite) { |*_args| }
     scene.pbStartBattle(battle)
-    scene.pbChangePokemon(0, pokemon)
-    scene.sprites["pokemon_0"].visible = true
-    scene.sprites["pokemon_0"].tone = Tone.new(0, 0, 0)
-    scene.sprites["dataBox_0"].visible = true
-    scene.sprites["dataBox_1"].visible = true
+    battle.battlers.compact.each do |battler|
+      index = battler.index
+      scene.pbChangePokemon(index, battler.pokemon)
+      scene.sprites["pokemon_#{index}"].visible = true
+      scene.sprites["pokemon_#{index}"].tone = Tone.new(0, 0, 0)
+      scene.sprites["dataBox_#{index}"].visible = true
+    end
     Ironmon.instance_variable_set(:@tracker_battle, battle)
     Ironmon.instance_variable_set(:@tracker_battle_id, "quick-items-runtime")
     Ironmon.instance_variable_set(:@tracker_player_pokemon, pokemon)
+    Ironmon.instance_variable_set(:@tracker_enemy_battlers, battle.battlers.compact.select { |b| b.index.odd? }.to_h { |b| [b.index, b] })
     return scene, battle
   end
 
@@ -247,6 +267,75 @@ module IronmonBattleQuickItemRuntimeTests
     scene.viewport.dispose if scene && scene.viewport && !scene.viewport.disposed?
   end
 
+  def self.test_doubles(enemy_count, with_ally = false)
+    fill_bag
+    config = Ironmon::Configuration
+    $PokemonGlobal.ironmon_configuration = config.new(:mixed, :mixed, :random_component, false, :mixed, config::DOUBLES_FORMAT)
+    scene, battle = create_scene(true, enemy_count, with_ally)
+    state = preferences("healing", { "healing" => "POTION", "balls" => "POKEBALL" })
+    $PokemonGlobal.ironmon_battle_quick_items = state
+    scene.define_singleton_method(:pbShowCommands) { |_message, _choices, _default| 0 }
+    chosen_target = enemy_count == 2 ? 3 : 1
+    scene.define_singleton_method(:pbChooseTarget) { |*_args| chosen_target }
+    frames = Hash.new(0)
+    scene.define_singleton_method(:pbInputUpdate) do
+      index = @ironmon_quick_item_battler
+      frames[index] += 1
+      raise "Did not accept runner #{index}'s quick item" if frames[index] > 12
+      state["category"] = index == 0 ? "healing" : "balls"
+      Ironmon.receive_tracker_controls({ "enabled" => true, "managed" => Ironmon::TRACKER_CONTROL_KEYS.keys,
+        "pressed" => frames[index] == 2 ? ["quick_item_use"] : [] })
+      super()
+      if frames[index] == 1
+        box = sprites["ironmonQuickItemBox"]
+        raise "Quick item obscured for runner #{index}" unless box.visible && box.z > [sprites["pokemon_0"].z, sprites["pokemon_2"].z].max
+        if sprites["commandWindow"].visible
+          IronmonBattleQuickItemRuntimeTests.capture(self, "command-#{battle.pbSideSize(0)}v#{enemy_count}-runner-#{index / 2 + 1}.png")
+        end
+      end
+    end
+    # Exercise the real player command loop. The second runner's quick Ball
+    # replaces the first runner's Potion and ends command selection.
+    Ironmon.clear_tracker_controls
+    assert(battle.pbRegisterMove(4, 0), "NPC ally reserves a move") if with_ally
+    battle.pbCommandPhaseLoop(true)
+    assert(battle.choices[4][0] == :UseMove, "the NPC ally keeps its independent action") if with_ally
+    assert(frames.keys == [0, 2], "both actors got the quick item HUD in a 2v#{enemy_count}")
+    assert(battle.choices[0][0] == :None && $PokemonBag.pbQuantity(:POTION) == 3, "Ball refunds the first runner's item")
+    assert(battle.choices[2][0,3] == [:UseItem, :POKEBALL, chosen_target] && $PokemonBag.pbQuantity(:POKEBALL) == 3, "one Ball reserved against the chosen enemy")
+    battle.pbCancelChoice(2)
+    assert($PokemonBag.pbQuantity(:POKEBALL) == 4, "cancelling the Ball returns exactly one")
+    # Repeat from each runner's native move menu. The earlier action must
+    # survive both an invalid throw and backing out of the target picker.
+    if enemy_count == 2
+      frames.clear
+      Ironmon.clear_tracker_controls
+      [0, 2].each do |index|
+        result = scene.pbFightMenu(index) { raise "quick confirmation selected a move" }
+        assert(result == -1 && Ironmon.tracker_battle_item_pending?, "either runner can select an item from Fight")
+        assert(battle.pbItemMenu(0, true), "first move menu hands off its Potion") if index == 0
+      end
+      $game_switches[SWITCH_SILVERBOSS_BATTLE] = true
+      scene.define_singleton_method(:pbDisplay) { |_message| }
+      assert(!battle.pbItemMenu(2, false), "protected encounters reject a second-slot Ball")
+      assert(battle.choices[0][1] == :POTION && $PokemonBag.pbQuantity(:POKEBALL) == 4, "a rejected throw preserves inventory and the first runner's action")
+      chosen_target = -1
+      scene.singleton_class.remove_method(:pbInputUpdate)
+      scene.instance_variable_set(:@ironmon_quick_item_battler, 2)
+      scene.pbShowWindow(PokeBattle_Scene::FIGHT_BOX)
+      Ironmon.begin_tracker_battle_command(battle, 2, false, -1)
+      assert(!scene.ironmon_quick_item_payload(GameData::Item.get(:POKEBALL)), "back from target picker leaves no Ball request")
+      assert(scene.sprites["fightWindow"].visible && battle.choices[0][0] == :UseItem, "back restores the second move menu and the first choice")
+    end
+  ensure
+    $game_switches[SWITCH_SILVERBOSS_BATTLE] = false
+    Ironmon.clear_tracker_controls
+    Ironmon.end_tracker_battle_command
+    Ironmon.consume_tracker_battle_item
+    scene.pbDisposeSprites if scene
+    scene.viewport.dispose if scene && scene.viewport && !scene.viewport.disposed?
+  end
+
   def self.run
     $PokemonSystem = PokemonSystem.new
     $game_system = Game_System.new
@@ -261,7 +350,10 @@ module IronmonBattleQuickItemRuntimeTests
     fill_bag
     test_navigation
     test_scene
-    File.binwrite(File.join(OUTPUT, "result.txt"), "PASS: category and item navigation, per-category memory, save reload, depletion, empty bags, native command and move-menu item handoff, native consumption and cancellation, PP and opponent prompts, restrictions, and battle HUD rendering.\n")
+    test_doubles(1)
+    test_doubles(2)
+    test_doubles(1, true)
+    File.binwrite(File.join(OUTPUT, "result.txt"), "PASS: quick item navigation, persistence, HUD, targeting and native item commands in singles, 2v1 and 2v2.\n")
   end
 end
 

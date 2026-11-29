@@ -55,11 +55,24 @@ public sealed partial class CollectionEventReducerTests
     {
         CollectionCatalogue catalogue = CollectionCatalogue.LoadDefault();
         Assert.Equal(258, catalogue.Families.Count);
-        Assert.Equal(103, catalogue.Events.Count);
+        Assert.Equal(104, catalogue.Events.Count);
         Assert.Equal(85, catalogue.DirectGroups.Count);
         Assert.Equal(19, catalogue.Relationships.Count);
         Assert.Equal(Enumerable.Range(1, 258), catalogue.Families.Select(family => family.Id));
-        Assert.All(catalogue.Events, value => Assert.NotEmpty(catalogue.ForEvent(value.GetProperty(CollectionReducerTestTokens.Key).GetString()!)));
+        foreach (JsonElement definition in catalogue.Events)
+        {
+            string key = definition.GetProperty(CollectionReducerTestTokens.Key).GetString()!;
+            if (key == CollectionReducerTestTokens.PartnerRecovery)
+            {
+                Assert.Empty(catalogue.ForEvent(key));
+                Assert.Equal([_eventHealing, _eventHp, _eventOwned], definition.GetProperty(CollectionReducerTestTokens.EffectsRecordedBy).EnumerateArray().Select(source => source.GetString()));
+            }
+            else
+            {
+                Assert.NotEmpty(catalogue.ForEvent(key));
+            }
+        }
+
         Assert.DoesNotContain(CollectionReducerTestTokens.Achievement, catalogue.Definition.GetRawText(), StringComparison.OrdinalIgnoreCase);
     }
 

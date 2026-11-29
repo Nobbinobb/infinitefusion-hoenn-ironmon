@@ -92,6 +92,7 @@ end
 module IronmonBattlePartySelectionHooks
   def hasValidTeam?(min = 1, max = 6, canCancel = false, acceptFainted = false)
     return super if !Ironmon.active?
+    return Ironmon.usable_party.count(&:able?) == 2 if Ironmon.experimental_doubles?
     return Ironmon.battle_party_selection_index != nil
   end
 
@@ -101,6 +102,14 @@ module IronmonBattlePartySelectionHooks
     # Multi-entry filtered selections are quest hand-ins, not battle teams.
     return super if min > 1 && ableproc
     PokemonSelection.restore if $PokemonGlobal.pokemonSelectionOriginalParty
+    if Ironmon.experimental_doubles?
+      return super if ableproc
+      indices = Ironmon.usable_party.select(&:able?).map { |member| $Trainer.party.index(member) }
+      return false unless indices.length == 2
+      selected = PokemonSelection.force(indices)
+      pbSet(indexesVar, indices) if selected && indexesVar
+      return selected
+    end
     index = Ironmon.battle_party_selection_index(ableproc)
     if index.nil?
       pbBattleChallenge.pbCancel

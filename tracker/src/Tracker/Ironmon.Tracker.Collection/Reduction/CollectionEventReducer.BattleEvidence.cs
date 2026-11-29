@@ -406,6 +406,7 @@ public sealed partial class CollectionEventReducer
             }
         }
 
+        JsonArray teamEvidence = [];
         foreach (JsonObject row in actors.Select(pair => pair.Value).OfType<JsonObject>())
         {
             JsonElement actor = Property(Element(row), CollectionBattleKeys.Actor);
@@ -413,10 +414,20 @@ public sealed partial class CollectionEventReducer
             if (!runner)
                 continue;
 
-            foreach ((string key, JsonNode? value) in ActorTerminalEvidence(row, battle))
-                result[key] = value?.DeepClone();
-
-            result[CollectionBattleKeys.RunnerFainted] = row[CollectionBattleKeys.Faint] is not null;
+            JsonObject member = ActorTerminalEvidence(row, battle);
+            member[CollectionBattleKeys.RunnerFainted] = row[CollectionBattleKeys.Faint] is not null;
+            JsonElement teamLane = Property(actor, "runner_lane");
+            if (teamLane.ValueKind == JsonValueKind.Number && teamLane.TryGetInt32(out int lane))
+            {
+                member["runner_lane"] = lane;
+                member[CollectionTokens.PokemonInstanceId] = Text(actor, CollectionTokens.PokemonInstanceId);
+                teamEvidence.Add(member);
+            }
+            else
+            {
+                foreach ((string key, JsonNode? value) in member)
+                    result[key] = value?.DeepClone();
+            }
 
         }
 
@@ -426,7 +437,10 @@ public sealed partial class CollectionEventReducer
         if (ReadNodeBigInteger(result[CollectionBattleKeys.OpponentAbleCount]) == 1 && surviving.Length == 1)
             result[CollectionBattleKeys.TerminalSurvivingOpponentHp] = surviving[0][CollectionBattleKeys.Snapshot]?[CollectionBattleKeys.Hp]?.DeepClone();
 
-        JsonObject? runnerRow = actors.Select(pair => pair.Value).OfType<JsonObject>().FirstOrDefault(row => Bool(Path(Element(row), CollectionBattleKeys.ActorUsableRunner)) == true);
+        if (teamEvidence.Count > 0)
+            result["team_member_outcomes"] = teamEvidence;
+
+        JsonObject? runnerRow = teamEvidence.Count == 0 ? actors.Select(pair => pair.Value).OfType<JsonObject>().FirstOrDefault(row => Bool(Path(Element(row), CollectionBattleKeys.ActorUsableRunner)) == true) : null;
         JsonObject? finalOpponent = opponents.LastOrDefault(row => row[CollectionBattleKeys.Faint] is not null);
         JsonNode? runnerAction = runnerRow?[CollectionBattleKeys.LastLoss]?[CollectionBattleKeys.Cause]?[CollectionBattleKeys.ActionId];
         JsonNode? opponentAction = finalOpponent?[CollectionBattleKeys.LastLoss]?[CollectionBattleKeys.Cause]?[CollectionBattleKeys.ActionId];
