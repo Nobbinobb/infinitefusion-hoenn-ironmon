@@ -1,5 +1,3 @@
-using Ironmon.Updater.Infrastructure;
-
 namespace Ironmon.Updater.Tests;
 
 /// <summary>
@@ -7,6 +5,32 @@ namespace Ironmon.Updater.Tests;
 /// </summary>
 public sealed partial class TrackerUpdateSessionTests
 {
+    /// <summary>
+    /// Refreshes the signed channel for a development build without exposing installation targets.
+    /// </summary>
+    /// <returns>The stable, opt-in test release, and restored stable checks.</returns>
+    [Fact]
+    public async Task ReadOnlyTrackerCanSwitchSignedReleaseChannels()
+    {
+        using var fixture = new TrackerUpdateTestFixture { CanApplyUpdates = false };
+        await fixture.EnableHistoryAsync();
+        fixture.CatalogHistory.LatestReleaseIsTest = true;
+        var session = fixture.Session;
+        await session.OpenFromSettingsAsync();
+        Assert.Equal(SignedReleaseFixture.VersionB, session.LatestVersion);
+        await session.SetIncludeTestReleasesAsync(true);
+        Assert.Equal(SignedReleaseFixture.VersionC, session.LatestVersion);
+        Assert.True(session.LatestIsTestRelease);
+        Assert.Null(session.Review);
+        Assert.False(session.CanUpdate);
+        await session.SetIncludeTestReleasesAsync(false);
+        Assert.Equal(SignedReleaseFixture.VersionB, session.LatestVersion);
+        Assert.False(session.LatestIsTestRelease);
+        Assert.Null(session.Error);
+        Assert.Empty(session.ReleaseChoices);
+        Assert.Empty(fixture.Release.Requests);
+    }
+
     /// <summary>
     /// Uses the normal signed review, download, preparation, and helper handoff for an explicitly enabled test update.
     /// </summary>

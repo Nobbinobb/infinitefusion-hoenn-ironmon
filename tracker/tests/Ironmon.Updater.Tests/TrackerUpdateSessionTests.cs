@@ -88,6 +88,71 @@ public sealed partial class TrackerUpdateSessionTests
     }
 
     /// <summary>
+    /// Displays local versions while the release feed is offline, then compares the signed release on retry.
+    /// </summary>
+    /// <param name="runningVersion">The version of the running tracker.</param>
+    /// <param name="expectedUpdate">The newer release, or null for a tracker already on the latest release.</param>
+    /// <returns>The offline check and authenticated retry.</returns>
+    [Theory]
+    [InlineData(SignedReleaseFixture.VersionA, SignedReleaseFixture.VersionB)]
+    [InlineData(SignedReleaseFixture.VersionB, null)]
+    public async Task ReadOnlyCheckDisplaysLocalVersionsAndComparesSignedReleases(string runningVersion, string? expectedUpdate)
+    {
+        using var fixture = new TrackerUpdateTestFixture
+        {
+            CanApplyUpdates = false,
+            ObservedVersion = runningVersion,
+            ObservedGameVersion = "1.3.2",
+            Offline = true,
+            MetadataGate = new(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        var session = fixture.Session;
+        var startup = session.StartAsync();
+        await fixture.MetadataStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(runningVersion, session.CurrentVersion);
+        Assert.Equal(fixture.ObservedGameVersion, session.CurrentGameVersion);
+        Assert.False(session.CanApplyUpdates);
+        fixture.MetadataGate.SetResult();
+        await startup;
+        Assert.NotNull(session.Error);
+        Assert.Null(session.CheckedAt);
+        Assert.Equal(fixture.ObservedGameVersion, session.CurrentGameVersion);
+
+        fixture.Offline = false;
+        await session.CheckAsync();
+        Assert.Null(session.Error);
+        Assert.NotNull(session.CheckedAt);
+        Assert.Equal(expectedUpdate, session.LatestVersion);
+        Assert.Equal(expectedUpdate, session.AvailableVersion);
+        Assert.Equal(fixture.ObservedGameVersion, session.CurrentGameVersion);
+        Assert.False(session.ShowStartupPrompt);
+        Assert.False(session.CanUpdate);
+        Assert.Empty(fixture.Release.Requests);
+    }
+
+    /// <summary>
+    /// Clears versions and installation privileges when a previously observed tracker loses its installation context.
+    /// </summary>
+    /// <returns>The startup check and failed context refresh.</returns>
+    [Fact]
+    public async Task FailedObservationClearsPreviouslyDisplayedVersionsAndActions()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        var session = fixture.Session;
+        await session.OpenFromSettingsAsync();
+        Assert.True(session.CanUpdate, session.Error);
+        fixture.FailObservation = true;
+        await session.CheckAsync();
+        Assert.NotNull(session.Error);
+        Assert.Null(session.CurrentVersion);
+        Assert.Null(session.CurrentGameVersion);
+        Assert.Null(session.AvailableVersion);
+        Assert.False(session.CanApplyUpdates);
+        Assert.False(session.CanUpdate);
+        Assert.Null(session.Review);
+    }
+
+    /// <summary>
     /// Queues a requested manual refresh behind startup discovery and keeps the invitation closed.
     /// </summary>
     [Fact]
@@ -237,6 +302,61 @@ public sealed partial class TrackerUpdateSessionTests
         await fixture.Session.RecoverAsync();
         Assert.True(fixture.RecoveryHandoff);
         Assert.Equal(pending, fixture.Handoff);
+    }
+
+    /// <summary>
+    /// Keeps an installed tracker's pending transaction intact when a development build checks the same game folder.
+    /// </summary>
+    /// <param name="standalone">Whether discovery uses the standalone updater's signed offer.</param>
+    /// <returns>The release check and attempts to invoke installation actions on the read-only tracker.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadOnlyReleaseCheckLeavesPendingTransactionsUntouched(bool standalone)
+    {
+        using var fixture = new TrackerUpdateTestFixture { CanApplyUpdates = false };
+        var pending = await fixture.Release.Coordinator().PrepareAsync(fixture.Release.Request(), fixture.Release.Evidence);
+        var requests = fixture.Release.Requests.Count;
+        if (standalone)
+            fixture.UseStandaloneUpdater(new UnexpectedStandaloneUpdater());
+
+        var session = fixture.Session;
+        await session.StartAsync();
+        Assert.False(session.ShowStartupPrompt);
+        await session.OpenAsync();
+        await session.OpenFromSettingsAsync();
+        await session.LoadReleaseChoicesAsync();
+        await session.SelectReleaseVersionAsync(SignedReleaseFixture.VersionB);
+        session.Approve(SignedReleaseFixture.Script, true);
+        await session.RecoverAsync();
+        await session.UpdateAsync();
+        Assert.Null(session.Error);
+        Assert.Equal(SignedReleaseFixture.VersionB, session.LatestVersion);
+        Assert.Empty(session.ReleaseChoices);
+        Assert.Null(session.SelectedReleaseVersion);
+        Assert.False(session.NeedsRecovery);
+        Assert.Null(session.Recovery);
+        Assert.Null(session.Review);
+        Assert.False(session.IsApproved(SignedReleaseFixture.Script));
+        Assert.False(session.CanUpdate);
+        Assert.Null(fixture.Handoff);
+        Assert.Equal(pending.TransactionId, UpdateTransaction.ReadActiveId(fixture.Release.Root));
+        Assert.Equal(requests, fixture.Release.Requests.Count);
+    }
+
+    /// <summary>
+    /// Detects attempts to launch the standalone updater from a development build.
+    /// </summary>
+    private sealed class UnexpectedStandaloneUpdater : IStandaloneUpdater
+    {
+        /// <summary>
+        /// Fails the test when a signed target reaches the launch boundary.
+        /// </summary>
+        /// <param name="target">The selected installation and release fingerprint.</param>
+        /// <param name="cancellationToken">The launch cancellation token.</param>
+        /// <returns>The launch operation.</returns>
+        public Task LaunchAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
+            => throw new Xunit.Sdk.XunitException("A read-only release check launched the updater.");
     }
 
     /// <summary>

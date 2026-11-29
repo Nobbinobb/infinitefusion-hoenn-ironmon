@@ -13,6 +13,13 @@ public interface ITrackerUpdateHost
     IronmonUpdateRequest Observe();
 
     /// <summary>
+    /// Observes the running tracker and game for a release check.
+    /// </summary>
+    /// <returns>The installation, whether the running tracker can apply updates, and the locally reported game version when available.</returns>
+    (IronmonUpdateRequest Installation, bool CanApplyUpdates, string? GameVersion) ObserveForCheck() 
+        => (Observe(), true, null);
+
+    /// <summary>
     /// Starts a verified independent window before stopping tracker services and closing the application.
     /// </summary>
     /// <param name="prepared">The independently verifiable prepared transaction.</param>
@@ -95,9 +102,14 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     public DateTimeOffset? CheckedAt { get; private set; }
 
     /// <summary>
-    /// Gets the installed game version when its revision matches authenticated release metadata.
+    /// Gets the game version from matching authenticated metadata or the local game when available.
     /// </summary>
     public string? CurrentGameVersion { get; private set; }
+
+    /// <summary>
+    /// Gets whether the running tracker can prepare, recover, or launch updates for the observed installation.
+    /// </summary>
+    public bool CanApplyUpdates { get; private set; } = true;
 
     /// <summary>
     /// Gets whether a startup check, review, preparation or handoff is running.
@@ -192,7 +204,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// <summary>
     /// Gets whether all exact replaceable conflicts are approved and the Update action is available.
     /// </summary>
-    public bool CanUpdate => !IsBusy && !NeedsRecovery && Error is null && (_standaloneTarget is not null
+    public bool CanUpdate => CanApplyUpdates && !IsBusy && !NeedsRecovery && Error is null && (_standaloneTarget is not null
         || Review is { } review && review.Plan.Entries.Where(entry => entry.Action == Core.FilePlanAction.Conflict).All(entry => entry.CanReplaceAfterBackup && _approvals.Contains(entry.Path)));
 
     /// <summary>
@@ -207,7 +219,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         _started = true;
         _downloads.Progress += HandleDownload;
         await RunAsync(TrackerUpdatePhase.Checking, token => CheckCoreAsync(false, token)).ConfigureAwait(false);
-        ShowStartupPrompt = !IsOpen && (NeedsRecovery || AvailableVersion is not null && Error is null);
+        ShowStartupPrompt = CanApplyUpdates && !IsOpen && (NeedsRecovery || AvailableVersion is not null && Error is null);
         Changed?.Invoke();
     }
 
@@ -225,7 +237,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         {
             await StartAsync().ConfigureAwait(false);
         }
-        else if (!IsBusy && Review is null && !NeedsRecovery && AvailableVersion is not null)
+        else if (CanApplyUpdates && !IsBusy && Review is null && !NeedsRecovery && AvailableVersion is not null)
         {
             await RunAsync(TrackerUpdatePhase.Reviewing, ReviewCoreAsync).ConfigureAwait(false);
         }
@@ -297,13 +309,13 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// Refreshes forward version availability and discards consent tied to the previous review.
     /// </summary>
     /// <returns>The bounded check, availability refresh and selected-target review.</returns>
-    public Task LoadReleaseChoicesAsync() => RunAsync(TrackerUpdatePhase.Checking, async token =>
+    public Task LoadReleaseChoicesAsync() => !CanApplyUpdates ? Task.CompletedTask : RunAsync(TrackerUpdatePhase.Checking, async token =>
     {
         ResetReview();
         ReleaseChoices = [.. ReleaseChoices.Select(choice => choice with { UnavailableReason = UpdaterText.SetupVersionsUnavailable })];
         await CheckCoreAsync(true, token, reviewSelection: false).ConfigureAwait(false);
         ResetReview();
-        if (Error is not null || NeedsRecovery || LatestVersion is null || CurrentVersion is null)
+        if (!CanApplyUpdates || Error is not null || NeedsRecovery || LatestVersion is null || CurrentVersion is null)
         {
             ReleaseChoices = [];
             return;
@@ -330,7 +342,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// </summary>
     /// <param name="version">The available forward version, or null for latest stable.</param>
     /// <returns>The refreshed authenticated target and review, with failures contained in the panel.</returns>
-    public Task SelectReleaseVersionAsync(string? version) => RunAsync(TrackerUpdatePhase.Checking, async token =>
+    public Task SelectReleaseVersionAsync(string? version) => !CanApplyUpdates ? Task.CompletedTask : RunAsync(TrackerUpdatePhase.Checking, async token =>
     {
         if (NeedsRecovery || version is not null && !ReleaseChoices.Any(choice => choice.Version == version && choice.CanInstall && IsForwardChoice(version)))
             throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
@@ -347,7 +359,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// <param name="approved">Whether its replacement after backup is approved.</param>
     public void Approve(string path, bool approved)
     {
-        if (IsBusy || Review?.Plan.Entries.Any(entry => entry.Path == path && entry.Action == Core.FilePlanAction.Conflict && entry.CanReplaceAfterBackup) != true)
+        if (!CanApplyUpdates || IsBusy || Review?.Plan.Entries.Any(entry => entry.Path == path && entry.Action == Core.FilePlanAction.Conflict && entry.CanReplaceAfterBackup) != true)
             return;
 
         if (approved)
@@ -444,11 +456,15 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// <returns>The acknowledged recovery handoff.</returns>
     public Task RecoverAsync()
     {
-        if (!NeedsRecovery || Recovery is not { } recovery)
+        if (!CanApplyUpdates || !NeedsRecovery || Recovery is not { } recovery)
             return Task.CompletedTask;
 
         return RunAsync(TrackerUpdatePhase.Handoff, async token =>
         {
+            var observation = _host.Observe();
+            if (!string.Equals(observation.InstallationRoot, recovery.InstallationRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(UpdaterText.TrackerUpdateSessionTheInstallationChangedDuringReviewCheckTheUpdateAgain);
+
             var prepared = await _preparation.PrepareRecoveryAsync(recovery, token).ConfigureAwait(false);
             try
             {
@@ -490,17 +506,31 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         _release = null;
         CheckedAt = null;
         RetryAt = null;
+        CurrentVersion = null;
         CurrentGameVersion = null;
-        var observation = _host.Observe();
+        CanApplyUpdates = false;
+        NeedsRecovery = false;
+        ShowStartupPrompt = false;
+        var (observation, canApplyUpdates, gameVersion) = _host.ObserveForCheck();
+        CanApplyUpdates = canApplyUpdates;
+        if (!CanApplyUpdates)
+        {
+            SelectedReleaseVersion = null;
+            ReleaseChoices = [];
+        }
+
         CurrentVersion = observation.CurrentVersion;
-        NeedsRecovery = UpdateTransaction.ReadActiveId(observation.InstallationRoot) is not null;
+        CurrentGameVersion = gameVersion;
+        NeedsRecovery = CanApplyUpdates && UpdateTransaction.ReadActiveId(observation.InstallationRoot) is not null;
         if (NeedsRecovery)
         {
             Recovery = await _preparation.ReadRecoveryAsync(observation.InstallationRoot, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        CurrentGameVersion = ReadInstalledGameVersion(observation);
+        var installedGameVersion = CanApplyUpdates ? ReadInstalledGameVersion(observation) : null;
+        CurrentGameVersion = installedGameVersion ?? gameVersion;
+        Changed?.Invoke();
 
         var found = await _discovery.CheckAsync(manual, cancellationToken).ConfigureAwait(false);
         RetryAt = found.RetryAt;
@@ -511,11 +541,12 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         if (_release is not null)
         {
             CheckedAt = found.CheckedAt;
+            var useReleaseGameVersion = CanApplyUpdates || gameVersion is null;
             string version;
             if (_standalone is not null)
             {
                 var offer = _verifier.VerifyOffer(_release);
-                if (CurrentGameVersion is null && offer.GameVersion is { } game && game.Commit == observation.GameCommit)
+                if (useReleaseGameVersion && installedGameVersion is null && offer.GameVersion is { } game && game.Commit == observation.GameCommit)
                     CurrentGameVersion = game.Version;
 
                 version = offer.IronmonVersion;
@@ -523,7 +554,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
             else
             {
                 var manifest = _verifier.Verify(_release.Manifest, _release.Signatures);
-                if (manifest.Game.PreferredCommit == observation.GameCommit)
+                if (useReleaseGameVersion && manifest.Game.PreferredCommit == observation.GameCommit)
                     CurrentGameVersion = manifest.Game.VersionLabel;
                 version = manifest.IronmonVersion;
             }
@@ -538,6 +569,9 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
             await CheckCoreAsync(true, cancellationToken, reviewSelection).ConfigureAwait(false);
             return;
         }
+
+        if (!CanApplyUpdates)
+            return;
 
         ReleaseChoices = [.. ReleaseChoices.Where(choice => IsForwardChoice(choice.Version))];
         if (reviewSelection && SelectedReleaseVersion is { } selected)
@@ -631,7 +665,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// <returns>The metadata and conflict inspection.</returns>
     private async Task ReviewCoreAsync(CancellationToken cancellationToken)
     {
-        if (_release is null || AvailableVersion is null)
+        if (!CanApplyUpdates || _release is null || AvailableVersion is null)
             return;
 
         Phase = TrackerUpdatePhase.Reviewing;

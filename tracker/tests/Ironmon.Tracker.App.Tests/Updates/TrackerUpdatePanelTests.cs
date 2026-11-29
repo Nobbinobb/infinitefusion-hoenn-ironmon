@@ -260,6 +260,54 @@ public sealed partial class TrackerUpdatePanelTests
     }
 
     /// <summary>
+    /// Compares the running development build with signed releases while keeping installation in the packaged tracker.
+    /// </summary>
+    /// <param name="newerRelease">Whether the signed release is newer than the running development build.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DevelopmentBuildShowsObservedVersionsAndCheckAgain(bool newerRelease)
+    {
+        const string gameVersion = "1.3.2";
+        using var fixture = new TrackerUpdateTestFixture
+        {
+            CanApplyUpdates = false,
+            ObservedVersion = newerRelease ? SignedReleaseFixture.VersionA : SignedReleaseFixture.VersionB,
+            ObservedGameVersion = gameVersion,
+            ObservedGameCommit = newerRelease ? new string('2', 40) : null
+        };
+        fixture.UseStandaloneUpdater(new RecordedUpdater());
+        await fixture.Session.OpenFromSettingsAsync();
+        await RenderAsync(fixture, (_, html) =>
+        {
+            var panel = html();
+            Assert.Contains("Running tracker", panel);
+            Assert.Contains(">" + fixture.ObservedVersion + "<", panel);
+            Assert.Contains("Infinite Fusion Hoenn", panel);
+            Assert.Contains(gameVersion, panel);
+            Assert.Contains("Include test releases", panel);
+            Assert.Contains("Check again", panel);
+            Assert.DoesNotContain("tracker-update-actions", panel);
+            Assert.DoesNotContain("Advanced: Ironmon version", panel);
+            Assert.DoesNotContain("Save your game", panel);
+            if (newerRelease)
+            {
+                Assert.Contains("Update available", panel);
+                Assert.Contains(">" + SignedReleaseFixture.VersionB + "<", panel);
+                Assert.Contains("open the tracker from your game installation", panel);
+            }
+            else
+            {
+                Assert.Contains("tracker-update-result-current", panel);
+                Assert.Contains("Current versions", panel);
+                Assert.DoesNotContain("Installed versions", panel);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
     /// Uses the installed signed game identity offline and falls back to matching signed discovery after a damaged receipt.
     /// </summary>
     [Fact]

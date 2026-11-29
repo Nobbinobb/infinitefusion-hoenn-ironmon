@@ -177,6 +177,21 @@ internal static class UpdateText
     internal const string Installed = "Updates.Installed";
 
     /// <summary>
+    /// Identifies the observed tracker and game versions for a development build.
+    /// </summary>
+    internal const string CurrentVersions = "Updates.CurrentVersions";
+
+    /// <summary>
+    /// Labels the version of the tracker process used for the release comparison.
+    /// </summary>
+    internal const string RunningTracker = "Updates.RunningTracker";
+
+    /// <summary>
+    /// Directs development-build users to the tracker that can install the available release.
+    /// </summary>
+    internal const string OpenInstalledTracker = "Updates.OpenInstalledTracker";
+
+    /// <summary>
     /// Identifies the TrackerLabel resource in the shared localized catalog.
     /// </summary>
     internal const string TrackerLabel = "Updates.TrackerLabel";

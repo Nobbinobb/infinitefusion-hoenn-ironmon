@@ -13,6 +13,7 @@ public sealed class GameCompatibilityTests
     private const string Commit = "1111111111111111111111111111111111111111";
     private const string Other = "2222222222222222222222222222222222222222";
     private const string Script = "Data/Scripts/game.rb";
+    private const string SettingsScript = "Data/Scripts/001_Settings.rb";
     private const string Canonical = "game\n";
     private const string Windows = "game\r\n";
     private const string Mode = "100644";
@@ -22,6 +23,24 @@ public sealed class GameCompatibilityTests
     private const string Reference = "ref: refs/heads/releases\n";
     private const string PackedSuffix = " refs/heads/releases\n";
     private const string Active = ".ironmon-update/active.json";
+
+    /// <summary>
+    /// Reads the installed Hoenn version even when the engine and latest release have different versions.
+    /// </summary>
+    /// <param name="assignment">The Ruby setting, including the quoting and spacing used by the installation.</param>
+    /// <param name="expected">The display version, or <see langword="null"/> when the line contains no literal Hoenn version.</param>
+    [Theory]
+    [InlineData("  HOENN_VERSION_NUMBER = \"1.2.2\"", "1.2.2")]
+    [InlineData("HOENN_VERSION_NUMBER='1.3.2' # current game", "1.3.2")]
+    [InlineData("# HOENN_VERSION_NUMBER = \"1.3.2\"", null)]
+    [InlineData("HOENN_VERSION_NUMBER = VERSION", null)]
+    public void ReadsLocalHoennDisplayVersion(string assignment, string? expected)
+    {
+        using var fixture = new TestWorkspace();
+        Write(fixture, SettingsScript, "GAME_VERSION_NUMBER = \"6.9.1\"\nHOENN_LATEST_GAME_RELEASE = \"1.4.0\"\n" + assignment);
+
+        Assert.Equal(expected, GameInstallationLocator.ReadHoennVersion(fixture.Root));
+    }
 
     /// <summary>
     /// Accepts ZIP bytes and normal loose, packed and detached Git identities at the approved revision.
