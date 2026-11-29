@@ -43,30 +43,52 @@ module Ironmon
     return @fully_evolved_normal_species_index
   end
 
-  def self.fully_evolved_custom_fusion_pool
-    if !@fully_evolved_custom_fusion_pool
-      terminal = fully_evolved_normal_species_index
-      pool = custom_fusion_pool.select do |species|
-        match = species.to_s.match(/\AB(\d+)H(\d+)\z/)
-        match && terminal.key?(match[1].to_i) && terminal.key?(match[2].to_i)
-      end
-      if pool.empty?
-        raise SpeciesGenerationError,
-              "the fully evolved custom fusion pool is empty"
-      end
-      @fully_evolved_custom_fusion_pool = pool.freeze
+  # The sprite catalogue defines candidates for the generator. Playable pools
+  # contain only results reachable by at least one ordered material recipe.
+  class RunFusionRoster
+    attr_reader :numbers
+
+    def initialize(mapper)
+      @numbers = mapper.recipe_species_ids
     end
-    return @fully_evolved_custom_fusion_pool
+
+    def include?(number)
+      @numbers.bsearch { |id| id >= number } == number
+    end
+
+    def species
+      @species ||= @numbers.map { |id| Ironmon.fusion_species_identity(id) }.freeze
+    end
+
+    def fully_evolved
+      terminal = Ironmon.fully_evolved_normal_species_index
+      @fully_evolved ||= @numbers.select do |id|
+        body, head = (id - 1).divmod(NB_POKEMON)
+        terminal.key?(body) && terminal.key?(head + 1)
+      end.freeze
+    end
   end
 
-  def self.fully_evolved_custom_fusion_index
-    if !@fully_evolved_custom_fusion_index
-      @fully_evolved_custom_fusion_index =
-        fully_evolved_custom_fusion_pool.each_with_object({}) do |species, index|
-          index[GameData::Species.get(species).id_number] = true
-        end.freeze
-    end
-    return @fully_evolved_custom_fusion_index
+  def self.run_fusion_roster(seed = nil, work_checkpoint = nil)
+    seed ||= $PokemonGlobal ? $PokemonGlobal.ironmon_seed : 0
+    key = [active_generation_profile_id, seed]
+    @run_fusion_rosters ||= {}
+    return @run_fusion_rosters[key] if @run_fusion_rosters.key?(key)
+    mapper = PlayerFusionMapper.new(seed, custom_fusion_pool_numbers, {}, {},
+      BaseStatGenerator.new(seed, base_stat_source_fingerprint, base_stat_formula_version),
+      player_fusion_generator_version, work_checkpoint)
+    roster = RunFusionRoster.new(mapper)
+    @run_fusion_rosters.shift while @run_fusion_rosters.length >= 2
+    @run_fusion_rosters[key] = roster
+  end
+
+  def self.mapping_fusion_pool(policy, seed)
+    return [] if policy == Configuration::POLICY_NORMAL_ONLY
+    run_fusion_roster(seed).numbers
+  end
+
+  def self.fully_evolved_custom_fusion_pool(seed = nil)
+    run_fusion_roster(seed).fully_evolved
   end
 
   def self.stored_species_mapping(kind)
@@ -108,7 +130,7 @@ module Ironmon
         kind,
         policy,
         normal_species_pool,
-        custom_fusion_pool,
+        mapping_fusion_pool(policy, $PokemonGlobal ? $PokemonGlobal.ironmon_seed : 0),
         stored_species_mapping(kind),
         schema_version
       )

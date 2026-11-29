@@ -12,6 +12,7 @@ internal sealed class PlayerFusionMappingWorker
     private static readonly int _maximumParallelism = Math.Max(1, Environment.ProcessorCount * 3 / 8);
     private const ulong FnvOffsetBasis = 14_695_981_039_346_656_037;
     private const ulong FnvPrime = 1_099_511_628_211;
+    private const int PairingSeedStream = 2;
     private const int MaterialIdBits = 10;
     private const int MaterialIdMask = (1 << MaterialIdBits) - 1;
     private const int GuaranteedNonWeakerGap = 40;
@@ -99,6 +100,27 @@ internal sealed class PlayerFusionMappingWorker
     }
 
     /// <summary>
+    /// Gets the complete sorted set of custom fusions that have a playable ingredient recipe in this seed.
+    /// </summary>
+    /// <param name="seed">Run seed.</param>
+    /// <param name="generatorVersion">Run-pinned recipe generation version.</param>
+    /// <returns>Sorted backed numeric fusion identifiers.</returns>
+    internal IReadOnlyList<int> RecipeSpeciesIds(long seed, int generatorVersion) 
+        => GetState(seed, generatorVersion).Recipes.Value.Backed;
+
+    /// <summary>
+    /// Returns the three complete immutable tables for the game-side recipe cache.
+    /// </summary>
+    /// <param name="seed">Run seed.</param>
+    /// <returns>Forward choices, canonical material orders and reciprocal reverse identifiers.</returns>
+    internal (int[] Forward, int[] Canonical, IReadOnlyList<int> Reverse) ExportRecipeTable(long seed)
+    {
+        WorkerState state = GetState(seed, 3);
+        RecipeTable recipes = state.Recipes.Value;
+        return (recipes.Forward, recipes.Canonical, state.ReversePartners);
+    }
+
+    /// <summary>
     /// Reports the global reverse-pair quality for regression tests and diagnostics.
     /// </summary>
     /// <param name="seed">The Ironmon run seed.</param>
@@ -129,6 +151,20 @@ internal sealed class PlayerFusionMappingWorker
     }
 
     /// <summary>
+    /// Resolves the reverse for an archived fusion only when its family has playable material recipes.
+    /// </summary>
+    /// <param name="seed">Archived seed.</param>
+    /// <param name="generatorVersion">Pinned mapping version.</param>
+    /// <param name="resultId">Oriented result identifier.</param>
+    /// <returns>The backed reverse, or null if the requested result has no playable recipe.</returns>
+    internal int? GetPlayableReversePartner(long seed, int generatorVersion, int resultId)
+    {
+        WorkerState state = GetState(seed, generatorVersion);
+        return resultId > _catalog.NormalSpeciesCount && resultId < state.ReversePartners.Count && state.Recipes.Value.Canonical[resultId] != 0
+            ? state.ReversePartners[resultId] : null;
+    }
+
+    /// <summary>
     /// Reads an already-built reverse partner without rebuilding an evicted seed or waiting for work.
     /// </summary>
     /// <param name="seed">The Ironmon run seed.</param>
@@ -141,7 +177,7 @@ internal sealed class PlayerFusionMappingWorker
             return null;
 
         WorkerState state = prepared.Value;
-        if (resultId <= _catalog.NormalSpeciesCount || resultId >= state.ReversePartners.Count || state.ReversePartners[resultId] == 0)
+        if (!state.Recipes.IsValueCreated || resultId <= _catalog.NormalSpeciesCount || resultId >= state.ReversePartners.Count || state.Recipes.Value.Canonical[resultId] == 0)
             return null;
 
         return state.ReversePartners[resultId];
@@ -159,7 +195,7 @@ internal sealed class PlayerFusionMappingWorker
             throw new NotSupportedException($"Player-fusion generator {generatorVersion} is unsupported by the worker catalog.");
 
         PlayerFusionStateKey key = new(seed, generatorVersion);
-        Lazy<WorkerState> state = _states.GetOrAdd(key, value => new Lazy<WorkerState>(() => BuildState(value.Seed, value.GeneratorVersion, CancellationToken.None), LazyThreadSafetyMode.ExecutionAndPublication));
+        Lazy<WorkerState> state = _states.GetOrAdd(key, value => new Lazy<WorkerState>(() => BuildState(value.Seed, CancellationToken.None), LazyThreadSafetyMode.ExecutionAndPublication));
         TrimStates(key);
         return state.Value;
     }
@@ -233,13 +269,12 @@ internal sealed class PlayerFusionMappingWorker
         => checked(firstIndex * materialCount - firstIndex * (firstIndex - 1) / 2);
 
     /// <summary>
-    /// Builds the seed-specific randomized stats, global reverse pairs, and BST index.
+    /// Builds the seed-specific randomized stats, reciprocal pairs, and shared recipe calculation.
     /// </summary>
     /// <param name="seed">The Ironmon run seed.</param>
-    /// <param name="generatorVersion">The player-fusion generator schema version used for deterministic pairing.</param>
     /// <param name="cancellationToken">The token checked during species preparation and pairing.</param>
     /// <returns>The complete mapping state for the worker's validated catalog and requested seed.</returns>
-    private WorkerState BuildState(long seed, int generatorVersion, CancellationToken cancellationToken)
+    private WorkerState BuildState(long seed, CancellationToken cancellationToken)
     {
         int[][] stats = new int[_catalog.NormalSpeciesCount + 1][];
         ulong[] types = new ulong[_catalog.NormalSpeciesCount + 1];
@@ -252,8 +287,7 @@ internal sealed class PlayerFusionMappingWorker
 
         TargetData[] targets = [.. _catalog.CustomFusionPool.Select(target => CreateTargetData(target, stats, seed))];
         int maximumLegalRangeWidth = MaximumFusionRangeWidth(stats);
-        (TargetPair[] pairs, int effectiveMaximumPairDifference, int relaxationSteps) = BuildVersionedTargetPairs(seed, generatorVersion, targets, maximumLegalRangeWidth, cancellationToken);
-        IReadOnlyDictionary<int, IReadOnlyList<OrientedTarget>> bstIndex = BuildBstIndex(pairs);
+        (TargetPair[] pairs, int effectiveMaximumPairDifference, int relaxationSteps) = BuildVersionedTargetPairs(seed, PairingSeedStream, targets, maximumLegalRangeWidth, cancellationToken);
         int maximumSpeciesId = checked(_catalog.NormalSpeciesCount * _catalog.NormalSpeciesCount + _catalog.NormalSpeciesCount);
         int[] reversePartners = new int[maximumSpeciesId + 1];
         foreach (TargetPair pair in pairs)
@@ -262,7 +296,23 @@ internal sealed class PlayerFusionMappingWorker
             reversePartners[pair.Second.Id] = pair.First.Id;
         }
 
-        return new WorkerState(seed, generatorVersion, stats, types, pairs, bstIndex, reversePartners, bstIndex.Keys.Min(), bstIndex.Keys.Max(), maximumLegalRangeWidth, effectiveMaximumPairDifference, relaxationSteps);
+        Lazy<RecipeTable> recipes = new(() =>
+        {
+            int[] bst = new int[reversePartners.Length];
+            ulong[] fusionTypes = new ulong[reversePartners.Length];
+            foreach (TargetData target in targets)
+            {
+                bst[target.Id] = target.Bst;
+                fusionTypes[target.Id] = target.TypeMask;
+            }
+            int[] totals = [.. stats.Select(values => values?.Sum() ?? 0)];
+            PlayerFusionRecipeAllocator allocator = new(seed, totals, types, reversePartners, bst, fusionTypes, FusionMaterialCategories.ForTotals(totals));
+            int[] forward = allocator.Allocate();
+            int[] canonical = allocator.CanonicalMaterials();
+            return new RecipeTable(forward, canonical, Array.AsReadOnly(Enumerable.Range(0, canonical.Length).Where(id => canonical[id] != 0).ToArray()));
+        });
+
+        return new WorkerState(stats, pairs, reversePartners, recipes, maximumLegalRangeWidth, effectiveMaximumPairDifference, relaxationSteps);
     }
 
     /// <summary>
@@ -346,13 +396,15 @@ internal sealed class PlayerFusionMappingWorker
     /// <returns>The first complete pairing, its effective BST limit, and the number of five-point relaxation steps.</returns>
     private static (TargetPair[] Pairs, int EffectiveMaximumPairDifference, int RelaxationSteps) BuildVersionedTargetPairs(long seed, int generatorVersion, IReadOnlyList<TargetData> targets, int initialMaximumPairDifference, CancellationToken cancellationToken)
     {
-        if (generatorVersion == 1)
-            return (BuildTargetPairs(seed, generatorVersion, targets, initialMaximumPairDifference, false, cancellationToken), initialMaximumPairDifference, 0);
-
         EnsureComponentDisjointPartnersExist(targets, cancellationToken);
         int targetSpan = targets.Max(target => target.Bst) - targets.Min(target => target.Bst);
+        int minimumRequiredDifference = MinimumDisjointPairDifference(targets, cancellationToken);
+        int shortfall = Math.Max(0, minimumRequiredDifference - initialMaximumPairDifference);
+        int relaxationSteps = (shortfall + PairingRelaxationStep - 1) / PairingRelaxationStep;
         int maximumPairDifference = initialMaximumPairDifference;
-        int relaxationSteps = 0;
+        if (relaxationSteps > 0)
+            maximumPairDifference = Math.Min(initialMaximumPairDifference + relaxationSteps * PairingRelaxationStep, targetSpan);
+
         while (true)
         {
             try
@@ -369,6 +421,34 @@ internal sealed class PlayerFusionMappingWorker
                 relaxationSteps++;
             }
         }
+    }
+
+    /// <summary>
+    /// Finds the smallest strength limit at which every target has at least one component-disjoint candidate.
+    /// </summary>
+    /// <param name="targets">The complete roster, already validated to contain a disjoint candidate for every target.</param>
+    /// <param name="cancellationToken">The token checked while evaluating candidate strength buckets.</param>
+    /// <returns>The largest distance from any target to its nearest disjoint candidate, in BST points.</returns>
+    private static int MinimumDisjointPairDifference(IReadOnlyList<TargetData> targets, CancellationToken cancellationToken)
+    {
+        IGrouping<int, TargetData>[] buckets = [.. targets.GroupBy(target => target.Bst)];
+        int requiredDifference = 0;
+        foreach (IGrouping<int, TargetData> bucket in buckets)
+        {
+            IGrouping<int, TargetData>[]? otherBuckets = null;
+            foreach (TargetData target in bucket)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (bucket.Any(candidate => !SharesComponent(target, candidate)))
+                    continue;
+
+                otherBuckets ??= [.. buckets.Where(other => other.Key != bucket.Key).OrderBy(other => Math.Abs(other.Key - bucket.Key))];
+                IGrouping<int, TargetData> nearest = otherBuckets.First(other => other.Any(candidate => !SharesComponent(target, candidate)));
+                requiredDifference = Math.Max(requiredDifference, Math.Abs(nearest.Key - bucket.Key));
+            }
+        }
+
+        return requiredDifference;
     }
 
     /// <summary>
@@ -436,8 +516,8 @@ internal sealed class PlayerFusionMappingWorker
 
                 if (partner < 0)
                 {
-                    EnsureStrengthPartnerExists(ordered[position], targets, maximumPairDifference, retryStrengthFailures, cancellationToken);
-                    EnsureStrengthPartnerExists(ordered[position + 1], targets, maximumPairDifference, retryStrengthFailures, cancellationToken);
+                    EnsureStrengthPartnerExists(ordered[position], targets, maximumPairDifference, cancellationToken);
+                    EnsureStrengthPartnerExists(ordered[position + 1], targets, maximumPairDifference, cancellationToken);
                     bool repaired = RepairStrengthPair(pairs, ordered[position], ordered[position + 1], maximumPairDifference);
                     if (repaired)
                         continue;
@@ -455,7 +535,7 @@ internal sealed class PlayerFusionMappingWorker
                 return [.. pairs];
         }
 
-        throw StrengthPairingFailure($"The custom fusion pool could not form strength-matched reverse pairs; the best maximum difference was {bestMaximumBstDifference} BST.", retryStrengthFailures);
+        throw new StrengthPairingRetryException($"The custom fusion pool could not form strength-matched reverse pairs; the best maximum difference was {bestMaximumBstDifference} BST.");
     }
 
     /// <summary>
@@ -492,10 +572,9 @@ internal sealed class PlayerFusionMappingWorker
     /// <param name="target">The custom fusion whose global partner eligibility must be checked.</param>
     /// <param name="targets">The complete eligible custom-fusion set.</param>
     /// <param name="maximumPairDifference">The largest permitted BST difference between reverse partners.</param>
-    /// <param name="retryStrengthFailures">Whether an isolated strength result requests a version-2 retry.</param>
     /// <param name="cancellationToken">The token checked while examining possible partners.</param>
     /// <exception cref="InvalidOperationException">Thrown when no component-disjoint target is within the strength limit.</exception>
-    private static void EnsureStrengthPartnerExists(TargetData target, IReadOnlyList<TargetData> targets, int maximumPairDifference, bool retryStrengthFailures, CancellationToken cancellationToken)
+    private static void EnsureStrengthPartnerExists(TargetData target, IReadOnlyList<TargetData> targets, int maximumPairDifference, CancellationToken cancellationToken)
     {
         int? nearestDifference = null;
         foreach (TargetData candidate in targets)
@@ -511,17 +590,8 @@ internal sealed class PlayerFusionMappingWorker
         }
 
         string nearest = nearestDifference is int required ? $"; the nearest requires {required} BST" : string.Empty;
-        throw StrengthPairingFailure($"Custom fusion {target.Id} ({target.Bst} BST) has no disjoint reverse partner within {maximumPairDifference} BST{nearest}.", retryStrengthFailures);
+        throw new StrengthPairingRetryException($"Custom fusion {target.Id} ({target.Bst} BST) has no disjoint reverse partner within {maximumPairDifference} BST{nearest}.");
     }
-
-    /// <summary>
-    /// Distinguishes a version-2 strength retry from the exact retained version-1 exception type.
-    /// </summary>
-    /// <param name="message">The source failure description.</param>
-    /// <param name="retryable">Whether the selected policy permits trying a wider strength limit.</param>
-    /// <returns>A retryable strength exception or the original invalid-operation exception.</returns>
-    private static InvalidOperationException StrengthPairingFailure(string message, bool retryable)
-        => retryable ? new StrengthPairingRetryException(message) : new InvalidOperationException(message);
 
     /// <summary>
     /// Re-pairs two blocked targets with the best compatible earlier pair.
@@ -637,40 +707,6 @@ internal sealed class PlayerFusionMappingWorker
         => first.BodyId == second.BodyId || first.BodyId == second.HeadId || first.HeadId == second.BodyId || first.HeadId == second.HeadId;
 
     /// <summary>
-    /// Indexes both orientations of every global reverse pair by the first BST.
-    /// </summary>
-    /// <param name="pairs">The complete reverse pairing in deterministic generator order.</param>
-    /// <returns>The orientations grouped by their first target's BST, preserving pair order within each group.</returns>
-    private static IReadOnlyDictionary<int, IReadOnlyList<OrientedTarget>> BuildBstIndex(IReadOnlyList<TargetPair> pairs)
-    {
-        Dictionary<int, List<OrientedTarget>> mutable = [];
-        for (int position = 0; position < pairs.Count; position++)
-        {
-            AddBstIndexEntry(mutable, pairs[position].First.Bst, new OrientedTarget(position, false));
-            AddBstIndexEntry(mutable, pairs[position].Second.Bst, new OrientedTarget(position, true));
-        }
-
-        return mutable.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<OrientedTarget>)[.. entry.Value]);
-    }
-
-    /// <summary>
-    /// Adds one oriented reverse-pair position to the mutable BST index.
-    /// </summary>
-    /// <param name="index">The mutable index of orientations grouped by first-target BST.</param>
-    /// <param name="bst">The generated BST of the orientation's first target.</param>
-    /// <param name="target">The pair position and orientation to append to the indexed group.</param>
-    private static void AddBstIndexEntry(Dictionary<int, List<OrientedTarget>> index, int bst, OrientedTarget target)
-    {
-        if (!index.TryGetValue(bst, out List<OrientedTarget>? entries))
-        {
-            entries = [];
-            index.Add(bst, entries);
-        }
-
-        entries.Add(target);
-    }
-
-    /// <summary>
     /// Selects both deterministic result orientations for one unordered material pair.
     /// </summary>
     /// <param name="state">The complete seed-specific mapping state.</param>
@@ -679,14 +715,9 @@ internal sealed class PlayerFusionMappingWorker
     /// <returns>The selected first result and its global reverse partner in material orientation order.</returns>
     private static (int First, int Second) SelectResults(WorkerState state, int firstId, int secondId)
     {
-        ulong sourceTypes = state.Types[firstId] | state.Types[secondId];
-        int firstBst = state.Stats[firstId].Sum();
-        int secondBst = state.Stats[secondId].Sum();
-        (int minimum, int maximum) = FusionBstRange(firstBst, secondBst);
-        int target = minimum + (int)(DeterministicValue(state.GeneratorVersion, state.Seed, "player_fusion", "bst_target", firstId, secondId) % (ulong)(maximum - minimum + 1));
-        (int First, int Second)? result = ClosestResults(state, firstId, secondId, sourceTypes, target, minimum, maximum);
-        result ??= ClosestResults(state, firstId, secondId, sourceTypes, target, state.MinimumTargetBst, state.MaximumTargetBst);
-        return result ?? throw new InvalidOperationException($"No custom fusion pair satisfies the BST and type rules for {firstId}+{secondId} in {minimum}-{maximum}.");
+        int position = PairOffset(state.Stats.Count - 1, firstId - 1) + secondId - firstId;
+        int result = state.Recipes.Value.Forward[position];
+        return (result, state.ReversePartners[result]);
     }
 
     /// <summary>
@@ -732,76 +763,6 @@ internal sealed class PlayerFusionMappingWorker
     }
 
     /// <summary>
-    /// Finds the compatible global reverse pair closest to the rolled target.
-    /// </summary>
-    /// <param name="state">The complete seed-specific mapping state and ordered BST index.</param>
-    /// <param name="firstId">The lower numeric normal-material identifier used for deterministic ranking.</param>
-    /// <param name="secondId">The higher or equal normal-material identifier used for deterministic ranking.</param>
-    /// <param name="sourceTypes">The combined type mask of both normal materials in catalog bit order.</param>
-    /// <param name="targetBst">The deterministically rolled target BST.</param>
-    /// <param name="minimum">The inclusive minimum allowed BST for both result orientations.</param>
-    /// <param name="maximum">The inclusive maximum allowed BST for both result orientations.</param>
-    /// <returns>The best eligible ordered result pair, or null when neither orientation of any pair satisfies the constraints.</returns>
-    private static (int First, int Second)? ClosestResults(WorkerState state, int firstId, int secondId, ulong sourceTypes, int targetBst, int minimum, int maximum)
-    {
-        (int Score, ulong Rank, int First, int Second)? best = null;
-        int maximumDistance = Math.Max(Math.Abs(targetBst - state.MinimumTargetBst), Math.Abs(state.MaximumTargetBst - targetBst));
-        for (int distance = 0; distance <= maximumDistance; distance++)
-        {
-            if (best is not null && distance > best.Value.Score)
-                break;
-
-            best = ClosestResultsAtBst(state, firstId, secondId, sourceTypes, targetBst, targetBst - distance, minimum, maximum, best);
-            if (distance > 0)
-                best = ClosestResultsAtBst(state, firstId, secondId, sourceTypes, targetBst, targetBst + distance, minimum, maximum, best);
-        }
-        return best is null ? null : (best.Value.First, best.Value.Second);
-    }
-
-    /// <summary>
-    /// Compares every oriented global pair at one first-result BST.
-    /// </summary>
-    /// <param name="state">The complete seed-specific mapping state and ordered BST index.</param>
-    /// <param name="firstId">The lower numeric normal-material identifier used for deterministic ranking.</param>
-    /// <param name="secondId">The higher or equal normal-material identifier used for deterministic ranking.</param>
-    /// <param name="sourceTypes">The combined type mask of both normal materials in catalog bit order.</param>
-    /// <param name="targetBst">The deterministically rolled target BST used to score both result orientations.</param>
-    /// <param name="firstBst">The indexed BST whose first-result orientations are being examined.</param>
-    /// <param name="minimum">The inclusive minimum allowed BST for both result orientations.</param>
-    /// <param name="maximum">The inclusive maximum allowed BST for both result orientations.</param>
-    /// <param name="best">The best earlier score, deterministic rank, and ordered result identifiers, or null before a match exists.</param>
-    /// <returns>The best candidate after examining this BST, preserving the earlier candidate when score and rank tie.</returns>
-    private static (int Score, ulong Rank, int First, int Second)? ClosestResultsAtBst(WorkerState state, int firstId, int secondId, ulong sourceTypes, int targetBst, int firstBst, int minimum, int maximum, (int Score, ulong Rank, int First, int Second)? best)
-    {
-        if (firstBst < minimum || firstBst > maximum)
-            return best;
-
-        if (!state.BstIndex.TryGetValue(firstBst, out IReadOnlyList<OrientedTarget>? entries))
-            return best;
-
-        foreach (OrientedTarget entry in entries)
-        {
-            TargetPair pair = state.Pairs[entry.PairPosition];
-            TargetData first = entry.Reversed ? pair.Second : pair.First;
-            TargetData second = entry.Reversed ? pair.First : pair.Second;
-            if ((first.TypeMask & sourceTypes) == 0 || (second.TypeMask & sourceTypes) == 0)
-                continue;
-
-            if (second.Bst < minimum || second.Bst > maximum)
-                continue;
-
-            int score = Math.Abs(firstBst - targetBst) + Math.Abs(second.Bst - targetBst);
-            if (best is not null && score > best.Value.Score)
-                continue;
-
-            ulong rank = DeterministicValue(state.GeneratorVersion, state.Seed, "player_fusion", "target_match", firstId, secondId, first.Id, second.Id);
-            if (best is null || score < best.Value.Score || score == best.Value.Score && rank < best.Value.Rank)
-                best = (score, rank, first.Id, second.Id);
-        }
-        return best;
-    }
-
-    /// <summary>
     /// Computes a delimiter-joined deterministic FNV-1a value.
     /// </summary>
     /// <param name="parts">The ordered hash components joined with a vertical-bar delimiter.</param>
@@ -828,30 +789,37 @@ internal sealed class PlayerFusionMappingWorker
     }
 
     /// <summary>
-    /// Stores one seed-specific immutable mapping model.
+    /// Holds the ordered material table and the sorted set of physically backed fusion identifiers.
     /// </summary>
     /// <remarks>
-    /// Initializes the retained mapping model with generated material metrics, the complete ordered reverse pairing, and its lookup indexes.
+    /// Records the forward and inverse tables produced by a complete allocation for one seed.
     /// </remarks>
-    /// <param name="Seed">The Ironmon run seed.</param>
-    /// <param name="GeneratorVersion">The player-fusion schema version.</param>
-    /// <param name="Stats">The generated normal-species stat arrays.</param>
-    /// <param name="Types">The normal-species type masks.</param>
-    /// <param name="Pairs">The global strength-aware reverse pairs.</param>
-    /// <param name="BstIndex">Both pair orientations indexed by first-result BST.</param>
-    /// <param name="ReversePartners">The numeric reverse partner indexed by custom-fusion identifier.</param>
-    /// <param name="MinimumTargetBst">The smallest custom-result BST.</param>
-    /// <param name="MaximumTargetBst">The largest custom-result BST.</param>
-    /// <param name="MaximumLegalRangeWidth">The widest result interval allowed by the material formula.</param>
-    /// <param name="EffectiveMaximumPairDifference">The first strength limit that produced a complete reverse pairing.</param>
-    /// <param name="RelaxationSteps">The number of five-point expansions, including a final span-capped expansion when needed.</param>
-    private sealed record WorkerState(long Seed, int GeneratorVersion, IReadOnlyList<int[]> Stats, IReadOnlyList<ulong> Types, IReadOnlyList<TargetPair> Pairs, IReadOnlyDictionary<int, IReadOnlyList<OrientedTarget>> BstIndex, IReadOnlyList<int> ReversePartners, int MinimumTargetBst, int MaximumTargetBst, int MaximumLegalRangeWidth, int EffectiveMaximumPairDifference, int RelaxationSteps);
+    /// <param name="Forward">One oriented outcome per unordered material pair.</param>
+    /// <param name="Canonical">Minimum-widening ordered material recipe indexed by result.</param>
+    /// <param name="Backed">All species with at least one playable recipe.</param>
+    private sealed record RecipeTable(int[] Forward, int[] Canonical, IReadOnlyList<int> Backed);
 
     /// <summary>
-    /// Identifies a failed complete strength pass that version 2 may retry at its next deterministic limit.
+    /// Stores reusable seed-specific species and mapping data.
     /// </summary>
     /// <remarks>
-    /// Initializes the retry signal without changing the retained version-1 exception contract.
+    /// Binds the run's generated stats and reciprocal pairing to one shared recipe calculation.
+    /// </remarks>
+    /// <param name="Stats">Generated stat arrays by normal identifier.</param>
+    /// <param name="Pairs">Ordered reciprocal target families.</param>
+    /// <param name="ReversePartners">Reverse species indexed by fusion identifier.</param>
+    /// <param name="Recipes">Seed-wide allocation shared by every mapping request.</param>
+    /// <param name="MaximumLegalRangeWidth">Maximum native material range width.</param>
+    /// <param name="EffectiveMaximumPairDifference">Actual allowed reverse-family strength difference.</param>
+    /// <param name="RelaxationSteps">Strength relaxation steps needed by this catalogue.</param>
+    private sealed record WorkerState(IReadOnlyList<int[]> Stats, IReadOnlyList<TargetPair> Pairs, IReadOnlyList<int> ReversePartners, Lazy<RecipeTable> Recipes, int MaximumLegalRangeWidth, int EffectiveMaximumPairDifference, int RelaxationSteps);
+
+
+    /// <summary>
+    /// Identifies a failed reverse-pairing pass that can be retried at the next strength limit.
+    /// </summary>
+    /// <remarks>
+    /// Initializes the retry signal with the reason the previous pass failed.
     /// </remarks>
     /// <param name="message">The strength-pass failure description.</param>
     private sealed class StrengthPairingRetryException(string message) : InvalidOperationException(message);
@@ -879,15 +847,7 @@ internal sealed class PlayerFusionMappingWorker
     /// <param name="Second">The result's unique global reverse partner.</param>
     private sealed record TargetPair(TargetData First, TargetData Second);
 
-    /// <summary>
-    /// Locates one orientation of a global reverse pair.
-    /// </summary>
-    /// <remarks>
-    /// Initializes an indexed orientation from a stable pair position and whether its second result comes first.
-    /// </remarks>
-    /// <param name="PairPosition">The pair's stable position.</param>
-    /// <param name="Reversed">Whether the pair's second result comes first.</param>
-    private sealed record OrientedTarget(int PairPosition, bool Reversed);
+
 
 }
 

@@ -115,8 +115,6 @@ module Ironmon
     @custom_fusion_species_index = nil
     @fully_evolved_normal_species_pool = nil
     @fully_evolved_normal_species_index = nil
-    @fully_evolved_custom_fusion_pool = nil
-    @fully_evolved_custom_fusion_index = nil
   end
 end
 

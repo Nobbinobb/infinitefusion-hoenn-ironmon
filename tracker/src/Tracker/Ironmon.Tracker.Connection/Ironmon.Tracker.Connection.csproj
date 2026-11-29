@@ -8,6 +8,7 @@
     <EmbeddedResourceInput Include="..\..\..\..\data\player_fusion_worker_catalog.json" LogicalName="Ironmon.Tracker.Connection.Resources.player_fusion_worker_catalog.json" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResourceInput Include="..\..\..\..\resources\fusion\material_categories\*.json" LogicalName="Ironmon.Tracker.Connection.Resources.FusionMaterialCategories.%(Filename).json" />
     <ProjectReference Include="..\Ironmon.Tracker.Collection\Ironmon.Tracker.Collection.csproj" />
     <ProjectReference Include="../../Shared/Ironmon.SpriteLibrary/Ironmon.SpriteLibrary.csproj" />
     <ProjectReference Include="..\..\Shared\Ironmon.Tracker.Access\Ironmon.Tracker.Access.csproj" />

@@ -1,7 +1,7 @@
 module IronmonPlayerFusionWorkerCatalogExporter
   OUTPUT_PATH = $ironmon_player_fusion_worker_catalog_output_path.to_s
   VERIFICATION_SEED = 1_187_411_801
-  VERIFICATION_GENERATOR_VERSION = 1
+  VERIFICATION_GENERATOR_VERSION = Ironmon::PlayerFusionMapper::SCHEMA_VERSION
   BASE_STAT_FORMULA_VERSION =
     Ironmon::GenerationProfile::CURRENT_ALGORITHM_VERSIONS.fetch("base_stats")
   EVOLUTION_VERIFICATION_SEEDS = [
@@ -122,6 +122,7 @@ module IronmonPlayerFusionWorkerCatalogExporter
       ),
       VERIFICATION_GENERATOR_VERSION
     )
+    mapper.prepare_from_runtime_catalogue
     return verification_pairs.map do |first, second|
       results = mapper.species_pair(first, second).map do |identity|
         GameData::Species.get(identity).id_number
@@ -151,12 +152,15 @@ module IronmonPlayerFusionWorkerCatalogExporter
     pool_info = Ironmon.custom_fusion_pool_info
     result = []
     EVOLUTION_VERIFICATION_SEEDS.each do |seed|
+      stats = Ironmon::BaseStatGenerator.new(
+        seed, Ironmon.base_stat_source_fingerprint(BASE_STAT_FORMULA_VERSION),
+        BASE_STAT_FORMULA_VERSION
+      )
+      mapper = Ironmon::PlayerFusionMapper.new(seed, pool, {}, {}, stats, VERIFICATION_GENERATOR_VERSION)
+      mapper.prepare_from_runtime_catalogue
+      roster = Ironmon::RunFusionRoster.new(mapper)
       generator = Ironmon::FusionEvolutionGenerator.new(
-        seed, catalog, pool, pool_info,
-        Ironmon::BaseStatGenerator.new(
-          seed, Ironmon.base_stat_source_fingerprint(BASE_STAT_FORMULA_VERSION),
-          BASE_STAT_FORMULA_VERSION
-        )
+        seed, catalog, roster.species, pool_info, stats
       )
       evolution_verification_sources.each do |identity|
         species = GameData::Species.get(identity)
@@ -221,7 +225,6 @@ module IronmonPlayerFusionWorkerCatalogExporter
     }
     temporary_path = "#{OUTPUT_PATH}.tmp"
     File.binwrite(temporary_path, JSON.generate(document) + "\n")
-    File.delete(OUTPUT_PATH) if File.file?(OUTPUT_PATH)
     File.rename(temporary_path, OUTPUT_PATH)
   end
 end

@@ -137,9 +137,9 @@ internal sealed class PlayerFusionMappingWorkerCatalog
     /// Determines whether the worker retains the requested historical or current player-fusion algorithm.
     /// </summary>
     /// <param name="version">The algorithm version pinned by a run or reference fixture.</param>
-    /// <returns>True for retained versions one and two; otherwise false.</returns>
+    /// <returns>True for the current recipe-backed generator.</returns>
     internal static bool SupportsPlayerFusionGeneratorVersion(int version)
-        => version is 1 or 2;
+        => version == 3;
 
     /// <summary>
     /// Loads and validates the embedded generated worker catalog.

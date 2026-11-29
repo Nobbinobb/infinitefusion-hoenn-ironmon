@@ -33,6 +33,12 @@ function Get-GenerationCacheKey([string]$ProjectRoot, [string]$Fingerprint) {
   if ($Fingerprint -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid upstream generation fingerprint.' }
   $paths = @(
     'src', 'tools/generation', 'tools/sprites', 'resources',
+    'tracker/src/Tracker/Ironmon.Tracker.Connection/Obtainability/FusionBaseStats.cs',
+    'tracker/src/Tracker/Ironmon.Tracker.Connection/Obtainability/FusionRecipeMap.cs',
+    'tracker/src/Tracker/Ironmon.Tracker.Connection/Obtainability/FusionMaterialCategories.cs',
+    'tracker/src/Tracker/Ironmon.Tracker.Connection/Obtainability/PlayerFusionMappingWorker.cs',
+    'tracker/src/Tracker/Ironmon.Tracker.Connection/Obtainability/PlayerFusionMappingWorkerCatalog.cs',
+    'tracker/src/Tracker/Ironmon.Tracker.Connection/Obtainability/PlayerFusionRecipeAllocator.cs',
     'tools/Build-Distribution.ps1', 'tools/Build-TrackerRelease.ps1',
     'tools/ci/GenerationCache.ps1', 'tools/ci/Initialize-HostedGame.ps1', '.gitattributes'
   )
@@ -43,7 +49,7 @@ function Get-GenerationCacheKey([string]$ProjectRoot, [string]$Fingerprint) {
     $path = Join-Path $ProjectRoot $relative
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $records += "$relative deleted"; continue }
     $bytes = [IO.File]::ReadAllBytes($path)
-    if ([IO.Path]::GetExtension($relative) -in '.rb','.ps1','.py','.json','.txt','.md','.yml' -or $relative -eq '.gitattributes') {
+    if ([IO.Path]::GetExtension($relative) -in '.rb','.ps1','.py','.json','.txt','.md','.yml','.cs','.csproj' -or $relative -eq '.gitattributes') {
       $content = [Text.Encoding]::UTF8.GetString($bytes).Replace("`r`n", "`n")
       if ($relative -eq 'tools/Build-TrackerRelease.ps1') {
         $recipe = [regex]::Match($content, '(?ms)^# BEGIN GENERATED CATALOG RECIPE\n(?<recipe>.+?)^# END GENERATED CATALOG RECIPE$')

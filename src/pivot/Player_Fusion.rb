@@ -11,8 +11,9 @@ module Ironmon
   class PlayerFusionStrengthPairingError < PlayerFusionMappingError; end
 
   class PlayerFusionMapper
-    SCHEMA_VERSION = 2
-    SUPPORTED_SCHEMA_VERSIONS = [1, SCHEMA_VERSION].freeze
+    SCHEMA_VERSION = 3
+    PAIRING_SEED_STREAM = 2
+    SUPPORTED_SCHEMA_VERSIONS = [SCHEMA_VERSION].freeze
     NAMESPACE = "player_fusion"
     MATERIAL_ID_BITS = 10
     MATERIAL_ID_MASK = (1 << MATERIAL_ID_BITS) - 1
@@ -23,12 +24,11 @@ module Ironmon
     attr_reader :pairing_bst_limit
     attr_reader :pairing_relaxation_steps
 
-    def initialize(seed, fusion_pool, mappings, discoveries,
+    def initialize(seed, fusion_pool, _mappings, discoveries,
                    base_stat_generator = nil,
                    schema_version = SCHEMA_VERSION, work_checkpoint = nil)
       @seed = seed.to_i
       @fusion_pool = fusion_pool
-      @mappings = mappings
       @discoveries = discoveries
       @base_stat_generator = base_stat_generator || Ironmon.base_stat_generator
       @schema_version = schema_version.to_i
@@ -45,14 +45,10 @@ module Ironmon
       @imported_pairing = false
       @target_bsts = []
       @target_type_masks = []
-      @result_hash_prefix = nil
       @material_pair_codes = nil
       @material_pairs = {}
       @type_codes = {}
       @normal_stats = {}
-      @result_bst_index = nil
-      @result_bst_minimum = nil
-      @result_bst_maximum = nil
       @preparation_stage = :initialized
       @pairing_bst_limit = nil
       @pairing_relaxation_steps = 0
@@ -65,9 +61,7 @@ module Ironmon
     end
 
     def preview_species(body_species, head_species)
-      preview = clone
-      preview.instance_variable_set(:@mappings, @mappings.dup)
-      return preview.species(body_species, head_species)
+      return species(body_species, head_species)
     end
 
     def species_pair(first_species, second_species)
@@ -123,16 +117,17 @@ module Ironmon
     end
 
     def paired_species(fusion_species)
-      ensure_fusion_pool
+      ensure_recipe_table
       species_id = validate_result_id(
         GameData::Species.get(fusion_species).id_number
       )
+      return nil if !recipe_backed?(species_id)
       paired_id = paired_result_id(species_id)
       return GameData::Species.get(paired_id).id
     end
 
     def material_pairs_for(fusion_species)
-      ensure_fusion_pool
+      ensure_recipe_table
       species_id = validate_result_id(
         GameData::Species.get(fusion_species).id_number
       )
@@ -151,39 +146,26 @@ module Ironmon
     end
 
     def prepare
-      @preparation_stage = :fusion_pool
-      ensure_fusion_pool
-      if @imported_pairing
-        @preparation_stage = :target_data
-        @fusion_pool_ids.each_with_index do |species_id, index|
-          @work_checkpoint.call if @work_checkpoint && (index % TARGET_DATA_CHECKPOINT_INTERVAL).zero?
-          prepare_target_data(species_id)
-        end
-      end
+      @preparation_stage = :result_index
+      ensure_recipe_table
       @preparation_stage = :prepared
-      return true
+      true
     end
 
     def pairing_prepared?
-      return !!(@fusion_pairs && @paired_result_ids)
+      !!@recipe_table
     end
 
     def startup_prepared?
-      return pairing_prepared? && !!@result_bst_index
+      pairing_prepared?
     end
 
     def prepare_startup_result_index(work_checkpoint = nil)
-      return true if @result_bst_index
-      previous_checkpoint = @work_checkpoint
-      restore_checkpoint = true
-      @work_checkpoint = work_checkpoint || previous_checkpoint
-      @preparation_stage = :result_index
-      ensure_fusion_pool
-      ensure_result_bst_index
-      @preparation_stage = :prepared
-      return true
+      previous = @work_checkpoint
+      @work_checkpoint = work_checkpoint || previous
+      prepare
     ensure
-      @work_checkpoint = previous_checkpoint if restore_checkpoint
+      @work_checkpoint = previous
     end
 
     def import_prepared_pairing(packed_pairs, work_checkpoint = nil)
@@ -235,18 +217,18 @@ module Ironmon
 
     def ensure_material_pair_codes
       return if @material_pair_codes
+      ensure_recipe_table
       codes = {}
-      (1..NB_POKEMON).each do |first_id|
-        (first_id..NB_POKEMON).each do |second_id|
-          @work_checkpoint.call if @work_checkpoint &&
-            (second_id % 32).zero?
-          result_ids = select_result_ids([first_id, second_id])
-          codes[result_ids[0]] ||= []
-          codes[result_ids[0]] << pack_material_pair(first_id, second_id)
-          next if first_id == second_id
-          codes[result_ids[1]] ||= []
-          codes[result_ids[1]] << pack_material_pair(second_id, first_id)
+      n = NB_POKEMON
+      i = 0
+      (1..n).each do |first|
+        (first..n).each do |second|
+          result = @recipe_table[:forward][i]
+          (codes[result] ||= []) << pack_material_pair(first, second)
+          (codes[@recipe_table[:reverse][result]] ||= []) << pack_material_pair(second, first) if first != second
+          i += 1
         end
+        @work_checkpoint.call if @work_checkpoint
       end
       codes.each_value { |entries| entries.sort!.freeze }
       @material_pair_codes = codes.freeze
@@ -268,35 +250,11 @@ module Ironmon
     end
 
     def mapped_result_ids(pair)
-      ensure_fusion_pool
-      key = pair_key(pair)
-      stored = @mappings[key]
-      if stored
-        begin
-          first_id = validate_result_id(
-            stored.is_a?(Array) ? stored[0] : stored
-          )
-          if SUPPORTED_SCHEMA_VERSIONS.include?(@schema_version) && stored.is_a?(Array) &&
-             stored.length >= 2
-            second_id = validate_result_id(stored[1])
-            if paired_result_id(first_id) == second_id
-              @mappings[key] = [first_id, second_id]
-              return @mappings[key]
-            end
-            raise PlayerFusionMappingError,
-                  "the stored player fusion pair is inconsistent"
-          end
-          @mappings[key] = [first_id, paired_result_id(first_id)]
-          return @mappings[key]
-        rescue PlayerFusionMappingError
-          @mappings.delete(key)
-          @discoveries.delete(key)
-        end
-      end
-      first_id, second_id = select_result_ids(pair)
-      @mappings[key] = [validate_result_id(first_id),
-                        validate_result_id(second_id)]
-      return @mappings[key]
+      ensure_recipe_table
+      first, second = pair
+      index = (first - 1) * (2 * NB_POKEMON - first + 2) / 2 + second - first
+      result = @recipe_table[:forward].fetch(index)
+      return [result, @recipe_table[:reverse].fetch(result)]
     end
 
     def pair_key(pair)
@@ -305,43 +263,8 @@ module Ironmon
 
     def deterministic_value(*parts)
       return Ironmon.fnv1a_64_joined(
-        [@schema_version, @seed, NAMESPACE, *parts]
+        [PAIRING_SEED_STREAM, @seed, NAMESPACE, *parts]
       )
-    end
-
-    def deterministic_result_value(first_id, second_id)
-      if !@result_hash_prefix
-        prefix = [@schema_version, @seed, NAMESPACE, "result", ""].join("|")
-        @result_hash_prefix = update_deterministic_hash(
-          Ironmon::FNV1A_64_OFFSET_BASIS, prefix
-        )
-      end
-      value = update_deterministic_hash(@result_hash_prefix, first_id.to_s)
-      value = update_deterministic_hash(value, "|")
-      return update_deterministic_hash(value, second_id.to_s)
-    end
-
-    def select_result_ids(pair)
-      body = GameData::Species.get(pair[0])
-      head = GameData::Species.get(pair[1])
-      source_type_mask = type_mask(
-        [body.type1, body.type2, head.type1, head.type2].compact.uniq
-      )
-      range = fusion_bst_range(normal_bst(body), normal_bst(head))
-      target_bst = range.begin + deterministic_value(
-        "bst_target", pair[0], pair[1]
-      ) % (range.end - range.begin + 1)
-      result_ids = closest_result_ids(
-        pair, source_type_mask, target_bst, range
-      )
-      return result_ids if result_ids
-      available_range = @result_bst_minimum..@result_bst_maximum
-      result_ids = closest_result_ids(
-        pair, source_type_mask, target_bst, available_range
-      )
-      return result_ids if result_ids
-      raise PlayerFusionMappingError,
-            "no custom fusion pair satisfies the BST and type rules"
     end
 
     def fusion_bst_range(first_bst, second_bst)
@@ -355,74 +278,6 @@ module Ironmon
       loss = [80, (3 * higher) / 20, curve_loss].min
       minimum = [lower, higher - loss].max
       return minimum..maximum
-    end
-
-    def closest_result_ids(pair, source_type_mask, target_bst, permitted_range)
-      ensure_result_bst_index
-      # Every candidate shares this prefix; continue the same hash from it.
-      rank_prefix = deterministic_value("target_match", pair[0], pair[1], "")
-      best = nil
-      maximum_distance = [
-        (target_bst - @result_bst_minimum).abs,
-        (@result_bst_maximum - target_bst).abs
-      ].max
-      (0..maximum_distance).each do |distance|
-        break if best && distance > best[0]
-        values = [target_bst - distance]
-        values << target_bst + distance if distance > 0
-        values.each do |bst|
-          next if !permitted_range.include?(bst)
-          entries = @result_bst_index[bst]
-          next if !entries
-          entries.each do |entry|
-            position = entry >> 1
-            orientation = entry & 1
-            fusion_pair = @fusion_pairs[position]
-            first_id = fusion_pair[orientation]
-            second_id = fusion_pair[1 - orientation]
-            next if (target_type_mask(first_id) & source_type_mask).zero?
-            next if (target_type_mask(second_id) & source_type_mask).zero?
-            second_bst = target_bst(second_id)
-            next if !permitted_range.include?(second_bst)
-            score = distance + (second_bst - target_bst).abs
-            next if best && score > best[0]
-            rank = update_deterministic_hash(
-              rank_prefix, "#{first_id}|#{second_id}"
-            )
-            candidate = [score, rank, first_id, second_id]
-            best = candidate if !best ||
-              (candidate[0, 2] <=> best[0, 2]) < 0
-          end
-        end
-        @work_checkpoint.call if @work_checkpoint
-      end
-      return best ? [best[2], best[3]] : nil
-    end
-
-    def ensure_result_bst_index
-      return if @result_bst_index
-      index = {}
-      @fusion_pairs.each_with_index do |fusion_pair, position|
-        @work_checkpoint.call if @work_checkpoint && (position % 32).zero?
-        fusion_pair.each_with_index do |species_id, orientation|
-          bst = target_bst(species_id)
-          index[bst] ||= []
-          index[bst] << ((position << 1) | orientation)
-        end
-      end
-      index.each_value(&:freeze)
-      @result_bst_index = index.freeze
-      bst_values = index.keys
-      @result_bst_minimum = bst_values.min
-      @result_bst_maximum = bst_values.max
-    end
-
-    def normal_fusion_bst(body, head)
-      body_stats = normal_stats(body)
-      head_stats = normal_stats(head)
-      return @base_stat_generator.fusion_bst(
-        body_stats, head_stats, body.id_number * NB_POKEMON + head.id_number
-      )
     end
 
     def normal_stats(species)
@@ -484,12 +339,8 @@ module Ironmon
       return 1 << code
     end
 
-    def update_deterministic_hash(value, input)
-      return Ironmon.fnv1a_64(input, value)
-    end
-
     def paired_result_id(species_id)
-      ensure_fusion_pool
+      ensure_recipe_table
       partner_id = @paired_result_ids[species_id]
       if !partner_id
         raise PlayerFusionMappingError,
@@ -549,18 +400,21 @@ module Ironmon
     def build_fusion_pairs
       maximum_pair_difference = maximum_fusion_range_width
       @pairing_bst_limit = maximum_pair_difference
-      return build_fusion_pairs_for_limit(maximum_pair_difference) if @schema_version == 1
       ensure_disjoint_partners_exist
-      minimum_bst = nil
-      maximum_bst = nil
+      targets_by_bst = {}
       @preparation_stage = :target_data
       @fusion_pool_ids.each_with_index do |species_id, index|
         @work_checkpoint.call if @work_checkpoint && (index % TARGET_DATA_CHECKPOINT_INTERVAL).zero?
         bst = target_bst(species_id)
-        minimum_bst = bst if !minimum_bst || bst < minimum_bst
-        maximum_bst = bst if !maximum_bst || bst > maximum_bst
+        (targets_by_bst[bst] ||= []) << species_id
       end
+      minimum_bst, maximum_bst = targets_by_bst.keys.minmax
       full_span = maximum_bst - minimum_bst
+      required_limit = minimum_disjoint_strength_limit(targets_by_bst)
+      if required_limit > @pairing_bst_limit
+        @pairing_relaxation_steps = (required_limit - @pairing_bst_limit + PAIRING_BST_STEP - 1) / PAIRING_BST_STEP
+        @pairing_bst_limit = [@pairing_bst_limit + @pairing_relaxation_steps * PAIRING_BST_STEP, full_span].min
+      end
       loop do
         begin
           build_fusion_pairs_for_limit(@pairing_bst_limit)
@@ -571,6 +425,31 @@ module Ironmon
           @pairing_relaxation_steps += 1
         end
       end
+    end
+
+    # A complete matching cannot use a limit below any target's nearest
+    # disjoint neighbor. Most targets already have one at exactly their BST.
+    def minimum_disjoint_strength_limit(targets_by_bst)
+      required_limit = 0
+      targets_by_bst.each do |bst, targets|
+        other_bsts = nil
+        targets.each_with_index do |species_id, index|
+          @work_checkpoint.call if @work_checkpoint && (index % 32).zero?
+          next if disjoint_strength_candidate?(species_id, targets)
+          other_bsts ||= (targets_by_bst.keys - [bst]).sort_by { |other| (bst - other).abs }
+          nearest = other_bsts.find { |other| disjoint_strength_candidate?(species_id, targets_by_bst[other]) }
+          required_limit = [required_limit, (bst - nearest).abs].max
+        end
+      end
+      return required_limit
+    end
+
+    def disjoint_strength_candidate?(species_id, candidates)
+      candidates.each_with_index do |candidate, index|
+        @work_checkpoint.call if @work_checkpoint && (index % 64) == 63
+        return true if !shares_component?(species_id, candidate)
+      end
+      return false
     end
 
     def ensure_disjoint_partners_exist
@@ -641,7 +520,7 @@ module Ironmon
         install_fusion_pairs(pairs)
         return
       end
-      failure_class = @schema_version == 1 ? PlayerFusionMappingError : PlayerFusionStrengthPairingError
+      failure_class = PlayerFusionStrengthPairingError
       raise failure_class,
             "the custom fusion pool could not form strength-matched pairs"
     end
@@ -696,7 +575,7 @@ module Ironmon
         difference <= maximum
       end
       return if found
-      failure_class = @schema_version == 1 ? PlayerFusionMappingError : PlayerFusionStrengthPairingError
+      failure_class = PlayerFusionStrengthPairingError
       raise failure_class,
             "custom fusion #{species_id} (#{target_bst(species_id)} BST) " +
               "has no disjoint reverse partner within #{maximum} BST" +
@@ -757,23 +636,31 @@ module Ironmon
         end
       end
       queue = [[current_first, [], []]]
-      visited = { current_first => true }
       position = 0
       while position < queue.length
         @work_checkpoint.call if @work_checkpoint
         current, replacements, removed = queue[position]
         position += 1
         bst = target_bst(current)
-        candidates = ((bst - maximum)..(bst + maximum)).flat_map do |value|
-          candidates_by_bst[value] || []
-        end.sort_by { |entry| entry[0] * 2 + entry[1] }
+        candidates = []
+        ((bst - maximum)..(bst + maximum)).each do |value|
+          bucket = candidates_by_bst[value]
+          next if !bucket
+          scanned = 0
+          bucket.delete_if do |entry|
+            scanned += 1
+            @work_checkpoint.call if @work_checkpoint && (scanned % 64).zero?
+            next false if removed.include?(entry[0]) || shares_component?(current, entry[2])
+            # Each orientation displaces a unique species. Removing it here
+            # marks that species visited for every subsequent queue entry.
+            candidates << entry
+            true
+          end
+        end
+        candidates.sort_by! { |entry| entry[0] * 2 + entry[1] }
         candidates.each_with_index do |candidate, candidate_index|
-          @work_checkpoint.call if @work_checkpoint &&
-            (candidate_index % 4).zero?
+          @work_checkpoint.call if @work_checkpoint && (candidate_index % 32).zero?
           index, _orientation, partner, displaced = candidate
-          next if removed.include?(index)
-          next if visited[displaced] ||
-            !strength_pair_compatible?(current, partner, maximum)
           if strength_pair_compatible?(displaced, current_second, maximum)
             (removed + [index]).sort.reverse_each do |removed_index|
               pairs.delete_at(removed_index)
@@ -783,7 +670,6 @@ module Ironmon
             ])
             return true
           end
-          visited[displaced] = true
           queue << [displaced, replacements + [[current, partner]],
                     removed + [index]]
         end
@@ -1119,6 +1005,7 @@ module Ironmon
   end
 
   def self.clear_player_fusion_preparation
+    @player_fusion_preparation_mapper.cancel_recipe_request if @player_fusion_preparation_mapper
     @player_fusion_preparation_mapper = nil
     @player_fusion_preparation_seed = nil
     @player_fusion_preparation_state_id = nil

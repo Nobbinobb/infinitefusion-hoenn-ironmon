@@ -70,9 +70,7 @@ module IronmonObtainabilityFoundationAuditExporter
      "010_Pivot_Acquisition_2_Storage_Integration.rb"],
     ["PokeBattle_RealBattlePeer", :instance_method, :pbStorePokemon,
      "010_Pivot_Acquisition_2_Storage_Integration.rb"],
-    ["Object", :method, :pbHatch, "015_Pivot_Integration.rb"],
-    ["PokemonEvolutionScene", :method, :pbDuplicatePokemon,
-     "015_Pivot_Integration.rb"]
+    ["Object", :method, :pbHatch, "015_Pivot_Integration.rb"]
   ].freeze
 
   def self.csv_value(value)
@@ -388,9 +386,6 @@ module IronmonObtainabilityFoundationAuditExporter
                "", Ironmon.item_ground_pool_eligible?(item),
                authored_gifts[item_id], Ironmon.item_result_category(item)]
     end
-    rows << ["evolution_item_requirement", "duplicate_branch", "", :Shedinja,
-             :POKEBALL, true, false, true, authored_gifts[:POKEBALL],
-             "requires and consumes one Poke Ball"]
     return rows, required_items, used_methods
   end
 
@@ -485,7 +480,7 @@ module IronmonObtainabilityFoundationAuditExporter
       :evolution_item_methods => used_methods.length,
       :required_evolution_items => required_items.length,
       :evolution_item_branches => resource_rows.count do |row|
-        row[0] == "evolution_item_requirement" && row[3] != :Shedinja
+        row[0] == "evolution_item_requirement"
       end,
       :authored_required_item_gift_calls => required_gift_rows.length
     }

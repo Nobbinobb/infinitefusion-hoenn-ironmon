@@ -11,6 +11,9 @@ module Ironmon
     FIRST_STAGE_FALLBACK_LEVEL = 25
     INTERMEDIATE_FALLBACK_LEVEL = 35
     LATER_UNUSED_METHOD = :ReversersLevel
+    # Native branch assignments remain seed inputs. Only the evolving runner
+    # can be retained, so a bonus individual never creates an evolution route.
+    DUPLICATE_BRANCH_ID = "NINCADA>SHEDINJA".freeze
     PRESERVED_METHODS = [
       :Level, :LevelMale, :LevelFemale, :LevelDay, :LevelNight,
       :LevelMorning, :LevelAfternoon, :LevelEvening, :LevelNoWeather,

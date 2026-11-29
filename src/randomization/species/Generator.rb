@@ -71,11 +71,11 @@ module Ironmon
     def allowed_species_id?(species_id, fully_evolved)
       normal_pool = fully_evolved ?
         Ironmon.fully_evolved_normal_species_pool : @normal_pool
+      return normal_pool_index(normal_pool, fully_evolved).key?(species_id) if
+        @policy == Configuration::POLICY_NORMAL_ONLY
       fusion_pool = fully_evolved ?
-        Ironmon.fully_evolved_custom_fusion_pool : @fusion_pool
+        Ironmon.fully_evolved_custom_fusion_pool(@seed) : @fusion_pool
       case @policy
-      when Configuration::POLICY_NORMAL_ONLY
-        return normal_pool_index(normal_pool, fully_evolved).key?(species_id)
       when Configuration::POLICY_CUSTOM_FUSIONS_ONLY
         return fusion_pool_index(fusion_pool, fully_evolved).key?(species_id)
       else
@@ -126,11 +126,10 @@ module Ironmon
     def select_pool(source_id, context, fully_evolved)
       normal_pool = fully_evolved ?
         Ironmon.fully_evolved_normal_species_pool : @normal_pool
+      return normal_pool if @policy == Configuration::POLICY_NORMAL_ONLY
       fusion_pool = fully_evolved ?
-        Ironmon.fully_evolved_custom_fusion_pool : @fusion_pool
+        Ironmon.fully_evolved_custom_fusion_pool(@seed) : @fusion_pool
       case @policy
-      when Configuration::POLICY_NORMAL_ONLY
-        return normal_pool
       when Configuration::POLICY_CUSTOM_FUSIONS_ONLY
         return fusion_pool
       else

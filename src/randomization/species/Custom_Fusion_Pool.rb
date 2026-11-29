@@ -424,6 +424,7 @@ module Ironmon
   end
 
   def self.reset_custom_fusion_pool_cache
+    @run_fusion_rosters = nil
     ValidatedCustomSprites.reset
     @custom_fusion_pool_service = nil
     @profile_custom_fusion_pool_services = nil

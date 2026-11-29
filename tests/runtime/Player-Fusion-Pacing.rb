@@ -30,6 +30,7 @@ module IronmonPlayerFusionPacingTests
     mapper = Object.new
     mapper.define_singleton_method(:preparation_stage) { :fusion_pool }
     mapper.define_singleton_method(:finish_cooperative_preparation) { self }
+    mapper.define_singleton_method(:cancel_recipe_request) { state[:request_closed] = true }
     fiber = Fiber.new do
       20.times do
         state[:calls] = state.fetch(:calls, 0) + 1
@@ -69,7 +70,7 @@ module IronmonPlayerFusionPacingTests
       state[:pivot] = Ironmon::PivotState.new
       state[:time] += 0.02
       Ironmon.advance_player_fusion_pairing
-      assert(state[:calls] == 1 && !Ironmon.instance_variable_get(:@player_fusion_preparation_fiber) &&
+      assert(state[:calls] == 1 && state[:request_closed] && !Ironmon.instance_variable_get(:@player_fusion_preparation_fiber) &&
         !Ironmon.instance_variable_get(:@player_fusion_preparation_last_work_at),
         "a changed save context cancels stale work and clears its scheduler clock")
     end
@@ -81,24 +82,7 @@ module IronmonPlayerFusionPacingTests
     pool_ms = (now - started) * 1000
     seed = ENV.fetch("IRONMON_PLAYER_FUSION_SEED", "1187411801").to_i
     stat_generator = Ironmon::BaseStatGenerator.new(seed, Ironmon.base_stat_source_fingerprint)
-    small_pool = 8.times.map { |index| pool[index * pool.length / 8] }
-    baseline = Ironmon::PlayerFusionMapper.new(seed, small_pool, {}, {}, stat_generator)
-    baseline.prepare
-    mapper = Ironmon::PlayerFusionMapper.new(seed, small_pool, {}, {}, stat_generator,
-      Ironmon::PlayerFusionMapper::SCHEMA_VERSION, proc { Fiber.yield })
-    fiber = Fiber.new { mapper.prepare }
-    resumes = 0
-    while fiber.alive?
-      fiber.resume
-      resumes += 1
-      assert(resumes < 100_000, "cooperative native pairing eventually finishes")
-    end
-    assert(mapper.instance_variable_get(:@fusion_pairs) == baseline.instance_variable_get(:@fusion_pairs) &&
-      mapper.instance_variable_get(:@paired_result_ids) == baseline.instance_variable_get(:@paired_result_ids) &&
-      mapper.pairing_bst_limit == baseline.pairing_bst_limit,
-      "cooperative preparation preserves every native pairing and strength-rule decision")
-    cold_stats = Ironmon::BaseStatGenerator.new(seed, Ironmon.base_stat_source_fingerprint)
-    cold = Ironmon::PlayerFusionMapper.new(seed, pool, {}, {}, cold_stats,
+    cold = Ironmon::PlayerFusionMapper.new(seed, pool, {}, {}, stat_generator,
       Ironmon::PlayerFusionMapper::SCHEMA_VERSION, proc { Fiber.yield })
     cold_fiber = Fiber.new { cold.prepare }
     started = now
@@ -118,26 +102,52 @@ module IronmonPlayerFusionPacingTests
       cold_resumes += 1
       assert(now - started < 45, "the actual full-pool cold startup path completes every preparation phase")
     end
+    cold_seconds = now - started
     install_started = now
     assert(cold.finish_cooperative_preparation.equal?(cold) && cold.pairing_prepared?,
       "the full cold mapper completes and installs its prepared result")
     install_ms = (now - install_started) * 1000
-    assert(cold.instance_variable_get(:@paired_result_ids).length == pool.length,
-      "the completed cold table covers every custom fusion exactly once")
+    table = cold.instance_variable_get(:@recipe_table)
+    assert(table[:reverse].count { |id| id != 0 } == pool.length && !cold.recipe_species_ids.empty?,
+      "the full reverse table covers the catalog and the playable roster has recipes")
+    baseline = Ironmon::PlayerFusionMapper.new(seed, pool, {}, {}, stat_generator)
+    baseline.prepare
+    assert(baseline.recipe_species_ids == cold.recipe_species_ids &&
+      baseline.species_pair(:BULBASAUR, :CHARMANDER) == cold.species_pair(:BULBASAUR, :CHARMANDER),
+      "cooperative and foreground calculations give the same roster and oriented result")
     assert(maximum < 0.1, "no individual cold native pairing resume freezes gameplay (#{maximum}s, #{maximum_stage})")
-    assert(stages["fusion_pool"] && stages["maximum_range"] && stages["strength_order"] && stages["strength_pairing"],
-      "the actual full native pool audits all cold startup preparation phases")
     return { "seed" => seed, "identities" => pool.length, "pool_initialization_ms" => pool_ms,
-      "exact_small_pool_resumes" => resumes, "cold_resumes" => cold_resumes,
-      "cold_seconds" => now - started, "maximum_resume_ms" => maximum * 1000,
+      "cold_resumes" => cold_resumes,
+      "cold_seconds" => cold_seconds, "maximum_resume_ms" => maximum * 1000,
       "installation_ms" => install_ms,
       "maximum_resume_stage" => maximum_stage, "stages" => stages.keys,
       "background_budget_ms" => Ironmon::PLAYER_FUSION_PREPARATION_BUDGET_SECONDS * 1000,
       "background_interval_ms" => Ironmon::PLAYER_FUSION_PREPARATION_INTERVAL_SECONDS * 1000 }
   end
 
+  def self.test_paused_recipe_reader
+    background = Ironmon::PlayerFusionMapper.allocate
+    background.define_singleton_method(:read_recipe_bytes) do |length|
+      Fiber.yield
+      super(length)
+    end
+    pending = Fiber.new { background.send(:request_recipe_table, "unknown format") }
+    pending.resume
+    assert(pending.alive?, "a background request can pause before reading the reply")
+    foreground = Ironmon::PlayerFusionMapper.allocate
+    begin
+      foreground.send(:request_recipe_table, "unknown format")
+      raise "The tracker accepted invalid recipe data."
+    rescue Ironmon::PlayerFusionMapper::RecipeCatalogueError
+      # The foreground request received its own reply while the first was paused.
+    end
+  ensure
+    background.cancel_recipe_request if background
+  end
+
   def self.run
     test_wall_clock_background
+    test_paused_recipe_reader
     order = Ironmon::BaseStatGenerator::STAT_ORDER
     body = order.zip([45, 49, 49, 65, 65, 45]).to_h
     head = order.zip([125, 99, 80, 89, 92, 80]).to_h

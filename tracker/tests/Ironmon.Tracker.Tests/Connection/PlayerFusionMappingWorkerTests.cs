@@ -6,7 +6,7 @@ using System.Text;
 namespace Ironmon.Tracker.Tests.Connection;
 
 /// <summary>
-/// Verifies the parallel tracker-side player-fusion mapping prototype against Ruby-generated reference data.
+/// Verifies the run-wide fusion recipe table and its integration with the game and tracker.
 /// </summary>
 public sealed class PlayerFusionMappingWorkerTests
 {
@@ -14,6 +14,8 @@ public sealed class PlayerFusionMappingWorkerTests
     private const string ColdStartJobId = "cold-start-worker-job";
     private const string ColdStartRunId = "cold-start-worker-run";
     private const string DirectProofJobId = "direct-proof-job";
+    private const string _nincadaObtainabilityJob = "nincada-obtainability";
+    private const string _pokeBall = "POKEBALL";
     private const string FusionBodyPrefix = "B";
     private const string FusionHeadSeparator = "H";
     private const string MismatchedSourceCatalogFingerprint = "0000000000000000";
@@ -23,6 +25,62 @@ public sealed class PlayerFusionMappingWorkerTests
     private const string WildMappingKind = "wild";
     private const string IsolatedComponentFailure = "no component-disjoint reverse partner anywhere";
     private const string CompletePairingFailure = "could not form complete component-disjoint reverse pairs";
+
+    /// <summary>
+    /// Checks every shipped category against the source roster independently of the release exporter.
+    /// </summary>
+    [Fact]
+    public void PackagedMaterialCategoriesMatchEveryNormalPair()
+    {
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        int[] totals = new int[catalog.NormalSpeciesCount + 1];
+        foreach (PlayerFusionNormalSpecies species in catalog.NormalSpecies)
+            totals[species.Id] = species.Stats.Sum();
+
+        int[][] groups = FusionMaterialCategories.ForTotals(totals);
+        List<int>[] expected = [[], [], [], [], [], [], []];
+        int row = 0;
+        for (int first = 1; first < totals.Length; first++)
+        {
+            for (int second = first; second < totals.Length; second++)
+            {
+                int gap = Math.Abs(totals[first] - totals[second]);
+                int group = gap switch
+                {
+                    <= 40 => 0,
+                    <= 100 => 1,
+                    <= 150 => 2,
+                    <= 200 => 3,
+                    <= 250 => 4,
+                    <= 300 => 5,
+                    _ => 6
+                };
+                expected[group].Add(row++);
+            }
+        }
+        Assert.Equal(expected.Length, groups.Length);
+        for (int group = 0; group < expected.Length; group++)
+            Assert.Equal(expected[group], groups[group]);
+
+        Assert.Same(groups, FusionMaterialCategories.ForTotals(totals));
+        totals[1]++;
+        Assert.Throws<InvalidDataException>(() => FusionMaterialCategories.ForTotals(totals));
+    }
+
+    /// <summary>
+    /// Verifies the exact-tie allocation and oriented canonical recipes of two equally strong reverse families.
+    /// </summary>
+    [Fact]
+    public void EqualStrengthFamiliesPreferAnUnusedPlayableOrientation()
+    {
+        int[] reverse = [0, 0, 0, 0, 8, 12, 0, 0, 4, 0, 0, 0, 5];
+        int[] fusionBst = [.. reverse.Select(mate => mate == 0 ? 0 : 400)];
+        ulong[] fusionTypes = [.. reverse.Select(mate => mate == 0 ? 0UL : 1UL)];
+        PlayerFusionRecipeAllocator allocator = new(2026, [0, 400, 400, 400], [0, 1, 1, 1], reverse, fusionBst, fusionTypes, [[0, 1, 2, 3, 4, 5], [], [], [], [], [], []]);
+
+        Assert.Equal([5, 5, 8, 8, 5, 5], allocator.Allocate());
+        Assert.Equal([0, 0, 0, 0, (3 << 10) | 1, (1 << 10) | 1, 0, 0, (1 << 10) | 3, 0, 0, 0, (2 << 10) | 1], allocator.CanonicalMaterials());
+    }
 
     /// <summary>
     /// Verifies the continuous range's breakpoint and both upside and downside caps.
@@ -53,6 +111,7 @@ public sealed class PlayerFusionMappingWorkerTests
     [InlineData(1_689)]
     [InlineData(2_895)]
     [InlineData(116_872_428)]
+    [InlineData(1_434_294_273)]
     [InlineData(1_851_036_422)]
     public void GlobalReversePairsRemainStrengthCompatible(long seed)
     {
@@ -110,34 +169,13 @@ public sealed class PlayerFusionMappingWorkerTests
     }
 
     /// <summary>
-    /// Rejects the isolated 824-BST fusion in save H's seed without exhaustively retrying impossible repairs.
-    /// </summary>
-    /// <remarks>
-    /// The bound includes constructing the full seeded pairing on shared hosted runners, where a correct rejection can exceed ten seconds.
-    /// </remarks>
-    [Fact]
-    public void IsolatedFusionReportsAnImpossiblePairingPromptly()
-    {
-        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
-        catalog = catalog.WithBaseStatFingerprint(catalog.LegacyBaseStatSourceFingerprint);
-        PlayerFusionMappingWorker worker = new(catalog);
-        Stopwatch elapsed = Stopwatch.StartNew();
-
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => worker.AuditPairing(1_271_448_503, 1));
-
-        Assert.Contains("271035 (824 BST)", error.Message, StringComparison.Ordinal);
-        Assert.Contains("within 92 BST", error.Message, StringComparison.Ordinal);
-        Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(30), $"An impossible pairing took {elapsed.Elapsed} to reject.");
-    }
-
-    /// <summary>
-    /// Verifies version 2 completes the formerly isolated full roster deterministically without reusing components or partners.
+    /// Verifies the current generator completes the formerly isolated full roster deterministically without reusing components or partners.
     /// </summary>
     [Fact]
     public void AdaptivePairingCompletesIsolatedSeedWithStableReciprocalPartners()
     {
         const long seed = 1_271_448_503;
-        const int generatorVersion = 2;
+        const int generatorVersion = 3;
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
         catalog = catalog.WithBaseStatFingerprint(catalog.LegacyBaseStatSourceFingerprint);
         PlayerFusionMappingWorker worker = new(catalog);
@@ -165,8 +203,8 @@ public sealed class PlayerFusionMappingWorkerTests
             Assert.True(seen.Add(first));
             Assert.True(seen.Add(second));
             Assert.True(firstBody != secondBody && firstBody != secondHead && firstHead != secondBody && firstHead != secondHead);
-            Assert.Equal(second, worker.GetPreparedReversePartner(seed, generatorVersion, first));
-            Assert.Equal(first, worker.GetPreparedReversePartner(seed, generatorVersion, second));
+            Assert.Equal(second, worker.ReversePartner(seed, generatorVersion, first));
+            Assert.Equal(first, worker.ReversePartner(seed, generatorVersion, second));
         }
 
         Assert.True(seen.SetEquals(catalog.CustomFusionPool.Select(target => (target.PackedComponents >> 10) * catalog.NormalSpeciesCount + (target.PackedComponents & 0x3FF))));
@@ -182,7 +220,7 @@ public sealed class PlayerFusionMappingWorkerTests
         PlayerFusionMappingWorkerCatalog catalog = RuntimeCatalogForTargets([(1, 2), (1, 3), (1, 4), (1, 5)]);
         PlayerFusionMappingWorker worker = new(catalog);
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => worker.AuditPairing(catalog.VerificationSeed, 2));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => worker.AuditPairing(catalog.VerificationSeed, 3));
 
         Assert.Contains(IsolatedComponentFailure, error.Message, StringComparison.Ordinal);
     }
@@ -196,7 +234,7 @@ public sealed class PlayerFusionMappingWorkerTests
         PlayerFusionMappingWorkerCatalog catalog = RuntimeCatalogForTargets([(1, 2), (3, 4), (3, 5), (3, 6)]);
         PlayerFusionMappingWorker worker = new(catalog);
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => worker.AuditPairing(catalog.VerificationSeed, 2));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => worker.AuditPairing(catalog.VerificationSeed, 3));
 
         Assert.Contains(CompletePairingFailure, error.Message, StringComparison.Ordinal);
     }
@@ -207,7 +245,9 @@ public sealed class PlayerFusionMappingWorkerTests
     /// <param name="generatorVersion">The unimplemented policy identifier.</param>
     [Theory]
     [InlineData(0)]
-    [InlineData(3)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
     public void PairingRejectsUnsupportedPolicyVersions(int generatorVersion)
     {
         PlayerFusionMappingWorker worker = new();
@@ -246,6 +286,12 @@ public sealed class PlayerFusionMappingWorkerTests
         Assert.Equal(retained.Length + 2, embedded.CustomFusionPool.Count);
 
         int[] materials = [.. Enumerable.Range(1, runtime.NormalSpeciesCount)];
+        PlayerFusionProofSpeciesPayload[] materialProofs = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
+        {
+            SpeciesId = id,
+            Plans = [.. Enumerable.Range(1, 4).Select(pathLength => new PlayerFusionProofPlanPayload { PathLength = pathLength })]
+        })];
+
         PlayerFusionClosureWorkPayload work = new()
         {
             JobId = RuntimePoolJobId,
@@ -263,12 +309,9 @@ public sealed class PlayerFusionMappingWorkerTests
             EvolutionTaxonomyFingerprint = runtime.EvolutionTaxonomyFingerprint,
             EvolutionMethodFingerprint = runtime.EvolutionMethodFingerprint,
             MaterialIds = materials,
-            BaseProofs = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
-            {
-                SpeciesId = id,
-                Plans = [.. Enumerable.Range(1, 4).Select(pathLength =>
-                    new PlayerFusionProofPlanPayload { PathLength = pathLength })]
-            })],
+            BaseProofs = materialProofs,
+            CombatIncomingProofs = materialProofs,
+            FusionBodyProofs = materialProofs,
             TotalPairs = materials.Length * (materials.Length + 1) / 2
         };
 
@@ -308,25 +351,40 @@ public sealed class PlayerFusionMappingWorkerTests
             EvolutionMethodFingerprint = work.EvolutionMethodFingerprint,
             MaterialIds = work.MaterialIds,
             TotalPairs = work.TotalPairs,
-            DirectPairOffsets = [1],
+            DirectPairOffsets = [work.TotalPairs - 1, materials.Length, 0, 1],
             DirectEncounterOnly = true
         };
         PlayerFusionClosureResultPayload directResult = await coordinator.CreateResultAsync(directWork, CancellationToken.None)
             ?? throw new InvalidOperationException("The migrated runtime-pool encounter result was not created.");
 
-        int[] expectedDirect =
+        int[] wildFusions =
         [
+            mappingWorker.MapOrderedPair(runtime.VerificationSeed, runtime.PlayerFusionGeneratorVersion, materials[^1], materials[^1]),
+            mappingWorker.MapOrderedPair(runtime.VerificationSeed, runtime.PlayerFusionGeneratorVersion, 2, 2),
+            mappingWorker.MapOrderedPair(runtime.VerificationSeed, runtime.PlayerFusionGeneratorVersion, 1, 1),
             mappingWorker.MapOrderedPair(runtime.VerificationSeed, runtime.PlayerFusionGeneratorVersion, 1, 2),
             mappingWorker.MapOrderedPair(runtime.VerificationSeed, runtime.PlayerFusionGeneratorVersion, 2, 1)
         ];
-        Array.Sort(expectedDirect);
+
+        int[] expectedDirect = [.. wildFusions.Distinct().Order()];
         Assert.Equal(expectedDirect, directResult.DirectEncounterFusionIds);
+        byte[] packed = Assert.IsType<byte[]>(directResult.PackedDirectUnfusionMaterials);
+        Assert.Equal(expectedDirect.Length * sizeof(uint), packed.Length);
+        int[] canonical = mappingWorker.ExportRecipeTable(runtime.VerificationSeed).Canonical;
+        for (int index = 0; index < expectedDirect.Length; index++)
+        {
+            int code = BinaryPrimitives.ReadInt32LittleEndian(packed.AsSpan(index * sizeof(uint)));
+            Assert.Equal(canonical[expectedDirect[index]], code);
+            Assert.Equal(expectedDirect[index], mappingWorker.MapOrderedPair(runtime.VerificationSeed, runtime.PlayerFusionGeneratorVersion, code >> 10, code & 0x3FF));
+        }
+
         Assert.Empty(directResult.ObtainableFusionWords);
 
         PlayerFusionClosureResultPayload result = await coordinator.CreateResultAsync(work, CancellationToken.None)
             ?? throw new InvalidOperationException("The migrated runtime-pool worker result was not created.");
 
         Assert.NotEmpty(result.ObtainableFusionWords);
+        Assert.Null(result.PackedDirectUnfusionMaterials);
         Assert.True(result.ObtainableCount > materials.Length);
         Assert.Equal(0, coordinator.CachedJobCount);
     }
@@ -433,7 +491,7 @@ public sealed class PlayerFusionMappingWorkerTests
         PlayerFusionReferenceMapping reference = catalog.VerificationMappings[0];
 
         Assert.Null(worker.GetPreparedReversePartner(catalog.VerificationSeed, catalog.VerificationGeneratorVersion, reference.FirstResultId));
-        Assert.Equal(reference.SecondResultId, worker.ReversePartner(catalog.VerificationSeed, catalog.VerificationGeneratorVersion, reference.FirstResultId));
+        Assert.Equal(reference.SecondResultId, worker.GetPlayableReversePartner(catalog.VerificationSeed, catalog.VerificationGeneratorVersion, reference.FirstResultId));
         Assert.Equal(reference.FirstResultId, worker.ReversePartner(catalog.VerificationSeed, catalog.VerificationGeneratorVersion, reference.SecondResultId));
         Assert.Equal(reference.SecondResultId, worker.GetPreparedReversePartner(catalog.VerificationSeed, catalog.VerificationGeneratorVersion, reference.FirstResultId));
         Assert.Null(worker.GetPreparedReversePartner(catalog.VerificationSeed, catalog.VerificationGeneratorVersion, 1));
@@ -470,7 +528,11 @@ public sealed class PlayerFusionMappingWorkerTests
             DirectEncounterOnly = true
         };
 
-        PlayerFusionClosureWorkPayload work = new()
+        byte[] packedCaught = new byte[2 * sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(packedCaught, caughtReference.FirstResultId);
+        BinaryPrimitives.WriteInt32LittleEndian(packedCaught.AsSpan(sizeof(int)), 2);
+        PlayerFusionProofSpeciesPayload caught = new() { SpeciesId = caughtReference.FirstResultId, Plans = [new() { PathLength = 1 }] };
+        PlayerFusionClosureWorkPayload FinalWork(bool compact) => new()
         {
             JobId = DirectProofJobId,
             SourceCatalogFingerprint = ObtainabilitySourceCatalog.Load().Fingerprint,
@@ -488,8 +550,11 @@ public sealed class PlayerFusionMappingWorkerTests
             MaterialIds = materials,
             TotalPairs = 3,
             ExcludedPairOffsets = [0, 1, 2],
+            CombatIncomingProofs = [],
+            FusionBodyProofs = [],
             DirectPairOffsets = [1],
             ReversibleFusionIds = [caughtReference.FirstResultId],
+            PackedSimpleBaseProofs = compact ? packedCaught : null,
             BaseProofs =
             [
                 .. materials.Select(id => new PlayerFusionProofSpeciesPayload
@@ -497,11 +562,7 @@ public sealed class PlayerFusionMappingWorkerTests
                     SpeciesId = id,
                     Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
                 }),
-                new PlayerFusionProofSpeciesPayload
-                {
-                    SpeciesId = caughtReference.FirstResultId,
-                    Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
-                }
+                .. compact ? Array.Empty<PlayerFusionProofSpeciesPayload>() : [caught]
             ]
         };
         PlayerFusionMappingCoordinator coordinator = new();
@@ -514,15 +575,181 @@ public sealed class PlayerFusionMappingWorkerTests
         Assert.Equal(expectedDirectEncounterFusions, directResult.DirectEncounterFusionIds);
         Assert.Empty(directResult.ObtainableFusionWords);
         Assert.Empty(directResult.PackedExecutableEvolutionEdges);
+        Assert.False(directResult.IncomingHeadChecked);
+        Assert.False(directResult.FusionBodyChecked);
         Assert.Equal(0, directResult.ObtainableCount);
 
-        PlayerFusionClosureResultPayload result = await coordinator.CreateResultAsync(work, CancellationToken.None)
+        PlayerFusionClosureResultPayload result = await coordinator.CreateResultAsync(FinalWork(false), CancellationToken.None)
             ?? throw new InvalidOperationException("The compatible direct-proof worker result was not created.");
+        PlayerFusionClosureResultPayload compactResult = await coordinator.CreateResultAsync(FinalWork(true), CancellationToken.None)
+            ?? throw new InvalidOperationException("The compact direct-proof worker result was not created.");
 
         Assert.True(IsObtainable(result, directReference.FirstResultId));
         Assert.True(IsObtainable(result, directReference.SecondResultId));
         Assert.True(IsObtainable(result, caughtReference.SecondResultId));
+        Assert.True(result.IncomingHeadChecked);
+        Assert.True(result.FusionBodyChecked);
         Assert.Equal(expectedDirectEncounterFusions, result.DirectEncounterFusionIds);
+        Assert.Equal(result.ObtainableCount, compactResult.ObtainableCount);
+        Assert.Equal(result.ObtainableFusionWords, compactResult.ObtainableFusionWords);
+        Assert.Equal(result.DirectEncounterFusionIds, compactResult.DirectEncounterFusionIds);
+        Assert.Equal(result.PackedExecutableEvolutionEdges, compactResult.PackedExecutableEvolutionEdges);
+        Assert.Null(compactResult.PackedDirectUnfusionMaterials);
+    }
+
+    /// <summary>
+    /// Verifies mixed compact and expanded fusion proofs retain the same ownership, partner flags and stable species order.
+    /// </summary>
+    [Fact]
+    public void CompactProofsRestoreSortedAcquisitionRows()
+    {
+        PlayerFusionProofSpeciesPayload normal = new() { SpeciesId = 1, Plans = [new() { PathLength = 3 }] };
+        PlayerFusionProofSpeciesPayload fusion = new() { SpeciesId = 12, Plans = [new() { PathLength = 7 }] };
+        byte[] packed = [15, 0, 0, 0, 9, 0, 0, 0, 10, 0, 0, 0, 2, 0, 0, 0];
+        var rows = PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([normal, fusion], packed, 5, true);
+        Assert.Equal([1, 10, 12, 15], rows.Select(row => row.SpeciesId));
+        Assert.Equal([3, 1, 7, 4], rows.Select(row => Assert.Single(row.Plans).PathLength));
+        Assert.Equal([false, false, false, true], rows.Select(row => row.PartnerOnly));
+        foreach (var row in new[] { rows[1], rows[3] })
+        {
+            Assert.Empty(row.EntryItemCosts);
+            Assert.Empty(row.Plans[0].Items);
+            Assert.Empty(row.Plans[0].Constraints);
+            Assert.Empty(row.Plans[0].SourceUses);
+        }
+    }
+
+    /// <summary>
+    /// Rejects malformed compact ownership and caught witnesses before they can enter the closure.
+    /// </summary>
+    [Fact]
+    public void CompactProofsRejectMalformedFusionRecords()
+    {
+        PlayerFusionProofSpeciesPayload fused = new() { SpeciesId = 12, Plans = [new() { PathLength = 1 }] };
+        Assert.Throws<InvalidDataException>(() => PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([], [10], 5, true));
+        Assert.Throws<InvalidDataException>(() => PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([], [5, 0, 0, 0, 2, 0, 0, 0], 5, true));
+        Assert.Throws<InvalidDataException>(() => PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([], [31, 0, 0, 0, 2, 0, 0, 0], 5, true));
+        Assert.Throws<InvalidDataException>(() => PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([], [10, 0, 0, 0, 1, 0, 0, 0], 5, true));
+        Assert.Throws<InvalidDataException>(() => PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([], [10, 0, 0, 0, 3, 0, 0, 0], 5, false));
+        Assert.Throws<InvalidDataException>(() => PlayerFusionMappingCoordinator.ExpandSimpleFusionProofs([fused], [12, 0, 0, 0, 2, 0, 0, 0], 5, false));
+    }
+
+    /// <summary>
+    /// Verifies that two obtainable Singles materials require both a retained runner with its fusion action and an independent incoming head.
+    /// </summary>
+    /// <param name="hasWitnessList">Whether the game provides the incoming acquisition list.</param>
+    /// <param name="canAcquireHead">Whether the second material has an incoming acquisition.</param>
+    /// <param name="canFuseBody">Whether an eligible route to the first material exists, or null to omit the eligible-body list.</param>
+    /// <returns>A task completing after the seeded worker request has been checked.</returns>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, null)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task SinglesRequiresEligibleBodyAndIncomingHead(bool hasWitnessList, bool canAcquireHead, bool? canFuseBody)
+    {
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        PlayerFusionReferenceMapping pair = catalog.VerificationMappings.First(mapping => mapping.FirstMaterialId < mapping.SecondMaterialId);
+        int[] materials = [pair.FirstMaterialId, pair.SecondMaterialId];
+        PlayerFusionProofSpeciesPayload[] owned = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
+        {
+            SpeciesId = id,
+            Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
+        })];
+        PlayerFusionProofSpeciesPayload[] incoming = canAcquireHead ? [owned[1]] : [];
+        PlayerFusionProofSpeciesPayload[] bodies = canFuseBody == true ? [owned[0]] : [];
+        PlayerFusionClosureWorkPayload work = new()
+        {
+            JobId = DirectProofJobId,
+            SourceCatalogFingerprint = ObtainabilitySourceCatalog.Load().Fingerprint,
+            Seed = catalog.VerificationSeed,
+            GeneratorVersion = catalog.VerificationGeneratorVersion,
+            BaseStatSourceFingerprint = catalog.BaseStatSourceFingerprint,
+            CustomFusionPoolVersion = catalog.CustomFusionPoolVersion,
+            CustomFusionPoolSize = catalog.CustomFusionPool.Count,
+            CustomFusionPoolFingerprint = catalog.CustomFusionPoolFingerprint,
+            FusionEvolutionGeneratorVersion = catalog.FusionEvolutionGeneratorVersion,
+            FusionEvolutionRulesVersion = catalog.FusionEvolutionRulesVersion,
+            EvolutionSourceFingerprint = catalog.EvolutionSourceFingerprint,
+            EvolutionTaxonomyFingerprint = catalog.EvolutionTaxonomyFingerprint,
+            EvolutionMethodFingerprint = catalog.EvolutionMethodFingerprint,
+            MaterialIds = materials,
+            TotalPairs = 3,
+            ExcludedPairOffsets = [0, 2],
+            BaseProofs = owned,
+            CombatIncomingProofs = hasWitnessList ? incoming : null,
+            FusionBodyProofs = canFuseBody.HasValue ? bodies : null
+        };
+        PlayerFusionMappingCoordinator coordinator = new();
+        PlayerFusionClosureResultPayload? result = await coordinator.CreateResultAsync(work, CancellationToken.None);
+
+        if (!hasWitnessList || !canFuseBody.HasValue)
+        {
+            Assert.Null(result);
+            return;
+        }
+
+        Assert.NotNull(result);
+        Assert.True(result.IncomingHeadChecked);
+        Assert.True(result.FusionBodyChecked);
+        bool canFuse = canAcquireHead && canFuseBody.Value;
+        Assert.Equal(canFuse, IsObtainable(result, pair.FirstResultId));
+        Assert.False(IsObtainable(result, pair.SecondResultId));
+        Assert.Null(result.PartnerOnlyWords);
+        if (!canFuse)
+            Assert.Equal(materials.Length, result.ObtainableCount);
+    }
+
+    /// <summary>
+    /// Verifies that G13 Ninsaur can perform its primary evolution and its suppressed bonus Minipod is obtainable through an independent wild fusion.
+    /// </summary>
+    [Fact]
+    public async Task FormerNincadaBonusRequiresAnotherAcquisition()
+    {
+        const long seed = 439_888_492;
+        const int venonat = 48;
+        const int nincada = 382;
+        const int wimpod = 474;
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        PlayerFusionMappingCoordinator coordinator = new();
+        int count = catalog.NormalSpeciesCount;
+        int ninsaur = count + nincada;
+        int primary = 105 * count + 304;
+        int minipod = 11 * count + 498;
+        foreach (bool wildEncounter in new[] { false, true })
+        {
+            PlayerFusionClosureWorkPayload work = new()
+            {
+                JobId = _nincadaObtainabilityJob,
+                SourceCatalogFingerprint = ObtainabilitySourceCatalog.Load().Fingerprint,
+                Seed = seed,
+                GeneratorVersion = catalog.PlayerFusionGeneratorVersion,
+                BaseStatSourceFingerprint = catalog.BaseStatSourceFingerprint,
+                CustomFusionPoolVersion = catalog.CustomFusionPoolVersion,
+                CustomFusionPoolSize = catalog.CustomFusionPool.Count,
+                CustomFusionPoolFingerprint = catalog.CustomFusionPoolFingerprint,
+                FusionEvolutionGeneratorVersion = catalog.FusionEvolutionGeneratorVersion,
+                FusionEvolutionRulesVersion = catalog.FusionEvolutionRulesVersion,
+                EvolutionSourceFingerprint = catalog.EvolutionSourceFingerprint,
+                EvolutionTaxonomyFingerprint = catalog.EvolutionTaxonomyFingerprint,
+                EvolutionMethodFingerprint = catalog.EvolutionMethodFingerprint,
+                BaseProofs = [new() { SpeciesId = ninsaur, Plans = [new() { PathLength = 1 }] }],
+                CombatIncomingProofs = [],
+                FusionBodyProofs = [],
+                ResourceSupply = new Dictionary<string, int> { [_pokeBall] = 1 },
+                MaterialIds = [venonat, wimpod],
+                TotalPairs = 3,
+                DirectPairOffsets = wildEncounter ? [1] : []
+            };
+
+            PlayerFusionClosureResultPayload? result = await coordinator.CreateResultAsync(work, CancellationToken.None);
+
+            Assert.NotNull(result);
+            Assert.True(IsObtainable(result, primary));
+            Assert.Equal(wildEncounter, result.DirectEncounterFusionIds.Contains(minipod));
+            Assert.Equal(wildEncounter, IsObtainable(result, minipod));
+        }
     }
 
     /// <summary>
@@ -543,6 +770,11 @@ public sealed class PlayerFusionMappingWorkerTests
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
         PlayerFusionMappingCoordinator coordinator = new();
         int[] materials = [.. Enumerable.Range(1, catalog.NormalSpeciesCount)];
+        PlayerFusionProofSpeciesPayload[] materialProofs = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
+        {
+            SpeciesId = id,
+            Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
+        })];
         PlayerFusionClosureWorkPayload work = new()
         {
             JobId = ColdStartJobId,
@@ -559,11 +791,9 @@ public sealed class PlayerFusionMappingWorkerTests
             EvolutionTaxonomyFingerprint = catalog.EvolutionTaxonomyFingerprint,
             EvolutionMethodFingerprint = catalog.EvolutionMethodFingerprint,
             MaterialIds = materials,
-            BaseProofs = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
-            {
-                SpeciesId = id,
-                Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
-            })],
+            BaseProofs = materialProofs,
+            CombatIncomingProofs = materialProofs,
+            FusionBodyProofs = materialProofs,
             TotalPairs = materials.Length * (materials.Length + 1) / 2
         };
 
@@ -609,6 +839,11 @@ public sealed class PlayerFusionMappingWorkerTests
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
         PlayerFusionMappingCoordinator coordinator = new();
         int[] materials = [.. Enumerable.Range(1, 519)];
+        PlayerFusionProofSpeciesPayload[] materialProofs = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
+        {
+            SpeciesId = id,
+            Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
+        })];
         PlayerFusionClosureWorkPayload work = new()
         {
             JobId = "worker-batch-test",
@@ -625,11 +860,9 @@ public sealed class PlayerFusionMappingWorkerTests
             EvolutionTaxonomyFingerprint = catalog.EvolutionTaxonomyFingerprint,
             EvolutionMethodFingerprint = catalog.EvolutionMethodFingerprint,
             MaterialIds = materials,
-            BaseProofs = [.. materials.Select(id => new PlayerFusionProofSpeciesPayload
-            {
-                SpeciesId = id,
-                Plans = [new PlayerFusionProofPlanPayload { PathLength = 1 }]
-            })],
+            BaseProofs = materialProofs,
+            CombatIncomingProofs = materialProofs,
+            FusionBodyProofs = materialProofs,
             ResourceSupply = catalog.EvolutionBranches
                 .SelectMany(branch => branch.ItemOptions)
                 .Where(item => !string.IsNullOrEmpty(item))
