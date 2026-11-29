@@ -1,8 +1,13 @@
 # Installing Ironmon
 
-The **Ironmon 0.10.2 test release** targets **Pokémon Infinite Fusion 2: Hoenn
+The **Ironmon 0.11.0 test release** targets **Pokémon Infinite Fusion 2: Hoenn
 1.3.2** (engine 6.9.1) on Windows x64. See the compatibility table for earlier
 versions. Use the game scripts and tracker from the same Ironmon release.
+
+**Back up your game saves and the entire `%LOCALAPPDATA%\IronmonTracker`
+folder before opening 0.11.0.** The new fusion generator requires a new
+Ironmon save. The tracker clears the previous Run Archive on first launch.
+Keep your earlier installation and backups if you want to revisit those runs.
 
 ## Install with Setup
 
@@ -33,8 +38,8 @@ or disappears. Existing installations cannot be downgraded. Older versioned Setu
 downloads always select latest; use a versioned ZIP and matching game for releases
 without supported signed installer metadata.
 
-For the [0.10.2 test release](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/tag/v0.10.2),
-download Setup from that release and explicitly select **0.10.2 (Test release)**.
+For the [0.11.0 test release](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/tag/v0.11.0),
+download Setup from that release and explicitly select **0.11.0 (Test release)**.
 To install a replacement build of the same version, download the current Setup
 and repeat selection and review. Changed program files may
 need confirmation and backup. Tracker update checks default to stable versions;
@@ -63,8 +68,8 @@ optional download does not undo the installed game. You can finish it later from
 1. Install the supported game version, fully close the game and tracker, and back
    up saves you care about.
 2. Download one package:
-   - `Ironmon-v0.10.2-win-x64.zip` includes the .NET runtime.
-   - `Ironmon-v0.10.2-win-x64-runtime-required.zip` requires the Windows x64
+   - `Ironmon-v0.11.0-win-x64.zip` includes the .NET runtime.
+   - `Ironmon-v0.11.0-win-x64-runtime-required.zip` requires the Windows x64
      .NET 11 Runtime.
 3. Extract the **complete archive** into the directory containing
    `InfiniteFusion2.exe`. Merge its `Data` directory with the existing one.
@@ -158,14 +163,15 @@ backups; automatic cleanup is not implemented.
 
 | Ironmon | Infinite Fusion 2 |
 | --- | --- |
-| 0.10.2 test release | Hoenn 1.3.2 (engine 6.9.1) |
+| 0.11.0 test release | Hoenn 1.3.2 (engine 6.9.1) |
+| 0.10.2 | Hoenn 1.3.2 (engine 6.9.1) |
 | 0.10.1 | 6.8.2 |
 | 0.10.0 | 6.8.2 |
 | 0.8.15 | 6.8.2 |
 | 0.8.0–0.8.14 | 6.8.2 |
 | 0.2.1–0.7.9 | 6.8.0 |
 
-Each attempt pins its generation profile. In-place updates preserve these
+Within a supported run format, each attempt pins its generation profile. In-place updates preserve these
 packages, so active and archived runs keep their original data and algorithms.
 A missing or damaged package makes its run unavailable; Ironmon does not
 reconstruct it using different data. Runs predating the immutable-profile

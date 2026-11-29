@@ -1,4 +1,4 @@
-# Ironmon 0.10.2
+# Ironmon 0.11.0
 
 This is a mutable test release. Use it at your own risk and back up your saves.
 Replacement builds with the same version require rerunning Setup or

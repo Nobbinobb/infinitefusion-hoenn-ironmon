@@ -3,7 +3,7 @@
 #===============================================================================
 
 module Ironmon
-  VERSION = "0.10.2"
+  VERSION = "0.11.0"
   RUN_FORMAT_VERSION = 2
   RUN_HISTORY_FORMAT = 1
   INCOMPATIBLE_RUN_MESSAGE = "This Ironmon run uses an incompatible fusion generator. Start a new Ironmon save, or open the run with its original game and tracker.".freeze
