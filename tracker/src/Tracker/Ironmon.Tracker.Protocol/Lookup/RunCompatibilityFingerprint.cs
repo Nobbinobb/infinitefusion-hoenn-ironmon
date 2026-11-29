@@ -61,7 +61,9 @@ public static class RunCompatibilityFingerprint
                 recipe.ItemGenerator.ResultBans,
                 recipe.ItemGenerator.ResultBanFingerprint,
                 recipe.ItemGenerator.ShopPolicyVersion
-            }
+            },
+            CombatPartnerRules = recipe.Configuration.SchemaVersion == 3 ? (int?)1 : null,
+            PartnerMachineRules = recipe.Configuration.SchemaVersion == 3 ? (int?)1 : null
         };
 
         byte[] canonicalJson = JsonSerializer.SerializeToUtf8Bytes(manifest, TrackerJson.Options);

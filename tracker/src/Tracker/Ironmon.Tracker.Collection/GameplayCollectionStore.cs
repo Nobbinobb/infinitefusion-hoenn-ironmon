@@ -20,6 +20,28 @@ public sealed partial class GameplayCollectionStore : IAsyncDisposable
     private const string _historyTypeProperty = "type";
     private const string _historyAttemptProperty = "attempt_id";
     private const string _historyOwnedEvent = "pokemon.owned_configuration_committed";
+    private const string _runHistoryFormat = "run_history_format";
+
+    /// <summary>
+    /// Identifies collection streams created by the material-recipe run format.
+    /// </summary>
+    internal const int CurrentRunHistoryFormat = Ironmon.Tracker.Protocol.Connection.GameHandshakePayload.CurrentRunHistoryFormat;
+
+    /// <summary>
+    /// Reads the immutable format of the originating journal stream.
+    /// </summary>
+    /// <param name="batch">The decoded producer batch, including its stream metadata.</param>
+    /// <returns>Whether this stream belongs to the supported Run Archive format. Earlier streams still contribute collection observations.</returns>
+    internal static bool HasCurrentRunHistoryFormat(JsonElement batch)
+    {
+        if (!batch.TryGetProperty(_runHistoryFormat, out JsonElement format))
+            return false;
+
+        if (format.ValueKind != JsonValueKind.Number || !format.TryGetInt32(out int version) || version is < 0 or > CurrentRunHistoryFormat)
+            throw new InvalidDataException("The collection stream uses an unsupported run-history format.");
+
+        return version == CurrentRunHistoryFormat;
+    }
 
     /// <summary>
     /// Reports exact attempts whose ownership records were durably received, including delayed terminal batches.
@@ -59,7 +81,7 @@ public sealed partial class GameplayCollectionStore : IAsyncDisposable
     {
         JsonElement copy = payload.Clone();
         JsonElement acknowledgement = await EnqueueAsync(database => database.Accept(copy), cancellationToken, true).ConfigureAwait(false);
-        if (OwnedHistoryChanged is not null)
+        if (OwnedHistoryChanged is not null && HasCurrentRunHistoryFormat(copy))
         {
             string[] attempts = [.. copy.GetProperty(_historyEventsProperty).EnumerateArray()
                 .Where(occurrence => occurrence.GetProperty(_historyTypeProperty).GetString() == _historyOwnedEvent && occurrence.TryGetProperty(_historyAttemptProperty, out JsonElement attempt) && attempt.ValueKind == JsonValueKind.String)

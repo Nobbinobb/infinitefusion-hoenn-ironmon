@@ -18,6 +18,13 @@ module Ironmon
     return true
   end
 
+  def self.heal_opening_team(pokemon)
+    return heal_pokemon_fully(pokemon) unless experimental_doubles?
+    team = usable_party
+    team.each { |member| heal_pokemon_fully(member) }
+    return !team.empty?
+  end
+
   def self.first_rival_battle_active?
     return false if !active? || !$PokemonGlobal
     trainers = $PokemonGlobal.battledTrainers
@@ -29,7 +36,7 @@ module Ironmon
     return false if $PokemonGlobal.ironmon_first_rival_heal_applied
     pokemon = @tracker_player_pokemon
     pokemon ||= $Trainer ? $Trainer.first_pokemon : nil
-    return false if !heal_pokemon_fully(pokemon)
+    return false if !heal_opening_team(pokemon)
     $PokemonGlobal.ironmon_first_rival_heal_applied = true
     return true
   end
@@ -67,7 +74,7 @@ module Ironmon
   end
 
   def self.starter_encounter_event?
-    return false if !active?
+    return false if !active? || !pbMapInterpreterRunning?
     return current_area_event_reference == [
       STARTER_ENCOUNTER_MAP_ID, STARTER_ENCOUNTER_EVENT_ID
     ]
@@ -122,7 +129,7 @@ def pbWildBattle(*args)
   Ironmon.queue_early_game_conditional_event_abort if
     !won && starter_encounter
   if won && starter_encounter
-    Ironmon.heal_pokemon_fully(pbGet(VAR_HOENN_STARTER))
+    Ironmon.heal_opening_team(pbGet(VAR_HOENN_STARTER))
     Ironmon.grant_starter_encounter_item
   end
   return false if reset_started
@@ -157,6 +164,7 @@ def hoennRivalBattle(loseDialog = "...", canLose = false, items = [])
   reset_started = Ironmon.reset_after_early_game_loss(won, first_battle)
   Ironmon.abort_current_early_game_event if !won && first_battle
   Ironmon.heal_after_first_rival_victory(won, first_battle)
+  Ironmon::CombatPartners.discard_unfinished_reset_preparation if won && first_battle
   return false if reset_started
   return won
 end

@@ -45,6 +45,8 @@ public sealed class SeedTokenCodec
     public string Create(RunReproductionRecipePayload recipe, string tokenId, DateTimeOffset issuedAt)
     {
         ArgumentNullException.ThrowIfNull(recipe);
+        if (recipe.PlayerFusionGenerator?.Version != PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion)
+            throw new ArgumentException("This run uses an earlier or unsupported fusion generator and cannot be shared with this tracker.", nameof(recipe));
 
         SeedTokenData data = new()
         {
@@ -156,6 +158,9 @@ public sealed class SeedTokenCodec
         if (payload.ValueKind != JsonValueKind.Object || HasDuplicateOrUnknownProperties(payload))
             return InvalidClaims();
 
+        if (TryGetInt32(payload, SeedTokenConstants.VersionClaim, out int earlierVersion) && earlierVersion == 1)
+            return Failure(SeedTokenValidationStatus.InvalidClaims, "This seed was created before the fusion generator changed. Use its original Ironmon version.");
+
         if (!TryGetExactString(payload, JwtRegisteredClaimNames.Iss, SeedTokenConstants.Issuer, out _)
             || !TryGetExactString(payload, JwtRegisteredClaimNames.Aud, SeedTokenConstants.Audience, out _)
             || !TryGetBoundedString(payload, JwtRegisteredClaimNames.Jti, SeedTokenConstants.MaximumTokenIdLength, out string? tokenId)
@@ -221,7 +226,7 @@ public sealed class SeedTokenCodec
         if (data.DataMode is not ("classic" or "remix" or "expert"))
             return false;
 
-        if (data.Configuration.SchemaVersion is not (SeedTokenConstants.LegacyConfigurationSchemaVersion or SeedTokenConstants.ConfigurationSchemaVersion)
+        if (data.Configuration.SchemaVersion is not (SeedTokenConstants.LegacyConfigurationSchemaVersion or SeedTokenConstants.ConfigurationSchemaVersion or SeedTokenConstants.DoublesConfigurationSchemaVersion)
             || data.Configuration.WildPolicy is not ("mixed" or "custom_fusions_only" or "normal_only")
             || data.Configuration.TrainerPolicy is not ("mixed" or "custom_fusions_only" or "normal_only")
             || data.Configuration.UnfusionSetting is not ("random_component" or "player_choice"))
@@ -229,7 +234,14 @@ public sealed class SeedTokenCodec
             return false;
         }
 
-        if (data.Configuration.SchemaVersion == SeedTokenConstants.ConfigurationSchemaVersion
+        if (data.Configuration.SchemaVersion == SeedTokenConstants.DoublesConfigurationSchemaVersion
+            ? data.Configuration.RunFormat != RunManagementProtocol.ExperimentalDoubles
+            : data.Configuration.RunFormat is not null)
+        {
+            return false;
+        }            
+
+        if (data.Configuration.SchemaVersion >= SeedTokenConstants.ConfigurationSchemaVersion
             ? data.Configuration.StarterPolicy is not (RunManagementProtocol.MixedPolicy or RunManagementProtocol.FusionPolicy or RunManagementProtocol.NormalPolicy)
             : data.Configuration.StarterPolicy is not null)
         {
@@ -279,9 +291,13 @@ public sealed class SeedTokenCodec
         return configuration.TryGetProperty(SeedTokenConstants.ConfigurationVersionProperty, out JsonElement version)
             && version.ValueKind == JsonValueKind.Number
             && version.TryGetInt32(out int schema)
-            && (schema == SeedTokenConstants.LegacyConfigurationSchemaVersion
-                ? names.Count == 5 && !names.Contains(SeedTokenConstants.StarterPolicyProperty)
-                : schema == SeedTokenConstants.ConfigurationSchemaVersion && names.Count == 6);
+            && (schema switch
+            {
+                SeedTokenConstants.LegacyConfigurationSchemaVersion => names.Count == 5 && !names.Contains(SeedTokenConstants.StarterPolicyProperty) && !names.Contains(SeedTokenConstants.RunFormatProperty),
+                SeedTokenConstants.ConfigurationSchemaVersion => names.Count == 6 && !names.Contains(SeedTokenConstants.RunFormatProperty),
+                SeedTokenConstants.DoublesConfigurationSchemaVersion => names.Count == 7,
+                _ => false
+            });
     }
 
     /// <summary>
@@ -296,6 +312,7 @@ public sealed class SeedTokenCodec
             or SeedTokenConstants.TrainerPolicyProperty
             or SeedTokenConstants.StarterPolicyProperty
             or SeedTokenConstants.UnfusionSettingProperty
+            or SeedTokenConstants.RunFormatProperty
             or SeedTokenConstants.AutomaticResetProperty;
     }
 

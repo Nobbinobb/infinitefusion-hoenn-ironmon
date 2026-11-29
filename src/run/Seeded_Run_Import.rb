@@ -18,7 +18,8 @@ module Ironmon
 
   def self.tracker_seeded_run_export(envelope_run_id)
     attempt = current_run_attempt
-    if !active? || !attempt || attempt["result"] != "active"
+    if !active? || $PokemonGlobal.ironmon_run_format_version != RUN_FORMAT_VERSION ||
+       !attempt || attempt["result"] != "active"
       raise TrackerLookupError.new(
         "seed_export_unavailable",
         "No active Ironmon attempt is available to export."
@@ -54,6 +55,7 @@ module Ironmon
 
     begin
       checkpoint_data = SaveData.read_from_file(path)
+      validate_run_save_format!(checkpoint_data)
     rescue Exception => e
       return seed_import_status(
         "rejected", token_id,
@@ -83,6 +85,7 @@ module Ironmon
     return "No active Ironmon attempt is available to replace." if
       !active? || !current_run_attempt ||
       current_run_attempt["result"] != "active"
+    return INCOMPATIBLE_RUN_MESSAGE unless $PokemonGlobal.ironmon_run_format_version == RUN_FORMAT_VERSION
     return "The seeded-run request targets a different active attempt." if
       envelope_run_id.to_s != ensure_tracker_run_id.to_s
     return "Another run transition is already pending." if
@@ -108,13 +111,22 @@ module Ironmon
       payload["configuration"]
     )
     return configuration_error if configuration_error
+    imported_doubles = payload["configuration"]["schema_version"] == Configuration::DOUBLES_SCHEMA_VERSION
+    return "Experimental Doubles requires a tracker with two-runner support." if imported_doubles && !tracker_doubles_supported?
     fingerprint = payload["compatibility_fingerprint"]
     return "Seeded-run compatibility fingerprint is invalid." if
       !fingerprint.is_a?(String) ||
       fingerprint !~ SEED_IMPORT_FINGERPRINT_PATTERN
     begin
-      return "Seeded-run installation compatibility does not match." if
-        tracker_compatibility_fingerprint != fingerprint
+      # A Singles checkpoint can start a Doubles seed and vice versa. Compare
+      # installed generators using the format of the incoming signed recipe.
+      local_fingerprint = if imported_doubles == configuration.doubles?
+                            tracker_compatibility_fingerprint
+                          else
+                            recipe = tracker_run_reproduction_recipe.merge("configuration" => payload["configuration"])
+                            tracker_compatibility_fingerprint(recipe)
+                          end
+      return "Seeded-run installation compatibility does not match." if local_fingerprint != fingerprint
     rescue Exception => e
       return "Installed seeded-run compatibility could not be verified: #{e.message}"
     end
@@ -126,14 +138,17 @@ module Ironmon
       !configuration.is_a?(Hash)
     version = configuration["schema_version"]
     expected_keys = SEED_IMPORT_CONFIGURATION_KEYS
-    expected_keys += ["starter_policy"] if version == Configuration::SCHEMA_VERSION
+    expected_keys += ["starter_policy"] if [Configuration::SCHEMA_VERSION, Configuration::DOUBLES_SCHEMA_VERSION].include?(version)
+    expected_keys += ["run_format"] if version == Configuration::DOUBLES_SCHEMA_VERSION
     return "Seeded-run configuration has unsupported fields." if
       !configuration.keys.all? { |key| key.is_a?(String) } ||
       configuration.keys.sort != expected_keys.sort
     return "Seeded-run configuration schema is unsupported." if
-      ![Configuration::LEGACY_SCHEMA_VERSION, Configuration::SCHEMA_VERSION].include?(version)
+      !Configuration::SUPPORTED_SCHEMAS.include?(version)
+    return "Seeded-run format is unsupported." if version == Configuration::DOUBLES_SCHEMA_VERSION &&
+      configuration["run_format"] != Configuration::DOUBLES_FORMAT
     return "Seeded-run starter policy is unsupported." if
-      version == Configuration::SCHEMA_VERSION &&
+      version >= Configuration::SCHEMA_VERSION &&
       !Configuration::POLICY_IDS.include?(configuration["starter_policy"].to_s.to_sym)
     return "Seeded-run wild policy is unsupported." if
       !Configuration::POLICY_IDS.include?(

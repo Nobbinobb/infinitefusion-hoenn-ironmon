@@ -14,6 +14,15 @@ public sealed class TrackerKnowledgeOptions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootDirectory);
         RootDirectory = rootDirectory;
+        string currentRuns = Path.Combine(rootDirectory, TrackerStorageNames.RunsDirectory);
+        if (Directory.Exists(currentRuns))
+            return;
+
+        string legacyRuns = Path.Combine(rootDirectory, TrackerStorageNames.LegacyRunsDirectory);
+        if (Directory.Exists(legacyRuns))
+            Directory.Delete(legacyRuns, recursive: true);
+
+        Directory.CreateDirectory(currentRuns);
     }
 
     /// <summary>

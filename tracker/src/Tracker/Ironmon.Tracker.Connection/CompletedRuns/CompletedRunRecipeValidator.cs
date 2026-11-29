@@ -17,13 +17,20 @@ internal static class CompletedRunRecipeValidator
     /// <returns><see langword="true"/> when required nested manifests are present as objects.</returns>
     internal static bool HasRequiredShape(JsonElement root)
     {
-        return root.ValueKind == JsonValueKind.Object
+        return CompletedRunRecipePayload.HasCurrentFormat(root)
             && HasStringProperty(root, _generationProfilePropertyName)
             && HasObjectProperty(root, "configuration")
             && HasObjectProperty(root, "species_generator")
-            && HasObjectProperty(root, "ability_generator")
-            && HasObjectProperty(root, "player_fusion_generator");
+            && HasObjectProperty(root, "ability_generator");
     }
+
+    /// <summary>
+    /// Checks the interpretation of the run before any cached or reconstructed data is used.
+    /// </summary>
+    /// <param name="recipe">The stored or reconnected completed run.</param>
+    /// <returns>Whether this tracker understands the run's recipe format and generator.</returns>
+    internal static bool IsSupported(CompletedRunRecipePayload recipe)
+        => recipe.SchemaVersion == CompletedRunRecipePayload.CurrentSchemaVersion && recipe.PlayerFusionGenerator?.Version == PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion;
 
     /// <summary>
     /// Validates the required identity and generator metadata of one recipe.
@@ -32,7 +39,7 @@ internal static class CompletedRunRecipeValidator
     internal static void Validate(CompletedRunRecipePayload recipe)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(recipe.SchemaVersion, 1);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(recipe.SchemaVersion, CompletedRunRecipePayload.CurrentSchemaVersion);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipe.RunId);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipe.Result);
         if (!IsLowercaseSha256(recipe.GenerationProfileId))
@@ -68,7 +75,7 @@ internal static class CompletedRunRecipeValidator
             ValidateMoveAccessGenerator(recipe.MoveAccessGenerator);
 
         ArgumentNullException.ThrowIfNull(recipe.PlayerFusionGenerator);
-        ArgumentOutOfRangeException.ThrowIfLessThan(recipe.PlayerFusionGenerator.Version, 1);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(recipe.PlayerFusionGenerator.Version, PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion);
         ArgumentOutOfRangeException.ThrowIfLessThan(recipe.PlayerFusionGenerator.PoolSize, 1);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipe.PlayerFusionGenerator.PoolFingerprint);
 

@@ -8,6 +8,91 @@ namespace Ironmon.Tracker.Tests.Collection;
 /// </summary>
 public sealed partial class CollectionStoreTests
 {
+    private const string _legacyHistoryFormat = "run_history_format";
+    private const string _postCutAttempt = "99999999999999999999999999999999";
+
+    /// <summary>
+    /// Preserves observations from an unversioned journal and recognizes a previously imported archive after reopening the store.
+    /// </summary>
+    /// <returns>The asynchronous collection and archive verification.</returns>
+    [Fact]
+    public async Task LegacyJournalFactsAndArchiveReceiptsSurviveReopen()
+    {
+        using TestDirectory directory = new();
+        using TestDirectory external = new();
+        string archive = Path.Combine(external.Path, _historyFilename);
+        JsonObject runner = HistoryPayload(_runnerOne, _historyStarterId, _historyStarterName, 5);
+        JsonObject next = runner.DeepClone().AsObject();
+        next[_historyLevelProperty] = 9;
+        JsonElement victory = JsonSerializer.SerializeToElement(new { result = _alphaWon, completion_kind = _alphaCompletionKind, completion_milestone = _alphaMilestone, completion_trainer_class_ids = new[] { _alphaTrainer } });
+        await using (GameplayCollectionStore original = new(directory.Path))
+        {
+            await original.AcceptBatchAsync(WithoutRunHistoryFormat(Batch(_stream, [
+                HistoryOccurrence(runner, 1, _branch),
+                HistoryOccurrence(next, 2, _branch),
+                Occurrence(_damageEvent, HistoryDamage(40), 3),
+                Occurrence(_attemptEndEvent, victory, 4)])));
+            Assert.True((await original.ExportHistoryAsync(archive)).EligibleBytes > 0);
+        }
+
+        await using (GameplayCollectionStore reopened = new(directory.Path))
+        {
+            RunPokemonHistoryEntry retained = Assert.Single(await reopened.GetRunPokemonHistoryAsync([_attempt]));
+            Assert.Equal(_historyStarterName, retained.Name);
+            Assert.Equal(9, retained.HighestLevel);
+            Assert.Equal(9, Assert.Single(await reopened.GetOwnedConfigurationsAsync([_attempt])).GetProperty(_historyLevelProperty).GetInt32());
+            Assert.Contains(await reopened.GetAchievementsAsync(true), item => item.Id == Guid.Parse(_alphaIdentity));
+            Assert.False((await reopened.ImportHistoryAsync(archive)).AlreadyImported);
+        }
+
+        await using GameplayCollectionStore afterImport = new(directory.Path);
+        Assert.True((await afterImport.ImportHistoryAsync(archive)).AlreadyImported);
+    }
+
+    /// <summary>
+    /// Replays pending pre-cut observations exactly once and keeps a current attempt's archive notifications and Pokémon separate.
+    /// </summary>
+    /// <returns>The legacy backlog and current successor delivery verification.</returns>
+    [Fact]
+    public async Task LegacyJournalRetainsFactsOnRetryAndKeepsCurrentAttemptSeparate()
+    {
+        using TestDirectory directory = new();
+        await using GameplayCollectionStore store = new(directory.Path);
+        List<string> notifications = [];
+        store.OwnedHistoryChanged += notifications.AddRange;
+        JsonElement runner = HistoryOccurrence(HistoryPayload(_runnerOne, _historyStarterId, _historyStarterName, 5), 1, _branch);
+        JsonElement sameStreamWithCurrentFormat = Batch(_stream, [runner, Occurrence(_damageEvent, Damage(40), 2)]);
+        JsonElement legacy = WithoutRunHistoryFormat(sameStreamWithCurrentFormat);
+        JsonElement first = await store.AcceptBatchAsync(legacy);
+        JsonElement retry = await store.AcceptBatchAsync(legacy);
+        Assert.Equal(_secondSequence, first.GetProperty(_prefixProperty).GetString());
+        Assert.Equal(_secondSequence, retry.GetProperty(_prefixProperty).GetString());
+        Assert.Equal(40L, ReadScalar(directory.Path, _damageScalarSql));
+        Assert.Empty(notifications);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.AcceptBatchAsync(sameStreamWithCurrentFormat));
+
+        JsonElement newRunner = HistoryOccurrence(HistoryPayload(_runnerOne, _historyFusionId, _historyFusionName, 8), 1, _historySecondBranch);
+        JsonObject newOccurrence = JsonNode.Parse(newRunner.GetRawText())!.AsObject();
+        newOccurrence[_lookupAttempt] = _postCutAttempt;
+        await store.AcceptBatchAsync(Batch(_successor, [JsonSerializer.SerializeToElement(newOccurrence)], _stream, _secondSequence));
+        Assert.Equal(_postCutAttempt, Assert.Single(notifications));
+        Assert.Equal(_historyStarterName, Assert.Single(await store.GetRunPokemonHistoryAsync([_attempt])).Name);
+        Assert.Equal(_historyFusionName, Assert.Single(await store.GetRunPokemonHistoryAsync([_postCutAttempt])).Name);
+        AssertIntegrity(directory.Path);
+    }
+
+    /// <summary>
+    /// Produces a collection batch in the format written before run history was versioned.
+    /// </summary>
+    /// <param name="batch">The fixture's otherwise unchanged collection batch.</param>
+    /// <returns>The unmarked journal batch.</returns>
+    private static JsonElement WithoutRunHistoryFormat(JsonElement batch)
+    {
+        JsonObject legacy = JsonNode.Parse(batch.GetRawText())!.AsObject();
+        legacy.Remove(_legacyHistoryFormat);
+        return JsonSerializer.SerializeToElement(legacy);
+    }
+
     private const string _historySpeciesProperty = "species_identity";
     private const string _historyCanonicalProperty = "canonical_species_id";
     private const string _historyDisplayProperty = "display_metadata";
@@ -24,6 +109,10 @@ public sealed partial class CollectionStoreTests
     private const string _historyTransformationProperty = "transformation_kind";
     private const string _historyReasonsProperty = "change_reasons";
     private const string _historyStarter = "starter";
+    private const string _historyCombatPartner = "combat_partner";
+    private const string _unregisteredPokemonEvent = "pokemon.unregistered_test_event";
+    private const string _thirdSequence = "3";
+    private const string _fourthSequence = "4";
     private const string _historyFusion = "fuse";
     private const string _historyEvolution = "evolution";
     private const string _historyExit = "runner_exit";
@@ -127,6 +216,23 @@ public sealed partial class CollectionStoreTests
     }
 
     /// <summary>
+    /// Replays ownership after a legacy pre-load observation without assigning that observation to the run.
+    /// </summary>
+    /// <returns>The asynchronous archive and acknowledgment verification.</returns>
+    [Fact]
+    public async Task RunnerHistoryReplaysBoundRecordsAfterUnboundLegacyObservation()
+    {
+        using TestDirectory directory = new();
+        await using GameplayCollectionStore store = new(directory.Path);
+        JsonObject early = JsonSerializer.SerializeToNode(Occurrence(_ownedEvent, JsonSerializer.SerializeToElement(HistoryPayload(_runnerOne, _historyStarterId, _historyStarterName, 5)), 1))!.AsObject();
+        early[_lookupAttempt] = null;
+        JsonElement retained = Occurrence(_ownedEvent, JsonSerializer.SerializeToElement(HistoryPayload(_runnerTwo, _historyFusionId, _historyFusionName, 9)), 2);
+        await store.AcceptBatchAsync(Batch(_stream, [JsonSerializer.SerializeToElement(early), retained]));
+        RunPokemonHistoryEntry entry = Assert.Single(await store.GetRunPokemonHistoryAsync([_attempt]));
+        Assert.Equal(_historyFusionName, entry.Name);
+    }
+
+    /// <summary>
     /// Preserves legacy ancestors when an existing populated save has no exact checkpoint yet.
     /// </summary>
     /// <returns>The unknown-ancestry compatibility verification task.</returns>
@@ -156,7 +262,8 @@ public sealed partial class CollectionStoreTests
     /// <param name="parentSequence">The last source sequence included in that save.</param>
     /// <param name="ancestryKnown">Whether the loaded save has exact ancestry rather than legacy unknown coverage.</param>
     /// <returns>The independent occurrence with its saved branch cursor.</returns>
-    private static JsonElement HistoryOccurrence(JsonObject payload, int sequence, string branch, string? parentBranch = null, string? parentStream = null, int parentSequence = 0, bool ancestryKnown = true)
+    /// <param name="runnerLane">The optional doubles lane for interleaved owned snapshots.</param>
+    private static JsonElement HistoryOccurrence(JsonObject payload, int sequence, string branch, string? parentBranch = null, string? parentStream = null, int parentSequence = 0, bool ancestryKnown = true, int? runnerLane = null)
     {
         JsonObject copy = payload.DeepClone().AsObject();
         copy[_historyContextProperty] = new JsonObject
@@ -165,6 +272,10 @@ public sealed partial class CollectionStoreTests
             [_historyAncestryKnownProperty] = ancestryKnown,
             [_historyParentProperty] = parentBranch is null ? null : new JsonObject { [_historyBranchProperty] = parentBranch, [_historyStreamProperty] = parentStream, [_historySequenceProperty] = parentSequence.ToString(System.Globalization.CultureInfo.InvariantCulture) }
         };
+
+        if (runnerLane.HasValue)
+            copy[_historyContextProperty]!["runner_lane"] = runnerLane.Value;
+
         JsonObject occurrence = JsonNode.Parse(Occurrence(_ownedEvent, JsonSerializer.SerializeToElement(copy), sequence).GetRawText())!.AsObject();
         occurrence[_historyBranchProperty] = branch;
         return JsonSerializer.SerializeToElement(occurrence);
@@ -276,5 +387,64 @@ public sealed partial class CollectionStoreTests
         payload[_historyLevelProperty] = level;
         payload[_historyDisplayProperty] = new JsonObject { [_historyNameProperty] = name, [_historyLookupProperty] = species + _historyFormSuffix, [_historySpriteProperty] = _historySprite };
         return payload;
+    }
+
+    /// <summary>
+    /// Replays a journal containing partner recovery and archives both runners from its successor stream.
+    /// </summary>
+    /// <returns>The asynchronous collection roundtrip.</returns>
+    [Fact]
+    public async Task RunnerHistoryReplaysBothDoublesLanesAfterPartnerRecovery()
+    {
+        using TestDirectory directory = new();
+        JsonObject first = HistoryPayload(_runnerOne, _historyStarterId, _historyStarterName, 5);
+        JsonObject second = HistoryPayload(_runnerTwo, _historyFusionId, _historyFusionName, 6);
+        second[_historyAcquisitionProperty] = new JsonObject { [_historySourceProperty] = _historyCombatPartner };
+        JsonObject peak = first.DeepClone().AsObject();
+        peak[_historyLevelProperty] = 8;
+        JsonElement recovery = JsonSerializer.SerializeToElement(new { donor_ref = _runnerOne, recipient_ref = _runnerTwo, donor_hp = 10, recipient_hp = 10, one_hp_grace = false });
+        JsonElement priorBatch = Batch(_stream, [
+            Occurrence(_damageEvent, Damage(10), 1),
+            Occurrence(CollectionReducerTestTokens.PartnerRecovery, recovery, 2),
+            Occurrence(_closedEvent, JsonSerializer.Deserialize<JsonElement>(_emptyPayload), 3)]);
+        JsonElement nextBatch = Batch(_successor, [
+            HistoryOccurrence(first, 1, _branch, runnerLane: 0),
+            HistoryOccurrence(second, 2, _branch, runnerLane: 1),
+            HistoryOccurrence(peak, 3, _branch, runnerLane: 0),
+            Occurrence(_attemptEndEvent, JsonSerializer.Deserialize<JsonElement>(_terminalPayload), 4)], _stream, _thirdSequence);
+        await using (GameplayCollectionStore store = new(directory.Path))
+        {
+            JsonElement priorAck = await store.AcceptBatchAsync(priorBatch);
+            Assert.Equal(_thirdSequence, priorAck.GetProperty(_prefixProperty).GetString());
+            JsonElement nextAck = await store.AcceptBatchAsync(nextBatch);
+            Assert.Equal(_fourthSequence, nextAck.GetProperty(_prefixProperty).GetString());
+        }
+
+        await using GameplayCollectionStore reopened = new(directory.Path);
+        await reopened.AcceptBatchAsync(nextBatch);
+        IReadOnlyList<RunPokemonHistoryEntry> history = await reopened.GetRunPokemonHistoryAsync([_attempt]);
+        Assert.Equal([0, 1], history.Select(entry => entry.RunnerLane));
+        Assert.Equal([_historyStarterName, _historyFusionName], history.Select(entry => entry.Name));
+        Assert.Equal([8, 6], history.Select(entry => entry.HighestLevel));
+        Assert.Equal(RunPokemonTransition.CombatPartner, history[1].Transition);
+        Assert.Equal(10L, ReadScalar(directory.Path, _damageScalarSql));
+    }
+
+    /// <summary>
+    /// Keeps ownership and its delivery receipt uncommitted when a batch contains an unknown event type.
+    /// </summary>
+    /// <returns>The asynchronous rejection and replay verification.</returns>
+    [Fact]
+    public async Task RunnerHistoryRejectsUnregisteredEventsAtomically()
+    {
+        using TestDirectory directory = new();
+        await using GameplayCollectionStore store = new(directory.Path);
+        JsonElement runner = HistoryOccurrence(HistoryPayload(_runnerOne, _historyStarterId, _historyStarterName, 5), 1, _branch, runnerLane: 0);
+        JsonElement unknown = Occurrence(_unregisteredPokemonEvent, JsonSerializer.Deserialize<JsonElement>(_emptyPayload), 2);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.AcceptBatchAsync(Batch(_stream, [runner, unknown])));
+        Assert.Empty(await store.GetRunPokemonHistoryAsync([_attempt]));
+        JsonElement ack = await store.AcceptBatchAsync(Batch(_stream, [runner]));
+        Assert.Equal(_firstSequence, ack.GetProperty(_prefixProperty).GetString());
+        Assert.Single(await store.GetRunPokemonHistoryAsync([_attempt]));
     }
 }

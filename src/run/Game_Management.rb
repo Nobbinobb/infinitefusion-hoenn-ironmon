@@ -21,8 +21,41 @@ module Ironmon
   end
 
   def self.saved_ironmon?(data)
-    global = data.is_a?(Hash) ? data[:global_metadata] : nil
+    global = data.is_a?(Hash) ? (data[:global_metadata] || data["global_metadata"]) : nil
     return global && global.ironmon_mode == true
+  end
+
+  def self.current_run_save?(data)
+    return false unless saved_ironmon?(data)
+    global = data[:global_metadata] || data["global_metadata"]
+    return global.ironmon_run_format_version == RUN_FORMAT_VERSION
+  end
+
+  def self.validate_run_save_format!(data)
+    raise GenerationProfileUnavailable, INCOMPATIBLE_RUN_MESSAGE unless current_run_save?(data)
+  end
+
+  def self.tracker_can_load_save?(data)
+    return false unless tracker_ready?
+    global = data[:global_metadata]
+    config = global && global.ironmon_configuration
+    return !config.is_a?(Configuration) || !config.doubles? || tracker_doubles_supported?
+  end
+
+  def self.game_menu_allows_load?(data)
+    return true unless saved_ironmon?(data)
+    begin
+      validate_run_save_format!(data)
+      profile_id = saved_active_run_generation_profile_id(data)
+      generation_profile(profile_id) if profile_id
+      return true if tracker_can_load_save?(data)
+      message = _INTL("Connect a compatible Ironmon tracker before continuing this save.")
+    rescue GenerationProfileUnavailable => error
+      message = _INTL(error.message)
+    end
+    close_game_menu
+    pbMessage(message)
+    return false
   end
 
   def self.save_revision(slot)
@@ -60,12 +93,13 @@ module Ironmon
             global = data[:global_metadata]
             rules = global.ironmon_configuration
             rules ||= Configuration.new
-            entry["loadable"] &&= rules.is_a?(Configuration) && rules.current?
+            entry["loadable"] &&= current_run_save?(data) && rules.is_a?(Configuration) && rules.current?
             if entry["loadable"]
               entry["rules"] = { "wild_policy" => rules.wild_policy.to_s,
                 "starter_policy" => rules.starter_policy.to_s,
                 "trainer_policy" => rules.trainer_policy.to_s,
                 "unfusion_setting" => rules.unfusion_setting.to_s }
+              entry["rules"]["run_format"] = Configuration::DOUBLES_FORMAT if rules.doubles?
             end
             ledger = global.ironmon_run_ledger
             attempt = ledger.is_a?(Hash) ? ledger["current_attempt"] : nil
@@ -114,8 +148,12 @@ module Ironmon
       raise "Confirm overwriting this save first." if
         File.file?(SaveData.get_full_path(slot)) && payload["overwrite"] != true
       rules = payload["rules"]
+      if rules.is_a?(Hash) && rules["run_format"] == Configuration::DOUBLES_FORMAT && !tracker_doubles_supported?
+        raise "Experimental Doubles requires a tracker with two-runner support."
+      end
       raise "Invalid Ironmon rules." if !rules.is_a?(Hash) ||
-        rules.keys.sort != ["starter_policy", "trainer_policy", "unfusion_setting", "wild_policy"] ||
+        (rules.keys - ["run_format"]).sort != ["starter_policy", "trainer_policy", "unfusion_setting", "wild_policy"] ||
+        (rules.key?("run_format") && rules["run_format"] != Configuration::DOUBLES_FORMAT) ||
         !Configuration::POLICY_IDS.map(&:to_s).include?(rules["wild_policy"]) ||
         !Configuration::POLICY_IDS.map(&:to_s).include?(rules["trainer_policy"]) ||
         !Configuration::POLICY_IDS.map(&:to_s).include?(rules["starter_policy"]) ||
@@ -124,6 +162,7 @@ module Ironmon
       data = SaveData.read_from_file(SaveData.get_full_path(slot))
       raise "This slot is not a valid Ironmon save." if
         !saved_ironmon?(data) || !SaveData.valid?(data)
+      validate_run_save_format!(data)
     end
     @game_management_request = Marshal.load(Marshal.dump(payload.merge("command" => command)))
     return { "accepted" => true }
@@ -145,6 +184,7 @@ module Ironmon
     if request["command"] == "continue_ironmon"
       data = SaveData.read_from_file(SaveData.get_full_path(slot))
       raise "This is not a valid Ironmon save." if !saved_ironmon?(data) || !SaveData.valid?(data)
+      validate_run_save_format!(data)
       SaveData.mark_values_as_unloaded
       Game.load(data)
       $game_switches[SWITCH_V5_1] = true
@@ -165,7 +205,7 @@ module Ironmon
       SaveData.mark_values_as_unloaded
       Game.start_new
       rules = request["rules"]
-      self.configuration = Configuration.new(rules["wild_policy"], rules["trainer_policy"], rules["unfusion_setting"], false, rules["starter_policy"])
+      self.configuration = Configuration.new(rules["wild_policy"], rules["trainer_policy"], rules["unfusion_setting"], false, rules["starter_policy"], rules["run_format"])
       $Trainer.save_slot = slot
       raise generation_error_message if !apply_preset(:new_run, nil, false)
       raise "The tracker disconnected. Try again." if !tracker_ready?
@@ -194,6 +234,7 @@ module Ironmon
     return false if !saved
     data = SaveData.read_from_file(temporary)
     raise "The new Ironmon save did not validate." if !SaveData.valid?(data) || !saved_ironmon?(data)
+    validate_run_save_format!(data)
     File.rename(temporary, path)
     return true
   ensure
@@ -213,34 +254,64 @@ module Ironmon
     end
   end
 
+  def self.tracker_ready_for_current_format?
+    return tracker_ready? && (!experimental_doubles? || tracker_doubles_supported?)
+  end
+
   def self.wait_for_tracker_session
-    return if !$scene.is_a?(Scene_Map) || !active? || tracker_ready? || checkpoint_reset_loading? || restoring_live_snapshot? ||
+    return if !$scene.is_a?(Scene_Map) || !active? || tracker_ready_for_current_format? || checkpoint_reset_loading? || restoring_live_snapshot? ||
       @waiting_for_tracker || @management_load_screen || @reset_in_progress || @seed_import_in_progress
-    @waiting_for_tracker = true
     tick_active_run_duration
+    waiting = @waiting_for_tracker = true
     viewport = Viewport.new(0, 0, Graphics.width, Graphics.height)
     viewport.z = 999999
     sprite = Sprite.new(viewport)
     sprite.bitmap = Bitmap.new(Graphics.width, Graphics.height)
-    sprite.bitmap.fill_rect(0, 0, Graphics.width, Graphics.height, Color.new(9, 13, 18, 235))
-    sprite.bitmap.font.size = 22
-    sprite.bitmap.draw_text(0, Graphics.height / 2 - 50, Graphics.width, 40, "Ironmon paused", 1)
-    sprite.bitmap.font.size = 16
-    sprite.bitmap.draw_text(0, Graphics.height / 2, Graphics.width, 40, "Reconnect the tracker to continue this attempt.", 1)
-    until tracker_ready?
-      Graphics.ironmon_runtime_hooks_original_update
-      Input.update
-      update_tracker_connection
+    message = experimental_doubles? ? "Connect a Doubles-compatible tracker to continue." : "Reconnect the tracker to continue this attempt."
+    loop do
+      draw_tracker_pause(sprite.bitmap, "Ironmon paused", message)
+      until tracker_ready_for_current_format?
+        Graphics.ironmon_runtime_hooks_original_update
+        Input.update
+        update_tracker_connection
+      end
+      break unless rival_fusion_reconnect_needed?
+      draw_tracker_pause(sprite.bitmap, "Preparing fusion recipes")
+      begin
+        StartupPreparation.prepare_reconnected_rival_fusion
+        break if tracker_ready_for_current_format?
+      rescue StandardError => error
+        if tracker_ready_for_current_format?
+          echoln "Ironmon reconnect preparation: #{error.message}"
+          draw_tracker_pause(sprite.bitmap, "Fusion recipes unavailable", "Press Confirm to retry, or reconnect the tracker.")
+          loop do
+            Graphics.ironmon_runtime_hooks_original_update
+            Input.update
+            update_tracker_connection
+            break if !tracker_ready_for_current_format? || Input.trigger?(Input::USE)
+          end
+        end
+      end
     end
     Input.update
   ensure
-    if @waiting_for_tracker
+    if waiting
       sprite.bitmap.dispose if sprite && sprite.bitmap
       sprite.dispose if sprite
       viewport.dispose if viewport
       resume_run_duration
       @waiting_for_tracker = false
     end
+  end
+
+  def self.draw_tracker_pause(bitmap, heading, message = nil)
+    bitmap.clear
+    bitmap.fill_rect(0, 0, Graphics.width, Graphics.height, Color.new(9, 13, 18, 235))
+    bitmap.font.size = 22
+    bitmap.draw_text(0, Graphics.height / 2 - (message ? 50 : 20), Graphics.width, 40, heading, 1)
+    return if !message
+    bitmap.font.size = 16
+    bitmap.draw_text(0, Graphics.height / 2, Graphics.width, 40, message, 1)
   end
 end
 
@@ -276,6 +347,11 @@ module IronmonGameTitleScreen
 end
 
 module IronmonGameMenuScreen
+  def load_specific_backup(file_path)
+    data = super
+    return data if Ironmon.game_menu_allows_load?(data)
+  end
+
   def pbStartLoadScreen
     loop do
       request = catch(:ironmon_game_management) { super; nil }
@@ -306,9 +382,7 @@ module IronmonGameMenuChooser
     loop do
       command = super
       data = screen ? screen.instance_variable_get(:@save_data) : nil
-      return command if command != continue_idx || !Ironmon.saved_ironmon?(data) || Ironmon.tracker_ready?
-      Ironmon.close_game_menu
-      pbMessage(_INTL("Connect the Ironmon tracker before continuing this save."))
+      return command if command != continue_idx || Ironmon.game_menu_allows_load?(data)
       Ironmon.open_game_menu(screen)
     end
   ensure
@@ -327,8 +401,10 @@ end
 
 module IronmonGameLoadGate
   def load(data)
-    if Ironmon.saved_ironmon?(data) && !Ironmon.checkpoint_reset_loading? && !Ironmon.restoring_live_snapshot? && !Ironmon.tracker_ready?
-      raise Ironmon::TrackerRequiredError, "Connect the Ironmon tracker before loading this save."
+    Ironmon.validate_run_save_format!(data) if Ironmon.saved_ironmon?(data)
+    if Ironmon.saved_ironmon?(data) && !Ironmon.checkpoint_reset_loading? && !Ironmon.restoring_live_snapshot? && !Ironmon.tracker_can_load_save?(data)
+      raise Ironmon::TrackerRequiredError, "Connect the Ironmon tracker before loading this save." unless Ironmon.tracker_ready?
+      raise Ironmon::TrackerRequiredError, "Experimental Doubles requires a tracker with two-runner support."
     end
     super
   end

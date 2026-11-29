@@ -40,7 +40,11 @@ public enum RunPokemonTransition
     /// <summary>
     /// The same individual changed species through another recorded action.
     /// </summary>
-    SpeciesChange = 8
+    SpeciesChange = 8,
+    /// <summary>
+    /// A partner joined or was replaced when its teammate changed.
+    /// </summary>
+    CombatPartner = 9
 }
 
 /// <summary>
@@ -55,4 +59,10 @@ public enum RunPokemonTransition
 /// <param name="SpritePath">The recorded game-relative sprite, or null when unavailable.</param>
 /// <param name="HighestLevel">The highest recorded level during this continuous stage.</param>
 /// <param name="Transition">The recorded transition into this stage.</param>
-public sealed record RunPokemonHistoryEntry(int Order, string SpeciesId, string Name, string? SpritePath, int HighestLevel, RunPokemonTransition Transition);
+public sealed record RunPokemonHistoryEntry(int Order, string SpeciesId, string Name, string? SpritePath, int HighestLevel, RunPokemonTransition Transition)
+{
+    /// <summary>
+    /// Gets the stable team lane for Doubles, or null for historical Singles records.
+    /// </summary>
+    public int? RunnerLane { get; init; }
+}

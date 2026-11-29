@@ -24,6 +24,15 @@ module IronmonGameManagementRuntimeTests
     return value
   end
 
+  def self.seed_import_payload(connection)
+    recipe = Ironmon.tracker_seeded_run_export(Ironmon.ensure_tracker_run_id)
+    payload = recipe.select { |key, _| Ironmon::SEED_IMPORT_PAYLOAD_KEYS.include?(key) }
+    payload["token_id"] = "native-management-export"
+    payload["compatibility_fingerprint"] = Ironmon.tracker_compatibility_fingerprint(recipe)
+    json = Ironmon.tracker_json_generate(payload)
+    return connection.send(:normalize_json, HTTPLite::JSON.parse(json))
+  end
+
   def self.run
     raise "The game-management save fixture path is missing." if $ironmon_game_management_test_save_root.to_s.empty?
     test_saves = File.expand_path($ironmon_game_management_test_save_root.to_s)
@@ -37,6 +46,10 @@ module IronmonGameManagementRuntimeTests
     connection.instance_variable_set(:@session_ready, false)
     connection.instance_variable_set(:@output_buffer, "")
     connection.define_singleton_method(:update) { }
+    # Loading progress flushes independently of the regular update loop.
+    # Keep the real loading/session logic and substitute only the absent peer I/O.
+    connection.define_singleton_method(:flush_output) { @output_buffer.clear }
+    connection.define_singleton_method(:read_input) { }
     Ironmon.instance_variable_set(:@tracker_connection, connection)
     Ironmon.open_game_menu(nil)
     empty = Ironmon.game_management_snapshot
@@ -68,6 +81,7 @@ module IronmonGameManagementRuntimeTests
     assert(saved[:global_metadata].ironmon_configuration.wild_policy == :normal_only, "tracker rules persist in native save metadata")
     assert(saved[:global_metadata].ironmon_configuration.starter_policy == :custom_fusions_only, "tracker starter rules persist independently of wild rules")
     assert(select_game_mode == :IRONMON, "intro reuses tracker-created mode without the old configuration menu")
+    singles_import = seed_import_payload(connection)
     original_seed = $PokemonGlobal.ironmon_seed
     original_rules = Ironmon.configuration_snapshot
     connection.send(:handle_message, { "schema_version" => 1, "type" => "request", "request_id" => "live-reset", "command" => "update_settings", "payload" => { "automatic_reset" => false } })
@@ -78,6 +92,13 @@ module IronmonGameManagementRuntimeTests
     Ironmon.open_game_menu(nil)
     slots = Ironmon.game_management_snapshot["slots"]
     assert(slots.select { |slot| slot["ironmon"] }.map { |slot| slot["slot"] } == ["File A", "Auto 1"], "continue distinguishes Ironmon autosaves from normal saves")
+    legacy = Marshal.load(Marshal.dump(saved))
+    legacy[:global_metadata].remove_instance_variable(:@ironmon_run_format_version)
+    File.binwrite(SaveData.get_full_path("File G"), Marshal.dump(legacy))
+    old_slot = Ironmon.game_management_snapshot["slots"].find { |slot| slot["slot"] == "File G" }
+    assert(old_slot["occupied"] && old_slot["ironmon"] && !old_slot["loadable"], "a legacy slot stays occupied and cannot be continued")
+    rejects("incompatible fusion generator") { Ironmon.request_game_management("continue_ironmon", payload("File G", false)) }
+    rejects("Confirm overwriting") { Ironmon.request_game_management("start_ironmon", payload("File G")) }
     rejects("not a valid Ironmon") { Ironmon.request_game_management("continue_ironmon", payload("File B", false)) }
     rejects("Confirm overwriting") { Ironmon.request_game_management("start_ironmon", payload("File A")) }
     stale = payload("File A"); stale["overwrite"] = true
@@ -104,12 +125,34 @@ module IronmonGameManagementRuntimeTests
     assert(File.binread(path) == original_bytes && File.binread(checkpoint) == "original checkpoint", "failed overwrite restores exact save and checkpoint bytes")
     Ironmon.open_game_menu(nil)
     replace_normal = payload("File B"); replace_normal["overwrite"] = true
+    replace_normal["rules"]["run_format"] = Ironmon::Configuration::DOUBLES_FORMAT
+    rejects("two-runner support") { Ironmon.request_game_management("start_ironmon", replace_normal) }
+    handshake["payload"]["doubles_roster_version"] = 1
+    connection.send(:handle_message, handshake)
     assert(Ironmon.request_game_management("start_ironmon", replace_normal)["accepted"], "confirmed normal save can be replaced")
     connection.instance_variable_set(:@output_buffer, "")
     action = catch(:ironmon_game_management) { Ironmon.dispatch_game_management }
     Ironmon.close_game_menu
     assert(Ironmon.perform_game_management(action), "staged save replaces occupied slot in the bundled Windows runtime")
     assert(Ironmon.saved_ironmon?(SaveData.read_from_file(SaveData.get_full_path("File B"))), "normal slot now contains new Ironmon run")
+    paired_save = SaveData.read_from_file(SaveData.get_full_path("File B"))
+    assert(paired_save[:global_metadata].ironmon_configuration.doubles?, "Doubles configuration survives native save serialization")
+    mate = Ironmon.combat_partner_species(:PIKACHU)
+    assert(Ironmon.combat_partner_species(mate) == :PIKACHU, "tracker-created run uses the pinned reciprocal table")
+    paired_attempt = paired_save[:global_metadata].ironmon_run_id
+    Ironmon.open_game_menu(nil)
+    request = payload("File B", false)
+    assert(Ironmon.request_game_management("continue_ironmon", request)["accepted"], "a capable peer can continue the native Doubles save")
+    connection.instance_variable_set(:@output_buffer, "")
+    action = catch(:ironmon_game_management) { Ironmon.dispatch_game_management }
+    Ironmon.close_game_menu
+    assert(Ironmon.perform_game_management(action, PokemonLoadScreen.allocate) && Ironmon.configuration.doubles? &&
+      $PokemonGlobal.ironmon_run_id == paired_attempt && Ironmon.combat_partner_species(:PIKACHU) == mate,
+      "native Doubles continue restores the original attempt and partner assignment")
+    paired_import = seed_import_payload(connection)
+    import_error = Ironmon.validate_seed_import_request(singles_import, paired_attempt)
+    assert(import_error.nil?, "Singles export passes import preflight from a Doubles checkpoint: #{import_error}")
+    assert(!saved[:global_metadata].ironmon_configuration.doubles?, "earlier Singles save retains its rules")
     assert(Dir.glob(File.join(SaveData::SAVE_DIR, "backups", "File B", "*.rxdata")).length > 0, "normal native save backup is retained")
     Ironmon.open_game_menu(nil)
     continue_request = payload("Auto 1", false)
@@ -117,7 +160,15 @@ module IronmonGameManagementRuntimeTests
     connection.instance_variable_set(:@output_buffer, "")
     action = catch(:ironmon_game_management) { Ironmon.dispatch_game_management }
     Ironmon.close_game_menu
-    assert(Ironmon.perform_game_management(action, PokemonLoadScreen.allocate) && $PokemonGlobal.ironmon_seed == saved[:global_metadata].ironmon_seed, "native tracker continue restores the saved attempt")
+    assert(Ironmon.perform_game_management(action, PokemonLoadScreen.allocate) && !Ironmon.configuration.doubles? &&
+      $PokemonGlobal.ironmon_seed == saved[:global_metadata].ironmon_seed, "native tracker continue switches from Doubles back to the saved Singles attempt")
+    singles_fingerprint = Ironmon.tracker_compatibility_fingerprint
+    assert(singles_fingerprint != paired_import["compatibility_fingerprint"], "Singles and Doubles exports identify different mechanics")
+    import_error = Ironmon.validate_seed_import_request(paired_import, Ironmon.ensure_tracker_run_id)
+    assert(import_error.nil?, "Doubles export passes import preflight from a Singles checkpoint: #{import_error}")
+    wrong_format = paired_import.merge("compatibility_fingerprint" => singles_fingerprint)
+    assert(Ironmon.validate_seed_import_request(wrong_format, Ironmon.ensure_tracker_run_id) == "Seeded-run installation compatibility does not match.",
+      "a Singles fingerprint cannot authorize the Doubles recipe")
     connection.instance_variable_set(:@session_ready, false)
     rejects("Connect the Ironmon tracker") { Game.load(saved) }
     assert(!Ironmon.saved_ironmon?(copy), "normal playthrough remains outside the Ironmon gate")
@@ -157,6 +208,7 @@ module IronmonGameManagementRuntimeTests
       "actual native title chooser unwinds into tracker continue and loads the selected save")
     assert(!Ironmon.instance_variable_get(:@main_menu_open) && !Ironmon.instance_variable_get(:@management_load_screen),
       "title menu ownership is revoked after tracker loading")
+    test_manual_cutoff_menu(SaveData.read_from_file(path))
     transition = Scene_Intro.new
     transition.define_singleton_method(:disposeTitle) do
       IronmonGameManagementRuntimeTests.assert(!Ironmon.instance_variable_get(:@main_menu_open),
@@ -173,12 +225,104 @@ module IronmonGameManagementRuntimeTests
     test_title_screen(connection, "continue_ironmon", "File A")
     assert($Trainer.save_slot == "File A" && $PokemonGlobal.ironmon_seed == saved[:global_metadata].ironmon_seed,
       "the title screen continues the selected Ironmon save without the native chooser")
+    original_attempt = Ironmon.ensure_tracker_run_id
+    Ironmon.capture_checkpoint
+    checkpoint = Ironmon.checkpoint_path
+    valid_checkpoint = File.binread(checkpoint)
+    begin
+      File.binwrite(checkpoint, Marshal.dump(legacy))
+      denied = Ironmon.request_tracker_seed_import(paired_import, original_attempt)
+      assert(denied["status"] == "rejected" && denied["message"].include?("incompatible fusion generator"),
+        "an old checkpoint cannot replace a current run through a new signed seed")
+      assert(Ironmon.ensure_tracker_run_id == original_attempt && !Ironmon.instance_variable_get(:@tracker_seed_import_pending),
+        "rejecting a checkpoint preserves the active attempt")
+    ensure
+      File.binwrite(checkpoint, valid_checkpoint)
+    end
+    queued = Ironmon.request_tracker_seed_import(paired_import, original_attempt)
+    assert(queued["status"] == "accepted", "a real native checkpoint accepts the Doubles seed: #{queued['message']}")
+    assert(Ironmon.start_seed_import && $scene.is_a?(IronmonCheckpointLoadScene), "the queued import stages the checkpoint scene")
+    $scene.main
+    assert(Ironmon.finish_pending_reset, "the native checkpoint import commits: #{Ironmon.instance_variable_get(:@reset_notice).inspect}")
+    imported = SaveData.read_from_file(SaveData.get_full_path("File A"))[:global_metadata]
+    assert(imported.ironmon_configuration.doubles? && imported.ironmon_seed == paired_import["seed"] &&
+      !imported.ironmon_run_id.to_s.empty? && imported.ironmon_run_id == Ironmon.ensure_tracker_run_id &&
+      imported.ironmon_run_id != original_attempt && Ironmon.combat_partner_species(:PIKACHU) == mate,
+      "replacing the Singles attempt writes the exported Doubles seed and reproduces its reciprocal partner")
     connection.send(:disconnect)
     assert(!Ironmon.tracker_ready?, "disconnect revokes session authorization")
-    File.binwrite(OUTPUT_PATH, "PASS: actual bundled runtime; all native slots; handshake/session gate; menu, rules and stale-save validation; native Ironmon creation and persistence; separate live reset; failed overwrite restores save/checkpoint; load gate; native graphics pause/reconnect preserves attempt; title-screen start and continue without chooser or keypress.\n")
+    File.binwrite(OUTPUT_PATH, "PASS: actual bundled runtime; all native slots; handshake/session gate; menu, rules and stale-save validation; Singles and Doubles creation, save and continue; reciprocal partner replay; bidirectional seed preflight and persisted Doubles replacement from Singles; separate live reset; failed overwrite restores save/checkpoint; load gate; native graphics pause/reconnect preserves attempt; title-screen start and continue without chooser or keypress.\n")
   ensure
     Ironmon.close_game_menu
     $PokemonGlobal.ironmon_mode = false if $PokemonGlobal
+  end
+
+  def self.test_manual_cutoff_menu(saved)
+    manifest = Marshal.load(Marshal.dump(Ironmon.current_generation_profile.fetch("manifest")))
+    manifest.fetch("algorithms").find { |algorithm| algorithm["name"] == "player_fusion_reversal" }["version"] = 2
+    profile_id = Ironmon::GenerationProfile.fingerprint(manifest)
+    old_profile = File.join(SaveData::SAVE_DIR, "old-profile")
+    Dir.mkdir(old_profile)
+    File.binwrite(File.join(old_profile, "generation_profile.json"), Ironmon.tracker_json_generate({ "profile_id" => profile_id, "manifest" => manifest }))
+    original_directory = Ironmon.method(:generation_profile_store_directory)
+    Ironmon.define_singleton_method(:generation_profile_store_directory) { |id| id == profile_id ? old_profile : original_directory.call(id) }
+
+    legacy = Marshal.load(Marshal.dump(saved))
+    legacy[:global_metadata].remove_instance_variable(:@ironmon_run_format_version)
+    pinned = Marshal.load(Marshal.dump(saved))
+    pinned[:global_metadata].ironmon_run_ledger.fetch("current_attempt")["generation_profile_id"] = profile_id
+    playable = Marshal.load(Marshal.dump(saved))
+    playable[:player].save_slot = "File F"
+    paths = %w[D E F].map { |letter| SaveData.get_full_path("File #{letter}") }
+    backup_root = File.join(SaveData::SAVE_DIR, "backups")
+    Dir.mkdir(backup_root) unless Dir.exist?(backup_root)
+    backup_folder = File.join(backup_root, "File F")
+    Dir.mkdir(backup_folder)
+    paths << File.join(backup_folder, "File F_202601011200.rxdata")
+    bytes = [legacy, pinned, playable, legacy].map { |data| Marshal.dump(data) }
+    paths.zip(bytes) { |path, contents| File.binwrite(path, contents) }
+
+    SaveData.mark_values_as_unloaded
+    $scene = Scene_Intro.new
+    scene = PokemonLoad_Scene.new
+    screen = PokemonLoadScreen.new(scene)
+    screen.instance_variable_set(:@selected_file, "File D")
+    [:updateHttpSettingsFile, :updateCustomDexFile, :find_newer_available_version, :checkEnableSpritesDownload,
+     :copyKeybindings, :check_for_spritepack_update].each { |method| screen.define_singleton_method(method) { nil } }
+    screen.define_singleton_method(:optionsMenu) do |choices, _default|
+      choices.index(_INTL("Load an older backup")) || 0
+    end
+    screen.define_singleton_method(:pbConfirmMessage) { |_text| true }
+    steps = [["File D", :continue], ["File D", :next], ["File E", :continue], ["File E", :next], ["File F", :backup], ["File F", :continue]]
+    scripted_input = Module.new
+    scripted_input.define_method(:trigger?) do |key|
+      caller_name = caller_locations(1, 1).first.base_label
+      next key == Input::USE if caller_name == "pbMessageDisplay"
+      next super(key) unless caller_name == "pbChoose"
+      slot, action = steps.fetch(0)
+      next false unless key == (action == :next ? Input::RIGHT : Input::USE)
+      commands = scene.instance_variable_get(:@commands)
+      IronmonGameManagementRuntimeTests.assert(commands.first == slot, "dismissal keeps the selected slot available")
+      if action == :backup
+        scene.instance_variable_get(:@sprites).fetch("cmdwindow").index = commands.index(_INTL("Savefile management"))
+      else
+        scene.instance_variable_get(:@sprites).fetch("cmdwindow").index = 0
+      end
+      steps.shift
+      true
+    end
+    Input.singleton_class.prepend(scripted_input)
+    messages = []
+    trace = TracePoint.new(:call) do |call|
+      messages << call.binding.local_variable_get(:message).dup if call.method_id == :pbMessageDisplay
+    end
+    trace.enable { screen.pbStartLoadScreen }
+    assert(messages == [Ironmon::INCOMPATIBLE_RUN_MESSAGE] * 3, "each rejected slot or backup renders one in-game explanation")
+    assert(steps.empty? && $scene.is_a?(Scene_Map) && $Trainer.save_slot == "File F", "a supported slot loads directly after dismissing the cutoff")
+    assert(paths.map { |path| File.binread(path) } == bytes, "browsing rejected saves and backups preserves their bytes")
+  ensure
+    scripted_input.send(:remove_method, :trigger?) if scripted_input
+    Ironmon.define_singleton_method(:generation_profile_store_directory, original_directory) if original_directory
   end
 
   def self.test_title_screen(connection, command, slot)

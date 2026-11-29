@@ -10,8 +10,9 @@ namespace Ironmon.Tracker.Collection.History;
 internal sealed class HistoryArchiveCipher : Stream
 {
     internal const string Extension = ".irmhistory";
-    private const string _magic = "IRMHIST2";
-    private const string _keyPurpose = "Ironmon.HistoryArchive.v2";
+    private const string _magic = "IRMHIST3";
+    private const string _legacyMagic = "IRMHIST2";
+    private const string _keyPurpose = "Ironmon.HistoryArchive.v3";
     private const int _chunkBytes = 262144;
     private const int _keyBytes = 32;
     private readonly FileStream _file;
@@ -48,6 +49,9 @@ internal sealed class HistoryArchiveCipher : Stream
             else
             {
                 _file.ReadExactly(_header);
+                if (_header.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(_legacyMagic)))
+                    throw new InvalidDataException("This history was exported before the fusion generator changed. Open it with its original tracker.");
+
                 if (!_header.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(_magic)))
                     throw new InvalidDataException("This is not a supported Ironmon history archive.");
             }

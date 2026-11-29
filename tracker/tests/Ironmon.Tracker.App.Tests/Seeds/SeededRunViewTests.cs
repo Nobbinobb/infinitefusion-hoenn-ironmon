@@ -152,7 +152,7 @@ public sealed class SeededRunViewTests
         Configuration = new() { SchemaVersion = SeedTokenConstants.ConfigurationSchemaVersion, WildPolicy = _mixed, TrainerPolicy = _mixed, StarterPolicy = _mixed, UnfusionSetting = _playerChoice },
         SpeciesGenerator = new() { Version = 1, PoolFingerprint = _species },
         AbilityGenerator = new() { Version = 1, PoolSize = 310, PoolFingerprint = _abilities },
-        PlayerFusionGenerator = new() { Version = 1, PoolSize = 174348, PoolFingerprint = _fusions }
+        PlayerFusionGenerator = new() { Version = 3, PoolSize = 174348, PoolFingerprint = _fusions }
     };
 
     /// <summary>

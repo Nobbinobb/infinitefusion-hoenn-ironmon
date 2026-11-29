@@ -70,7 +70,12 @@ module IronmonAlphaCompletionBattleHooks
   def pbEndOfBattle(*args)
     decision = @decision
     result = super
-    Ironmon.complete_first_alpha_battle(self, decision)
+    context = Ironmon.doubles_battle_context
+    if context && context[:battle].equal?(self)
+      context[:alpha_battle] = self if decision == 1 && trainerBattle?
+    else
+      Ironmon.complete_first_alpha_battle(self, decision)
+    end
     return result
   end
 end

@@ -1,11 +1,7 @@
 module IronmonSeededRunImportRuntimeTests
   OUTPUT_PATH = $ironmon_seeded_run_import_test_output_path.to_s
-  EXPECTED_WORLD_SNAPSHOT_SHA256 =
-    "99a6bd7202f285ebc707b33107e817426f42748ef2f38b26fddfef1c7068f9b2"
-  # This world uses custom_fusion_pool_fixture, not the installed sprite pool.
-  # Pin profile metadata while retaining version-2 species mapping and boss parties.
-  WORLD_SNAPSHOT_PROFILE_ID =
-    "0a3cc2e688a8263c25e31821a154c46823249be882480459ee91f203660b4324"
+  # The pinned replay vector is refreshed from the packaged Hoenn data when the generator changes.
+  WORLD_SNAPSHOT_DIGEST = "48f47e30791e573bf906327ca1acc25000d337bcf09092a88b5a33ccff757803"
 
   def self.assert(condition, message)
     raise "Seeded-run import runtime test failed: #{message}" if !condition
@@ -246,6 +242,9 @@ module IronmonSeededRunImportRuntimeTests
   end
 
   def self.test_explicit_export
+    previous_global = $PokemonGlobal
+    $PokemonGlobal = PokemonGlobalMetadata.new
+    $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
     singleton = class << Ironmon; self; end
     methods = [
       :active?, :current_run_attempt, :ensure_tracker_run_id,
@@ -273,6 +272,7 @@ module IronmonSeededRunImportRuntimeTests
       assert(error.code == "seed_export_stale", "stale export is rejected")
     end
   ensure
+    $PokemonGlobal = previous_global
     methods.each do |method|
       original = "seed_export_test_original_#{method}"
       singleton.send(:alias_method, method, original)
@@ -280,18 +280,7 @@ module IronmonSeededRunImportRuntimeTests
     end
   end
 
-  def self.generated_world_snapshot(seed, reverse, player_fusion_version = 1, stat_formula_version = 1)
-    singleton = class << Ironmon; self; end
-    singleton.send(
-      :alias_method, :seed_world_original_player_fusion_generator_version,
-      :player_fusion_generator_version
-    )
-    singleton.send(:define_method, :player_fusion_generator_version) do
-      player_fusion_version
-    end
-    singleton.send(:alias_method, :seed_world_original_base_stat_formula_version,
-      :base_stat_formula_version)
-    singleton.send(:define_method, :base_stat_formula_version) { stat_formula_version }
+  def self.generated_world_snapshot(seed, reverse)
     original_global = $PokemonGlobal
     original_switches = $game_switches
     original_variables = $game_variables
@@ -303,9 +292,12 @@ module IronmonSeededRunImportRuntimeTests
     )
     begin
       $PokemonGlobal = PokemonGlobalMetadata.new
+      $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
       $game_switches = []
       $game_variables = []
-      pool_service = custom_fusion_pool_fixture
+      pool_service = Ironmon::ProfileCustomFusionPool.new(
+        Ironmon.generation_profile_component_path("custom_fusion_pool")
+      )
       Ironmon.instance_variable_set(
         :@custom_fusion_pool_service, pool_service
       )
@@ -313,9 +305,7 @@ module IronmonSeededRunImportRuntimeTests
         :@profile_custom_fusion_pool_services,
         { Ironmon.current_generation_profile_id => pool_service }
       )
-      legacy_configuration = transaction_fixture["configuration"].merge("schema_version" => Ironmon::Configuration::LEGACY_SCHEMA_VERSION)
-      legacy_configuration.delete("starter_policy")
-      Ironmon.configuration = legacy_configuration
+      Ironmon.configuration = transaction_fixture["configuration"]
       generated_preset = Ironmon.apply_preset(:seed_import, seed, false)
       generation_error = Ironmon.instance_variable_get(
         :@seed_import_error_message
@@ -324,29 +314,9 @@ module IronmonSeededRunImportRuntimeTests
         generated_preset,
         "the imported preset generates successfully: #{generation_error}"
       )
-      preparation = Ironmon.instance_variable_get(
-        :@player_fusion_preparation_fiber
-      )
-      assert(
-        preparation && preparation.alive?,
-        "preset application defers global player-fusion pairing"
-      )
-      preparation_steps = 0
-      maximum_preparation_slice = 0.0
-      while preparation.alive?
-        started_at = System.uptime
-        Ironmon.advance_player_fusion_pairing
-        elapsed = (System.uptime - started_at).to_f / 1_000_000.0
-        maximum_preparation_slice = elapsed if
-          elapsed > maximum_preparation_slice
-        preparation_steps += 1
-      end
-      assert(
-        preparation_steps > 1 && maximum_preparation_slice < 0.25,
-        "global player-fusion pairing advances in bounded map-frame slices: " +
-          "#{preparation_steps} slices, " +
-          "#{maximum_preparation_slice.round(3)} seconds maximum"
-      )
+      # Preset creation may finish the assignment immediately if a seeded species is needed.
+      Ironmon.finish_player_fusion_preparation if Ironmon.instance_variable_get(:@player_fusion_preparation_fiber)
+      assert(Ironmon.player_fusion_mapper.pairing_prepared?, "the recipe table is ready before lookup")
 
       species = [:BULBASAUR, :CHARMANDER, :SQUIRTLE].map do |id|
         GameData::Species.get(id)
@@ -449,14 +419,6 @@ module IronmonSeededRunImportRuntimeTests
       $PokemonGlobal = original_global
       $game_switches = original_switches
       $game_variables = original_variables
-      singleton.send(
-        :alias_method, :player_fusion_generator_version,
-        :seed_world_original_player_fusion_generator_version
-      )
-      singleton.send(:remove_method, :seed_world_original_player_fusion_generator_version)
-      singleton.send(:alias_method, :base_stat_formula_version,
-        :seed_world_original_base_stat_formula_version)
-      singleton.send(:remove_method, :seed_world_original_base_stat_formula_version)
     end
   end
 
@@ -483,176 +445,63 @@ module IronmonSeededRunImportRuntimeTests
         Ironmon.current_generation_profile_id,
       "the exported recipe identifies the actual current generation profile"
     )
-    baseline_snapshot[:recipe]["generation_profile_id"] = WORLD_SNAPSHOT_PROFILE_ID
-    # Marshal encoding markers and shared-object references are not canonical.
-    digest = Digest::SHA256.hexdigest(
-      Ironmon::GenerationProfile.canonical_json(baseline_snapshot)
-    )
-    assert(
-      digest == EXPECTED_WORLD_SNAPSHOT_SHA256,
-      "the schema-1 deterministic world retains its golden baseline: #{digest}"
-    )
-    adaptive_forward = generated_world_snapshot(seed, false, 2)
-    adaptive_reverse = generated_world_snapshot(seed, true, 2)
-    assert(
-      adaptive_forward == adaptive_reverse &&
-        adaptive_forward[:recipe]["player_fusion_generator"]["version"] == 2,
-      "schema-2 imports retain their version and reproduce across lookup order"
-    )
-    assert(generated_world_snapshot(seed, false, 2, 2) ==
-      generated_world_snapshot(seed, true, 2, 2),
-      "fixed fusion stats reproduce every generator across lookup order")
+    assert(baseline_snapshot[:recipe]["player_fusion_generator"]["version"] == 3, "the seed pins the current material allocator")
+    digest = Digest::SHA256.hexdigest(Ironmon::GenerationProfile.canonical_json(baseline_snapshot))
+    assert(digest == WORLD_SNAPSHOT_DIGEST, "the packaged deterministic world reproduces its golden baseline: #{digest}")
   end
 
   def self.test_player_fusion_profile_versions
     profile = Ironmon.current_generation_profile
-    manifest = profile["manifest"]
-    current_entry = manifest["algorithms"].find do |entry|
-      entry["name"] == "player_fusion_reversal"
-    end
-    assert(current_entry["version"] == 2, "new profiles select adaptive reverse pairing")
-    legacy_manifest = Marshal.load(Marshal.dump(manifest))
-    legacy_manifest["algorithms"].find do |entry|
-      entry["name"] == "player_fusion_reversal"
-    end["version"] = 1
-    Ironmon.validate_generation_profile_components(
-      legacy_manifest, profile["root"], "legacy runtime fixture"
-    )
-    legacy_id = Ironmon::GenerationProfile.fingerprint(legacy_manifest)
-    original_profiles = Ironmon.instance_variable_get(:@generation_profiles)
-    original_run_profile = Ironmon.instance_variable_get(:@run_generation_profile_id)
-    original_active_profile = Ironmon.instance_variable_get(:@active_generation_profile_id)
-    original_global = $PokemonGlobal
-    reset_was_defined = Ironmon.instance_variable_defined?(:@reset_in_progress)
-    original_reset = Ironmon.instance_variable_get(:@reset_in_progress)
-    begin
-      $PokemonGlobal = PokemonGlobalMetadata.new
-      $PokemonGlobal.ironmon_mode = true
-      $PokemonGlobal.ironmon_run_ledger = Ironmon.default_run_ledger
-      Ironmon.instance_variable_set(:@reset_in_progress, false)
-      Ironmon.instance_variable_set(:@run_generation_profile_id, nil)
-      Ironmon.instance_variable_set(:@active_generation_profile_id, nil)
-      legacy_profile = {
-        "profile_id" => legacy_id, "manifest" => legacy_manifest,
-        "root" => profile["root"]
-      }.freeze
-      Ironmon.instance_variable_set(
-        :@generation_profiles, (original_profiles || {}).merge(legacy_id => legacy_profile)
-      )
-      Ironmon.with_generation_profile(legacy_id) do
-        assert(
-          Ironmon.player_fusion_generator_version == 1,
-          "a pinned old profile continues to route to schema 1"
-        )
+    manifest = profile.fetch("manifest")
+    version = Ironmon::GenerationProfile::PLAYER_FUSION_VERSION
+    assert(Ironmon.player_fusion_generator_version == version, "new runs use the current material allocator")
+    [1, 2, version + 1].each do |rejected_version|
+      incompatible = Marshal.load(Marshal.dump(manifest))
+      incompatible["algorithms"].find { |entry| entry["name"] == "player_fusion_reversal" }["version"] = rejected_version
+      begin
+        Ironmon.validate_generation_profile_components(incompatible, profile["root"], "incompatible fixture")
+        assert(false, "profiles with fusion algorithm #{rejected_version} cannot be replayed")
+      rescue Ironmon::GenerationProfileUnavailable => error
+        assert(error.message == Ironmon::INCOMPATIBLE_RUN_MESSAGE, "an incompatible fusion profile reports the cut")
       end
-      assert(
-        Ironmon.player_fusion_generator_version == 2,
-        "leaving the old profile restores the current version"
-      )
-      old_attempt = {
-        "attempt_number" => 52, "result" => "lost",
-        "generation_profile_id" => legacy_id
-      }
-      $PokemonGlobal.ironmon_run_ledger["current_attempt"] = old_attempt
-      ["lost", "won", "abandoned"].each do |result|
-        old_attempt["result"] = result
-        assert(
-          Ironmon.player_fusion_generator_version == 1,
-          "a completed #{result} attempt retains its old profile without an active context"
-        )
-      end
-      Ironmon.instance_variable_set(:@active_generation_profile_id, profile["profile_id"])
-      assert(
-        Ironmon.player_fusion_generator_version == 2,
-        "an explicit archive context overrides the loaded completed attempt"
-      )
-      Ironmon.instance_variable_set(:@active_generation_profile_id, nil)
-      Ironmon.instance_variable_set(:@run_generation_profile_id, profile["profile_id"])
-      assert(
-        Ironmon.player_fusion_generator_version == 2,
-        "a new active run context overrides the completed attempt's profile"
-      )
-      Ironmon.instance_variable_set(:@run_generation_profile_id, nil)
-      Ironmon.instance_variable_set(:@reset_in_progress, true)
-      assert(
-        Ironmon.player_fusion_generator_version == 2,
-        "reset preparation selects the installed version before replacing the old ledger"
-      )
-      Ironmon.instance_variable_set(:@reset_in_progress, false)
-      old_attempt.delete("generation_profile_id")
-      assert(
-        Ironmon.player_fusion_generator_version == 2,
-        "an attempt without a profile pin falls back to the installed version"
-      )
-    ensure
-      Ironmon.instance_variable_set(:@generation_profiles, original_profiles)
-      Ironmon.instance_variable_set(:@run_generation_profile_id, original_run_profile)
-      Ironmon.instance_variable_set(:@active_generation_profile_id, original_active_profile)
-      $PokemonGlobal = original_global
-      if reset_was_defined
-        Ironmon.instance_variable_set(:@reset_in_progress, original_reset)
-      elsif Ironmon.instance_variable_defined?(:@reset_in_progress)
-        Ironmon.remove_instance_variable(:@reset_in_progress)
-      end
-    end
-    unsupported = Marshal.load(Marshal.dump(manifest))
-    unsupported["algorithms"].find do |entry|
-      entry["name"] == "player_fusion_reversal"
-    end["version"] = 3
-    begin
-      Ironmon.validate_generation_profile_components(
-        unsupported, profile["root"], "unsupported runtime fixture"
-      )
-      assert(false, "unsupported player-fusion profiles must fail")
-    rescue Ironmon::GenerationProfileUnavailable => error
-      assert(
-        error.message.include?("player fusion reversal version is unsupported"),
-        "profile validation rejects an unknown reverse-pairing version"
-      )
     end
   end
 
-  def self.player_fusion_mapper_for_schema(seed, pool, schema_version)
-    return Ironmon::PlayerFusionMapper.new(
-      seed, pool, {}, {},
-      Ironmon::BaseStatGenerator.new(seed, Ironmon.base_stat_source_fingerprint(1), 1),
-      schema_version
-    )
+  def self.reverse_family_fixture(seed, pool)
+    Ironmon::PlayerFusionMapper.new(seed, pool, {}, {}, Ironmon.base_stat_generator)
   end
 
   def self.test_isolated_player_fusion_pool
-    [1, 2].each do |schema_version|
-      mapper = player_fusion_mapper_for_schema(
-        1_271_448_503, [NB_POKEMON + 2, NB_POKEMON + 3], schema_version
-      )
-      ordering_attempts = 0
-      ordering = mapper.method(:strength_ordered_fusion_ids)
-      mapper.define_singleton_method(:strength_ordered_fusion_ids) do |attempt|
-        ordering_attempts += 1
-        ordering.call(attempt)
-      end
-      mapper.define_singleton_method(:repair_strength_pair) do |*arguments|
-        raise "a component-isolated pool must fail before exhaustive repairs"
-      end
-      failure = nil
-      2.times do
-        begin
-          mapper.prepare
-        rescue Ironmon::PlayerFusionMappingError => error
-          assert(
-            error.message.include?("has no disjoint reverse partner"),
-            "schema #{schema_version} rejects a structurally isolated pool"
-          )
-          assert(error.equal?(failure), "isolated pool failure is cached") if failure
-          failure = error
-        else
-          assert(false, "an isolated pool cannot produce reverse pairs")
-        end
+    mapper = reverse_family_fixture(
+      1_271_448_503, [NB_POKEMON + 2, NB_POKEMON + 3]
+    )
+    ordering_attempts = 0
+    ordering = mapper.method(:strength_ordered_fusion_ids)
+    mapper.define_singleton_method(:strength_ordered_fusion_ids) do |attempt|
+      ordering_attempts += 1
+      ordering.call(attempt)
+    end
+    mapper.define_singleton_method(:repair_strength_pair) do |*arguments|
+      raise "a component-isolated pool must fail before exhaustive repairs"
+    end
+    failure = nil
+    2.times do
+      begin
+        mapper.send(:ensure_fusion_pool)
+      rescue Ironmon::PlayerFusionMappingError => error
         assert(
-          ordering_attempts <= 1 && !mapper.pairing_prepared?,
-          "an impossible pool never restarts or publishes a partial roster"
+          error.message.include?("has no disjoint reverse partner"),
+          "the reverse allocator rejects a structurally isolated pool"
         )
+        assert(error.equal?(failure), "isolated pool failure is cached") if failure
+        failure = error
+      else
+        assert(false, "an isolated pool cannot produce reverse pairs")
       end
+      assert(
+        ordering_attempts <= 1 && !mapper.pairing_prepared?,
+        "an impossible pool never restarts or publishes a partial roster"
+      )
     end
   end
 
@@ -664,20 +513,27 @@ module IronmonSeededRunImportRuntimeTests
     strengths = pool.zip([100, 100, 207, 207]).to_h
     results = []
     2.times do
-      mapper = player_fusion_mapper_for_schema(42, pool, 2)
+      mapper = reverse_family_fixture(42, pool)
       mapper.define_singleton_method(:target_bst) { |id| strengths.fetch(id) }
       mapper.define_singleton_method(:target_type_mask) { |_id| 1 }
       mapper.define_singleton_method(:maximum_fusion_range_width) { 92 }
+      attempted_limits = []
+      build = mapper.method(:build_fusion_pairs_for_limit)
+      mapper.define_singleton_method(:build_fusion_pairs_for_limit) do |limit|
+        attempted_limits << limit
+        build.call(limit)
+      end
       assert(
         mapper.pairing_bst_limit.nil? && mapper.pairing_relaxation_steps == 0,
         "an unprepared adaptive mapper has no published strength limit"
       )
-      mapper.prepare
+      mapper.send(:ensure_fusion_pool)
       assert(
-        mapper.pairing_bst_limit == 107 && mapper.pairing_relaxation_steps == 3,
-        "adaptive pairing retries 92, 97, 102, and 107 BST"
+        attempted_limits == [107] && mapper.pairing_bst_limit == 107 && mapper.pairing_relaxation_steps == 3,
+        "adaptive pairing skips the three impossible widths and uses the original 107 BST limit"
       )
       pairs = mapper.instance_variable_get(:@fusion_pairs)
+      partners = mapper.instance_variable_get(:@paired_result_ids)
       assert(pairs.flatten.sort == pool.sort, "adaptive retry covers the complete roster")
       assert(
         pairs.all? { |first, second| !mapper.send(:shares_component?, first, second) },
@@ -685,8 +541,7 @@ module IronmonSeededRunImportRuntimeTests
       )
       pairs.each do |first, second|
         assert(
-          GameData::Species.get(mapper.paired_species(first)).id_number == second &&
-            GameData::Species.get(mapper.paired_species(second)).id_number == first,
+          partners.fetch(first) == second && partners.fetch(second) == first,
           "adaptive pairs reverse in both directions"
         )
       end
@@ -694,50 +549,34 @@ module IronmonSeededRunImportRuntimeTests
     end
     assert(results[0] == results[1], "adaptive retries reproduce identical ordered pairs")
 
-    capped = player_fusion_mapper_for_schema(42, pool, 2)
+    capped = reverse_family_fixture(42, pool)
     capped_strengths = pool.zip([100, 100, 204, 204]).to_h
     capped.define_singleton_method(:target_bst) { |id| capped_strengths.fetch(id) }
     capped.define_singleton_method(:target_type_mask) { |_id| 1 }
     capped.define_singleton_method(:maximum_fusion_range_width) { 92 }
-    capped.prepare
+    capped.send(:ensure_fusion_pool)
     assert(
       capped.pairing_bst_limit == 104 && capped.pairing_relaxation_steps == 3,
       "the final adaptive increment stops at the full target BST span"
     )
   end
 
-  def self.test_adaptive_player_fusion_outlier
-    seed = 1_271_448_503
-    pool = Ironmon.custom_fusion_pool_numbers
-    mapper = player_fusion_mapper_for_schema(seed, pool, 2)
-    mapper.prepare
-    pairs = mapper.instance_variable_get(:@fusion_pairs)
+  def self.test_player_fusion_repair_chain_order
+    components = [[5, 2], [1, 8], [4, 4], [6, 3], [7, 9], [7, 1]]
+    pool = components.map { |body, head| body * NB_POKEMON + head }
+    strengths = pool.zip([121, 109, 115, 106, 103, 112]).to_h
+    types = pool.zip([5, 5, 3, 12, 20, 18]).to_h
+    mapper = reverse_family_fixture(405_525_706, pool)
+    mapper.define_singleton_method(:target_bst) { |id| strengths.fetch(id) }
+    mapper.define_singleton_method(:target_type_mask) { |id| types.fetch(id) }
+    mapper.define_singleton_method(:maximum_fusion_range_width) { 6 }
+    mapper.send(:ensure_fusion_pool)
     assert(
-      pairs.flatten.sort == pool.sort,
-      "schema 2 covers every target in the real outlier pool exactly once"
+      mapper.instance_variable_get(:@fusion_pairs) == [
+        [pool[5], pool[3]], [pool[4], pool[1]], [pool[2], pool[0]]
+      ] && mapper.pairing_bst_limit == 6,
+      "the reverse allocator repairs two earlier pairs in historical breadth-first order"
     )
-    assert(
-      mapper.send(:maximum_fusion_range_width) == 92 &&
-        mapper.pairing_bst_limit >= 97 && mapper.pairing_relaxation_steps > 0,
-      "schema 2 expands the original 92-BST limit for the real isolated target"
-    )
-    assert(
-      pairs.all? do |first, second|
-        mapper.send(:strength_pair_compatible?, first, second, mapper.pairing_bst_limit)
-      end,
-      "every adaptive pair retains the effective strength and disjoint-component rules"
-    )
-    outlier = 271_035
-    partner = mapper.paired_species(outlier)
-    assert(
-      GameData::Species.get(mapper.paired_species(partner)).id_number == outlier,
-      "the real outlier has a reciprocal reverse partner"
-    )
-    @adaptive_player_fusion_pairing_sha256 = Digest::SHA256.hexdigest(
-      pairs.flatten.pack("V*")
-    )
-    @adaptive_player_fusion_pairing_bst_limit = mapper.pairing_bst_limit
-    @adaptive_player_fusion_pairing_relaxation_steps = mapper.pairing_relaxation_steps
   end
 
   def self.test_adaptive_player_fusion_full_span_failure
@@ -746,7 +585,7 @@ module IronmonSeededRunImportRuntimeTests
       3 * NB_POKEMON + 5, 3 * NB_POKEMON + 6
     ]
     strengths = pool.zip([100, 100, 100, 204]).to_h
-    mapper = player_fusion_mapper_for_schema(42, pool, 2)
+    mapper = reverse_family_fixture(42, pool)
     mapper.define_singleton_method(:target_bst) { |id| strengths.fetch(id) }
     mapper.define_singleton_method(:target_type_mask) { |_id| 1 }
     mapper.define_singleton_method(:maximum_fusion_range_width) { 92 }
@@ -760,7 +599,7 @@ module IronmonSeededRunImportRuntimeTests
     completed_attempts = nil
     2.times do
       begin
-        mapper.prepare
+        mapper.send(:ensure_fusion_pool)
         assert(false, "a star-shaped disjointness graph cannot form complete pairs")
       rescue Ironmon::PlayerFusionMappingError => error
         assert(!failure || failure.equal?(error), "full-span failure is cached")
@@ -780,203 +619,107 @@ module IronmonSeededRunImportRuntimeTests
   end
 
   def self.test_player_fusion_reverse_materials
-    original_game_temp = $game_temp
-    begin
-      $game_temp = Game_Temp.new
-      Game.load_sprites_list_caches
-      Ironmon.reset_custom_fusion_pool_cache
-      seed = 1_006_359_419
-      range_examples = {
-        [700, 700] => (700..750),
-        [600, 560] => (600..635),
-        [600, 559] => (600..635),
-        [600, 550] => (592..633),
-        [600, 500] => (563..625),
-        [600, 200] => (520..610),
-        [600, 100] => (520..608),
-        [300, 100] => (260..310)
-      }
-      preview_mapper = player_fusion_mapper_for_schema(
-        seed, Ironmon.custom_fusion_pool, 1
-      )
-      [[1, 1], [1, NB_POKEMON], [NB_POKEMON, NB_POKEMON]].each do |pair|
-        prefix = preview_mapper.send(
-          :deterministic_value, "target_match", pair[0], pair[1], ""
-        )
-        [[577, 332_352], [332_352, 577], [12_345, 67_890]].each do |first, second|
-          assert(
-            preview_mapper.send(
-              :update_deterministic_hash, prefix, "#{first}|#{second}"
-            ) == preview_mapper.send(
-              :deterministic_value, "target_match", pair[0], pair[1], first, second
-            ),
-            "incremental target ranking preserves the original seed hash"
-          )
-        end
-      end
-      range_examples.each do |materials, expected|
-        actual = preview_mapper.send(
-          :fusion_bst_range, materials[0], materials[1]
-        )
-        assert(
-          actual == expected,
-          "fusion BST range for #{materials.inspect} is " +
-            "#{expected.inspect}: #{actual.inspect}"
-        )
-      end
-      mudkip = GameData::Species.get(:MUDKIP)
-      mewtwo = GameData::Species.get(:MEWTWO)
-      pairing_started = System.uptime
-      forward = preview_mapper.species(mudkip, mewtwo)
-      pairing_seconds = (System.uptime - pairing_started).to_f / 1_000_000.0
-      @player_fusion_pairing_milliseconds =
-        (pairing_seconds * 1_000).round
-      reverse = preview_mapper.species(mewtwo, mudkip)
-      assert(
-        preview_mapper.paired_species(forward) == reverse &&
-          preview_mapper.paired_species(reverse) == forward,
-        "player orientations are the same global reverse pair"
-      )
-      blocked_seed = 1_851_036_422
-      blocked_seed_mapper = player_fusion_mapper_for_schema(
-        blocked_seed, Ironmon.custom_fusion_pool, 1
-      )
-      blocked_seed_mapper.prepare
-      assert(
-        blocked_seed_mapper.paired_species(forward),
-        "the player-fusion mapper repairs a blocked strength pairing"
-      )
-      isolated_seed = 1_271_448_503
-      isolated_mapper = player_fusion_mapper_for_schema(
-        isolated_seed, Ironmon.custom_fusion_pool_numbers, 1
-      )
-      isolated_started = System.uptime
-      isolated_error = nil
-      begin
-        isolated_mapper.prepare
-      rescue Ironmon::PlayerFusionMappingError => error
-        isolated_error = error
-      end
-      @isolated_player_fusion_pairing_milliseconds =
-        ((System.uptime - isolated_started).to_f / 1_000.0).round
-      assert(
-        isolated_error && isolated_error.message.include?("has no disjoint reverse partner"),
-        "an isolated fusion reports an impossible pairing instead of exhaustive repairs"
-      )
-      begin
-        isolated_mapper.prepare
-      rescue Ironmon::PlayerFusionMappingError => error
-        assert(error.equal?(isolated_error), "an impossible pairing caches its failure")
-      else
-        assert(false, "an impossible pairing remains rejected on repeated requests")
-      end
-      chained_seed = 116_872_428
-      chained_mapper = player_fusion_mapper_for_schema(
-        chained_seed, Ironmon.custom_fusion_pool_numbers, 1
-      )
-      chained_mapper.prepare
-      pairs = chained_mapper.instance_variable_get(:@fusion_pairs)
-      assert(
-        pairs.flatten.uniq.length == Ironmon.custom_fusion_pool_numbers.length,
-        "strength-chain repair covers every custom fusion exactly once"
-      )
-      maximum = chained_mapper.send(:maximum_fusion_range_width)
-      assert(
-        pairs.all? do |first, second|
-          chained_mapper.send(:strength_pair_compatible?, first, second, maximum)
-        end,
-        "strength-chain repair retains BST and disjoint-component constraints"
-      )
-      broken_mapper = player_fusion_mapper_for_schema(
-        seed, Ironmon.custom_fusion_pool_numbers.first(1), 1
-      )
-      failure = nil
-      2.times do
-        begin
-          broken_mapper.prepare
-          assert(false, "an odd pool must fail preparation")
-        rescue Ironmon::PlayerFusionMappingError => error
-          assert(!failure || failure.equal?(error),
-                 "failed preparation retains its original terminal error")
-          failure = error
-        end
-      end
-      assert(
-        !broken_mapper.instance_variable_get(:@fusion_pool_ids) &&
-          !broken_mapper.instance_variable_get(:@fusion_pairs),
-        "failed preparation never publishes a partial usable pool"
-      )
-      failed_work = Ironmon::TrackerAreaFusionWork.new({})
-      failed_work.instance_variable_set(:@attempts, 0)
-      def failed_work.build_mapper
-        @attempts += 1
-        raise Ironmon::PlayerFusionMappingError, "invalid test pool"
-      end
-      2.times do
-        begin
-          failed_work.results_for([[:BULBASAUR, :CHARMANDER]])
-          assert(false, "failed fusion page must not look complete")
-        rescue Ironmon::TrackerLookupError => error
-          assert(error.code == "fusion_lookup_failed",
-                 "fusion preparation has a terminal lookup error")
-        end
-      end
-      assert(failed_work.instance_variable_get(:@attempts) == 1,
-             "opening a failed fusion page does not repeat its work")
-      material_range = preview_mapper.send(
-        :fusion_bst_range,
-        preview_mapper.send(:normal_bst, mudkip),
-        preview_mapper.send(:normal_bst, mewtwo)
-      )
-      [forward, reverse].each do |result|
-        result_bst = preview_mapper.send(
-          :target_bst, GameData::Species.get(result).id_number
-        )
-        assert(
-          material_range.include?(result_bst),
-          "the player-fusion result stays inside its rolled BST range"
-        )
-      end
-      stat_probe = Ironmon::BaseStatGenerator.new(
-        seed, Ironmon.base_stat_source_fingerprint(1), 1
-      )
-      sample_step = [Ironmon.custom_fusion_pool.length / 8, 1].max
-      Ironmon.custom_fusion_pool.each_with_index do |identity, index|
-        next if (index % sample_step) != 0
-        species = GameData::Species.get(identity)
-        expected_bst = stat_probe.fusion_stats_for(species).values.inject(
-          0
-        ) { |sum, value| sum + value.to_i }
-        expected_types = preview_mapper.send(
-          :type_mask, [species.type1, species.type2].compact.uniq
-        )
-        assert(
-          preview_mapper.send(:target_bst, species.id_number) == expected_bst &&
-            preview_mapper.send(:target_type_mask, species.id_number) ==
-              expected_types,
-          "compact fusion pairing metrics match full fused-species data for " +
-            identity.to_s
-        )
-      end
-      reverse_mapper = player_fusion_mapper_for_schema(
-        seed, Ironmon.custom_fusion_pool, 1
-      )
-      forward_materials = reverse_mapper.material_pairs_for(forward)
-      assert(
-        forward_materials.include?([mudkip.id_number, mewtwo.id_number]),
-        "reverse materials include the pair used by its preview"
-      )
-      assert(
-        reverse_mapper.material_pairs_for(reverse).include?(
-          [mewtwo.id_number, mudkip.id_number]
-        ),
-        "reverse materials preserve the preview orientation"
-      )
-    ensure
-      Ironmon.reset_custom_fusion_pool_cache
-      $game_temp = original_game_temp
-      Ironmon.reset_custom_fusion_pool_cache
+    mapper = Ironmon.player_fusion_mapper
+    mudkip = GameData::Species.get(:MUDKIP).id_number
+    mewtwo = GameData::Species.get(:MEWTWO).id_number
+    forward, reverse = mapper.species_pair(mudkip, mewtwo)
+    assert(mapper.paired_species(forward) == reverse && mapper.paired_species(reverse) == forward,
+      "switching the two materials gives the reciprocal result")
+    [[forward, mudkip, mewtwo], [reverse, mewtwo, mudkip]].each do |result, body, head|
+      recipes = mapper.material_pairs_for(result)
+      assert(recipes.include?([body, head]), "reverse lookup returns the physical materials in order")
+      canonical = mapper.canonical_material_ids(result)
+      assert(recipes.include?(canonical) && mapper.species(*canonical) == result,
+        "unfusion returns a real recipe that reproduces this result")
     end
+    recipe_ids = mapper.recipe_species_ids
+    assert(recipe_ids.uniq.length == recipe_ids.length, "each playable fusion occurs once in the catalogue")
+    unavailable = (Ironmon.custom_fusion_pool_numbers - recipe_ids).first
+    assert(unavailable && !mapper.recipe_backed?(unavailable) && !mapper.canonical_material_ids(unavailable),
+      "unassigned display components cannot supply a fictitious physical recipe")
+    assert(mapper.material_pairs_for(unavailable).empty?, "reverse lookup agrees for the unassigned fusion")
+  end
+
+  def self.test_recipe_backed_gameplay_paths
+    original_rules = Ironmon.configuration
+    fusion_only = Ironmon::Configuration::POLICY_CUSTOM_FUSIONS_ONLY
+    Ironmon.configuration = Ironmon::Configuration.new(fusion_only, fusion_only, :random_component, false, fusion_only)
+    Ironmon.reset_species_generator_cache
+    seed = $PokemonGlobal.ironmon_seed
+    mapper = Ironmon.player_fusion_mapper
+    terminal = Ironmon.fully_evolved_normal_species_index
+    terminal_fusion = proc do |id|
+      body, head = (id - 1).divmod(NB_POKEMON)
+      terminal.key?(body) && terminal.key?(head + 1)
+    end
+    missing = (Ironmon.custom_fusion_pool_numbers - mapper.recipe_species_ids).find(&terminal_fusion)
+    backed = mapper.recipe_species_ids.find(&terminal_fusion)
+    assert(missing && backed, "the real sprite catalogue contains terminal fusions both with and without material recipes")
+    generators = [Ironmon.starter_species_generator, Ironmon.species_generator(:wild), Ironmon.species_generator(:trainer)]
+    generators.each do |generator|
+      [false, true].each do |fully_evolved|
+        context = [:recipe_eligibility, fully_evolved]
+        key = generator.send(:mapping_key, 1, context, fully_evolved)
+        mapped = generator.instance_variable_get(:@mapping)
+        mapped[key] = missing
+        assert(mapper.recipe_backed?(generator.map_id(1, context, fully_evolved)),
+          "a recipe-less saved selection is replaced with a playable fusion")
+        mapped[key] = backed
+        assert(generator.map_id(1, context, fully_evolved) == backed, "a recipe-backed fusion remains selectable")
+        mapped.delete(key)
+      end
+    end
+    targets = Ironmon.fusion_evolution_generator.send(:target_pools).fetch(:terminal).map { |entry| entry[:id] }
+    assert(!targets.include?(Ironmon.fusion_species_identity(missing)) && targets.include?(Ironmon.fusion_species_identity(backed)),
+      "terminal fusion evolution destinations enforce the same recipe eligibility")
+    profile = Ironmon.active_generation_profile_id
+    partner = Ironmon.combat_partner_species(backed, seed, profile)
+    assert(mapper.recipe_backed?(partner) && Ironmon.combat_partner_species(partner, seed, profile) == Ironmon.fusion_species_identity(backed),
+      "the backed fusion receives a reciprocal recipe-backed combat partner")
+    begin
+      Ironmon.combat_partner_species(missing, seed, profile)
+      assert(false, "a recipe-less fusion cannot enter the partner table")
+    rescue Ironmon::CombatPartnerGenerationError => error
+      assert(error.message.include?("outside the pinned combat partner pools"), "only unavailable partner identities are rejected")
+    end
+    verify_scripted_acquisition_rejection(missing)
+    @eligibility_sample = "seed=#{seed} excluded=#{missing} eligible=#{backed}"
+  ensure
+    Ironmon.configuration = original_rules
+    Ironmon.reset_species_generator_cache
+  end
+
+  def self.verify_scripted_acquisition_rejection(missing)
+    party = $Trainer.party.dup
+    message = Ironmon.method(:pbMessage)
+    confirmation = Ironmon.method(:pbConfirmMessageSerious)
+    notices = []
+    Ironmon.define_singleton_method(:pbMessage) { |text| notices << text }
+    Ironmon.define_singleton_method(:pbConfirmMessageSerious) { |_message| true }
+    [nil, Ironmon::Configuration::DOUBLES_FORMAT].each do |format|
+      Ironmon.configuration = Ironmon::Configuration.new(:mixed, :mixed, :random_component, false, :mixed, format)
+      [:gift_or_static, :trade, :egg_hatch].each do |source|
+        pokemon = Pokemon.new(missing, 5)
+        if source == :gift_or_static
+          owned_before = $Trainer.pokedex.owned?(pokemon.species)
+          result = pbAddToPartySilent(pokemon)
+          assert(!result, "a recipe-less scripted gift reports failure to the event")
+          assert(!owned_before && !$Trainer.pokedex.owned?(pokemon.species), "a rejected scripted gift does not register Pokédex ownership")
+        else
+          $Trainer.party << pokemon
+          result = Ironmon.resolve_party_acquisition(pokemon, source)
+          assert(result == :excluded, "the rejected trade or hatch returns its acquisition result")
+        end
+        assert(pokemon.ironmon_party_exclusion == :outside_recipe_pool && $Trainer.party == party && !Ironmon.pivot_state.pending?,
+          "a scripted #{source} of an unassigned fusion cannot enter the roster or start a pivot")
+      end
+    end
+    assert(notices.length == 6, "each rejected scripted acquisition explains its missing recipe")
+  ensure
+    Ironmon.singleton_class.send(:remove_method, :pbMessage) if notices
+    Ironmon.define_singleton_method(:pbMessage, message) if message && message.owner == Ironmon.singleton_class
+    Ironmon.singleton_class.send(:remove_method, :pbConfirmMessageSerious) if notices
+    Ironmon.define_singleton_method(:pbConfirmMessageSerious, confirmation) if confirmation && confirmation.owner == Ironmon.singleton_class
   end
 
   def self.test_preset_failure_rollback
@@ -1118,23 +861,11 @@ module IronmonSeededRunImportRuntimeTests
     test_player_fusion_profile_versions
     test_isolated_player_fusion_pool
     test_adaptive_player_fusion_steps
+    test_player_fusion_repair_chain_order
     test_adaptive_player_fusion_full_span_failure
     test_player_fusion_reverse_materials
-    test_adaptive_player_fusion_outlier
-    File.binwrite(
-      OUTPUT_PATH,
-      "seeded-run import runtime tests passed\n" +
-        "player_fusion_pairing_milliseconds=" +
-        @player_fusion_pairing_milliseconds.to_i.to_s + "\n" +
-        "isolated_player_fusion_pairing_milliseconds=" +
-        @isolated_player_fusion_pairing_milliseconds.to_i.to_s + "\n" +
-        "adaptive_player_fusion_pairing_sha256=" +
-        @adaptive_player_fusion_pairing_sha256.to_s + "\n" +
-        "adaptive_player_fusion_pairing_bst_limit=" +
-        @adaptive_player_fusion_pairing_bst_limit.to_i.to_s + "\n" +
-        "adaptive_player_fusion_pairing_relaxation_steps=" +
-        @adaptive_player_fusion_pairing_relaxation_steps.to_i.to_s + "\n"
-    )
+    test_recipe_backed_gameplay_paths
+    File.binwrite(OUTPUT_PATH, "seeded-run import runtime tests passed\n#{@eligibility_sample}\n")
   rescue Exception => exception
     File.binwrite(
       OUTPUT_PATH,

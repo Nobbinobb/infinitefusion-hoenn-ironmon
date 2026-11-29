@@ -43,21 +43,18 @@ public sealed class CompletedRunArchiveTests : IDisposable
     /// <summary>
     /// Verifies that a stored nested recipe survives archive reconstruction without lookup results.
     /// </summary>
-    /// <param name="playerFusionVersion">The historical or current player-fusion algorithm to preserve.</param>
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void StorePersistsOnlyCompletedRunRecipe(int playerFusionVersion)
+    [Fact]
+    public void StorePersistsOnlyCompletedRunRecipe()
     {
         string root = CreateRoot();
         CompletedRunArchive archive = new(new TrackerKnowledgeOptions(root));
-        archive.Store(CreateRecipe("run-archive", playerFusionVersion: playerFusionVersion));
+        archive.Store(CreateRecipe("run-archive"));
 
         CompletedRunRecipePayload stored = Assert.Single(new CompletedRunArchive(new TrackerKnowledgeOptions(root)).Recipes);
 
         Assert.Equal("run-archive", stored.RunId);
         Assert.Equal(98765, stored.Seed);
-        Assert.Equal(playerFusionVersion, stored.PlayerFusionGenerator.Version);
+        Assert.Equal(PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion, stored.PlayerFusionGenerator.Version);
         Assert.Equal(1, stored.MoveAccessGenerator!.Version);
         Assert.Equal("fusion-tutor-source", stored.MoveAccessGenerator.FusionTutor.SourceFingerprint);
         Assert.Equal(1, stored.EvolutionGenerator!.Version);
@@ -75,7 +72,7 @@ public sealed class CompletedRunArchiveTests : IDisposable
         Assert.Equal(5253, stored.ItemGenerator.GroundTotalWeight);
         Assert.Equal(["DNASPLICERS", "DYNAMITE"], stored.ItemGenerator.ResultBans);
         Assert.Equal("run-archive", archive.RequestedRunId);
-        string recipePath = Path.Combine(root, "runs", "run-archive", "recipe.json");
+        string recipePath = Path.Combine(root, TrackerStorageNames.RunsDirectory, "run-archive", "recipe.json");
         Assert.True(File.Exists(recipePath));
         Assert.DoesNotContain("lookup", File.ReadAllText(recipePath), StringComparison.OrdinalIgnoreCase);
     }
@@ -87,7 +84,7 @@ public sealed class CompletedRunArchiveTests : IDisposable
     public void LoadIgnoresRemovedAnalysisFields()
     {
         string root = CreateRoot();
-        string runDirectory = Path.Combine(root, "runs", "run-old-analysis");
+        string runDirectory = Path.Combine(root, TrackerStorageNames.RunsDirectory, "run-old-analysis");
         Directory.CreateDirectory(runDirectory);
         string json = JsonSerializer.Serialize(CreateRecipe("run-old-analysis"), TrackerJson.Options);
         string oldAnalysis = ",\"move_access_metrics\":{\"schema_version\":1},\"evolution_metrics\":{\"schema_version\":1}";
@@ -340,8 +337,10 @@ public sealed class CompletedRunArchiveTests : IDisposable
         CompletedRunArchive archive = new(new TrackerKnowledgeOptions(root));
 
         Assert.Empty(archive.Recipes);
-        Assert.NotNull(archive.LastError);
-        Assert.Contains("Ignored incompatible completed-run recipe", archive.LastError, StringComparison.Ordinal);
+        Assert.Null(archive.LastError);
+        Assert.False(Directory.Exists(runDirectory));
+        Assert.Throws<ArgumentOutOfRangeException>(() => archive.Store(CreateRecipe("old-schema", schemaVersion: 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => archive.Store(CreateRecipe("old-fusion", playerFusionVersion: 2)));
     }
 
     /// <summary>
@@ -370,7 +369,7 @@ public sealed class CompletedRunArchiveTests : IDisposable
     /// <param name="playerFusionVersion">The pinned player-fusion algorithm version.</param>
     /// <param name="openingContext">Optional deferred opening story inputs.</param>
     /// <returns>The recipe.</returns>
-    private static CompletedRunRecipePayload CreateRecipe(string runId, int schemaVersion = 1, bool includeMoveGenerator = true, bool includeEvolutionGenerator = true, int statisticsSchemaVersion = 1, int itemRulesVersion = 1, int? itemGroundTotalWeight = null, RunStatisticsPayload? statistics = null, string generationProfileId = _testGenerationProfileId, int playerFusionVersion = 1, OpeningRivalContextPayload? openingContext = null) => new()
+    private static CompletedRunRecipePayload CreateRecipe(string runId, int schemaVersion = CompletedRunRecipePayload.CurrentSchemaVersion, bool includeMoveGenerator = true, bool includeEvolutionGenerator = true, int statisticsSchemaVersion = 1, int itemRulesVersion = 1, int? itemGroundTotalWeight = null, RunStatisticsPayload? statistics = null, string generationProfileId = _testGenerationProfileId, int playerFusionVersion = PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion, OpeningRivalContextPayload? openingContext = null) => new()
     {
         SchemaVersion = schemaVersion,
         RunId = runId,

@@ -456,7 +456,7 @@ public sealed partial class CollectionStoreTests
     /// <param name="predecessorSequence">The predecessor's required final sequence as a lossless decimal string, or null when absent.</param>
     /// <returns>The versioned batch containing the source range and its immutable predecessor requirements.</returns>
     private static JsonElement Batch(string stream, JsonElement[] occurrences, string? predecessor = null, string? predecessorSequence = null)
-        => JsonSerializer.SerializeToElement(new { schema_version = 1, profile_id = _profile, epoch_id = _epoch, stream_id = stream, predecessor_stream_id = predecessor, predecessor_final_sequence = predecessorSequence, events = occurrences });
+        => JsonSerializer.SerializeToElement(new { schema_version = 1, run_history_format = 1, profile_id = _profile, epoch_id = _epoch, stream_id = stream, predecessor_stream_id = predecessor, predecessor_final_sequence = predecessorSequence, events = occurrences });
 
     /// <summary>
     /// Reads one test scalar through a separate read-only SQLite connection.

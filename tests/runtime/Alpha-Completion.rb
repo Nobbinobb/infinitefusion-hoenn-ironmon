@@ -50,17 +50,19 @@ module IronmonAlphaCompletionRuntimeTests
     replace.call(collection::Ownership, :poll, proc { |*_arguments| nil })
     replace.call(Ironmon, :tracker_connection, proc { connection })
     replace.call(Ironmon, :tracker_owned_iv_attempt_ids, proc { |*_arguments| [] })
+    replace.call(Ironmon, :tracker_current_story_trainer_previews, proc { {} })
     replace.call(Ironmon, :tracker_run_reproduction_recipe, proc do
-      { "seed" => 12345, "game_version" => "6.8.2", "ironmon_version" => Ironmon::VERSION,
+      { "seed" => 12345, "game_version" => Ironmon.tracker_game_version, "ironmon_version" => Ironmon::VERSION,
         "generation_profile_id" => "0123456789abcdef" * 4,
         "configuration" => { "schema_version" => 1, "wild_policy" => "mixed", "trainer_policy" => "mixed", "unfusion_setting" => "random_component" },
         "species_generator" => { "version" => 1, "pool_fingerprint" => "native-alpha-fixture" },
         "ability_generator" => { "version" => 1, "pool_size" => 100, "pool_fingerprint" => "native-alpha-fixture" },
         "base_stat_generator" => { "version" => 1, "source_fingerprint" => "native-alpha-fixture" },
-        "player_fusion_generator" => { "version" => 1, "pool_size" => 100, "pool_fingerprint" => "native-alpha-fixture" } }
+        "player_fusion_generator" => { "version" => Ironmon::GenerationProfile::PLAYER_FUSION_VERSION, "pool_size" => 100, "pool_fingerprint" => "native-alpha-fixture" } }
     end)
     $PokemonGlobal = PokemonGlobalMetadata.new
     $PokemonGlobal.ironmon_mode = true
+    $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
     $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.new
     $PokemonGlobal.ironmon_seed = 12345
     $PokemonSystem = PokemonSystem.new
@@ -68,7 +70,7 @@ module IronmonAlphaCompletionRuntimeTests
     $game_switches = Game_Switches.new
     $game_variables = Game_Variables.new
     $game_temp = Game_Temp.new
-    $game_map = nil
+    $game_map = Game_Map.new
     $PokemonBag = nil
     trainer_type = GameData::TrainerType.keys.first
     $Trainer = Player.new("Alpha runtime", trainer_type)
@@ -133,7 +135,7 @@ module IronmonAlphaCompletionRuntimeTests
     Ironmon.restore_run_ledger(Ironmon.run_ledger_snapshot)
     assert(Ironmon.current_run_attempt["result"] == "won" && Ironmon.run_ledger["attempts_won"] == 1, "normalization and disk reload retain the won attempt")
     assert(!Ironmon.complete_run(:lost) && !Ironmon.complete_run(:abandoned), "reloaded wins remain terminal")
-    batch = { "schema_version" => 1, "profile_id" => "11111111111111111111111111111111", "epoch_id" => journal.epoch_id, "stream_id" => "33333333333333333333333333333333", "events" => facts }
+    batch = { "schema_version" => 1, "run_history_format" => Ironmon::RUN_HISTORY_FORMAT, "profile_id" => "11111111111111111111111111111111", "epoch_id" => journal.epoch_id, "stream_id" => "33333333333333333333333333333333", "events" => facts }
     File.binwrite(File.join(output_root, "alpha-completion-native.json"), JSON.generate({ "batch" => batch, "recipe" => recipe }))
     ledger = Ironmon.default_run_ledger
     ledger["current_attempt"] = { "run_id" => "not-completed", "attempt_number" => 2, "seed" => 77, "result" => "active", "active_seconds" => 0.0, "statistics" => Ironmon.default_attempt_statistics }
