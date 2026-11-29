@@ -25,6 +25,8 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
     private const string _outputVariable = "IRONMON_SMOKE_OUTPUT_ROOT";
     private const string _portVariable = "IRONMON_RIVAL_TRACKER_PORT";
     private const string _scenarioVariable = "IRONMON_RIVAL_REGRESSIONS";
+    private const string _cold = "cold";
+    private const string _starterPrepared = "starter-prepared";
     private const string _reconnect = "reconnect";
     private const string _restartSignal = "restart-tracker.txt";
     private const string _collectionVariable = "IRONMON_GAMEPLAY_COLLECTION_TEST_MODE";
@@ -43,13 +45,51 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
     private const string _passed = "Passed";
 
     /// <summary>
-    /// Verifies subsecond cold and warm game requests and that fusion returns to a completed lab exit.
+    /// Compares the cold fallback with a starter-prepared request on a fresh tracker and verifies the lab animation.
     /// </summary>
     /// <returns>Completion after the owned native process and tracker listener have stopped.</returns>
     [Fact]
     [Trait(_category, _acceptance)]
     public async Task RivalFusionRoundTripAndAnimationCompleteInBundledGame()
-        => await RunBundledGameAsync(false);
+    {
+        IReadOnlyList<TrackerDiagnosticEntry> cold = await RunBundledGameAsync(_cold);
+        IReadOnlyList<TrackerDiagnosticEntry> prepared = await RunBundledGameAsync(_starterPrepared);
+        Assert.Equal(ReadRivalResult(cold, false), ReadRivalResult(prepared, true));
+    }
+
+    /// <summary>
+    /// Checks the first rival exchange recorded on the real connection and reads the assigned species.
+    /// </summary>
+    /// <param name="entries">Protocol activity retained by this scenario's tracker.</param>
+    /// <param name="starterPrepared">Whether starter selection should have sent preparation before the request.</param>
+    /// <returns>The species number returned for the ordered pair.</returns>
+    private static int ReadRivalResult(IReadOnlyList<TrackerDiagnosticEntry> entries, bool starterPrepared)
+    {
+        TrackerDiagnosticEntry requested = Assert.Single(entries, entry => entry.Name == TrackerEvents.RivalFusionRequested);
+        IEnumerable<TrackerDiagnosticEntry> preparations = entries.TakeWhile(entry => entry != requested)
+            .Where(entry => entry.Name == TrackerEvents.RivalFusionPrepare);
+        if (starterPrepared)
+        {
+            TrackerMessage prepare = TrackerMessageCodec.Deserialize(Assert.Single(preparations).RawValue);
+            TrackerMessage request = TrackerMessageCodec.Deserialize(requested.RawValue);
+            RivalFusionWorkPayload preparation = TrackerJson.DeserializePayload<RivalFusionWorkPayload>(prepare.Payload);
+            RivalFusionWorkPayload work = TrackerJson.DeserializePayload<RivalFusionWorkPayload>(request.Payload);
+            Assert.Equal(request.RunId, prepare.RunId);
+            Assert.Equal(work.SessionId, preparation.SessionId);
+            Assert.True(JsonElement.DeepEquals(TrackerJson.SerializePayload(work.Recipe), TrackerJson.SerializePayload(preparation.Recipe)));
+            Assert.Null(preparation.RequestId);
+            Assert.Null(preparation.BodyId);
+            Assert.Null(preparation.HeadId);
+        }
+        else
+        {
+            Assert.Empty(preparations);
+        }
+
+        TrackerDiagnosticEntry reply = Assert.Single(entries, entry => entry.Name == TrackerEvents.RivalFusionResult);
+        TrackerMessage message = TrackerMessageCodec.Deserialize(reply.RawValue);
+        return Assert.IsType<int>(TrackerJson.DeserializePayload<RivalFusionResultPayload>(message.Payload).SpeciesNumber);
+    }
 
     /// <summary>
     /// Restarts a cold tracker on the same port and verifies that the running game prepares the rival before resuming.
@@ -58,14 +98,14 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
     [Fact]
     [Trait(_category, _acceptance)]
     public async Task TrackerRestartPreparesOpeningRivalBeforeGameResumes()
-        => await RunBundledGameAsync(true);
+        => await RunBundledGameAsync(_reconnect);
 
     /// <summary>
-    /// Runs the native rival scene with the original timing checks or a tracker restart between starter and rival.
+    /// Runs one isolated native game and tracker for a cold request, starter preparation, or a tracker restart.
     /// </summary>
-    /// <param name="restartTracker">Whether to start a new tracker service after the running game signals starter selection.</param>
-    /// <returns>Completion after validating the selected scenario.</returns>
-    private async Task RunBundledGameAsync(bool restartTracker)
+    /// <param name="scenario">The native rival scenario to execute.</param>
+    /// <returns>The tracker diagnostics from the isolated scenario.</returns>
+    private async Task<IReadOnlyList<TrackerDiagnosticEntry>> RunBundledGameAsync(string scenario)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("Rival acceptance requires Infinite Fusion's Windows runtime.");
@@ -102,15 +142,14 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
         start.Environment[_outputVariable] = runRoot;
         start.Environment[_portVariable] = service.BoundPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         start.Environment[_collectionVariable] = _suspended;
-        if (restartTracker)
-            start.Environment[_scenarioVariable] = _reconnect;
-        output.WriteLine($"Rival acceptance evidence: {runRoot}");
+        start.Environment[_scenarioVariable] = scenario;
+        output.WriteLine($"Rival {scenario} acceptance evidence: {runRoot}");
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("The owned rival acceptance runtime did not start.");
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
         try
         {
-            if (restartTracker)
+            if (scenario == _reconnect)
             {
                 using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(120));
                 while (!File.Exists(Path.Combine(runRoot, _restartSignal)) && !process.HasExited)
@@ -152,8 +191,10 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
         Assert.True(process.ExitCode == 0, result);
         Assert.StartsWith(_passed, result);
         output.WriteLine(await File.ReadAllTextAsync(Path.Combine(runRoot, _workerTiming)));
-        if (!restartTracker)
+        if (scenario == _starterPrepared)
             output.WriteLine(await File.ReadAllTextAsync(Path.Combine(runRoot, _animationTiming)));
+
+        return diagnostics.Entries;
     }
 
     /// <summary>

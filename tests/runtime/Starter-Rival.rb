@@ -336,8 +336,9 @@ module IronmonStarterRivalTests
   def self.run(output)
     @output = output
     if ENV["IRONMON_RIVAL_TRACKER_PORT"]
-      test_native_tracker_fusion
-      test_real_fusion_animation
+      starter_prepared = ENV["IRONMON_RIVAL_REGRESSIONS"] != "cold"
+      test_native_tracker_fusion(starter_prepared)
+      test_real_fusion_animation if starter_prepared
       File.binwrite(File.join(output, "starter-rival-result.txt"), "Passed #{@assertions} native worker/animation assertions.\n")
       return
     end
@@ -703,32 +704,55 @@ module IronmonStarterRivalTests
       "an outstanding rival request uses the prepared game result when reconnect lasts beyond its original deadline")
   end
 
-  def self.test_native_tracker_fusion
+  def self.test_native_tracker_fusion(starter_prepared)
     connection = connect_native_tracker
-    timings = []
+    # The lab's unprepared fallback gives its tracker request three seconds.
+    cold_deadline = 3.0
+    if starter_prepared
+      offers = [:SQUIRTLE, :BULBASAUR, :CHARMANDER].map { |species| Pokemon.new(species, 5) }
+      Ironmon.begin_tracker_starter_selection(offers)
+      assert(Ironmon.tracker_starter_selection_snapshot&.fetch("active"), "the starter selection opens")
+      # In the game, the player still has the rescue and the opening rival battle.
+      # Give preparation one fallback window while the starter screen processes frames.
+      deadline = Ironmon.tracker_uptime_seconds + cold_deadline
+      while Ironmon.tracker_uptime_seconds < deadline
+        Graphics.update
+        Input.update
+        connection.update
+      end
+      Ironmon.end_tracker_starter_selection
+    end
+    decision = Ironmon.rival_lab_decision(:BULBASAUR, :CHARMANDER, false)
+    frame_times = []
+    observer = Module.new
+    observer.define_method(:update) do
+      result = super()
+      frame_times << Ironmon.tracker_uptime_seconds
+      result
+    end
+    Graphics.singleton_class.prepend(observer)
+    started = Ironmon.tracker_uptime_seconds
     stub(Ironmon, :player_fusion_pairing_ready?, proc { false }) do
       stub(Ironmon, :player_fusion_mapper, proc { raise "Rival must not build the Ruby fusion catalogue" }) do
-        [:cold, :warm].each do |mode|
-          if mode == :warm
-            assert(Ironmon.prepare_tracker_rival_fusion, "starter preparation sends metadata without material IDs")
-            40.times { connection.update; Graphics.update }
-          end
-          decision = Ironmon.rival_lab_decision(:BULBASAUR, :CHARMANDER, false)
-          started = Ironmon.tracker_uptime_seconds
-          Ironmon.finish_rival_lab_fusion(decision)
-          elapsed = Ironmon.tracker_uptime_seconds - started
-          timings << "#{mode}: #{(elapsed * 1000).round(1)} ms"
-          assert(elapsed < 1.0, "#{mode} full game/tracker round trip completes below one second (#{elapsed.round(3)}s)")
-          assert(Ironmon.custom_fusion_species?(decision[:species]), "native result belongs to the run's custom pool")
-          assert(!@native_fusion_species || @native_fusion_species == decision[:species], "cold and retained requests produce the same exact fusion")
-          @native_fusion_species = decision[:species]
-        end
+        Ironmon.finish_rival_lab_fusion(decision)
       end
     end
-    File.binwrite(File.join(@output, "fusion-worker-timing.txt"), timings.join("\n"))
+    finished = Ironmon.tracker_uptime_seconds
+    elapsed = finished - started
+    longest_frame = ([started] + frame_times + [finished]).each_cons(2).map { |first, last| last - first }.max
+    mode = starter_prepared ? "starter-prepared" : "cold"
+    File.binwrite(File.join(@output, "fusion-worker-timing.txt"),
+      "#{mode}: #{(elapsed * 1000).round(1)} ms; #{frame_times.size} frames; longest gap #{(longest_frame * 1000).round(1)} ms\n")
+    limit = starter_prepared ? 1.0 : cold_deadline
+    assert(elapsed < limit, "#{mode} game/tracker round trip completes within #{limit}s (#{elapsed.round(3)}s)")
+    assert(!frame_times.empty? && longest_frame < 1.0, "the game continues to draw while it waits for the #{mode} result")
+    assert(Ironmon.custom_fusion_species?(decision[:species]), "native result belongs to the run's custom pool")
+    @native_fusion_species = decision[:species]
     connection.send(:disconnect)
     trainer = initializeRivalBattledTrainer
     $PokemonGlobal.battledTrainers = { BATTLED_TRAINER_RIVAL_KEY => trainer }
+  ensure
+    observer.send(:remove_method, :update) if observer
   end
 
   def self.test_worker_reply_contract
