@@ -176,22 +176,15 @@ module Ironmon
   end
 
   def self.tracker_sprite_bitmap_visible?(sprite)
-    return false if !sprite || !sprite.respond_to?(:bitmap)
-    bitmap = sprite.bitmap
-    return false if !bitmap || bitmap.disposed?
-    step = [bitmap.width / 96, bitmap.height / 96, 1].max
-    y = 0
-    while y < bitmap.height
-      x = 0
-      while x < bitmap.width
-        return true if bitmap.get_pixel(x, y).alpha > 0
-        x += step
-      end
-      y += step
-    end
-    return false
+    return sprite.respond_to?(:bitmap) && sprite_bitmap_visible?(sprite.bitmap)
   rescue Exception
     return false
+  end
+
+  def self.sprite_bitmap_visible?(bitmap)
+    return false if !bitmap || bitmap.disposed?
+    pixels = bitmap.raw_data
+    return 3.step(pixels.bytesize - 1, 4).any? { |alpha| pixels.getbyte(alpha) > 0 }
   end
 
   def self.tracker_cached_sprite_usable?(path)
@@ -344,6 +337,15 @@ class CustomSpriteExtracter
 end
 
 class BaseSpriteExtracter
+  alias ironmon_sprite_fix_original_load_bitmap_from_spritesheet load_bitmap_from_spritesheet
+  def load_bitmap_from_spritesheet(pif_sprite)
+    bitmap = ironmon_sprite_fix_original_load_bitmap_from_spritesheet(pif_sprite)
+    return bitmap if !bitmap || pif_sprite.alt_letter.to_s.empty? || Ironmon.sprite_bitmap_visible?(bitmap)
+    bitmap.dispose
+    main = PIFSprite.new(:BASE, pif_sprite.head_id, nil, "")
+    return ironmon_sprite_fix_original_load_bitmap_from_spritesheet(main)
+  end
+
   alias ironmon_sprite_fix_original_should_update_spritesheet? should_update_spritesheet?
   def should_update_spritesheet?(pif_sprite)
     return false if pbResolveBitmap(getSpritesheetPath(pif_sprite))

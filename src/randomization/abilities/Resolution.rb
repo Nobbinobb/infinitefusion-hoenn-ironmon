@@ -48,14 +48,14 @@ module Ironmon
     return AbilityGenerator::EXACT_SPECIES_ABILITY_RULES.key?(ability)
   end
 
-  def self.fusion_ability_slots(species_data, slots, kind)
+  def self.fusion_ability_slots(species_data, slots, kind, generator)
     used = {}
     resolved = Array.new(slots.length)
     identity = ability_species_identity(species_data)
     slots.each_with_index do |ability, index|
       next if !ability
       if exact_species_ability?(ability)
-        ability = ability_generator.fusion_fallback(
+        ability = generator.fusion_fallback(
           identity, kind, index, used
         )
       end

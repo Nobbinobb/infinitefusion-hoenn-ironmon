@@ -52,7 +52,7 @@ module Ironmon
     if pokemon.species != mapped_species
       pokemon.species = mapped_species
       pokemon.pif_sprite = nil if pokemon.respond_to?(:pif_sprite=)
-      pokemon.reset_moves
+      pokemon.instance_variable_set(:@ironmon_wild_starting_moves, :pending)
       pokemon.calc_stats
     end
     pokemon.instance_variable_set(:@ironmon_wild_policy_mapped, true)
@@ -79,6 +79,21 @@ module Ironmon
     return respond_to?(:scaled_level) ? scaled_level(level) : level.to_i
   end
 
+  # A trainer slot supplies a level. Its replacement uses that level on its own
+  # growth curve before generating moves or applying battle scaling.
+  def self.set_trainer_species(pokemon, species, level = pokemon.level)
+    changed = pokemon.species != species
+    return pokemon unless changed || pokemon.level != level
+    pokemon.species = species if changed
+    pokemon.level = level
+    if changed
+      pokemon.pif_sprite = nil
+      pokemon.reset_moves unless pokemon.shadowPokemon?
+    end
+    pokemon.calc_stats
+    return pokemon
+  end
+
   def self.trainer_pokemon_effective_level(pokemon)
     return nil if !pokemon
     return pokemon.level if pokemon.instance_variable_get(
@@ -97,7 +112,7 @@ module Ironmon
     return true if number >= Settings::ZAPMOLCUNO_NB
     return fully_evolved_normal_species_index.key?(number) if
       number <= NB_POKEMON
-    return fully_evolved_custom_fusion_index.key?(number)
+    return fully_evolved_custom_fusion_pool.bsearch { |id| id >= number } == number
   end
 
   def self.custom_fusion_species?(species)
@@ -140,10 +155,10 @@ module Ironmon
       return species_data.id_number <= NB_POKEMON
     end
     if policy == Configuration::POLICY_CUSTOM_FUSIONS_ONLY
-      return custom_fusion_species?(species_data.id)
+      return run_fusion_roster.include?(species_data.id_number)
     end
     return species_data.id_number <= NB_POKEMON ||
-      custom_fusion_species?(species_data.id)
+      run_fusion_roster.include?(species_data.id_number)
   end
 
   def self.prepare_wild_table_result(species)
@@ -176,10 +191,10 @@ module Ironmon
       return species_data.id_number <= NB_POKEMON
     end
     if policy == Configuration::POLICY_CUSTOM_FUSIONS_ONLY
-      return custom_fusion_species?(species_data.id)
+      return run_fusion_roster.include?(species_data.id_number)
     end
     return species_data.id_number <= NB_POKEMON ||
-      custom_fusion_species?(species_data.id)
+      run_fusion_roster.include?(species_data.id_number)
   end
 
   def self.mark_persistent_trainer_species(pokemon)
@@ -236,11 +251,7 @@ module Ironmon
       mapped_species = trainer_species_for(
         pokemon.species, context, requires_final ? level : nil
       )
-      next if pokemon.species == mapped_species
-      pokemon.species = mapped_species
-      pokemon.pif_sprite = nil if pokemon.respond_to?(:pif_sprite=)
-      pokemon.reset_moves
-      pokemon.calc_stats
+      set_trainer_species(pokemon, mapped_species)
     end
     return trainer
   end
@@ -255,18 +266,15 @@ module Ironmon
       context = [*party_context, slot]
       if entry.is_a?(Pokemon)
         mapped = entry.clone
+        # Scripted parties can supply an equipped set for their original species.
+        mapped.instance_variable_set(:@ironmon_scripted_moves_species, entry.species)
+        mapped.instance_variable_set(:@learned_moves, entry.learned_moves.dup) if entry.learned_moves
         next mapped if rival_opening_starter?(entry) ||
           (persistent_trainer_species?(entry) && trainer_species_allowed?(entry.species))
         level = trainer_maturity_exception?(entry) ? nil :
           trainer_effective_level(entry.level)
         mapped_species = trainer_species_for(entry.species, context, level)
-        if mapped.species != mapped_species
-          mapped.species = mapped_species
-          mapped.pif_sprite = nil if mapped.respond_to?(:pif_sprite=)
-          mapped.reset_moves
-          mapped.calc_stats
-        end
-        mapped
+        set_trainer_species(mapped, mapped_species)
       elsif entry.is_a?(Symbol) || entry.is_a?(Integer)
         trainer_species_for(
           entry, context, trainer_effective_level(default_level)
@@ -317,15 +325,8 @@ module Ironmon
   end
 
   def self.npc_fusion_input_clone(pokemon, role)
-    clone = pokemon.clone
     component = npc_fusion_component(pokemon.species, role)
-    if clone.species != component
-      clone.species = component
-      clone.pif_sprite = nil if clone.respond_to?(:pif_sprite=)
-      clone.reset_moves
-      clone.calc_stats
-    end
-    return clone
+    return set_trainer_species(pokemon.clone, component)
   end
 
   def self.patch_wally_gift_event

@@ -43,19 +43,26 @@ module Ironmon
   end
 
   def self.with_wild_table_battle
-    previous = @wild_table_battle_active
-    @wild_table_battle_active = true
+    previous = @wild_table_battle
+    @wild_table_battle = {}
     return yield
   ensure
-    @wild_table_battle_active = previous
+    @wild_table_battle = previous
   end
 
   def self.wild_table_battle_active?
-    return @wild_table_battle_active == true
+    return !@wild_table_battle.nil?
+  end
+
+  def self.accept_wild_table_encounter(encounter)
+    return unless wild_table_battle_active?
+    @wild_table_battle[:derived_species] = encounter.instance_variable_get(:@ironmon_derived_fusion_species)
   end
 
   def self.wild_battle_species_for(species, context)
     if wild_table_battle_active?
+      # The engine passes only species and level after checking the encounter row.
+      return species if @wild_table_battle.delete(:derived_species) == species
       species, accepted = prepare_wild_table_result(species)
       return species if accepted
     end
@@ -137,6 +144,7 @@ module Ironmon
     fusion = player_wild_fusion_species(first[0], second[0])
     return nil if !fusion
     first[0] = fusion
+    first.instance_variable_set(:@ironmon_derived_fusion_species, fusion)
     key = wild_fusion_discovery_key(first, second, origin)
     queue_area_encounter_fusion(key) if key &&
       respond_to?(:queue_area_encounter_fusion)
@@ -147,7 +155,7 @@ module Ironmon
     fusion = player_wild_fusion_species(second.species, first.species)
     return nil if !fusion
     level = (first.level + second.level) / 2
-    pokemon = Pokemon.new(fusion, level)
+    pokemon = with_deferred_wild_moves { Pokemon.new(fusion, level) }
     pokemon.instance_variable_set(:@ironmon_wild_policy_mapped, true)
     first_source = wild_source_for(first)
     second_source = wild_source_for(second)
@@ -200,6 +208,13 @@ class PokemonEncounters
   def choose_wild_pokemon(enc_type, *arguments)
     result = ironmon_original_choose_wild_pokemon(enc_type, *arguments)
     return Ironmon.mark_wild_table_result(result)
+  end
+
+  alias ironmon_wild_fusion_original_allow_encounter allow_encounter?
+  def allow_encounter?(encounter, repel_active = false)
+    allowed = ironmon_wild_fusion_original_allow_encounter(encounter, repel_active)
+    Ironmon.accept_wild_table_encounter(encounter) if allowed
+    return allowed
   end
 
   def ironmon_choose_normal_partner(encounter_type, excluded_species,

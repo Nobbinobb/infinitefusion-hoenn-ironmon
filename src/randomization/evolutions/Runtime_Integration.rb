@@ -61,7 +61,6 @@ module Ironmon
                end
     eligible = []
     branches.each do |branch|
-      next if forced && shedinja_only_branch?(branch)
       triggers = if forced
                    []
                  else
@@ -211,7 +210,6 @@ module Ironmon
           pokemon, pending[:target_id], pending[:parameter], target.id
         )
       end
-      apply_generated_shedinja_duplicate(pokemon, pending, target.id)
       experience = generated_evolution_experience_state(pokemon)
       committed_generated_evolutions[pokemon.object_id] = {
         :pokemon => pokemon,
@@ -225,37 +223,6 @@ module Ironmon
       return true
     ensure
       clear_pending_generated_evolution(pokemon)
-    end
-  end
-
-  def self.apply_generated_shedinja_duplicate(pokemon, pending, evolved_species)
-    branches = if pending[:source_kind] == :fusion
-                 fusion_evolution_generator.branches_for(pending[:source])
-               else
-                 evolution_generator.branches_for(pending[:source])
-               end
-    primary = branches.find do |branch|
-      branch[:identity] == pending[:branch_identity]
-    end
-    return false if !primary || !branch_has_effective_method?(primary, :Ninjask)
-    duplicate = branches.find do |branch|
-      same_side = pending[:source_kind] != :fusion ||
-        branch[:component_side] == pending[:component_side]
-      same_side && branch_has_effective_method?(branch, :Shedinja)
-    end
-    return false if !duplicate
-    method = duplicate[:effective_methods].find do |entry|
-      entry[:method] == :Shedinja
-    end
-    GameData::Evolution.get(:Shedinja).call_after_evolution(
-      pokemon, duplicate[:target_id], method[:parameter], evolved_species
-    )
-    return true
-  end
-
-  def self.branch_has_effective_method?(branch, method)
-    return branch[:effective_methods].any? do |entry|
-      entry[:method] == method
     end
   end
 
@@ -301,11 +268,6 @@ module Ironmon
     return rebased_exp
   end
 
-  def self.shedinja_only_branch?(branch)
-    methods = branch[:effective_methods].map { |entry| entry[:method] }.uniq
-    return methods == [:Shedinja]
-  end
-
   def self.story_generated_evolution_target(species, context = :story_progression, component_side = nil)
     return nil if !evolution_randomization_active?
     species_data = GameData::Species.try_get(species)
@@ -322,9 +284,6 @@ module Ironmon
     else
       return nil
     end
-    branches = branches.reject do |branch|
-      shedinja_only_branch?(branch)
-    end
     return nil if branches.empty?
     ordered = branches.sort_by { |branch| branch[:identity] }
     value = evolution_conflict_value(
@@ -332,6 +291,14 @@ module Ironmon
       *ordered.map { |branch| branch[:identity] }
     )
     return ordered[value % ordered.length][:target_id]
+  end
+end
+
+class GameData::Evolution
+  alias ironmon_original_call_after_evolution call_after_evolution
+  def call_after_evolution(*args)
+    return false if @id == :Shedinja && Ironmon.active?
+    return ironmon_original_call_after_evolution(*args)
   end
 end
 
