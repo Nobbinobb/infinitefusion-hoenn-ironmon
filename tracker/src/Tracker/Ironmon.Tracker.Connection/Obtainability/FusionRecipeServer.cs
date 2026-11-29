@@ -90,7 +90,7 @@ public sealed class FusionRecipeServer : IDisposable, IAsyncDisposable
     /// <summary>
     /// Closes the local endpoint and waits for any active calculation to finish.
     /// </summary>
-    public void Dispose() 
+    public void Dispose()
         => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     /// <summary>

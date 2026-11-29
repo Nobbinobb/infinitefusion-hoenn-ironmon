@@ -79,7 +79,7 @@ internal sealed class PlayerFusionRecipeAllocator
             foreach (ulong second in materials)
                 _compatibleMasks.TryAdd(first | second, []);
         }
-            
+
         foreach (ulong mask in _compatibleMasks.Keys.ToArray())
             _compatibleMasks[mask] = new ulong[_wordCount];
 
@@ -368,7 +368,7 @@ internal sealed class PlayerFusionRecipeAllocator
             {
                 return;
             }
-                
+
             ulong candidate = bonus ? BonusRank(row.First, row.Second, a) : Hash(row.Prefix, _rankSuffix[a]);
             if (score < best || candidate < rank || candidate == rank && (result == 0 || a < result))
             {
@@ -550,7 +550,7 @@ internal sealed class PlayerFusionRecipeAllocator
         if (!self)
             _counts[_reverse[result]]++;
 
-        if (old != 0) 
+        if (old != 0)
             UpdateAvailability(old);
 
         UpdateAvailability(result);
@@ -580,7 +580,7 @@ internal sealed class PlayerFusionRecipeAllocator
     /// <param name="row">Material row.</param>
     /// <param name="result">Candidate identifier.</param>
     /// <returns>Whether both results match an input type.</returns>
-    private bool Compatible(Row row, int result) 
+    private bool Compatible(Row row, int result)
         => (_types[result] & row.Mask) != 0 && (_types[_reverse[result]] & row.Mask) != 0;
 
     /// <summary>
@@ -803,4 +803,3 @@ internal sealed class PlayerFusionRecipeAllocator
         internal int Ceiling => HighException ? Max : Max + _rangeStep;
     }
 }
-

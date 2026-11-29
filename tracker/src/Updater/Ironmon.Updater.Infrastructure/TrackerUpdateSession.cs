@@ -16,7 +16,7 @@ public interface ITrackerUpdateHost
     /// Observes the running tracker and game for a release check.
     /// </summary>
     /// <returns>The installation, whether the running tracker can apply updates, and the locally reported game version when available.</returns>
-    (IronmonUpdateRequest Installation, bool CanApplyUpdates, string? GameVersion) ObserveForCheck() 
+    (IronmonUpdateRequest Installation, bool CanApplyUpdates, string? GameVersion) ObserveForCheck()
         => (Observe(), true, null);
 
     /// <summary>

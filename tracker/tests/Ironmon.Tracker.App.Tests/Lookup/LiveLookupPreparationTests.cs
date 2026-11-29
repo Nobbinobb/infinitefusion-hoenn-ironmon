@@ -344,7 +344,7 @@ public sealed class LiveLookupPreparationTests
             {
                 Coverage = coverage;
             }
-                
+
             return component;
         }
     }

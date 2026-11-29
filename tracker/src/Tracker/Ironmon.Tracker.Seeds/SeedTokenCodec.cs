@@ -239,7 +239,7 @@ public sealed class SeedTokenCodec
             : data.Configuration.RunFormat is not null)
         {
             return false;
-        }            
+        }
 
         if (data.Configuration.SchemaVersion >= SeedTokenConstants.ConfigurationSchemaVersion
             ? data.Configuration.StarterPolicy is not (RunManagementProtocol.MixedPolicy or RunManagementProtocol.FusionPolicy or RunManagementProtocol.NormalPolicy)

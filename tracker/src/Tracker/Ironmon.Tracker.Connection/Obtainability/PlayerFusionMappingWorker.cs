@@ -105,7 +105,7 @@ internal sealed class PlayerFusionMappingWorker
     /// <param name="seed">Run seed.</param>
     /// <param name="generatorVersion">Run-pinned recipe generation version.</param>
     /// <returns>Sorted backed numeric fusion identifiers.</returns>
-    internal IReadOnlyList<int> RecipeSpeciesIds(long seed, int generatorVersion) 
+    internal IReadOnlyList<int> RecipeSpeciesIds(long seed, int generatorVersion)
         => GetState(seed, generatorVersion).Recipes.Value.Backed;
 
     /// <summary>

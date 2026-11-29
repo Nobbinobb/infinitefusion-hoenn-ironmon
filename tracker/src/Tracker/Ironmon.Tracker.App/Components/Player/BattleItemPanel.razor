@@ -9,7 +9,7 @@
         }
     </nav>
 
-    @if (Roster?.Members.FirstOrDefault(member => member.MemberId == Roster.ActorId) is PlayerPokemonSnapshot actor 
+    @if (Roster?.Members.FirstOrDefault(member => member.MemberId == Roster.ActorId) is PlayerPokemonSnapshot actor
         && Roster.Members.FirstOrDefault(member => member.MemberId == RecipientId) is PlayerPokemonSnapshot recipient)
     {
         <p class="battle-item-notice">@Text["Player.Roster.ItemAction", RosterMemberLabel.Format(Roster, actor, Text), RosterMemberLabel.Format(Roster, recipient, Text)]</p>
