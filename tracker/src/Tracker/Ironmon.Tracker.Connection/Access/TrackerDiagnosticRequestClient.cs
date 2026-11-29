@@ -72,7 +72,8 @@ internal sealed class TrackerDiagnosticRequestClient
     /// <param name="includeEvolutions">Whether the current Pokémon's evolution and devolution options are included.</param>
     /// <param name="cancellationToken">The token that cancels the request.</param>
     /// <returns>The current development-control state.</returns>
-    internal async Task<DebugDevelopmentStateSnapshot> GetDevelopmentStateAsync(string? runId, bool includeCatalogs, bool includeEvolutions, CancellationToken cancellationToken)
+    /// <param name="memberId">The selected experimental member, or null for Singles.</param>
+    internal async Task<DebugDevelopmentStateSnapshot> GetDevelopmentStateAsync(string? runId, bool includeCatalogs, bool includeEvolutions, CancellationToken cancellationToken, string? memberId = null)
     {
         _authorization.EnsureAny(
             DiagnosticCapabilities.DevelopmentAutoRevive,
@@ -86,6 +87,7 @@ internal sealed class TrackerDiagnosticRequestClient
 
         DebugDevelopmentStateRequestPayload request = new()
         {
+            MemberId = memberId,
             IncludeCatalogs = includeCatalogs,
             IncludeEvolutions = false,
             UseNativeEvolutionAssignments = includeEvolutions
@@ -103,6 +105,7 @@ internal sealed class TrackerDiagnosticRequestClient
         _authorization.EnsureAll(DiagnosticCapabilities.DevelopmentEvolution);
         request = new()
         {
+            MemberId = memberId,
             IncludeCatalogs = false,
             IncludeEvolutions = true,
             PokemonId = player.PokemonId,

@@ -133,6 +133,17 @@ module Ironmon
 
   def self.tracker_move_power_target(battler)
     return nil if !battler
+    if experimental_doubles? && @tracker_battle
+      selected = @tracker_selected_target_position
+      if battler.index.even? && selected.is_a?(Integer) &&
+         @tracker_battle_command && @tracker_battle_command["battler_index"] == battler.index
+        selected_battler = @tracker_battle.battlers[selected]
+        return selected_battler if selected_battler && !selected_battler.fainted?
+      end
+      targets = []
+      @tracker_battle.eachOtherSideBattler(battler.index) { |target| targets << target unless target.fainted? }
+      return targets.length == 1 ? targets.first : nil
+    end
     return @tracker_player_battler if battler.index.odd?
     return nil if !@tracker_enemy_battlers
     return @tracker_enemy_battlers.keys.sort.map do |position|

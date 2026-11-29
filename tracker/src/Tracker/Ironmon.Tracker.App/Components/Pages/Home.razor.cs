@@ -1,3 +1,4 @@
+using Ironmon.Tracker.App.Components.Player;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
@@ -42,6 +43,8 @@ public partial class Home : IDisposable
     private TrackerView _selectedView = TrackerView.Player;
     private string? _activeRunId;
     private string? _selectedEnemyId;
+    private string? _selectedMemberId;
+    private PlayerPokemonSnapshot? _selectedMember => _run.Roster?.Members.FirstOrDefault(member => member.MemberId == _selectedMemberId) ?? _run.Player;
     private string? _lastMoveMenuPokemonId;
     private bool _completedRunNavigationPending;
     private bool _automaticArchiveSelection;
@@ -124,7 +127,6 @@ public partial class Home : IDisposable
         RunState.Changed += HandleRunChanged;
         CompletedRuns.SelectionRequested += HandleCompletedRunSelectionRequested;
         ShortcutService.ViewRequested += HandleGlobalViewRequested;
-        ShortcutService.EnemyCycleRequested += HandleGlobalEnemyCycleRequested;
         ShortcutService.ControlsChanged += HandleShortcutControlsChanged;
         InitializeUpdateNavigation();
     }
@@ -363,7 +365,7 @@ public partial class Home : IDisposable
         TrackerView? requestedView = ShortcutService.TrackerKeyDown(args);
 
         if (requestedView is not null)
-            SelectView(requestedView.Value);
+            SelectShortcutView(requestedView.Value);
     }
 
     /// <summary>
@@ -374,41 +376,43 @@ public partial class Home : IDisposable
     {
         _ = InvokeAsync(() =>
         {
-            SelectView(view);
+            SelectShortcutView(view);
             StateHasChanged();
         });
     }
 
     /// <summary>
-    /// Opens the opposing card or advances to the next active opposing battler.
+    /// Opens the requested view or advances to the next Pokémon when its card is already visible.
     /// </summary>
-    private void HandleGlobalEnemyCycleRequested()
+    /// <param name="view">The view associated with the matched control binding.</param>
+    private void SelectShortcutView(TrackerView view)
     {
-        _ = InvokeAsync(() =>
+        if (IsStartupPreparationVisible || UpdateNavigation?.IsUpdateOpen == true)
+            return;
+
+        bool cycle = _selectedView == view && !_accessOpen && !_settingsOpen && !_seedsOpen && !_playOpen && !_achievementsOpen;
+        SelectView(view);
+        if (view == TrackerView.Player && _run.StarterSelection is null && _run.Roster is { Members.Count: > 1 } roster)
         {
-            if (IsStartupPreparationVisible || UpdateNavigation?.IsUpdateOpen == true)
-                return;
+            _selectedMemberId = NextCardId(PlayerRosterSelector.MembersInScreenOrder(roster).Select(member => member.MemberId), _selectedMember?.MemberId, cycle);
+        }
+        else if (view == TrackerView.Enemy)
+        {
+            _selectedEnemyId = NextCardId(_run.Enemies.Select(enemy => enemy.EnemyId), GetSelectedEnemy()?.EnemyId, cycle);
+        }
+    }
 
-            IReadOnlyList<EnemyPokemonSnapshot> enemies = [.. _run.Enemies.OrderBy(enemy => enemy.Position)];
-            bool cycleExistingSelection = _selectedView == TrackerView.Enemy;
-            SelectView(TrackerView.Enemy);
-            if (enemies.Count == 0)
-            {
-                _selectedEnemyId = null;
-            }
-            else if (!cycleExistingSelection)
-            {
-                _selectedEnemyId = enemies[0].EnemyId;
-            }
-            else
-            {
-                int selectedIndex = enemies.ToList().FindIndex(enemy => enemy.EnemyId == _selectedEnemyId);
-                int nextIndex = selectedIndex < 0 ? 0 : (selectedIndex + 1) % enemies.Count;
-                _selectedEnemyId = enemies[nextIndex].EnemyId;
-            }
-
-            StateHasChanged();
-        });
+    /// <summary>
+    /// Selects the first visible card on entry and wraps around on successive shortcut presses.
+    /// </summary>
+    /// <param name="identifiers">The visible cards in selector order.</param>
+    /// <param name="selected">The identifier displayed before navigation.</param>
+    /// <param name="cycle">Whether the requested card view was already open.</param>
+    /// <returns>The next identifier, or null when no cards are available.</returns>
+    private static string? NextCardId(IEnumerable<string?> identifiers, string? selected, bool cycle)
+    {
+        var cards = identifiers.ToList();
+        return cards.Count == 0 ? null : cards[cycle ? (cards.IndexOf(selected) + 1) % cards.Count : 0];
     }
 
     /// <summary>
@@ -535,18 +539,33 @@ public partial class Home : IDisposable
     }
 
     /// <summary>
+    /// Gets the native cursor position when it belongs to the runner displayed on the card.
+    /// </summary>
+    private int? MoveTargetPosition =>
+        _run.Roster is not null && _run.MoveMenuPokemonId is string actor && actor != _selectedMember?.MemberId
+            ? null
+            : _run.Battle?.SelectedTargetPosition;
+
+    /// <summary>
     /// Gets the target used for move effectiveness while the native target menu is open.
     /// </summary>
     /// <returns>The highlighted battle target, or the tracker-selected enemy as a fallback.</returns>
     private EnemyPokemonSnapshot? GetMoveTargetEnemy()
     {
-        int? targetPosition = _run.Battle?.SelectedTargetPosition;
+        int? targetPosition = MoveTargetPosition;
         EnemyPokemonSnapshot? target = targetPosition is null
             ? null
             : _run.Enemies.FirstOrDefault(enemy => enemy.Position == targetPosition);
 
-        return target ?? GetSelectedEnemy();
+        return targetPosition.HasValue ? target : GetSelectedEnemy();
     }
+
+    /// <summary>
+    /// Gets the highlighted member for ally-targeting moves when the native cursor is active.
+    /// </summary>
+    /// <returns>The highlighted owned runner, or null when the cursor is elsewhere.</returns>
+    private PlayerPokemonSnapshot? GetMoveTargetMember()
+        => MoveTargetPosition is int position ? _run.Roster?.Members.FirstOrDefault(member => member.Position == position) : null;
 
     /// <summary>
     /// Refreshes the shell after a background connection change.
@@ -620,6 +639,9 @@ public partial class Home : IDisposable
         }
 
         bool moveMenuOpened = _run.MoveMenuPokemonId is not null && _run.MoveMenuPokemonId != _lastMoveMenuPokemonId;
+        if (moveMenuOpened && _run.Roster is not null)
+            _selectedMemberId = _run.MoveMenuPokemonId;
+
         if (enemyAppeared)
             _completedRunNavigationPending = false;
 
@@ -676,7 +698,6 @@ public partial class Home : IDisposable
         RunState.Changed -= HandleRunChanged;
         CompletedRuns.SelectionRequested -= HandleCompletedRunSelectionRequested;
         ShortcutService.ViewRequested -= HandleGlobalViewRequested;
-        ShortcutService.EnemyCycleRequested -= HandleGlobalEnemyCycleRequested;
         ShortcutService.ControlsChanged -= HandleShortcutControlsChanged;
     }
 }

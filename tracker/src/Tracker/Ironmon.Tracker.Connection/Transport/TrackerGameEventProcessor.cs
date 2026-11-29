@@ -1,4 +1,6 @@
 using Ironmon.Tracker.Connection.Presentation;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Ironmon.Tracker.Connection.Transport;
 
@@ -11,6 +13,10 @@ namespace Ironmon.Tracker.Connection.Transport;
 /// </remarks>
 internal sealed class TrackerGameEventProcessor
 {
+    private const string _completedRunProperty = "completed_run";
+    private const string _recipeProperty = "recipe";
+    private const string _runIdProperty = "run_id";
+    private const string _sequenceProperty = "sequence";
     private readonly AreaDiscoveryStore _areaDiscoveries;
     private readonly CompletedRunArchive _completedRuns;
     private readonly TrackerKnowledgeStore _knowledge;
@@ -65,6 +71,8 @@ internal sealed class TrackerGameEventProcessor
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(state);
+        state = SupportedSnapshot(state);
+
         CompleteMovePresentations(state, game.SimpleMovePowerCatalogueFingerprint);
         CompleteDefensePresentations(state, game.DefenseDamageProfileVersion);
         if (!state.IronmonActive || !string.Equals(_state.Snapshot.CurrentState?.RunId, state.RunId, StringComparison.Ordinal))
@@ -72,6 +80,7 @@ internal sealed class TrackerGameEventProcessor
 
         _requestClient.PrepareActiveFusionAssignments(state);
         _knowledge.SelectRun(state.RunId);
+        _knowledge.ObserveCatchPartnerRevision(state.Roster?.CatchPartnerRevision);
         if (state.Battle is not null)
         {
             _knowledge.StartBattle(state.Battle.BattleId);
@@ -123,13 +132,13 @@ internal sealed class TrackerGameEventProcessor
 
         if (message.Event is TrackerEvents.RunStarted or TrackerEvents.ActiveRunPreparationReady)
         {
-            RecoverCurrentState(game, TrackerJson.DeserializePayload<GameCurrentStatePayload>(message.Payload));
+            RecoverCurrentState(game, ReadSnapshot(message.Payload));
             return;
         }
 
         if (message.Event is TrackerEvents.EncounterModeChanged or TrackerEvents.BadgesChanged)
         {
-            GameCurrentStatePayload state = TrackerJson.DeserializePayload<GameCurrentStatePayload>(message.Payload);
+            GameCurrentStatePayload state = SupportedSnapshot(ReadSnapshot(message.Payload));
             CompleteMovePresentations(state, game.SimpleMovePowerCatalogueFingerprint);
             CompleteDefensePresentations(state, game.DefenseDamageProfileVersion);
             if (state.RunId == _state.Snapshot.CurrentState?.RunId)
@@ -140,6 +149,9 @@ internal sealed class TrackerGameEventProcessor
 
         if (message.Event == TrackerEvents.RunCompleted)
         {
+            if (message.Payload.TryGetProperty(_recipeProperty, out JsonElement receipt) && !CompletedRunRecipePayload.HasCurrentFormat(receipt))
+                return;
+
             RunCompletedEventPayload completion = TrackerJson.DeserializePayload<RunCompletedEventPayload>(message.Payload);
             _completedRuns.Store(completion.Recipe, completion.RequestArchiveSelection);
             PublishCompletedRunState(message, game, completion.Recipe);
@@ -156,6 +168,43 @@ internal sealed class TrackerGameEventProcessor
     }
 
     /// <summary>
+    /// Ignores pre-cut embedded recipes before deserializing their obsolete payload layout.
+    /// </summary>
+    /// <param name="payload">The incoming current-state JSON.</param>
+    /// <returns>The current-format game state, with any legacy receipt removed.</returns>
+    internal static GameCurrentStatePayload ReadSnapshot(JsonElement payload)
+    {
+        if (!payload.TryGetProperty(_completedRunProperty, out JsonElement receipt) || receipt.ValueKind != JsonValueKind.Object || CompletedRunRecipePayload.HasCurrentFormat(receipt))
+            return TrackerJson.DeserializePayload<GameCurrentStatePayload>(payload);
+
+        if (receipt.TryGetProperty(_runIdProperty, out JsonElement previous) && previous.ValueKind == JsonValueKind.String && payload.TryGetProperty(_runIdProperty, out JsonElement active) && active.ValueKind == JsonValueKind.String && previous.GetString() == active.GetString())
+            return new(false, null, null, payload.GetProperty(_sequenceProperty).GetInt64());
+
+        JsonObject compatible = JsonNode.Parse(payload.GetRawText())!.AsObject();
+        compatible.Remove(_completedRunProperty);
+        return TrackerJson.DeserializePayload<GameCurrentStatePayload>(JsonSerializer.SerializeToElement(compatible));
+    }
+
+    /// <summary>
+    /// Removes a legacy last-completion receipt before resolving history, preparing lookups, or publishing live state.
+    /// </summary>
+    /// <param name="state">The snapshot supplied by the connected game.</param>
+    /// <returns>The compatible snapshot, including the active run when only its last-completed receipt predates the cutoff.</returns>
+    private static GameCurrentStatePayload SupportedSnapshot(GameCurrentStatePayload state)
+    {
+        if (state.FusionAssignments is { PlayerFusionGeneratorVersion: > 0 and < PlayerFusionGeneratorRecipePayload.MaterialRecipeVersion })
+            return new(false, null, null, state.Sequence);
+
+        if (state.CompletedRun is not { } completed || CompletedRunRecipeValidator.IsSupported(completed))
+            return state;
+
+        if (completed.RunId == state.RunId)
+            return new(false, null, null, state.Sequence);
+
+        return new GameCurrentStatePayload(state.IronmonActive, state.RunId, state.BattleId, state.Sequence, state.Battle, state.Player, state.Enemies, state.StarterSelection, state.AttemptStatistics, null, state.TypeCoverage, state.FusionAssignments, state.ActiveRunPreparationReady, state.OverworldEncounters, state.Badges) { Roster = state.Roster };
+    }
+
+    /// <summary>
     /// Publishes final attempt totals immediately when the connected run completes.
     /// </summary>
     /// <param name="message">The completion event envelope.</param>
@@ -168,7 +217,7 @@ internal sealed class TrackerGameEventProcessor
             return;
 
         RunStatisticsPayload? statistics = recipe.Statistics ?? current.AttemptStatistics;
-        GameCurrentStatePayload completed = new(current.IronmonActive, current.RunId, current.BattleId, message.Sequence ?? current.Sequence, current.Battle, current.Player, current.Enemies, current.StarterSelection, statistics, recipe, current.TypeCoverage, current.FusionAssignments, current.ActiveRunPreparationReady, current.OverworldEncounters, current.Badges);
+        GameCurrentStatePayload completed = new(current.IronmonActive, current.RunId, current.BattleId, message.Sequence ?? current.Sequence, current.Battle, current.Player, current.Enemies, current.StarterSelection, statistics, recipe, current.TypeCoverage, current.FusionAssignments, current.ActiveRunPreparationReady, current.OverworldEncounters, current.Badges) { Roster = _runState.Snapshot.Roster };
         _state.Publish(TrackerConnectionStatus.Connected, game, completed);
     }
 
@@ -219,9 +268,11 @@ internal sealed class TrackerGameEventProcessor
             TrackerEvents.StarterSelectionChanged => () => _runState.UpdateStarterSelection(TrackerJson.DeserializePayload<StarterSelectionSnapshot>(message.Payload)),
             TrackerEvents.SeededRunImportStatus => () => _requestClient.PublishSeededRunImportStatus(TrackerJson.DeserializePayload<SeededRunImportStatusPayload>(message.Payload)),
             TrackerEvents.PlayerSentOut or TrackerEvents.PlayerStateChanged => () => ApplyPlayerUpdate(message, catalogueFingerprint, defenseVersion),
+            TrackerEvents.PlayerRosterChanged => () => ApplyRosterUpdate(message, catalogueFingerprint, defenseVersion),
             TrackerEvents.PlayerMoveMenuOpened => () => _runState.OpenPlayerMoveMenu(TrackerJson.DeserializePayload<PlayerMoveMenuOpenedPayload>(message.Payload)),
             TrackerEvents.PlayerTargetChanged => () => _runState.UpdatePlayerTarget(TrackerJson.DeserializePayload<PlayerTargetChangedPayload>(message.Payload)),
             TrackerEvents.EnemySentOut => () => ApplyEnemyUpdate(message, true, catalogueFingerprint, defenseVersion),
+            TrackerEvents.EnemyLeftField => () => _runState.RemoveEnemy(TrackerJson.DeserializePayload<EnemyLeftFieldPayload>(message.Payload)),
             TrackerEvents.EnemyStateChanged => () => ApplyEnemyUpdate(message, false, catalogueFingerprint, defenseVersion),
             TrackerEvents.EnemyMoveUsed => () => ApplyEnemyMoveUsed(message, catalogueFingerprint),
             TrackerEvents.EnemyAbilityRevealed => () => _knowledge.ObserveEnemyAbility(TrackerJson.DeserializePayload<EnemyAbilityRevealedPayload>(message.Payload)),
@@ -267,6 +318,26 @@ internal sealed class TrackerGameEventProcessor
     }
 
     /// <summary>
+    /// Completes both members before publishing an atomic roster and remembering their disclosed information.
+    /// </summary>
+    /// <param name="message">The authoritative roster event.</param>
+    /// <param name="catalogueFingerprint">The connected game's move presentation catalogue identity.</param>
+    /// <param name="defenseVersion">The negotiated defense profile version.</param>
+    private void ApplyRosterUpdate(TrackerMessage message, string? catalogueFingerprint, int defenseVersion)
+    {
+        PlayerRosterSnapshot roster = TrackerJson.DeserializePayload<PlayerRosterSnapshot>(message.Payload);
+        _knowledge.ObserveCatchPartnerRevision(roster.CatchPartnerRevision);
+        foreach (PlayerPokemonSnapshot member in roster.Members)
+        {
+            TrackerSimpleMovePowerPresentation.CompletePlayer(member, catalogueFingerprint);
+            TrackerDefenseDamageProfilePresentation.Complete(member.DefensiveOverview, defenseVersion);
+            _knowledge.ObservePlayer(member);
+        }
+
+        _runState.UpdateRoster(roster);
+    }
+
+    /// <summary>
     /// Completes the enemy's observed move and numeric defense profiles before live publication and remembered discoveries.
     /// </summary>
     /// <param name="message">The enemy state event.</param>
@@ -303,6 +374,9 @@ internal sealed class TrackerGameEventProcessor
     private static void CompleteMovePresentations(GameCurrentStatePayload state, string? catalogueFingerprint)
     {
         TrackerSimpleMovePowerPresentation.CompletePlayer(state.Player, catalogueFingerprint);
+        foreach (PlayerPokemonSnapshot member in state.Roster?.Members ?? [])
+            TrackerSimpleMovePowerPresentation.CompletePlayer(member, catalogueFingerprint);
+
         foreach (EnemyPokemonSnapshot enemy in state.Enemies)
             TrackerSimpleMovePowerPresentation.CompleteObservation(enemy.LastMove, catalogueFingerprint);
     }
@@ -315,6 +389,9 @@ internal sealed class TrackerGameEventProcessor
     private static void CompleteDefensePresentations(GameCurrentStatePayload state, int defenseVersion)
     {
         TrackerDefenseDamageProfilePresentation.Complete(state.Player?.DefensiveOverview, defenseVersion);
+        foreach (PlayerPokemonSnapshot member in state.Roster?.Members ?? [])
+            TrackerDefenseDamageProfilePresentation.Complete(member.DefensiveOverview, defenseVersion);
+
         foreach (EnemyPokemonSnapshot enemy in state.Enemies)
             TrackerDefenseDamageProfilePresentation.Complete(enemy.DefensiveOverview, defenseVersion);
     }
@@ -327,6 +404,9 @@ internal sealed class TrackerGameEventProcessor
     {
         if (state.Player is not null)
             _knowledge.ObservePlayer(state.Player);
+
+        foreach (PlayerPokemonSnapshot member in state.Roster?.Members ?? [])
+            _knowledge.ObservePlayer(member);
 
         foreach (EnemyPokemonSnapshot enemy in state.Enemies)
         {

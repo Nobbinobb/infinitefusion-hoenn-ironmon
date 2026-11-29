@@ -1,4 +1,20 @@
 <div class="move-table-heading">
     <div class="move-table-title"><p class="section-label">@Title</p>@ChildContent</div>
+    @if (Targets.Count > 1)
+    {
+        <span class="matchup-headings" aria-label="@Text["Common.Move.Matchups"]">
+            @foreach (MoveMatchupTarget target in Targets)
+            {
+                string label = Text["Common.Move.MatchupSlot", target.Slot, target.Name];
+                <span @key="target.Position" class="matchup-heading" role="group" title="@label" aria-label="@label" aria-current="@(HighlightedPosition == target.Position ? "true" : null)">
+                    @if (target.SpritePath is not null)
+                    {
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@target.SpritePath" Label="@target.Name" Size="32" FitVisibleBounds="true" />
+                    }
+                    <span class="matchup-slot">@target.Slot</span>
+                </span>
+            }
+        </span>
+    }
     <span>@Text["Common.Move.PowerHeader"]</span><span>@Text["Common.Move.PpHeader"]</span><span>@Text["Common.Move.AccuracyHeader"]</span>
 </div>

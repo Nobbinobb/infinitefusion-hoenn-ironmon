@@ -71,7 +71,7 @@ public sealed class ControlProfiles
     public int[][] Keyboard(ControlAction action)
     {
         lock (_sync)
-            return [.. (_document.Keyboard.GetValueOrDefault(action.Id) ?? action.Keyboard).Take(2)];
+            return ResolveBindings(action.Id, _document.Keyboard, action.Keyboard);
     }
 
     /// <summary>
@@ -86,8 +86,27 @@ public sealed class ControlProfiles
         lock (_sync)
         {
             Dictionary<string, string[][]>? bindings = _document.Controllers.GetValueOrDefault(identity)?.Bindings;
-            return [.. (bindings?.GetValueOrDefault(action.Id) ?? (mapped ? action.Controller : [])).Take(2)];
+            return ResolveBindings(action.Id, bindings, mapped ? action.Controller : []);
         }
+    }
+
+    /// <summary>
+    /// Resolves a saved binding and leaves the reorder shortcut unbound when its new default is already in use.
+    /// </summary>
+    /// <typeparam name="T">The keyboard or controller input token.</typeparam>
+    /// <param name="action">The requested action identifier.</param>
+    /// <param name="bindings">The device's saved bindings.</param>
+    /// <param name="defaults">The device's default chords for this action.</param>
+    /// <returns>The active binding slots for the action.</returns>
+    private static T[][] ResolveBindings<T>(string action, Dictionary<string, T[][]>? bindings, T[][] defaults)
+    {
+        if (bindings is not null && bindings.TryGetValue(action, out T[][]? saved))
+            return [.. saved.Take(2)];
+
+        if (action == ControlCatalog.BattleMoveSwap && bindings is not null)
+            return [.. defaults.Where(chord => !bindings.Values.Any(slots => slots.Any(slot => slot.SequenceEqual(chord))))];
+
+        return [.. defaults.Take(2)];
     }
 
     /// <summary>

@@ -56,6 +56,12 @@ public partial class DebugInspector : IDisposable
     public PlayerPokemonSnapshot? Player { get; set; }
 
     /// <summary>
+    /// Gets or sets the Doubles runner chooser for pages using the player target.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? MemberSelector { get; set; }
+
+    /// <summary>
     /// Gets or sets the active enemy Pokemon choices.
     /// </summary>
     [Parameter]
@@ -363,7 +369,7 @@ public partial class DebugInspector : IDisposable
         string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
         return parts[0] switch
         {
-            DebugTargetIds.Player => new DebugPokemonInspectionRequestPayload { Target = DebugPokemonTarget.Player, Section = (PokemonLookupSection)(int)_selectedPokemonPage },
+            DebugTargetIds.Player => new DebugPokemonInspectionRequestPayload { Target = DebugPokemonTarget.Player, MemberId = Player?.MemberId, Section = (PokemonLookupSection)(int)_selectedPokemonPage },
             DebugTargetIds.Enemy => new DebugPokemonInspectionRequestPayload { Target = DebugPokemonTarget.Enemy, EnemyPosition = int.Parse(parts[1]), Section = (PokemonLookupSection)(int)_selectedPokemonPage },
             _ => throw new InvalidOperationException(Text["Debug.Inspector.InspectionTargetUnavailable"])
         };

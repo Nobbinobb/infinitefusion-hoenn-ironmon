@@ -39,7 +39,7 @@ public sealed class TrackerRunState
     internal void Recover(GameCurrentStatePayload state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        Publish(state.Battle, state.Player, state.Enemies, null, state.StarterSelection);
+        Publish(state.Battle, state.Roster?.Members.FirstOrDefault() ?? state.Player, EnemiesInScreenOrder(state.Enemies), null, state.StarterSelection, state.Roster, true);
     }
 
     /// <summary>
@@ -70,6 +70,13 @@ public sealed class TrackerRunState
     }
 
     /// <summary>
+    /// Replaces both members as a single roster update, including removals.
+    /// </summary>
+    /// <param name="roster">The game-authoritative owned roster.</param>
+    internal void UpdateRoster(PlayerRosterSnapshot roster)
+        => Publish(Snapshot.Battle, roster.Members.FirstOrDefault(), Snapshot.Enemies, Snapshot.MoveMenuPokemonId, Snapshot.StarterSelection, roster, true);
+
+    /// <summary>
     /// Replaces one active opposing position with its latest legal snapshot.
     /// </summary>
     /// <param name="enemy">The latest opposing Pokemon snapshot.</param>
@@ -77,9 +84,27 @@ public sealed class TrackerRunState
     internal void UpdateEnemy(EnemyPokemonSnapshot enemy, bool sentOut)
     {
         ArgumentNullException.ThrowIfNull(enemy);
-        List<EnemyPokemonSnapshot> enemies = [.. Snapshot.Enemies.Where(candidate => candidate.Position != enemy.Position), enemy];
+        IEnumerable<EnemyPokemonSnapshot> enemies = Snapshot.Enemies.Where(candidate => candidate.Position != enemy.Position).Append(enemy);
         string? moveMenuPokemonId = sentOut ? null : Snapshot.MoveMenuPokemonId;
-        Publish(Snapshot.Battle, Snapshot.Player, [.. enemies.OrderBy(candidate => candidate.Position)], moveMenuPokemonId, Snapshot.StarterSelection);
+        Publish(Snapshot.Battle, Snapshot.Player, EnemiesInScreenOrder(enemies), moveMenuPokemonId, Snapshot.StarterSelection);
+    }
+
+    /// <summary>
+    /// Orders opponents from left to right as seen by the player. The game draws higher opposing battler indices farther left in doubles and triples.
+    /// </summary>
+    /// <param name="enemies">The occupied positions on the opposing side.</param>
+    /// <returns>The opponents in battlefield screen order, retaining their native position identifiers.</returns>
+    private static EnemyPokemonSnapshot[] EnemiesInScreenOrder(IEnumerable<EnemyPokemonSnapshot> enemies)
+        => [.. enemies.OrderByDescending(enemy => enemy.Position)];
+
+    /// <summary>
+    /// Removes a departed opponent while preserving any replacement in its position.
+    /// </summary>
+    /// <param name="departure">The departing individual and its former battle position.</param>
+    internal void RemoveEnemy(EnemyLeftFieldPayload departure)
+    {
+        if (Snapshot.Enemies.Any(enemy => enemy.Position == departure.Position && enemy.EnemyId == departure.EnemyId))
+            Publish(Snapshot.Battle, Snapshot.Player, [.. Snapshot.Enemies.Where(enemy => enemy.Position != departure.Position)], Snapshot.MoveMenuPokemonId, Snapshot.StarterSelection);
     }
 
     /// <summary>
@@ -126,10 +151,12 @@ public sealed class TrackerRunState
     /// <param name="enemies">The active opposing Pokemon.</param>
     /// <param name="moveMenuPokemonId">The player Pokémon whose move menu most recently opened.</param>
     /// <param name="starterSelection">The active starter-selection view when one exists.</param>
-    private void Publish(BattleSnapshot? battle, PlayerPokemonSnapshot? player, IReadOnlyList<EnemyPokemonSnapshot> enemies, string? moveMenuPokemonId = null, StarterSelectionSnapshot? starterSelection = null)
+    /// <param name="roster">A complete replacement roster when supplied by the game.</param>
+    /// <param name="replaceRoster">Whether to replace the previous roster, including a return to Singles.</param>
+    private void Publish(BattleSnapshot? battle, PlayerPokemonSnapshot? player, IReadOnlyList<EnemyPokemonSnapshot> enemies, string? moveMenuPokemonId = null, StarterSelectionSnapshot? starterSelection = null, PlayerRosterSnapshot? roster = null, bool replaceRoster = false)
     {
         lock (_sync)
-            _snapshot = new TrackerRunStateSnapshot(battle, player, enemies, moveMenuPokemonId, starterSelection);
+            _snapshot = new TrackerRunStateSnapshot(battle, player, enemies, moveMenuPokemonId, starterSelection) { Roster = replaceRoster ? roster : _snapshot.Roster };
 
         Changed?.Invoke(this, EventArgs.Empty);
     }

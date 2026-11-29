@@ -18,14 +18,22 @@
             {
                 <span class="stab-badge @MovePresentation.GetTypeColorClass(Type)" title="@Text["Common.Move.StabDescription"]">@Text["Common.Move.Stab"]</span>
             }
-            @if (Effectiveness is not null && Effectiveness != MoveEffectiveness.Neutral)
+            @if (Targets.Count < 2 && Effectiveness is not null && Effectiveness != MoveEffectiveness.Neutral)
             {
                 <span class="@GetDetailEffectivenessClass(Effectiveness.Value)">
                     <strong aria-hidden="true">@MovePresentation.GetEffectivenessSymbol(Effectiveness.Value)</strong>
-                    @GetEffectivenessTitle(Effectiveness.Value)
+                    @Text[MovePresentation.GetEffectivenessLabelKey(Effectiveness)]
                 </span>
             }
         </div>
+
+        @if (Targets.Count > 1 && Category != MoveCategory.Status)
+        {
+            <section class="move-detail-matchups" aria-label="@Text["Common.Move.TypeEffectiveness"]">
+                <h3 class="section-label">@Text["Common.Move.TypeEffectiveness"]</h3>
+                <MoveMatchupValues Targets="@Targets" GameRoot="@GameRoot" Type="@Type" Category="@Category" ShowNames="true" />
+            </section>
+        }
 
         <dl class="detail-values">
             <div><dt>PP</dt><dd>@PpText</dd></div>

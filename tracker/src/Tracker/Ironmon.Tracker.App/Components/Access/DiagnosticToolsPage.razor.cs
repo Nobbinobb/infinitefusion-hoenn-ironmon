@@ -34,6 +34,12 @@ public partial class DiagnosticToolsPage : IDisposable
     public PlayerPokemonSnapshot? Player { get; set; }
 
     /// <summary>
+    /// Gets or sets the runner chooser for tools that act on the selected player Pokémon.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? MemberSelector { get; set; }
+
+    /// <summary>
     /// Gets or sets the active enemy Pokemon choices.
     /// </summary>
     [Parameter]

@@ -95,6 +95,8 @@ module Ironmon
         return entry && entry["id"].to_sym
       end
       player = Ironmon.instance_variable_get(:@tracker_player_battler)
+      return battler.ability_id if Ironmon.experimental_doubles? &&
+        @battle && @battle.pbOwnedByPlayer?(battler.index)
       return battler.ability_id if battler.equal?(player) || (!@enemy && battler.equal?(@battler))
       return nil
     end

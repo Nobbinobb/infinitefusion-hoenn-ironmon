@@ -30,6 +30,24 @@ public partial class PlayerMoveList
     public int TargetEvasionStage { get; set; }
 
     /// <summary>
+    /// Gets or sets the visible active targets in battlefield order.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<MoveMatchupTarget> Targets { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the game root used to resolve target portraits.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
+
+    /// <summary>
+    /// Gets or sets the opponent position highlighted in the game's target selector.
+    /// </summary>
+    [Parameter]
+    public int? HighlightedPosition { get; set; }
+
+    /// <summary>
     /// Formats progress through the generated level-up learnset.
     /// </summary>
     /// <returns>The learned, maximum, and next-level display.</returns>

@@ -1,7 +1,11 @@
 using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Enemy;
 using Ironmon.Tracker.App.Components.Player;
 using Ironmon.Tracker.Connection.Knowledge;
+using Ironmon.Tracker.Connection.RunState;
+using Ironmon.Tracker.Protocol.Connection;
 using Ironmon.Tracker.Protocol.Live;
+using Ironmon.Tracker.Protocol.Pokemon;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -14,6 +18,7 @@ using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 
 namespace Ironmon.Tracker.App.Tests.Sprites;
 
@@ -50,6 +55,10 @@ public sealed class FusionSpriteComponentsTests
     private const string _badgeMarkup = "obsidian-badge-art";
     private const string _headAltMarkup = "alt=\"Gengar\"";
     private const string _bodyAltMarkup = "alt=\"Charizard\"";
+    private const string _matchupRow = "<span class=\"matchup-values\">";
+    private const string _moveStats = "<div class=\"move-stats\">";
+    private const string _matchupDetails = "<span class=\"matchup-details\">";
+    private const string _matchupSectionEnd = "</section>";
 
     /// <summary>
     /// Loads displayed head/body metadata independently of a gameplay fusion identity.
@@ -70,6 +79,21 @@ public sealed class FusionSpriteComponentsTests
             Assert.Equal(8, rendered.Split(_badgeMarkup).Length - 1);
             await Task.CompletedTask;
         });
+    }
+
+    /// <summary>
+    /// Distinguishes two identically named runners, including two of the same species after a debug swap.
+    /// </summary>
+    [Fact]
+    public void MatchingNicknamesHaveDistinctTeamAndItemLabels()
+    {
+        PlayerPokemonSnapshot first = Player();
+        PlayerPokemonSnapshot second = Player();
+        ProductionLocalizer text = new();
+        PlayerRosterSnapshot roster = new() { Members = [first, second] };
+        Assert.Equal($"{_nickname} · {_fusionName} · slot 1", RosterMemberLabel.Format(roster, first, text));
+        Assert.Equal($"{_nickname} · {_fusionName} · slot 2", RosterMemberLabel.Format(roster, second, text));
+        Assert.Equal(_nickname, RosterMemberLabel.Format(new() { Members = [first] }, first, text));
     }
 
     /// <summary>
@@ -213,11 +237,198 @@ public sealed class FusionSpriteComponentsTests
     }
 
     /// <summary>
+    /// Opens the shared fusion viewer from portraits in both roster selectors and the move comparison heading.
+    /// </summary>
+    /// <returns>A task that completes after checking the image and label supplied by each portrait button.</returns>
+    [Fact]
+    public async Task BattleSelectorAndMatchupPortraitsOpenTheSharedViewer()
+    {
+        using SpriteFixture fixture = new();
+        PlayerPokemonSnapshot second = new() { PokemonId = _bodyName, MemberId = _bodyName, SpeciesId = _bodyName, Nickname = _bodyName, SpeciesName = _bodyName, SpritePath = _bodyPath, Gender = _gender, Status = _status, Ability = _ability, Healing = new() };
+        PlayerRosterSnapshot roster = new() { Members = [Player(), second] };
+        EnemyPokemonSnapshot[] enemies =
+        [
+            new() { EnemyId = _pokemonId, SpeciesId = _recipeIdentity, Position = 1, Level = 17, SpeciesName = _fusionName, SpritePath = _spritePath },
+            new() { EnemyId = _bodyName, SpeciesId = _bodyName, Position = 3, Level = 19, SpeciesName = _bodyName, SpritePath = _bodyPath }
+        ];
+        MoveMatchupTarget[] targets = [new(1, _fusionName, _spritePath, []), new(3, _bodyName, _bodyPath, [])];
+        await RenderAsync<PlayerRosterSelector>(fixture, new() { [nameof(PlayerRosterSelector.GameRoot)] = fixture.Root, [nameof(PlayerRosterSelector.Roster)] = roster }, CheckBattlePortraits);
+        await RenderAsync<EnemyCard>(fixture, new() { [nameof(EnemyCard.GameRoot)] = fixture.Root, [nameof(EnemyCard.Enemies)] = enemies }, CheckBattlePortraits);
+        await RenderAsync<MoveTableHeading>(fixture, new() { [nameof(MoveTableHeading.GameRoot)] = fixture.Root, [nameof(MoveTableHeading.Targets)] = targets }, CheckBattlePortraits);
+        await RenderAsync<MoveDetailPanel>(fixture, new() { [nameof(MoveDetailPanel.GameRoot)] = fixture.Root, [nameof(MoveDetailPanel.Targets)] = targets, [nameof(MoveDetailPanel.Category)] = MoveCategory.Special }, CheckBattlePortraits);
+    }
+
+    /// <summary>
+    /// Verifies that the small fusion and ordinary portrait each open their own image and available components.
+    /// </summary>
+    /// <typeparam name="T">The rendered battle component.</typeparam>
+    /// <param name="activator">The component activator holding the rendered portraits.</param>
+    /// <param name="markup">The current component markup.</param>
+    /// <param name="dialog">The shared dialog receiving the click.</param>
+    /// <returns>A completed task after both portrait interactions.</returns>
+    private static Task CheckBattlePortraits<T>(CapturingActivator<T> activator, Func<string> markup, PokemonSpriteDialogService dialog) where T : IComponent
+    {
+        Assert.Contains("aria-haspopup=\"dialog\"", markup());
+        PokemonSprite[] portraits = [.. activator.Sprites.Where(sprite => sprite.Size == 32)];
+        Assert.Equal(2, portraits.Length);
+        foreach (PokemonSprite portrait in portraits)
+        {
+            Assert.True(portrait.Interactive);
+            typeof(PokemonSprite).GetMethod(_spriteOpenMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(portrait, null);
+            Assert.Equal(portrait.Label, dialog.Current!.Label);
+            Assert.Equal(portrait.SpritePath == _spritePath ? 3 : 1, dialog.Current.Images.Count);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Verifies visible matchups follow the battle screen before and during native target selection in Singles.
+    /// </summary>
+    /// <param name="opponents">The number of simultaneous wild opponents.</param>
+    /// <param name="highlighted">The native battler position highlighted by the game, if any.</param>
+    /// <returns>Completion after checking the rendered card with all four move slots.</returns>
+    [Theory]
+    [InlineData(2, null)]
+    [InlineData(3, null)]
+    [InlineData(3, 1)]
+    public async Task SinglesCardShowsEveryOpposingMatchupInScreenOrder(int opponents, int? highlighted)
+    {
+        using SpriteFixture fixture = new();
+        PlayerMoveSnapshot attack = new() { Id = "THUNDERBOLT", Name = "Thunderbolt", Type = "ELECTRIC", Category = MoveCategory.Special };
+        PlayerMoveSnapshot status = new() { Id = "THUNDERWAVE", Name = "Thunder Wave", Type = "ELECTRIC", Category = MoveCategory.Status };
+        string[][] types = [["GROUND"], ["WATER", "FLYING"], ["GRASS", "DRAGON"]];
+        EnemyPokemonSnapshot[] enemies = [.. Enumerable.Range(0, opponents).Select(i => new EnemyPokemonSnapshot
+        {
+            EnemyId = i.ToString(CultureInfo.InvariantCulture),
+            Position = i * 2 + 1,
+            SpeciesId = _recipeIdentity,
+            SpeciesName = _fusionName,
+            SpritePath = _spritePath,
+            Types = types[i]
+        })];
+        TrackerRunState run = new();
+        run.Recover(new GameCurrentStatePayload(true, _recipeIdentity, _pokemonId, 1, enemies: enemies));
+        await RenderAsync<PlayerCard>(fixture, new() { [nameof(PlayerCard.Player)] = Player([attack, status]), [nameof(PlayerCard.GameRoot)] = fixture.Root, [nameof(PlayerCard.Enemies)] = run.Snapshot.Enemies, [nameof(PlayerCard.HighlightedPosition)] = highlighted }, (_, html, _) =>
+        {
+            string rendered = WebUtility.HtmlDecode(html());
+            XElement[] cells = MatchupCells(rendered, _matchupRow, _moveStats);
+            Assert.Equal(opponents, cells.Length);
+            Assert.Equal("×", cells[^1].Value.Trim());
+            Assert.Contains("Slot 1 · " + _fusionName, (string?)cells[^1].Attribute("title"));
+            Assert.Equal("effectiveness immune", (string?)Assert.Single(cells[^1].Elements().Elements()).Attribute("class"));
+            Assert.Equal("^^", cells[^2].Value.Trim());
+            Assert.Contains("Slot 2 · " + _fusionName, (string?)cells[^2].Attribute("title"));
+            Assert.Equal("effectiveness increased double", (string?)Assert.Single(cells[^2].Elements().Elements()).Attribute("class"));
+            if (opponents == 3)
+            {
+                Assert.Equal("vv", cells[0].Value.Trim());
+                Assert.Contains("Slot 3 · " + _fusionName, (string?)cells[0].Attribute("title"));
+                Assert.Equal("effectiveness decreased double", (string?)Assert.Single(cells[0].Elements().Elements()).Attribute("class"));
+            }
+
+            if (highlighted.HasValue)
+                Assert.Matches("aria-label=\"Slot 1 · " + _fusionName + "\"[^>]*aria-current=\"true\"", rendered);
+
+            int statusStart = rendered.LastIndexOf(_matchupRow, StringComparison.Ordinal);
+            Assert.Empty(MatchupCells(rendered[statusStart..], _matchupRow, _moveStats));
+            Assert.DoesNotContain("class=\"move-power increased\"", rendered);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Verifies an enemy move's left and right icons follow active player positions after the party order has changed.
+    /// </summary>
+    /// <returns>Completion after checking both visible matchup icons and excluding a fainted runner.</returns>
+    [Fact]
+    public async Task EnemyCardMatchesActivePlayerFieldPositions()
+    {
+        using SpriteFixture fixture = new();
+        TrackerKnowledgeStore knowledge = new(new TrackerKnowledgeOptions(fixture.Root));
+        EnemyPokemonSnapshot enemy = new() { EnemyId = _pokemonId, Position = 1, SpeciesId = _recipeIdentity, SpeciesName = _fusionName, Level = 32 };
+        ObservedMoveSnapshot move = new() { Id = "THUNDERBOLT", Name = "Thunderbolt", Type = "ELECTRIC", Category = MoveCategory.Special, Source = "level_up", Origin = "used" };
+        knowledge.SelectRun(_recipeIdentity);
+        knowledge.StartBattle(_pokemonId);
+        knowledge.ObserveEnemyMove(_pokemonId, new EnemyMoveUsedPayload { EnemyId = enemy.EnemyId, SpeciesId = enemy.SpeciesId, Position = enemy.Position, EnemyLevel = enemy.Level, Move = move });
+        PlayerPokemonSnapshot Member(int position, string name, string type, int hp) => new()
+        {
+            PokemonId = name, SpeciesId = name, Nickname = name, SpeciesName = name, Gender = _gender, Status = _status, Ability = _ability, Healing = new(),
+            Position = position, Types = [type], CurrentHp = hp
+        };
+        PlayerRosterSnapshot roster = new() { Members = [Member(4, "Right", "GROUND", 7), Member(2, "Middle", "WATER", 0), Member(0, "Left", "WATER", 5)] };
+        await RenderAsync<EnemyCard>(fixture, new() { [nameof(EnemyCard.Enemies)] = new[] { enemy }, [nameof(EnemyCard.Roster)] = roster, [nameof(EnemyCard.BattleId)] = _pokemonId }, (_, html, _) =>
+        {
+            XElement[] cells = MatchupCells(WebUtility.HtmlDecode(html()), _matchupRow, _moveStats);
+            Assert.Equal(2, cells.Length);
+            Assert.Contains("Slot 1 · Left", (string?)cells[0].Attribute("title"));
+            Assert.Equal("^", cells[0].Value.Trim());
+            Assert.Contains("Slot 3 · Right", (string?)cells[1].Attribute("title"));
+            Assert.Equal("×", cells[1].Value.Trim());
+            return Task.CompletedTask;
+        }, knowledge);
+    }
+
+    /// <summary>
+    /// Verifies the move detail identifies each target visually by name, preserves the supplied field order, and distinguishes neutral and unknown results.
+    /// </summary>
+    /// <param name="defenderType">The first target's visible type.</param>
+    /// <param name="icon">The expected effectiveness symbol.</param>
+    /// <param name="iconClass">The established battle-card style for the symbol.</param>
+    /// <param name="caption">The short result displayed with the icon.</param>
+    /// <returns>A task that completes after checking all three targets in the move detail.</returns>
+    [Theory]
+    [InlineData("WATER", "^", "effectiveness increased single", "Weak")]
+    [InlineData("ELECTRIC", "v", "effectiveness decreased single", "Resists")]
+    [InlineData("GROUND", "×", "effectiveness immune", "No effect")]
+    public async Task MoveDetailShowsNamedTargetsAndEffectivenessInFieldOrder(string defenderType, string icon, string iconClass, string caption)
+    {
+        using SpriteFixture fixture = new();
+        MoveMatchupTarget[] targets = [new(5, _fusionName, null, [defenderType]), new(3, _bodyName, null, ["NORMAL"]), new(1, _fusionName, null, [])];
+        await RenderAsync<MoveDetailPanel>(fixture, new() { [nameof(MoveDetailPanel.Targets)] = targets, [nameof(MoveDetailPanel.Type)] = "ELECTRIC", [nameof(MoveDetailPanel.Category)] = MoveCategory.Special }, (_, html, _) =>
+        {
+            XElement[] cells = MatchupCells(WebUtility.HtmlDecode(html()), _matchupDetails, _matchupSectionEnd);
+            Assert.Equal(targets.Length, cells.Length);
+            for (int index = 0; index < targets.Length; index++)
+            {
+                Assert.Equal(targets[index].Name, Assert.Single(cells[index].Elements(), element => (string?)element.Attribute("class") == "matchup-name").Value);
+                Assert.DoesNotContain("Slot", cells[index].Value);
+                Assert.Contains($"Slot {targets[index].Slot} · {targets[index].Name}", (string?)cells[index].Attribute("aria-label"));
+            }
+
+            Assert.Equal(icon, Assert.Single(cells[0].Descendants(), element => (string?)element.Attribute("class") == iconClass).Value.Trim());
+            Assert.Contains(caption, cells[0].Value);
+            Assert.Contains("Normally effective", (string?)cells[1].Attribute("title"));
+            Assert.EndsWith("Neutral", cells[1].Value.Trim());
+            Assert.Contains("Unknown", (string?)cells[2].Attribute("title"));
+            Assert.EndsWith("Unknown", cells[2].Value.Trim());
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Reads the rendered comparison cells in field order.
+    /// </summary>
+    /// <param name="markup">The rendered component markup.</param>
+    /// <param name="startTag">The opening comparison tag.</param>
+    /// <param name="nextTag">The first tag after the comparison.</param>
+    /// <returns>The individual target cells.</returns>
+    private static XElement[] MatchupCells(string markup, string startTag, string nextTag)
+    {
+        int start = markup.IndexOf(startTag, StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        int end = markup.IndexOf(nextTag, start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        return [.. XElement.Parse(markup[start..end]).Elements()];
+    }
+
+    /// <summary>
     /// Creates a player whose gameplay species identity intentionally differs from its visual sprite.
     /// </summary>
+    /// <param name="moves">The optional moves currently available to the player.</param>
     /// <returns>A renamed player with visual sprite metadata independent of its gameplay species identity.</returns>
-    private static PlayerPokemonSnapshot Player()
-        => new() { PokemonId = _pokemonId, SpeciesId = _recipeIdentity, Nickname = _nickname, SpeciesName = _fusionName, Fusion = true, SpritePath = _spritePath, Gender = _gender, Status = _status, Ability = _ability, Level = 32, Healing = new() };
+    private static PlayerPokemonSnapshot Player(IReadOnlyList<PlayerMoveSnapshot>? moves = null)
+        => new() { PokemonId = _pokemonId, SpeciesId = _recipeIdentity, Nickname = _nickname, SpeciesName = _fusionName, Fusion = true, SpritePath = _spritePath, Gender = _gender, Status = _status, Ability = _ability, Level = 32, Healing = new(), Moves = moves ?? [] };
 
     /// <summary>
     /// Renders real production components with detached test-owned storage.
@@ -226,8 +437,9 @@ public sealed class FusionSpriteComponentsTests
     /// <param name="fixture">The fixture supplying the isolated game directory and sprite metadata.</param>
     /// <param name="parameters">The parameters passed to the root component.</param>
     /// <param name="check">The callback receiving the captured component, current HTML accessor, and shared dialog service on the renderer's dispatcher.</param>
+    /// <param name="knowledge">Existing observations to use when rendering known enemy moves.</param>
     /// <returns>A task that completes after rendering, running the assertions, and disposing the test services.</returns>
-    private static async Task RenderAsync<T>(SpriteFixture fixture, Dictionary<string, object?> parameters, Func<CapturingActivator<T>, Func<string>, PokemonSpriteDialogService, Task> check) where T : IComponent
+    private static async Task RenderAsync<T>(SpriteFixture fixture, Dictionary<string, object?> parameters, Func<CapturingActivator<T>, Func<string>, PokemonSpriteDialogService, Task> check, TrackerKnowledgeStore? knowledge = null) where T : IComponent
     {
         ServiceCollection services = new();
         PokemonSpriteDialogService dialog = new();
@@ -237,7 +449,7 @@ public sealed class FusionSpriteComponentsTests
         services.AddSingleton<IComponentActivator>(activator);
         services.AddSingleton<IJSRuntime, DetachedJs>();
         services.AddSingleton<IStringLocalizer<TrackerResources>, ProductionLocalizer>();
-        services.AddSingleton(new TrackerKnowledgeStore(new TrackerKnowledgeOptions(fixture.Root)));
+        services.AddSingleton(knowledge ?? new TrackerKnowledgeStore(new TrackerKnowledgeOptions(fixture.Root)));
         await using ServiceProvider provider = services.BuildServiceProvider();
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
@@ -299,6 +511,11 @@ public sealed class FusionSpriteComponentsTests
     private sealed class CapturingActivator<T> : IComponentActivator where T : IComponent
     {
         /// <summary>
+        /// Gets the portrait controls rendered by the captured component.
+        /// </summary>
+        public List<PokemonSprite> Sprites { get; } = [];
+
+        /// <summary>
         /// Gets the most recently created instance of the target component type.
         /// </summary>
         public T Component { get; private set; } = default!;
@@ -311,8 +528,12 @@ public sealed class FusionSpriteComponentsTests
         public IComponent CreateInstance(Type componentType)
         {
             IComponent component = (IComponent)Activator.CreateInstance(componentType)!;
+            if (component is PokemonSprite sprite)
+                Sprites.Add(sprite);
+
             if (component is T target)
                 Component = target;
+
             return component;
         }
 

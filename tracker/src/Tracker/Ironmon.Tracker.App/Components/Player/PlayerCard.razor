@@ -1,4 +1,5 @@
 <section class="obsidian obsidian-player" role="tabpanel" aria-label="@Text["Player.Card.PlayerPokemon"]">
+    <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@Player?.MemberId" SelectedMemberIdChanged="@SelectedMemberIdChanged" />
     <ObsidianIdentityPanel GameRoot="@GameRoot" SpritePath="@Player?.SpritePath" SpriteLabel="@(Player?.SpeciesName ?? GetName())" Name="@GetName()" Kicker="@GetCardKicker()" Level="@Player?.Level" Gender="@Player?.Gender" DetailsLabel="@Text["Player.Card.PokemonDetails"]">
         <Metadata>
             @if (Player is not null)
@@ -36,7 +37,7 @@
         </Footer>
     </ObsidianIdentityPanel>
     <ObsidianStatRow Stats="GetStatValues()" Stages="@Player?.StatStages" />
-    <PlayerMoveList @key="Player?.PokemonId" Player="Player" TargetTypes="TargetTypes" TargetEvasionStage="TargetEvasionStage" />
+    <PlayerMoveList @key="(Player?.MemberId, Player?.PokemonId)" Player="Player" TargetTypes="TargetTypes" TargetEvasionStage="TargetEvasionStage" Targets="MoveTargets" HighlightedPosition="HighlightedPosition" GameRoot="@GameRoot" />
     <GymBadgeProgress GameRoot="@GameRoot" Badges="Badges" />
 </section>
 
@@ -50,7 +51,7 @@
 }
 @if (_itemsOpen && Player is not null)
 {
-    <BattleItemPanel Inventory="Player.Healing" Moves="GetPpItemMoves()" InBattle="InBattle" BattleId="@BattleId" TargetPosition="TargetPosition" Closed="CloseItems" />
+    <BattleItemPanel Inventory="Player.Healing" Moves="GetPpItemMoves()" InBattle="InBattle" BattleId="@BattleId" Roster="Roster" RecipientId="@Player.MemberId" Enemies="Enemies" TargetPosition="TargetPosition" Closed="CloseItems" />
 }
 @if (_natureOpen && Player is not null)
 {

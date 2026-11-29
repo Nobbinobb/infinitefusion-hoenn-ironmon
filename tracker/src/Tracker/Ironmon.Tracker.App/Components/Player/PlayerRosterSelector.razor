@@ -1,0 +1,26 @@
+@if (Roster is { Members.Count: > 1 } roster)
+{
+    <nav class="obsidian-enemy-selector obsidian-player-selector" aria-label="@Text["Player.Roster.Choose"]">
+        @foreach (PlayerPokemonSnapshot member in MembersInScreenOrder(roster))
+        {
+            string name = RosterMemberLabel.Format(roster, member, Text);
+            <div @key="member.MemberId" class="obsidian-roster-entry">
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="32" FitVisibleBounds="true" />
+                <button class="obsidian-enemy-option" type="button" aria-pressed="@(SelectedMemberId == member.MemberId ? "true" : "false")" @onclick="() => SelectedMemberIdChanged.InvokeAsync(member.MemberId)">
+                    <strong title="@name">@name</strong>
+                    <small>@Text["Player.Card.LevelValue", member.Level] · @member.CurrentHp/@member.MaximumHp @Text["Player.Roster.Hp"]</small>
+                </button>
+            </div>
+        }
+        <span class="tracker-sr-only" role="status" aria-live="polite" aria-atomic="true">
+            @if (roster.Members.FirstOrDefault(member => member.MemberId == SelectedMemberId) is { } selected)
+            {
+                @Text["Player.Roster.Selected", RosterMemberLabel.Format(roster, selected, Text)]
+            }
+        </span>
+    </nav>
+    @if (roster.DebugOverride)
+    {
+        <p class="battle-item-notice">@Text["Player.Roster.DebugOverride"]</p>
+    }
+}

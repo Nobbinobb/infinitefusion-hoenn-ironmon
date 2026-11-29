@@ -1,5 +1,5 @@
 <div class="move-list" aria-label="@Text["Player.Moves.CurrentPokemonMoves"]">
-    <MoveTableHeading Title="@Text["Player.Moves.MovesHeading"]"><span>@FormatLearnsetProgress()</span></MoveTableHeading>
+    <MoveTableHeading Title="@Text["Player.Moves.MovesHeading"]" Targets="@Targets" GameRoot="@GameRoot" HighlightedPosition="@HighlightedPosition"><span>@FormatLearnsetProgress()</span></MoveTableHeading>
     @foreach (int slot in _moveSlots)
     {
         PlayerMoveSnapshot? move = Player?.Moves.ElementAtOrDefault(slot - 1);
@@ -13,6 +13,7 @@
         else
         {
             <MoveRow Name="@move.Name"
+                     Targets="@Targets"
                      Type="@move.Type"
                      Category="@move.Category"
                      Stab="@MovePresentation.HasStab(move.Type, move.Category, Player?.Types)"
@@ -35,6 +36,8 @@
 
     <MoveDetailPanel Stab="@MovePresentation.HasStab(_selectedMove.Type, _selectedMove.Category, Player?.Types)" Name="@_selectedMove.Name"
                      Type="@_selectedMove.Type"
+                     Targets="@Targets"
+                     GameRoot="@GameRoot"
                      Category="@_selectedMove.Category"
                      Description="@_selectedMove.Description"
                      Power="@_selectedMove.Power"

@@ -27,6 +27,12 @@ public partial class DebugDevelopmentControls
     private TrackerRequestClient Connection { get; set; } = null!;
 
     /// <summary>
+    /// Gets the owned member whose settings this editor controls.
+    /// </summary>
+    [Parameter]
+    public string? MemberId { get; set; }
+
+    /// <summary>
     /// Starts loading development state after the component's initial render.
     /// </summary>
     /// <param name="firstRender">Whether this is the component's first render.</param>
@@ -87,7 +93,7 @@ public partial class DebugDevelopmentControls
         await InvokeAsync(StateHasChanged);
         try
         {
-            ApplyState(await Connection.GetDebugDevelopmentStateAsync(includeCatalogs: true, includeEvolutions: false));
+            ApplyState(await Connection.GetMemberDevelopmentStateAsync(MemberId, includeCatalogs: true, includeEvolutions: false));
             stateLoaded = true;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or TimeoutException or TrackerProtocolException)
@@ -119,7 +125,7 @@ public partial class DebugDevelopmentControls
         await InvokeAsync(StateHasChanged);
         try
         {
-            DebugDevelopmentStateSnapshot evolutionState = await Connection.GetDebugDevelopmentStateAsync(includeCatalogs: false, includeEvolutions: true);
+            DebugDevelopmentStateSnapshot evolutionState = await Connection.GetMemberDevelopmentStateAsync(MemberId, includeCatalogs: false, includeEvolutions: true);
             if (string.Equals(_state?.Player?.PokemonId, expectedPokemonId, StringComparison.Ordinal)
                 && string.Equals(evolutionState.Player?.PokemonId, expectedPokemonId, StringComparison.Ordinal)
                 && string.Equals(_state?.Player?.SpeciesId, expectedSpeciesId, StringComparison.Ordinal)
@@ -152,6 +158,7 @@ public partial class DebugDevelopmentControls
         _notice = null;
         try
         {
+            request.MemberId = MemberId;
             DebugDevelopmentStateSnapshot actionState = await Connection.ApplyDebugDevelopmentActionAsync(request);
             bool speciesChanged = MergeActionState(actionState);
             _notice = Text[noticeKey];

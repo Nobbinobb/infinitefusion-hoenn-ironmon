@@ -1,5 +1,5 @@
 <div class="move-list" aria-label="@Text["Enemy.Moves.DiscoveredEnemyMoves"]">
-    <MoveTableHeading Title="@Text["Enemy.Moves.DiscoveredMovesHeading"]" />
+    <MoveTableHeading Title="@Text["Enemy.Moves.DiscoveredMovesHeading"]" Targets="@Targets" GameRoot="@GameRoot" />
     @foreach (int slot in _moveSlots)
     {
         ObservedMoveSnapshot? move = GetMoves().ElementAtOrDefault(slot - 1);
@@ -10,6 +10,7 @@
         else
         {
             <MoveRow Name="@move.Name"
+                     Targets="@Targets"
                      Type="@move.Type"
                      Category="@move.Category"
                      Stab="@MovePresentation.HasStab(move.Type, move.Category, Enemy?.Types)"
@@ -33,6 +34,8 @@
     <MoveDetailPanel Name="@_selectedMove.Name"
                      Stab="@MovePresentation.HasStab(_selectedMove.Type, _selectedMove.Category, Enemy?.Types)"
                      Type="@_selectedMove.Type"
+                     Targets="@Targets"
+                     GameRoot="@GameRoot"
                      Category="@_selectedMove.Category"
                      Description="@_selectedMove.Description"
                      Power="@_selectedMove.Power"

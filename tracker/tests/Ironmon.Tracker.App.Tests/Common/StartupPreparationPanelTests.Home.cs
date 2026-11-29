@@ -33,7 +33,6 @@ public sealed partial class StartupPreparationPanelTests
     private const string _toggleAchievements = "ToggleAchievements";
     private const string _handleKeyDown = "HandleKeyDown";
     private const string _handleGlobalView = "HandleGlobalViewRequested";
-    private const string _handleGlobalEnemyCycle = "HandleGlobalEnemyCycleRequested";
     private const string _dismissFailure = "DismissFailure";
     private const string _archiveKey = "4";
     private const string _archiveCode = "Digit4";
@@ -87,9 +86,9 @@ public sealed partial class StartupPreparationPanelTests
 
             Navigate(activator.Home!, _handleKeyDown, new KeyboardEventArgs { Key = _archiveKey, Code = _archiveCode });
             Navigate(activator.Home!, _handleGlobalView, TrackerView.Archive);
-            Navigate(activator.Home!, _handleGlobalEnemyCycle);
+            Navigate(activator.Home!, _handleGlobalView, TrackerView.Enemy);
             Assert.Equal(frozenUnderlay, MainMarkup(markup()));
-            Assert.Equal(_firstEnemyId, typeof(Home).GetField(_selectedEnemyId, _members)!.GetValue(activator.Home));
+            Assert.Equal(_secondEnemyId, typeof(Home).GetField(_selectedEnemyId, _members)!.GetValue(activator.Home));
             Assert.Same(underlay, activator.Underlay);
             Assert.False(underlay.IsDisposed);
             Assert.Same(original, activator.Panel);
@@ -222,12 +221,18 @@ public sealed partial class StartupPreparationPanelTests
     /// </summary>
     /// <param name="check">The state transitions and shell assertions to run on the renderer dispatcher.</param>
     /// <param name="withEnemies">Whether two opposing battlers should expose a real global enemy-cycle action.</param>
+    /// <param name="roster">The companion roster supplied by a Doubles game.</param>
+    /// <param name="renderCards">Whether the real player and enemy cards should render their selectors.</param>
+    /// <param name="profiles">The keyboard and controller bindings for shortcut interactions.</param>
     /// <returns>Completion after rendering and subscription cleanup.</returns>
-    private static async Task WithHomeAsync(Action<TrackerConnectionState, HomeActivator, Func<string>> check, bool withEnemies = false)
+    private static async Task WithHomeAsync(Action<TrackerConnectionState, HomeActivator, Func<string>> check, bool withEnemies = false, PlayerRosterSnapshot? roster = null, bool renderCards = false, ControlProfiles? profiles = null)
     {
         TrackerKnowledgeOptions storage = new(Path.Combine(Path.GetTempPath(), _firstPreparation, Guid.NewGuid().ToString()));
         TrackerConnectionState state = new();
         TrackerRunState runs = new();
+        if (roster is not null)
+            runs.UpdateRoster(roster);
+
         if (withEnemies)
         {
             runs.UpdateEnemy(new EnemyPokemonSnapshot { EnemyId = _firstEnemyId, Position = 1, SpeciesId = _enemySpeciesId, SpeciesName = "First opponent" }, true);
@@ -236,8 +241,9 @@ public sealed partial class StartupPreparationPanelTests
 
         CompletedRunArchive archive = new(storage);
         TrackerConnectionOptions options = new(0, _version, false, TimeSpan.FromSeconds(2));
-        await using TrackerConnectionService connection = new(options, new TrackerDiagnosticsStore(), state, runs, new TrackerKnowledgeStore(storage), new AreaDiscoveryStore(storage), archive);
-        HomeActivator activator = new();
+        TrackerKnowledgeStore knowledge = new(storage);
+        await using TrackerConnectionService connection = new(options, new TrackerDiagnosticsStore(), state, runs, knowledge, new AreaDiscoveryStore(storage), archive);
+        HomeActivator activator = new() { RenderCards = renderCards };
         ServiceCollection services = new();
         services.AddLogging();
         services.AddSingleton<IComponentActivator>(activator);
@@ -245,10 +251,11 @@ public sealed partial class StartupPreparationPanelTests
         services.AddSingleton<IStringLocalizer<TrackerResources>, StartupLocalizer>();
         services.AddSingleton(state);
         services.AddSingleton(runs);
+        services.AddSingleton(knowledge);
         services.AddSingleton(archive);
         services.AddSingleton(options);
         services.AddSingleton(connection);
-        services.AddSingleton(new TrackerGlobalShortcutService(state, connection, new ControlProfiles(() => null, _ => { })));
+        services.AddSingleton(new TrackerGlobalShortcutService(state, connection, profiles ?? new ControlProfiles(() => null, _ => { })));
         await using ServiceProvider provider = services.BuildServiceProvider();
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
@@ -275,6 +282,11 @@ public sealed partial class StartupPreparationPanelTests
     /// </summary>
     private sealed class HomeActivator : IComponentActivator
     {
+        /// <summary>
+        /// Gets whether to render card selectors while suppressing their unrelated detail panels.
+        /// </summary>
+        internal bool RenderCards { get; init; }
+
         /// <summary>
         /// Gets the production shell receiving navigation events.
         /// </summary>
@@ -311,6 +323,9 @@ public sealed partial class StartupPreparationPanelTests
 
             if (componentType == typeof(ObsidianIcon))
                 return new ObsidianIcon();
+
+            if (RenderCards && (componentType == typeof(Components.Player.PlayerCard) || componentType == typeof(Components.Enemy.EnemyCard) || componentType == typeof(Components.Player.PlayerRosterSelector)))
+                return (IComponent)Activator.CreateInstance(componentType)!;
 
             SuppressedChild child = new();
             if ((componentType == typeof(Components.Player.PlayerCard)

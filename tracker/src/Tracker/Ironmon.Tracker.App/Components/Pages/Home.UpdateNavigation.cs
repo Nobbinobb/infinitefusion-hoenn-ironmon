@@ -21,11 +21,11 @@ public partial class Home
     /// </summary>
     private void InitializeUpdateNavigation()
     {
-        UpdateNavigation?.Register(UpdateNavigationKey, () => new UpdateSelection(_selectedView, _accessOpen, _seedsOpen, _settingsOpen, _selectedEnemyId, _achievementsOpen));
+        UpdateNavigation?.Register(UpdateNavigationKey, () => new UpdateSelection(_selectedView, _accessOpen, _seedsOpen, _settingsOpen, _selectedEnemyId, _achievementsOpen, _selectedMember?.MemberId));
         if (UpdateNavigation?.Take<UpdateSelection>(UpdateNavigationKey) is not { } saved)
             return;
 
-        if (!Enum.IsDefined(saved.View) || saved.Enemy?.Length > 128)
+        if (!Enum.IsDefined(saved.View) || saved.Enemy?.Length > 128 || saved.Member?.Length > 128)
             return;
 
         _selectedView = saved.View;
@@ -34,6 +34,7 @@ public partial class Home
         _settingsOpen = saved.Settings && !_accessOpen && !_seedsOpen;
         _achievementsOpen = saved.Achievements && !_accessOpen && !_seedsOpen && !_settingsOpen;
         _selectedEnemyId = saved.Enemy;
+        _selectedMemberId = saved.Member;
         _updateNavigationResuming = true;
     }
 
@@ -49,5 +50,6 @@ public partial class Home
     /// <param name="Settings">The saved Settings navigation selection.</param>
     /// <param name="Enemy">The saved Enemy navigation selection.</param>
     /// <param name="Achievements">Whether the earned collection should reopen; absent in older resume data.</param>
-    private sealed record UpdateSelection(TrackerView View, bool Access, bool Seeds, bool Settings, string? Enemy, bool Achievements = false);
+    /// <param name="Member">The selected Doubles member identity.</param>
+    private sealed record UpdateSelection(TrackerView View, bool Access, bool Seeds, bool Settings, string? Enemy, bool Achievements = false, string? Member = null);
 }

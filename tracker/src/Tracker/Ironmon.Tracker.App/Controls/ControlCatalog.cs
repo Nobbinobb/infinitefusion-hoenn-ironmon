@@ -51,6 +51,11 @@ public static class ControlCatalog
     public const string BattleRun = "battle_run";
 
     /// <summary>
+    /// Identifies selecting a move to reorder in the battle move menu.
+    /// </summary>
+    public const string BattleMoveSwap = "battle_move_swap";
+
+    /// <summary>
     /// Identifies selecting the previous battle quick item.
     /// </summary>
     public const string QuickItemLeft = "quick_item_left";
@@ -149,6 +154,7 @@ public static class ControlCatalog
         new(Confirm, "Confirm", [[0x43], [0x0D]], [[ControlInput.South]]),
         new(Cancel, "Cancel / back", [[0x58], [0x1B]], [[ControlInput.East]]),
         new(BattleRun, "Run from battle", [[0x58], [0x1B]], [[ControlInput.East]]),
+        new(BattleMoveSwap, "Reorder battle moves", [[0x52]], [[ControlInput.Back]]),
         new(QuickItemLeft, "Previous quick item", [[0x11, 0x10, 0x25]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.DpadLeft]]),
         new(QuickItemRight, "Next quick item", [[0x11, 0x10, 0x27]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.DpadRight]]),
         new(QuickItemUp, "Previous item category", [[0x11, 0x10, 0x26]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.DpadUp]]),
@@ -162,7 +168,7 @@ public static class ControlCatalog
         new(PageDown, "Next page", [[0x57], [0x22]], [[ControlInput.RightShoulder]]),
         new(Screenshot, "Screenshot", [[0x77]], []),
         new(Reset, "Reset Ironmon attempt", [[0x76]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.Start]]),
-        new(Player, "Player", [[0x11, 0x31]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightXNegative]]),
+        new(Player, "Player / cycle team member", [[0x11, 0x31]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightXNegative]]),
         new(Enemy, "Enemy / cycle opponent", [[0x11, 0x32]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightXPositive]]),
         new(Lookup, "Lookup", [[0x11, 0x33]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightYNegative]]),
         new(Archive, "Archive", [[0x11, 0x34]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightYPositive]])
@@ -176,7 +182,7 @@ public static class ControlCatalog
         new("Movement", [Up, Down, Left, Right], "Move around the field and navigate menus."),
         new("Field", [Interact, Menu, Action, Ready], "Controls used while exploring the field."),
         new("Menus", [Confirm, Cancel, PageUp, PageDown], "Confirm and cancel also apply to dialogs and battle menus."),
-        new("Battle", [BattleRun, QuickItemLeft, QuickItemRight, QuickItemUp, QuickItemDown, QuickItemUse], "Browse quick items and categories at the battle command or move menu, then use the selected item. Each category remembers its selection between battles. Run applies to wild battles at the main command menu."),
+        new("Battle", [BattleRun, BattleMoveSwap, QuickItemLeft, QuickItemRight, QuickItemUp, QuickItemDown, QuickItemUse], "In the move menu, press Reorder on a move, then confirm its destination or cancel. Browse and use quick items at the command or move menu. Each category remembers its selection. Run applies to wild battles at the main command menu."),
         new("Tracker", [Reset, Player, Enemy, Lookup, Archive], "Ironmon reset and tracker navigation."),
         new("System", [Speed, Auxiliary, Screenshot], "Game speed and other system controls.")
     ];

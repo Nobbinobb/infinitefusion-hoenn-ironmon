@@ -36,6 +36,7 @@
                         <details class="run-saved-rules">
                             <summary><span class="run-save-meta">@slot.Location · @slot.Badges badges</span><span class="run-rules-toggle">Run rules</span></summary>
                             <dl class="run-rule-summary">
+                                <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(slot.Rules.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
                                 <div><dt>Wild Pokémon</dt><dd>@PolicyLabel(slot.Rules.WildPolicy)</dd></div>
                                 <div><dt>Trainer Pokémon</dt><dd>@PolicyLabel(slot.Rules.TrainerPolicy)</dd></div>
                                 <div><dt>Starter Pokémon</dt><dd>@PolicyLabel(slot.Rules.StarterPolicy)</dd></div>
@@ -88,6 +89,10 @@
                     <select id="run-profile" value="@_profileIndex" @onchange="SelectProfile">@for (int i = 0; i < _profiles.Count; i++) { <option value="@i">@_profiles[i].Name</option> }</select>
                 </div>
                 <div class="obsidian-setting-row">
+                    <ObsidianSettingLabel Label="@Text["Common.RunFormat.Label"]" ControlId="run-format" Description="@Text["Common.RunFormat.Description"]" />
+                    <select id="run-format" @bind="_format"><option value="">@Text["Common.RunFormat.Singles"]</option><option value="@RunManagementProtocol.ExperimentalDoubles" disabled="@(ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)">@Text["Common.RunFormat.ExperimentalDoubles"]</option></select>
+                </div>
+                <div class="obsidian-setting-row">
                     <ObsidianSettingLabel Label="Wild Pokémon" ControlId="run-wild" Description="Choose whether wild encounters contain normal Pokémon, custom fusions, or both." />
                     <select id="run-wild" @bind="_wild"><option value="@RunManagementProtocol.MixedPolicy">Mixed</option><option value="@RunManagementProtocol.FusionPolicy">Custom fusions only</option><option value="@RunManagementProtocol.NormalPolicy">Normal only</option></select>
                 </div>
@@ -115,6 +120,7 @@
                 <div class="run-review-save"><strong>@_selected?.Slot</strong><span>@(_selected?.Occupied == true ? "Replace existing save" : "New save")</span></div>
                 @if (_selected?.Occupied == true) { <p class="run-review-owner">@_selected.Trainer · @_selected.Location</p> }
                 <dl class="run-rule-summary">
+                    <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(_format == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
                     <div><dt>Wild Pokémon</dt><dd>@PolicyLabel(_wild)</dd></div>
                     <div><dt>Trainer Pokémon</dt><dd>@PolicyLabel(_trainer)</dd></div>
                     <div><dt>Starter Pokémon</dt><dd>@PolicyLabel(_starter)</dd></div>

@@ -15,6 +15,7 @@ public partial class TrackerPlayPage : IDisposable
     private GameManagementPayload? _snapshot;
     private GameSaveSlotPayload? _selected;
     private List<IronmonRuleProfile> _profiles = RunProfileStore.Load();
+    private string _format = string.Empty;
     private string _wild = RunManagementProtocol.MixedPolicy;
     private string _trainer = RunManagementProtocol.MixedPolicy;
     private string _starter = RunManagementProtocol.MixedPolicy;
@@ -180,6 +181,7 @@ public partial class TrackerPlayPage : IDisposable
     private void ApplyProfile()
     {
         IronmonRuleProfile profile = _profiles[_profileIndex];
+        _format = profile.Rules.RunFormat ?? string.Empty;
         _wild = profile.Rules.WildPolicy;
         _trainer = profile.Rules.TrainerPolicy;
         _starter = profile.Rules.StarterPolicy;
@@ -192,7 +194,7 @@ public partial class TrackerPlayPage : IDisposable
     /// </summary>
     /// <returns>A new rule record containing the current draft selections.</returns>
     private IronmonRunRules Rules()
-        => new() { WildPolicy = _wild, TrainerPolicy = _trainer, StarterPolicy = _starter, UnfusionSetting = _unfusion };
+        => new() { RunFormat = _format.Length == 0 ? null : _format, WildPolicy = _wild, TrainerPolicy = _trainer, StarterPolicy = _starter, UnfusionSetting = _unfusion };
 
     /// <summary>
     /// Saves or updates a named template without editing any game save.
@@ -235,6 +237,12 @@ public partial class TrackerPlayPage : IDisposable
     /// <returns>A completed task when confirmation is required, or the task that requests the new run.</returns>
     private Task RequestStart()
     {
+        if (_format == RunManagementProtocol.ExperimentalDoubles && ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)
+        {
+            _status = "Update the connected Ironmon game to start Experimental Doubles.";
+            return Task.CompletedTask;
+        }
+
         if (_selected?.Occupied == true)
         {
             _confirm = true;

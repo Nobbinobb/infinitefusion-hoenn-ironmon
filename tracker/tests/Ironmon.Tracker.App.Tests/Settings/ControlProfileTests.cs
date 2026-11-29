@@ -55,6 +55,26 @@ public sealed class ControlProfileTests(ITestOutputHelper output)
     private const string _captureMethod = "Capture";
 
     /// <summary>
+    /// Keeps the dedicated battle shortcut on R and controller Select unless a customized action already owns the input.
+    /// </summary>
+    [Fact]
+    public void MoveReorderDefaultsRespectExistingCustomBindings()
+    {
+        string? stored = null;
+        ControlProfiles profiles = new(() => stored, value => stored = value);
+        profiles.Remember(_xboxIdentity, "Xbox", true);
+        ControlAction swap = ControlCatalog.Actions.Single(action => action.Id == ControlCatalog.BattleMoveSwap);
+        Assert.Equal([0x52], Assert.Single(profiles.Keyboard(swap)));
+        Assert.Equal([ControlInput.Back], Assert.Single(profiles.Controller(swap, _xboxIdentity, true)));
+        // An existing profile can contain these bindings without an entry for the new action.
+        profiles.SetKeyboard(ControlCatalog.Confirm, [[0x52]]);
+        profiles.SetController(_xboxIdentity, ControlCatalog.Confirm, [[ControlInput.Back]]);
+        ControlProfiles reloaded = new(() => stored, _ => { });
+        Assert.Empty(reloaded.Keyboard(swap));
+        Assert.Empty(reloaded.Controller(swap, _xboxIdentity, true));
+    }
+
+    /// <summary>
     /// Uses either custom game binding without retaining the native keyboard or controller defaults for that action.
     /// </summary>
     [Fact]

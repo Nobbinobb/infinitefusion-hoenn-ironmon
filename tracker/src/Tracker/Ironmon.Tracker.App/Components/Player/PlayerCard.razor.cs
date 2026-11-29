@@ -27,15 +27,15 @@ public partial class PlayerCard
     private bool _evolutionsOpen;
     private AbilitySnapshot? _selectedAbility;
     private bool _defenseOpen;
-    private string? _defensePokemonId;
+    private (string? Member, string? Pokemon) _displayedIdentity;
 
     /// <summary>
     /// Returns to the card when the selected individual changes.
     /// </summary>
     protected override void OnParametersSet()
     {
-        string? pokemonId = Player?.PokemonId;
-        if (_defensePokemonId != pokemonId)
+        var identity = (Player?.MemberId, Player?.PokemonId);
+        if (_displayedIdentity != identity)
         {
             _defenseOpen = false;
             _selectedAbility = null;
@@ -43,7 +43,7 @@ public partial class PlayerCard
             CloseSupplement();
         }
 
-        _defensePokemonId = pokemonId;
+        _displayedIdentity = identity;
     }
 
     /// <summary>
@@ -108,6 +108,37 @@ public partial class PlayerCard
     /// </summary>
     [Parameter]
     public int? TargetPosition { get; set; }
+
+    /// <summary>
+    /// Gets the current Doubles command and members.
+    /// </summary>
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
+    /// Gets or sets the callback that switches the displayed Doubles runner.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> SelectedMemberIdChanged { get; set; }
+
+    /// <summary>
+    /// Gets the visible opponents available for targeted item use.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<EnemyPokemonSnapshot> Enemies { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the battle position under the native target cursor, when it is open.
+    /// </summary>
+    [Parameter]
+    public int? HighlightedPosition { get; set; }
+
+    /// <summary>
+    /// Gets opposing field positions for simultaneous type comparisons unless an ally is highlighted.
+    /// </summary>
+    private IReadOnlyList<MoveMatchupTarget> MoveTargets => Enemies.Count > 1 && HighlightedPosition % 2 != 0
+        ? [.. Enemies.Select(enemy => new MoveMatchupTarget(enemy.Position, enemy.SpeciesName, enemy.SpritePath, enemy.Types))]
+        : [];
 
     /// <summary>
     /// Gets the visible player name or waiting label.

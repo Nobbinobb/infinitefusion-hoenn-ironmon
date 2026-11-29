@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Ironmon.Tracker.Protocol.Connection;
 
 /// <summary>
@@ -93,6 +95,12 @@ public sealed class GameSaveSlotPayload
 public sealed record IronmonRunRules
 {
     /// <summary>
+    /// Gets the run format for versioned Experimental Doubles runs.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RunFormat { get; init; }
+
+    /// <summary>
     /// Gets or initializes the wild encounter species policy.
     /// </summary>
     public string WildPolicy { get; init; } = RunManagementProtocol.MixedPolicy;
@@ -157,6 +165,11 @@ public static class RunManagementProtocol
     /// Gets the species-policy identifier that allows normal Pokémon and custom fusions.
     /// </summary>
     public const string MixedPolicy = "mixed";
+
+    /// <summary>
+    /// Identifies a two-runner run using the version-one pairing and machine rules.
+    /// </summary>
+    public const string ExperimentalDoubles = "experimental_doubles";
 
     /// <summary>
     /// Gets the species-policy identifier that allows only custom fusions.

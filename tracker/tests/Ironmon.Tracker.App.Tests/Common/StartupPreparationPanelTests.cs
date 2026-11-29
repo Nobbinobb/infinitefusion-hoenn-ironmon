@@ -20,6 +20,7 @@ public sealed partial class StartupPreparationPanelTests
     private const string _loadingPhase = "loading_save";
     private const string _worldPhase = "world_data";
     private const string _fusionPhase = "strength_pairing";
+    private const string _fusionRecipesPhase = "fusion_recipes";
     private const string _unknownPhase = "future_internal_phase";
     private const string _motionClass = "startup-preparation-motion";
     private const string _panelClass = "startup-preparation";
@@ -65,6 +66,9 @@ public sealed partial class StartupPreparationPanelTests
 
             Observe(state, _firstPreparation, StartupPreparationProgressPayload.RunningStatus, _fusionPhase);
             AssertPhaseOnlyWaiting(markup(), "Preparing fusion choices");
+
+            Observe(state, _secondPreparation, StartupPreparationProgressPayload.RunningStatus, _fusionRecipesPhase);
+            AssertPhaseOnlyWaiting(markup(), "Preparing fusion recipes");
         });
     }
 

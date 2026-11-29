@@ -111,6 +111,11 @@ public static class TrackerEvents
     public const string PlayerMoveMenuOpened = "player_move_menu_opened";
 
     /// <summary>
+    /// Identifies a complete change to the player's Experimental Doubles roster.
+    /// </summary>
+    public const string PlayerRosterChanged = "player_roster_changed";
+
+    /// <summary>
     /// Gets the player battle-target navigation event.
     /// </summary>
     public const string PlayerTargetChanged = "player_target_changed";
@@ -124,6 +129,11 @@ public static class TrackerEvents
     /// Gets the enemy-state update event.
     /// </summary>
     public const string EnemyStateChanged = "enemy_state_changed";
+
+    /// <summary>
+    /// Gets the event for an opponent leaving its battlefield position.
+    /// </summary>
+    public const string EnemyLeftField = "enemy_left_field";
 
     /// <summary>
     /// Gets the observed enemy-move event.
