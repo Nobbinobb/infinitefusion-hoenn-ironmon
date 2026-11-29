@@ -130,6 +130,49 @@ module IronmonStartupTransportTests
     end
   end
 
+  def self.test_lookup_upload_during_loading
+    self.loading = true
+    with_connection do |connection, peer|
+      request = { "schema_version" => 1, "type" => "request", "command" => "pokemon_obtainability",
+        "request_id" => "archive-upload", "run_id" => "archive", "payload" => { "lookup_request_part" => { "index" => 0 } } }
+      write(connection, peer, [request, request])
+      connection.update_loading
+      assert(connection.connected? && IO.select([peer], nil, nil, 1.0), "loading rejects a large upload without disconnecting")
+      reply = connection.send(:normalize_json, HTTPLite::JSON.parse(peer.gets))
+      assert(reply["request_id"] == request["request_id"] && reply["run_id"] == "archive" &&
+        reply.dig("error", "code") == "lookup_busy", "loading rejects the original correlated request")
+      self.loading = false
+      write(connection, peer, [request])
+      connection.update
+      assert(connection.connected? && !IO.select([peer], nil, nil, 0),
+        "remaining upload parts drain across the end of loading without duplicate responses")
+      assert(connection.instance_variable_get(:@startup_messages).to_a.empty?,
+        "no large upload is retained for replay")
+    end
+  end
+
+  def self.test_read_budget
+    self.loading = false
+    with_connection do |connection, peer|
+      received = []
+      connection.define_singleton_method(:handle_message) { |message| received << message }
+      limit = Ironmon::TRACKER_INPUT_UPDATE_BYTES
+      bytes = ('{"id":1}'.ljust(limit * 2) + "\n" + '{"id":2}' + "\n").b
+      sender = Thread.new { peer.write(bytes) }
+      socket = connection.instance_variable_get(:@socket)
+      assert(IO.select([socket], nil, nil, 1.0), "large request reaches the test socket")
+      connection.send(:read_input)
+      buffered = connection.instance_variable_get(:@input_buffer).bytesize
+      assert(buffered.between?(1, limit) && received.empty?, "one game update bounds large lookup input")
+      until received.size == 2
+        assert(IO.select([socket], nil, nil, 1.0), "remaining lookup data is available")
+        connection.send(:read_input)
+      end
+      assert(received.map { |frame| frame["id"] } == [1, 2], "bounded updates preserve frame order")
+      sender.value
+    end
+  end
+
   def self.test_progress_without_run_context
     original_global = $PokemonGlobal
     originals = [:ensure_tracker_run_id, :next_tracker_sequence].map { |name| [name, Ironmon.method(name)] }.to_h
@@ -186,6 +229,8 @@ module IronmonStartupTransportTests
     test_quarantine_and_replay
     test_handshake
     test_bounds_and_disconnect
+    test_lookup_upload_during_loading
+    test_read_budget
     test_progress_without_run_context
     puts "Startup transport: bounded loading IO, heartbeat authentication, input quarantine, ordered reward/request replay and overflow cleanup passed"
   ensure

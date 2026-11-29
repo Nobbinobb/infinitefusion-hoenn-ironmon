@@ -16,16 +16,25 @@ module Ironmon
     ]
   end
 
+  def self.tracker_lookup_combat_partner(species, recipe, obtainability = false)
+    return nil unless doubles_recipe?(recipe)
+    return nil unless normal_species_pool.include?(species.id) || run_fusion_roster(recipe["seed"]).include?(species.id_number)
+    partner = combat_partner_species(species.id, recipe["seed"], recipe["generation_profile_id"], Configuration::SCHEMA_3_COMBAT_PARTNER_RULES)
+    return tracker_lookup_relation(GameData::Species.get(partner), "Combat partner", recipe, obtainability)
+  end
+
   def self.tracker_lookup_reverse_fusion(species, recipe,
                                          obtainability = false, assigned_id = nil)
     return nil if !species.is_a?(GameData::FusedSpecies)
+    roster = run_fusion_roster(recipe["seed"])
+    return nil unless roster.include?(species.id_number)
     if assigned_id.nil?
       mapper = tracker_post_run_fusion_mapper(recipe)
       reverse = GameData::Species.get(mapper.paired_species(species.id))
     else
       reverse = assigned_id.is_a?(Integer) && assigned_id > NB_POKEMON &&
         assigned_id < Settings::ZAPMOLCUNO_NB ? GameData::Species.try_get(assigned_id) : nil
-      if !reverse || !tracker_lookup_species_available?(reverse)
+      if !reverse || !roster.include?(reverse.id_number)
         raise TrackerLookupError.new(
           "invalid_reverse_fusion", "The prepared reverse fusion is not available in this run."
         )
@@ -127,8 +136,7 @@ module Ironmon
       "label" => label
     }
     if recipe && obtainability
-      result["obtainability_status"] =
-        tracker_obtainability_status(species, recipe)
+      result.merge!(tracker_obtainability_mark(species.id, recipe))
     end
     return result
   end
@@ -195,7 +203,9 @@ end
 
 Events.onEndBattle += proc do |_sender, event|
   decision = event[0]
-  if [2, 5].include?(decision) && !Ironmon.tracker_auto_revive_enabled?
+  context = Ironmon.doubles_battle_context
+  if [2, 5].include?(decision) && !(context && context[:survived_exhibition]) &&
+     !Ironmon.tracker_auto_revive_enabled?
     Ironmon.complete_run(:lost)
   end
 end

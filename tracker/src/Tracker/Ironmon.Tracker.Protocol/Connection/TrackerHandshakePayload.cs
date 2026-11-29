@@ -104,6 +104,11 @@ public sealed class TrackerHandshakePayload
     public int DefenseDamageProfileVersion { get; init; }
 
     /// <summary>
+    /// Gets the Experimental Doubles roster and command contract accepted by the tracker.
+    /// </summary>
+    public int DoublesRosterVersion { get; init; }
+
+    /// <summary>
     /// Gets or initializes the exact catalogue fingerprint echoed when stateless display completion is negotiated.
     /// </summary>
     /// <remarks>

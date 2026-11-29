@@ -3,6 +3,7 @@
 #===============================================================================
 
 require "socket"
+require "zlib"
 
 module Ironmon
   TRACKER_FEATURE_NAMES = %w[
@@ -21,7 +22,15 @@ module Ironmon
   TRACKER_RECONNECT_SECONDS = 2.0
   TRACKER_UPTIME_UNITS_PER_SECOND = 1_000_000.0
   TRACKER_MAXIMUM_MESSAGE_BYTES = 1_048_576
+  LOOKUP_REQUEST_ENCODING_VERSION = 1
+  LOOKUP_REQUEST_PART_BYTES = 96 * 1024
+  LOOKUP_REQUEST_MAXIMUM_BYTES = 16 * 1024 * 1024
+  LOOKUP_RESPONSE_ENCODING_VERSION = 1
+  LOOKUP_RESPONSE_PART_BYTES = 256 * 1024
+  LOOKUP_RESPONSE_MAXIMUM_BYTES = 16 * 1024 * 1024
   TRACKER_OUTPUT_WRITE_BYTES = 65_536
+  TRACKER_INPUT_READ_BYTES = 16_384
+  TRACKER_INPUT_UPDATE_BYTES = 128 * 1024
   TRACKER_MAXIMUM_DEFERRED_LOOKUP_REQUESTS = 16
   TRACKER_JSON_STRING_ESCAPES = {
     "\b" => "\\b", "\t" => "\\t", "\n" => "\\n", "\f" => "\\f", "\r" => "\\r",
@@ -63,6 +72,7 @@ module Ironmon
   def self.tracker_json_generate(value)
     case value
     when Hash
+      return value.encoded_json if value.is_a?(PreparedTrackerJsonObject)
       entries = value.map do |key, child|
         "#{tracker_json_string(key)}:#{tracker_json_generate(child)}"
       end
@@ -108,6 +118,32 @@ module Ironmon
     return "\"#{escaped}\""
   end
 
+  # Fusion jobs are immutable once offered to the tracker. Encode their long
+  # proof lists during preparation so sending or retrying one fits in a frame.
+  class PreparedTrackerJsonObject < Hash
+    attr_reader :encoded_json
+
+    def initialize(fields)
+      super()
+      replace(fields)
+      entries = map do |key, value|
+        yield
+        if value.is_a?(Array)
+          chunks = value.each_slice(8).map do |rows|
+            yield
+            rows.map { |row| Ironmon.tracker_json_generate(row) }.join(",")
+          end
+          encoded = "[#{chunks.join(",")}]"
+        else
+          encoded = Ironmon.tracker_json_generate(value)
+        end
+        "#{Ironmon.tracker_json_string(key)}:#{encoded}"
+      end
+      @encoded_json = "{#{entries.join(",")}}".freeze
+      freeze
+    end
+  end
+
   class TrackerConnection
     def initialize
       @socket = nil
@@ -117,7 +153,7 @@ module Ironmon
       @session_ready = false
       @state = :disconnected
       @next_attempt_at = 0.0
-      @input_buffer = ""
+      @input_buffer = "".b
       @output_buffer = ""
       @last_error = nil
       @last_error_at = 0.0
@@ -199,6 +235,10 @@ module Ironmon
     def defense_damage_profiles_supported?
       return connected? && @session_ready &&
         @defense_damage_profile_version == DEFENSE_DAMAGE_PROFILE_VERSION
+    end
+
+    def doubles_supported?
+      return connected? && @session_ready && @doubles_roster_version == 1
     end
 
     def send_area_discovery(area_id, category, entry_keys)
@@ -304,7 +344,7 @@ module Ironmon
       @session_ready = false
       @last_heartbeat = Ironmon.tracker_uptime_seconds
       @state = :connected
-      @input_buffer = ""
+      @input_buffer = "".b
       @output_buffer = ""
       @last_error = nil
       @connect_thread = nil
@@ -319,6 +359,8 @@ module Ironmon
         "wardrobe_protocol_version" => 1,
         "wardrobe_achievement_rewards_version" => 1,
         "management_protocol_version" => GAME_MANAGEMENT_PROTOCOL,
+        "run_history_format" => RUN_HISTORY_FORMAT,
+        "lookup_request_encoding" => LOOKUP_REQUEST_ENCODING_VERSION,
         "session_id" => Ironmon.game_session_id,
         "game_version" => Ironmon.tracker_game_version,
         "ironmon_version" => Ironmon::VERSION,
@@ -326,6 +368,8 @@ module Ironmon
         "control_overrides_supported" => true,
         "simple_move_power_catalogue_fingerprint" => Ironmon.tracker_move_power_catalog_fingerprint,
         "defense_damage_profile_version" => DEFENSE_DAMAGE_PROFILE_VERSION,
+        "doubles_roster_version" => 1,
+        "battle_move_swap_supported" => true,
         "trainer_location_index_version" => 1,
         "gameplay_fusion_pairing_version" => 1,
         "gameplay_base_stat_version" => 1,
@@ -354,16 +398,51 @@ module Ironmon
       }
     end
 
+    def queue_obtainability_response(request, payload)
+      response = success_response(request["request_id"], payload, request["run_id"])
+      encoding = request["payload"].is_a?(Hash) && request["payload"]["lookup_response_encoding"]
+      return queue_message(response) unless encoding == LOOKUP_RESPONSE_ENCODING_VERSION
+      raw = Ironmon.tracker_json_generate(payload)
+      header = Ironmon.tracker_json_generate(response.reject { |key, _| key == "payload" }).chop + ',"payload":'
+      total_bytes = header.bytesize + raw.bytesize + 1
+      if total_bytes <= TRACKER_MAXIMUM_MESSAGE_BYTES
+        @output_buffer << header << raw << "}\n"
+        return true
+      end
+      if raw.bytesize <= LOOKUP_RESPONSE_MAXIMUM_BYTES
+        compressed = Zlib::Deflate.deflate(raw, Zlib::BEST_SPEED)
+        if compressed.bytesize <= LOOKUP_RESPONSE_MAXIMUM_BYTES
+          parts = (compressed.bytesize + LOOKUP_RESPONSE_PART_BYTES - 1) / LOOKUP_RESPONSE_PART_BYTES
+          frames = []
+          parts.times do |index|
+            chunk = compressed.byteslice(index * LOOKUP_RESPONSE_PART_BYTES, LOOKUP_RESPONSE_PART_BYTES)
+            part = { "lookup_response_part" => {
+              "version" => LOOKUP_RESPONSE_ENCODING_VERSION, "index" => index, "count" => parts,
+              "uncompressed_bytes" => raw.bytesize, "data" => [chunk].pack("m0")
+            } }
+            frame = header + Ironmon.tracker_json_generate(part) + "}"
+            break if frame.bytesize > TRACKER_MAXIMUM_MESSAGE_BYTES
+            frames << frame
+          end
+          if frames.length == parts
+            frames.each { |frame| @output_buffer << frame << "\n" }
+            return true
+          end
+        end
+      end
+      return queue_message(oversized_response(response, total_bytes))
+    end
+
+    def oversized_response(message, bytes)
+      return error_response(message["request_id"], "response_too_large",
+        "The tracker response required #{bytes} bytes and was not sent.", message["run_id"])
+    end
+
     def queue_message(message)
       serialized = Ironmon.tracker_json_generate(message)
       if serialized.bytesize > TRACKER_MAXIMUM_MESSAGE_BYTES
         if message["type"] == "response" && message["request_id"]
-          oversized_bytes = serialized.bytesize
-          message = error_response(
-            message["request_id"], "response_too_large",
-            "The tracker response required #{oversized_bytes} bytes and was not sent.",
-            message["run_id"]
-          )
+          message = oversized_response(message, serialized.bytesize)
           serialized = Ironmon.tracker_json_generate(message)
         else
           echoln "Ironmon tracker skipped oversized #{message["type"]} message."
@@ -388,17 +467,16 @@ module Ironmon
     end
 
     def read_input
-      loop do
+      remaining = TRACKER_INPUT_UPDATE_BYTES
+      while remaining > 0 && connected?
         return if !IO.select([@socket], nil, nil, 0)
-        data = @socket.recv(16_384)
+        data = @socket.recv([TRACKER_INPUT_READ_BYTES, remaining].min)
         if data.empty?
           disconnect
           return
         end
+        remaining -= data.bytesize
         @input_buffer << data
-        if @input_buffer.bytesize > TRACKER_MAXIMUM_MESSAGE_BYTES
-          raise "Ironmon tracker input exceeded the framing limit."
-        end
         process_input_lines
       end
     rescue Errno::ECONNRESET, Errno::ECONNABORTED, IOError
@@ -407,9 +485,13 @@ module Ironmon
 
     def process_input_lines
       while (newline = @input_buffer.index("\n"))
+        raise "Ironmon tracker input exceeded the framing limit." if newline > TRACKER_MAXIMUM_MESSAGE_BYTES
         line = @input_buffer.slice!(0, newline + 1).strip
         next if line.empty?
         handle_message(normalize_json(HTTPLite::JSON.parse(line)))
+      end
+      if @input_buffer.bytesize > TRACKER_MAXIMUM_MESSAGE_BYTES
+        raise "Ironmon tracker input exceeded the framing limit."
       end
     end
 
@@ -442,7 +524,8 @@ module Ironmon
       @connect_error = nil
       @session_ready = false
       @state = :disconnected
-      @input_buffer = ""
+      @input_buffer = "".b
+      @lookup_request_transfer = nil
       @output_buffer = ""
       @debug_requested = false
       @diagnostic_capabilities = []

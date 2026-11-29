@@ -8,8 +8,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <PropertyGroup Condition="'$(IronmonQuickTests)' == 'true'">
-    <BaseOutputPath>bin/quick-tests/</BaseOutputPath>
-    <BaseIntermediateOutputPath>obj/quick-tests/</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(ArtifactsPath)' == ''">bin/quick-tests/</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(ArtifactsPath)' == ''">obj/quick-tests/</BaseIntermediateOutputPath>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <UpdaterMetadataOnly>true</UpdaterMetadataOnly>
   </PropertyGroup>

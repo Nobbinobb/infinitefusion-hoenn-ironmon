@@ -5,6 +5,13 @@ namespace Ironmon.Tracker.Tests.Protocol;
 /// </summary>
 public sealed class PokemonObtainabilityPayloadTests
 {
+    private const string FusionClosureResultProperty = "fusion_closure_result";
+    private const string IncomingHeadCheckedProperty = "incoming_head_checked";
+    private const string FusionBodyCheckedProperty = "fusion_body_checked";
+    private const string PackedUnfusionProperty = "packed_direct_unfusion_materials";
+    private const string PackedBaseProofsProperty = "packed_simple_base_proofs";
+    private const string PackedCaughtProofsProperty = "packed_simple_caught_proofs";
+
     /// <summary>
     /// Verifies that active Debug requests carry bounded work without a completed-run recipe.
     /// </summary>
@@ -20,6 +27,8 @@ public sealed class PokemonObtainabilityPayloadTests
             FusionClosureResult = new PlayerFusionClosureResultPayload
             {
                 JobId = "run:job",
+                IncomingHeadChecked = true,
+                FusionBodyChecked = true,
                 ObtainableFusionWords = [0U, 4U, uint.MaxValue],
                 DirectEncounterFusionIds = [505, 1_009],
                 PackedExecutableEvolutionEdges = [1, 129, 1, 170, 1],
@@ -34,12 +43,30 @@ public sealed class PokemonObtainabilityPayloadTests
         Assert.Equal(["BULBASAUR:0", "B1H4:0"], actual.SpeciesIds);
         Assert.Equal(["BULBASAUR:0>IVYSAUR:0"], actual.EvolutionEdgeKeys);
         Assert.True(actual.Foreground);
-        Assert.Equal([0U, 4U, uint.MaxValue], actual.FusionClosureResult!.ObtainableFusionWords);
+        Assert.True(payload.GetProperty(FusionClosureResultProperty).GetProperty(IncomingHeadCheckedProperty).GetBoolean());
+        Assert.True(actual.FusionClosureResult!.IncomingHeadChecked);
+        Assert.True(payload.GetProperty(FusionClosureResultProperty).GetProperty(FusionBodyCheckedProperty).GetBoolean());
+        Assert.True(actual.FusionClosureResult.FusionBodyChecked);
+        Assert.Equal([0U, 4U, uint.MaxValue], actual.FusionClosureResult.ObtainableFusionWords);
         Assert.Equal([505, 1_009], actual.FusionClosureResult.DirectEncounterFusionIds);
+        Assert.False(payload.GetProperty(FusionClosureResultProperty).TryGetProperty(PackedUnfusionProperty, out _));
         Assert.Equal([1, 129, 1, 170, 1], actual.FusionClosureResult.PackedExecutableEvolutionEdges);
         Assert.Equal(104_378, actual.FusionClosureResult.ObtainableCount);
         Assert.DoesNotContain("first_material_id", payload.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("recipe", payload.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Verifies the canonical unfusion words travel as a single base64 field in the first-stage result.
+    /// </summary>
+    [Fact]
+    public void DirectUnfusionMaterialsRoundTripAsPackedWords()
+    {
+        byte[] words = [1, 4, 0, 0, 2, 12, 0, 0];
+        PlayerFusionClosureResultPayload result = new() { JobId = "direct-job", DirectEncounterFusionIds = [580, 610], PackedDirectUnfusionMaterials = words };
+        JsonElement payload = TrackerJson.SerializePayload(result);
+        Assert.Equal(Convert.ToBase64String(words), payload.GetProperty(PackedUnfusionProperty).GetString());
+        Assert.Equal(words, TrackerJson.DeserializePayload<PlayerFusionClosureResultPayload>(payload).PackedDirectUnfusionMaterials);
     }
 
     /// <summary>
@@ -70,9 +97,14 @@ public sealed class PokemonObtainabilityPayloadTests
     /// <summary>
     /// Verifies that progress, proof paths, and item quantities round-trip through the tracker protocol.
     /// </summary>
-    [Fact]
-    public void ResponseRoundTripsProgressAndWitness()
+    /// <param name="direct">Whether the game requests only mapped encounters before its normal evolution step.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResponseRoundTripsProgressAndWitness(bool direct)
     {
+        byte[] baseProof = [68, 2, 0, 0, 5, 0, 0, 0];
+        byte[] catchProof = [69, 2, 0, 0, 2, 0, 0, 0];
         PokemonObtainabilityResponsePayload expected = new()
         {
             Phase = "player_fusions",
@@ -98,7 +130,9 @@ public sealed class PokemonObtainabilityPayloadTests
                 MaterialIds = [1, 4, 7],
                 TotalPairs = 6,
                 ExcludedPairOffsets = [4],
-                DirectEncounterOnly = true,
+                DirectEncounterOnly = direct,
+                PackedSimpleBaseProofs = direct ? null : baseProof,
+                PackedSimpleCaughtProofs = direct ? null : catchProof,
                 FusionEvolutionGeneratorVersion = 1,
                 FusionEvolutionRulesVersion = 1,
                 EvolutionSourceFingerprint = "sources",
@@ -125,7 +159,11 @@ public sealed class PokemonObtainabilityPayloadTests
         Assert.Equal(["BULBASAUR:0>IVYSAUR:0"], actual.ObtainableEvolutionEdgeKeys);
         Assert.Equal([1, 4, 7], actual.FusionClosureWork!.MaterialIds);
         Assert.Equal([4], actual.FusionClosureWork.ExcludedPairOffsets);
-        Assert.True(actual.FusionClosureWork.DirectEncounterOnly);
+        Assert.Equal(direct, actual.FusionClosureWork.DirectEncounterOnly);
+        Assert.Equal(direct ? null : baseProof, actual.FusionClosureWork.PackedSimpleBaseProofs);
+        Assert.Equal(direct ? null : catchProof, actual.FusionClosureWork.PackedSimpleCaughtProofs);
+        Assert.Equal(!direct, json.Contains(PackedBaseProofsProperty, StringComparison.Ordinal));
+        Assert.Equal(!direct, json.Contains(PackedCaughtProofsProperty, StringComparison.Ordinal));
         Assert.Equal("AQIDBA==", actual.FusionClosureWork.PackedCustomFusionPool);
         Assert.Equal(1, actual.FusionClosureWork.FusionEvolutionGeneratorVersion);
         Assert.Equal(1, actual.FusionClosureWork.FusionEvolutionRulesVersion);
@@ -135,7 +173,6 @@ public sealed class PokemonObtainabilityPayloadTests
         Assert.Equal(1, actual.Target.RequiredItems["MOONSTONE"]);
         Assert.Contains("\"status\":\"obtainable\"", json, StringComparison.Ordinal);
         Assert.Contains("\"packed_custom_fusion_pool\":\"AQIDBA==\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"direct_encounter_only\":true", json, StringComparison.Ordinal);
     }
 
     /// <summary>

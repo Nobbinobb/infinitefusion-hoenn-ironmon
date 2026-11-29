@@ -18,7 +18,9 @@ internal sealed class FusionEvolutionAssignmentWorker
     private const int IntermediateWeightForIntermediateReference = 60;
     private const int IntermediateWeightForTerminalReference = 40;
     private const int MaximumCachedStates = 2;
+    private const string _duplicateBranchIdentity = "NINCADA>SHEDINJA";
     private readonly PlayerFusionMappingWorkerCatalog _catalog;
+    private readonly PlayerFusionMappingWorker _recipes;
     private readonly ConcurrentDictionary<long, Lazy<WorkerState>> _states = new();
 
     /// <summary>
@@ -34,9 +36,20 @@ internal sealed class FusionEvolutionAssignmentWorker
     /// </summary>
     /// <param name="catalog">The generated worker catalog.</param>
     internal FusionEvolutionAssignmentWorker(PlayerFusionMappingWorkerCatalog catalog)
+        : this(catalog, new PlayerFusionMappingWorker(catalog))
+    {
+    }
+
+    /// <summary>
+    /// Uses the same seed-specific recipes for evolution and material lookup.
+    /// </summary>
+    /// <param name="catalog">The pinned species and evolution data.</param>
+    /// <param name="recipes">The worker that owns the playable recipe table.</param>
+    internal FusionEvolutionAssignmentWorker(PlayerFusionMappingWorkerCatalog catalog, PlayerFusionMappingWorker recipes)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
+        _recipes = recipes;
     }
 
     /// <summary>
@@ -45,19 +58,19 @@ internal sealed class FusionEvolutionAssignmentWorker
     /// <param name="seed">The run seed.</param>
     /// <param name="packedSourceComponents">The distinct packed body and head identifiers.</param>
     /// <param name="cancellationToken">The token that cancels parallel work.</param>
-    /// <returns>The assignments in ascending packed-source order.</returns>
+    /// <returns>The executable assignments in ascending packed-source order. Sources without a complete legal assignment contribute no evolution routes.</returns>
     internal IReadOnlyList<FusionEvolutionSourceAssignment> GenerateAll(long seed, IReadOnlyList<int> packedSourceComponents, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(packedSourceComponents);
         WorkerState state = GetState(seed);
         int[] sources = [.. packedSourceComponents.Distinct().Order()];
-        FusionEvolutionSourceAssignment[] result = new FusionEvolutionSourceAssignment[sources.Length];
+        FusionEvolutionSourceAssignment?[] result = new FusionEvolutionSourceAssignment?[sources.Length];
         Parallel.For(0, sources.Length, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = _maximumParallelism }, index =>
         {
-            result[index] = GenerateSource(state, sources[index]);
+            result[index] = GenerateSource(state, sources[index], out _);
         });
 
-        return result;
+        return [.. result.OfType<FusionEvolutionSourceAssignment>()];
     }
 
     /// <summary>
@@ -67,7 +80,7 @@ internal sealed class FusionEvolutionAssignmentWorker
     /// <param name="packedSourceComponents">The packed body and head identifiers.</param>
     /// <returns>The exact source assignment.</returns>
     internal FusionEvolutionSourceAssignment Generate(long seed, int packedSourceComponents)
-        => GenerateSource(GetState(seed), packedSourceComponents);
+        => GenerateSource(GetState(seed), packedSourceComponents, out string? failure) ?? throw new InvalidOperationException(failure);
 
     /// <summary>
     /// Returns every valid candidate for one displayed fusion component without solving assignments.
@@ -79,6 +92,9 @@ internal sealed class FusionEvolutionAssignmentWorker
     internal IReadOnlyList<FusionEvolutionCandidateTarget> GetCandidateTargets(long seed, int packedSourceComponents, FusionComponentSide side)
     {
         WorkerState state = GetState(seed);
+        if (!state.PlayableComponents.Contains(packedSourceComponents))
+            return [];
+
         int bodyId = packedSourceComponents >> MaterialIdBits;
         int headId = packedSourceComponents & MaterialIdMask;
         if (bodyId <= 0 || bodyId >= state.Normal.Count || headId <= 0 || headId >= state.Normal.Count)
@@ -95,6 +111,9 @@ internal sealed class FusionEvolutionAssignmentWorker
         Dictionary<int, TargetData> candidates = [];
         foreach (ConceptualBranch branch in branches)
         {
+            if (branch.ComponentBranch.Identity == _duplicateBranchIdentity)
+                continue;
+
             BranchContext context = CreateBranchContext(state, source, branch);
             IReadOnlyList<TargetData> hard = HardCandidates(state, source, branch);
             TargetData[] selected = [.. hard.Where(target => target.Bst >= context.Minimum && target.Bst <= context.Maximum)];
@@ -168,9 +187,19 @@ internal sealed class FusionEvolutionAssignmentWorker
             .Select((species, index) => (species.Id, index))
             .ToDictionary(entry => entry.Id, entry => entry.index);
 
+        HashSet<int> playableComponents = [];
+        foreach (int id in _recipes.RecipeSpeciesIds(seed, _catalog.PlayerFusionGeneratorVersion))
+        {
+            int body = (id - 1) / _catalog.NormalSpeciesCount;
+            playableComponents.Add((body << MaterialIdBits) | (id - body * _catalog.NormalSpeciesCount));
+        }
+
         List<TargetData> targets = [];
         foreach (PlayerFusionTargetSpecies source in _catalog.CustomFusionPool)
         {
+            if (!playableComponents.Contains(source.PackedComponents))
+                continue;
+
             int bodyId = source.PackedComponents >> MaterialIdBits;
             int headId = source.PackedComponents & MaterialIdMask;
             TargetBucket bucket = TargetBucketFor(normal[bodyId].Role, normal[headId].Role);
@@ -205,18 +234,26 @@ internal sealed class FusionEvolutionAssignmentWorker
             targetsByTypes[(TargetBucket.Terminal, requiredTypes)] = [.. terminal.Where(target => (target.TypeMask & requiredTypes) != 0)];
         }
 
-        return new WorkerState(seed, _catalog.BaseStatFormulaVersion, deterministicBase, normal, stats, branchesBySource, continuing, terminal, targetsByTypes);
+        return new WorkerState(seed, _catalog.BaseStatFormulaVersion, deterministicBase, normal, stats, branchesBySource, continuing, terminal, targetsByTypes, playableComponents);
     }
 
     /// <summary>
     /// Generates all conceptual branches for one source and solves their distinct targets.
     /// </summary>
-    private FusionEvolutionSourceAssignment GenerateSource(WorkerState state, int packedSourceComponents)
+    /// <param name="state">The prepared seed and custom fusion pool.</param>
+    /// <param name="packedSourceComponents">The packed body and head identifiers of this fusion.</param>
+    /// <param name="failure">The game-equivalent diagnostic when no legal assignment exists.</param>
+    /// <returns>The complete assignment, or null when the pinned rules cannot assign every branch.</returns>
+    private FusionEvolutionSourceAssignment? GenerateSource(WorkerState state, int packedSourceComponents, out string? failure)
     {
+        failure = null;
         int bodyId = packedSourceComponents >> MaterialIdBits;
         int headId = packedSourceComponents & MaterialIdMask;
         if (bodyId <= 0 || bodyId >= state.Normal.Count || headId <= 0 || headId >= state.Normal.Count)
             throw new ArgumentOutOfRangeException(nameof(packedSourceComponents), "The fusion source components are outside the normal catalog.");
+
+        if (!state.PlayableComponents.Contains(packedSourceComponents))
+            return new FusionEvolutionSourceAssignment(packedSourceComponents, FusionBaseStats.Total(state.Seed, bodyId * (state.Normal.Count - 1) + headId, state.Stats[bodyId], state.Stats[headId], state.BaseStatFormulaVersion), []);
 
         string sourceIdentity = $"B{bodyId}H{headId}";
         List<ConceptualBranch> branches = [];
@@ -229,13 +266,31 @@ internal sealed class FusionEvolutionAssignmentWorker
             sourceIdentity, bodyId, headId, FusionBaseStats.Total(state.Seed, bodyId * (state.Normal.Count - 1) + headId, state.Stats[bodyId], state.Stats[headId], state.BaseStatFormulaVersion),
             state.Normal[bodyId].FamilyId, state.Normal[headId].FamilyId, branches.Count);
 
-        Dictionary<string, IReadOnlyList<CandidatePlan>> plans = branches.ToDictionary(branch => branch.Identity, branch => CandidatePlans(state, context, branch), StringComparer.Ordinal);
+        Dictionary<string, IReadOnlyList<CandidatePlan>> plans = new(StringComparer.Ordinal);
+        foreach (ConceptualBranch branch in branches)
+        {
+            IReadOnlyList<CandidatePlan> candidates = CandidatePlans(state, context, branch);
+            if (candidates.Count == 0)
+            {
+                failure = $"{branch.Identity} has no valid stronger custom target.";
+                return null;
+            }
+
+            plans.Add(branch.Identity, candidates);
+        }
+
         Dictionary<string, TargetData>? assignment = FindPlanAssignment(branches, plans);
         assignment ??= FindUpwardExpansionAssignment(state, context, branches);
         if (assignment is null)
-            throw new InvalidOperationException($"{sourceIdentity} has no complete valid fusion evolution assignment.");
+        {
+            failure = $"{sourceIdentity} has no complete valid fusion evolution assignment.";
+            return null;
+        }
 
-        FusionEvolutionAssignedBranch[] assigned = [.. branches.Select(branch => new FusionEvolutionAssignedBranch(branch.Side, branch.ComponentBranch.Identity, assignment[branch.Identity].Id, assignment[branch.Identity].Bst))];
+        FusionEvolutionAssignedBranch[] assigned = [.. branches
+            .Where(branch => branch.ComponentBranch.Identity != _duplicateBranchIdentity)
+            .Select(branch => new FusionEvolutionAssignedBranch(branch.Side, branch.ComponentBranch.Identity, assignment[branch.Identity].Id, assignment[branch.Identity].Bst))];
+
         return new FusionEvolutionSourceAssignment(packedSourceComponents, context.Bst, assigned);
     }
 
@@ -273,7 +328,7 @@ internal sealed class FusionEvolutionAssignmentWorker
         {
             IReadOnlyList<TargetData> hard = HardCandidates(state, source, branch);
             if (hard.Count == 0)
-                throw new InvalidOperationException($"{branch.Identity} has no valid stronger custom target.");
+                return [];
 
             int distance = hard.Min(target => Math.Abs(target.Bst - context.ReferenceBst));
             TargetData[] closest = [.. hard.Where(target => Math.Abs(target.Bst - context.ReferenceBst) == distance)];
@@ -797,7 +852,8 @@ internal sealed class FusionEvolutionAssignmentWorker
     /// <param name="ContinuingTargets">The lexically ordered continuing targets.</param>
     /// <param name="TerminalTargets">The lexically ordered terminal targets.</param>
     /// <param name="TargetsByTypes">The target pools grouped by bucket and required types.</param>
-    private sealed record WorkerState(long Seed, int BaseStatFormulaVersion, ulong DeterministicBase, IReadOnlyList<PlayerFusionNormalSpecies> Normal, IReadOnlyList<int[]> Stats, IReadOnlyDictionary<int, PlayerFusionEvolutionBranch[]> BranchesBySource, IReadOnlyList<TargetData> ContinuingTargets, IReadOnlyList<TargetData> TerminalTargets, IReadOnlyDictionary<(TargetBucket Bucket, ulong Types), IReadOnlyList<TargetData>> TargetsByTypes);
+    /// <param name="PlayableComponents">The packed fusion identities with playable material orders in this seed.</param>
+    private sealed record WorkerState(long Seed, int BaseStatFormulaVersion, ulong DeterministicBase, IReadOnlyList<PlayerFusionNormalSpecies> Normal, IReadOnlyList<int[]> Stats, IReadOnlyDictionary<int, PlayerFusionEvolutionBranch[]> BranchesBySource, IReadOnlyList<TargetData> ContinuingTargets, IReadOnlyList<TargetData> TerminalTargets, IReadOnlyDictionary<(TargetBucket Bucket, ulong Types), IReadOnlyList<TargetData>> TargetsByTypes, IReadOnlySet<int> PlayableComponents);
 
     /// <summary>
     /// Stores one generated custom-fusion target and its selection metadata.

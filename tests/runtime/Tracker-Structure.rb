@@ -29,6 +29,8 @@ module IronmonTrackerStructureRuntimeTests
     maximum_fusion_number = (NB_POKEMON * NB_POKEMON) + NB_POKEMON
     return {
       "job_id" => snapshot["fusion_closure_work"]["job_id"],
+      "incoming_head_checked" => !snapshot["fusion_closure_work"]["direct_encounter_only"],
+      "fusion_body_checked" => !snapshot["fusion_closure_work"]["direct_encounter_only"],
       "obtainable_fusion_words" =>
         Array.new((maximum_fusion_number >> 5) + 1, 0),
       "direct_encounter_fusion_ids" => direct_fusions,
@@ -85,6 +87,7 @@ module IronmonTrackerStructureRuntimeTests
 
   def self.validate_resumable_tracker_results(recipe)
     service = Ironmon::TrackerObtainabilityService.new(recipe, true)
+    service.instance_variable_set(:@configuration, Ironmon::Configuration.from(recipe["configuration"]))
     service.instance_variable_set(:@phase, :player_fusions)
     service.instance_variable_set(:@material_pairs_prepared, true)
     service.instance_variable_set(:@fusion_closure_job_id, "resumable-result")
@@ -93,6 +96,8 @@ module IronmonTrackerStructureRuntimeTests
     maximum = (NB_POKEMON * NB_POKEMON) + NB_POKEMON
     result = {
       "job_id" => "resumable-result", "direct_encounter_fusion_ids" => [],
+      "incoming_head_checked" => true,
+      "fusion_body_checked" => true,
       "obtainable_fusion_words" => Array.new((maximum >> 5) + 1, 0),
       "packed_executable_evolution_edges" => ["\x01" * 100_000].pack("m0"),
       "obtainable_count" => 0
@@ -153,12 +158,12 @@ module IronmonTrackerStructureRuntimeTests
     )
     worker.resume while worker.alive?
     assert(
-      imported && mapper.pairing_prepared? &&
+      imported && !mapper.pairing_prepared? &&
         mapper.instance_variable_get(:@paired_result_ids) == {
           numbers[0] => numbers[1], numbers[1] => numbers[0],
           numbers[2] => numbers[3], numbers[3] => numbers[2]
         },
-      "resuming native pairing validation preserves the exact reverse table"
+      "native reverse hints retain orientation while the physical recipe table is still pending"
     )
     waiting = Ironmon::TrackerObtainabilityService.new(recipe, true)
     waiting.instance_variable_set(:@phase, :complete)
@@ -239,9 +244,9 @@ module IronmonTrackerStructureRuntimeTests
       sources.each do |first|
         sources.each do |second|
           cross = !Ironmon.tracker_area_same_encounter_table?(first, second)
-          next if !Ironmon.tracker_area_encounter_fusion_pair?(
+          next if Ironmon.tracker_area_encounter_fusion_origins(
             first, second, cross
-          )
+          ).empty?
           first_number = GameData::Species.get(first["species"]).id_number
           second_number = GameData::Species.get(second["species"]).id_number
           lower, higher = [first_number, second_number].sort
@@ -308,8 +313,8 @@ module IronmonTrackerStructureRuntimeTests
       mapped = [mapper.species_number(first, second)]
       mapped << mapper.species_number(second, first) if first != second
       mapped.uniq.each do |number|
-        fusion = GameData::Species.get(number)
-        missing = [fusion.body_pokemon, fusion.head_pokemon].uniq.reject do |part|
+        components = mapper.canonical_material_ids(number).uniq.map { |id| GameData::Species.get(id) }
+        missing = components.reject do |part|
           plans.key?(part.id) && !plans[part.id].empty?
         end
         next if missing.empty?
@@ -365,6 +370,36 @@ module IronmonTrackerStructureRuntimeTests
       "#{policy} expanded material set receives one distinct full closure job"
     )
     assert(
+      !work.key?("combat_incoming_proofs") && final_work["combat_incoming_proofs"].is_a?(Array),
+      "only the full closure carries the incoming acquisitions"
+    )
+    assert(
+      !work.key?("fusion_body_proofs") && final_work["fusion_body_proofs"].is_a?(Array),
+      "only the full closure carries the available body transformations"
+    )
+    unchecked = closure_result(service, final, direct_fusions).reject { |key| key == "incoming_head_checked" }
+    unchecked_error = begin
+      service.apply_fusion_closure_result(unchecked)
+      nil
+    rescue Ironmon::TrackerLookupError => error
+      error
+    end
+    assert(
+      unchecked_error && unchecked_error.code == "obtainability_incomplete" && !service.complete?,
+      "an earlier tracker cannot publish a singles roster without checking incoming heads"
+    )
+    old_body_result = closure_result(service, final, direct_fusions).reject { |key| key == "fusion_body_checked" }
+    old_body_error = begin
+      service.apply_fusion_closure_result(old_body_result)
+      nil
+    rescue Ironmon::TrackerLookupError => error
+      error
+    end
+    assert(
+      old_body_error && old_body_error.code == "obtainability_incomplete" && !service.complete?,
+      "an earlier tracker cannot publish a roster without checking the retained transformation action"
+    )
+    assert(
       service.apply_fusion_closure_result(
         closure_result(service, final, direct_fusions)
       ) && service.complete?,
@@ -380,9 +415,12 @@ module IronmonTrackerStructureRuntimeTests
     $PokemonGlobal = PokemonGlobalMetadata.new
     connection = Object.new
     def connection.send_event(*args); end
+    def connection.connected?; false; end
     Ironmon.instance_variable_set(:@tracker_connection, connection)
     species = Struct.new(:id, :name).new(:CYNDAQUIL, "Cyndaquil")
-    candidate = Struct.new(:baseStats, :species_data, :form, :pif_sprite)
+    candidate = Struct.new(:baseStats, :species_data, :form, :pif_sprite) do
+      def species; species_data.id; end
+    end
     selection = {
       :selection_id => "starter-test", :auto_select => false, :ceiling => 350,
       :pokemon => [309, 314, 500].map { |total| candidate.new({ :HP => total }, species, 0) },
@@ -1009,6 +1047,8 @@ module IronmonTrackerStructureRuntimeTests
     end
     bounded_material_pairs.instance_variable_set(:@phase, :transformation_evolutions)
     bounded_material_pairs.instance_variable_set(:@plans, plans)
+    bounded_material_pairs.instance_variable_set(:@incoming_normal_plans, plans)
+    bounded_material_pairs.instance_variable_set(:@fusion_body_plans, plans)
     bounded_material_pairs.instance_variable_set(:@normal_evolution_queue, [])
     bounded_material_pairs.instance_variable_set(:@normal_evolution_work, nil)
     bounded_material_pairs.instance_variable_set(:@queued_normal_evolutions, {})
@@ -1116,6 +1156,7 @@ module IronmonTrackerStructureRuntimeTests
     obtainability.instance_variable_set(
       :@plans, Hash.new { |hash, key| hash[key] = [] }
     )
+    obtainability.instance_variable_set(:@fusion_body_plans, {})
     obtainability.instance_variable_set(:@fusion_evolution_queue, [])
     obtainability.instance_variable_set(:@queued_fusion_evolutions, {})
     expensive_plan = {
@@ -1411,14 +1452,11 @@ module IronmonTrackerStructureRuntimeTests
       :@direct_caught_fusions
     )
     caught_fusion_identity = direct_caught_fusions.keys.first
-    caught_fusion = GameData::Species.get(caught_fusion_identity) if
-      caught_fusion_identity
-    caught_components = caught_fusion ? [
-      caught_fusion.body_pokemon.id, caught_fusion.head_pokemon.id
-    ] : []
+    caught_mapper = Ironmon.tracker_post_run_fusion_mapper(obtainability_recipe)
+    caught_components = Array(caught_mapper.canonical_material_ids(caught_fusion_identity)).map { |id| GameData::Species.get(id).id }
     component_plans = integrated_obtainability.instance_variable_get(:@plans)
     assert(
-      !caught_fusion_identity.nil? && unresolved_sources.empty? &&
+      !caught_components.empty? && unresolved_sources.empty? &&
         caught_components.all? do |identity|
           component_plans[identity].any? do |plan|
             plan[:reason] == "Caught-fusion random-component unfusion"
@@ -1427,9 +1465,11 @@ module IronmonTrackerStructureRuntimeTests
       "random-component unfusion records both acquisition-order outcomes as " +
         "exclusive proof alternatives"
     )
-    material_ids = integrated_obtainability.instance_variable_get(:@material_ids)
-    first_material = material_ids[0]
-    second_material = material_ids[1]
+    incoming = integrated_obtainability.instance_variable_get(:@incoming_normal_plans)
+    first_material, second_material = incoming.keys.select do |identity|
+      incoming[identity].any? { |plan| plan[:source_uses].empty? && plan[:constraints].empty? }
+    end.first(2)
+    assert(second_material, "two repeatable acquisitions exist for the recipe preview")
     mapping_probe = Ironmon.tracker_obtainability_fusion_mapper(
       obtainability_recipe
     )

@@ -55,6 +55,10 @@ module IronmonCalculationPacingTests
         state[:time] += budget / 1000.0
       end
       service.request_foreground
+      Ironmon::SpeedTransitions.with_visual_speed do
+        100.times { Ironmon.update_tracker_obtainability }
+        assert(budgets.empty?, "an outstanding foreground request leaves encounter transition frames free")
+      end
       1_000.times { Ironmon.update_tracker_obtainability }
       assert(budgets == [Ironmon::TrackerObtainabilityService::LIVE_FOREGROUND_MILLISECONDS],
         "a thousand fast logical updates cannot multiply the live calculation budget")
@@ -87,6 +91,44 @@ module IronmonCalculationPacingTests
       service.instance_variable_set(:@phase, :complete)
       assert(Ironmon.tracker_obtainability_service(archived).equal?(service),
         "archiving a finished run reuses its completed result")
+    end
+  end
+
+  def self.test_lookup_during_transition
+    with_scheduler do |state|
+      searches = Ironmon.instance_variable_get(:@tracker_wild_occurrence_work)
+      advances = 0
+      occurrence = Ironmon::TrackerWildOccurrenceWork.allocate
+      occurrence.define_singleton_method(:advance) { advances += 1 }
+      occurrence.define_singleton_method(:generation_profile_id) { "calculation-profile" }
+      Ironmon.instance_variable_set(:@tracker_wild_occurrence_work, { :live => occurrence })
+      connection = Ironmon::TrackerConnection.new
+      request = { "schema_version" => 1, "type" => "request", "request_id" => "graph",
+        "command" => "debug_evolution_predecessor_search", "payload" => { "species_id" => "DITTO:0" } }
+      heartbeat = { "schema_version" => 1, "type" => "event", "event" => "tracker_heartbeat",
+        "payload" => { "session_id" => Ironmon.game_session_id } }
+      Ironmon::SpeedTransitions.with_visual_speed do
+        connection.send(:handle_message, request)
+        connection.send(:handle_message, request.merge("run_id" => "previous-run", "request_id" => "stale"))
+        connection.send(:handle_message, heartbeat)
+        100.times do
+          Ironmon.update_tracker_area_fusions
+          connection.send(:resume_deferred_lookup_request)
+        end
+        assert(advances == 0 && connection.instance_variable_get(:@output_buffer).empty?,
+          "a pending location search and incoming graph requests wait for the fade")
+        assert(connection.instance_variable_get(:@last_heartbeat) == state[:time],
+          "tracker heartbeats continue during the fade")
+      end
+      Ironmon.update_tracker_area_fusions
+      3.times { connection.send(:resume_deferred_lookup_request) }
+      errors = connection.instance_variable_get(:@output_buffer).lines.map do |line|
+        connection.send(:normalize_json, HTTPLite::JSON.parse(line))["error"]["code"]
+      end
+      assert(advances == 1 && errors == ["debug_forbidden", "run_mismatch"],
+        "after the fade the search resumes and each queued graph request is revalidated once")
+    ensure
+      Ironmon.instance_variable_set(:@tracker_wild_occurrence_work, searches)
     end
   end
 
@@ -335,7 +377,7 @@ module IronmonCalculationPacingTests
     return { "checkpoints" => checkpoints, "identities" => result.length }
   end
 
-  def self.cold_closure_handoff(current_recipe, baseline)
+  def self.cold_closure_handoff(current_recipe, use_pinned_names)
     profile_id = current_recipe["generation_profile_id"]
     variables = [:@generation_profile_base_catalogs, :@tracker_search_fusion_name_parts]
     saved = variables.map { |variable| [variable, Ironmon.instance_variable_get(variable)] }.to_h
@@ -349,14 +391,14 @@ module IronmonCalculationPacingTests
       native_parses << (IronmonCalculationPacingTests.now - began) * 1000
       result
     end
-    if baseline
+    if use_pinned_names
       Ironmon.define_singleton_method(:tracker_search_fusion_name_parts) do |*_arguments|
-        original_names.call
+        @tracker_search_fusion_name_parts[profile_id] ||= generation_profile_fusion_name_parts(profile_id)
       end
     end
     service = Ironmon::TrackerObtainabilityService.new(current_recipe, true)
     Ironmon.with_generation_profile(profile_id) { service.send(:prepare_generators) }
-    number = Ironmon.with_generation_profile(profile_id) { Ironmon.custom_fusion_pool_service.numbers.first }
+    number = Ironmon.with_generation_profile(profile_id) { Ironmon.run_fusion_roster(current_recipe["seed"]).numbers.first }
     service.instance_variable_set(:@phase, :player_fusions)
     service.instance_variable_set(:@material_pairs_prepared, true)
     service.instance_variable_set(:@fusion_closure_job_id, "cold-closure-handoff")
@@ -370,28 +412,64 @@ module IronmonCalculationPacingTests
       "direct_encounter_fusion_ids" => [number] })
     timings = []
     slow_chunks = []
-    first_processed = nil
     until service.instance_variable_get(:@derived_caught_fusion_index) > 0
       started = now
       Ironmon.with_generation_profile(profile_id) { service.advance_for_milliseconds(1.0) }
       timings << (now - started) * 1000
       slow_chunks << { "milliseconds" => timings.last } if timings.last >= 16
-      first_processed ||= service.instance_variable_get(:@derived_caught_fusion_index) if timings.length == 1
       assert(timings.length < 5_000, "a cold closure handoff resumes to completion")
-      if !baseline && !Ironmon.instance_variable_get(:@generation_profile_base_catalogs)[profile_id]
-        assert(!Ironmon.instance_variable_get(:@tracker_search_fusion_name_parts)[profile_id],
-          "a partial base catalog cannot publish a partial fusion-name cache")
-      end
     end
-    assert(first_processed == 0, "the cold name loader yields before processing a derived fusion") if !baseline
     return { :measurement => { "chunks" => timings.length, "maximum_chunk_ms" => timings.max,
       "total_ms" => timings.sum, "native_parse_ms" => native_parses, "slow_chunks" => slow_chunks },
       :proofs => service.send(:tracker_base_proof_snapshot),
       :plans => service.instance_variable_get(:@plans),
+      :names => Ironmon.instance_variable_get(:@tracker_search_fusion_name_parts)[profile_id],
       :catalog => Ironmon.instance_variable_get(:@generation_profile_base_catalogs)[profile_id] }
   ensure
     Ironmon.define_singleton_method(:tracker_search_fusion_name_parts, original_names) if original_names
     HTTPLite::JSON.define_singleton_method(:parse, original_parser) if original_parser
+    saved.each { |variable, value| Ironmon.instance_variable_set(variable, value) } if saved
+  end
+
+  def self.test_archived_fusion_names(installed_id, installed_names, pinned_catalog)
+    archive_id = "a" * 64
+    variables = [:@active_generation_profile_id, :@generation_profile_base_catalogs, :@tracker_search_fusion_name_parts]
+    saved = variables.map { |variable| [variable, Ironmon.instance_variable_get(variable)] }.to_h
+    component_path = Ironmon.method(:generation_profile_component_path)
+    catalog_path = component_path.call("base_catalog", installed_id)
+    Ironmon.define_singleton_method(:generation_profile_component_path) do |name, profile|
+      (name == "base_catalog" && profile == archive_id) ? catalog_path : component_path.call(name, profile)
+    end
+    catalogs = {}
+    names = { installed_id => installed_names }
+    Ironmon.instance_variable_set(:@active_generation_profile_id, archive_id)
+    Ironmon.instance_variable_set(:@generation_profile_base_catalogs, catalogs)
+    Ironmon.instance_variable_set(:@tracker_search_fusion_name_parts, names)
+    checkpoint = proc { Fiber.yield }
+    reader = Fiber.new { Ironmon.tracker_search_fusion_name_parts(checkpoint) }
+    reader.resume
+    assert(reader.alive? && !catalogs[archive_id] && !names[archive_id],
+      "a cold archive yields before publishing its catalog or name table")
+    reader.resume while reader.alive?
+    assert(typed_tree_equal?(catalogs[archive_id], pinned_catalog) && typed_tree_equal?(names[archive_id], installed_names),
+      "cooperative archive reads preserve every catalog value and fusion name part")
+
+    catalogs[archive_id] = { "fusion_name_parts" => [{ "id_number" => 1, "prefix" => "Archive", "suffix" => "form" }] }
+    names.delete(archive_id)
+    assert(Ironmon.tracker_search_fusion_name(1, 1) == "Archiveform" && names[installed_id].equal?(installed_names),
+      "an archived lookup uses its pinned spelling and leaves the installed name table intact")
+    catalogs[archive_id] = {}
+    names.delete(archive_id)
+    assert(typed_tree_equal?(Ironmon.tracker_search_fusion_name_parts, installed_names),
+      "archives without name parts retain their runtime-name fallback")
+    Ironmon.instance_variable_set(:@active_generation_profile_id, "b" * 64)
+    begin
+      Ironmon.tracker_search_fusion_name_parts
+      raise "An unavailable archive silently used the installed names"
+    rescue Ironmon::GenerationProfileUnavailable
+    end
+  ensure
+    Ironmon.define_singleton_method(:generation_profile_component_path, component_path) if component_path
     saved.each { |variable, value| Ironmon.instance_variable_set(variable, value) } if saved
   end
 
@@ -401,10 +479,11 @@ module IronmonCalculationPacingTests
     sliced = cold_closure_handoff(current_recipe, false)
     assert(previous[:proofs] == sliced[:proofs] && previous[:plans] == sliced[:plans],
       "slicing the cold closure handoff preserves every derived-fusion and unfusion proof")
-    assert(typed_tree_equal?(previous[:catalog], sliced[:catalog]),
-      "cooperative profile parsing preserves every catalog string byte and numeric type")
-    assert(sliced[:measurement]["native_parse_ms"].empty?,
-      "cold fusion-name loading never submits the full catalog to an indivisible parser")
+    assert(previous[:names] && typed_tree_equal?(previous[:names], sliced[:names]),
+      "every prefix and suffix in the installed game matches the pinned name table byte for byte")
+    assert(!sliced[:catalog] && sliced[:measurement]["native_parse_ms"].empty?,
+      "a cold installed-profile handoff reads the names without loading the full base catalog")
+    test_archived_fusion_names(current_recipe["generation_profile_id"], sliced[:names], previous[:catalog])
     long_text = "é1.5 and 1e2" * 200
     input = '{"text":"' + long_text + '\u0000\ud83d\ude80", "numbers":[1.0,1e2,9007199254740993,null]}'
     checkpoints = 0
@@ -429,7 +508,7 @@ module IronmonCalculationPacingTests
     assert(service.instance_variable_get(:@tracker_executable_evolution_edges).equal?(previous_edges) &&
       service.instance_variable_get(:@tracker_obtainable_fusion_words).equal?(previous_words),
       "invalid closure metadata cannot publish replacement indexes")
-    return { "unsliced_name_loader" => previous[:measurement], "sliced_name_loader" => sliced[:measurement],
+    return { "pinned_catalog_name_loader" => previous[:measurement], "installed_name_loader" => sliced[:measurement],
       "seed" => current_recipe["seed"] }
   end
 
@@ -451,6 +530,7 @@ module IronmonCalculationPacingTests
 
   def self.run
     test_wall_clock_cadence
+    test_lookup_during_transition
     test_overrun_recovery
     results = { "resumable_budget" => test_resumable_budget, "native_sources" => test_native_sources,
       "pool_publication" => test_pool_publication, "closure_handoff" => test_closure_handoff,

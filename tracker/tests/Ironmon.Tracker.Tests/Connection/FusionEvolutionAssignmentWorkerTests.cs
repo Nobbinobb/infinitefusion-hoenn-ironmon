@@ -32,6 +32,55 @@ public sealed class FusionEvolutionAssignmentWorkerTests
     }
 
     /// <summary>
+    /// Verifies a fusion excluded by the new recipes has no evolution routes and a neighboring playable source still evolves.
+    /// </summary>
+    [Fact]
+    public void FusionWithoutIngredientsHasNoEvolutionRoutes()
+    {
+        const long seed = 1_434_294_273;
+        const int blocked = (233 << MaterialIdBits) | 315;
+        const int neighbor = (1 << MaterialIdBits) | 4;
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        PlayerFusionMappingWorker recipes = new(catalog);
+        FusionEvolutionAssignmentWorker worker = new(catalog, recipes);
+
+        IReadOnlyList<FusionEvolutionSourceAssignment> assignments = worker.GenerateAll(seed, [blocked, neighbor]);
+        Assert.Null(recipes.GetPlayableReversePartner(seed, catalog.PlayerFusionGeneratorVersion, 233 * catalog.NormalSpeciesCount + 315));
+        FusionEvolutionSourceAssignment valid = Assert.Single(assignments, assignment => assignment.PackedSourceComponents == neighbor);
+        Assert.NotEmpty(valid.Branches);
+        Assert.Equal(worker.Generate(seed, neighbor).Branches, valid.Branches);
+        Assert.Empty(Assert.Single(assignments, assignment => assignment.PackedSourceComponents == blocked).Branches);
+        Assert.Empty(worker.Generate(seed, blocked).Branches);
+        Assert.Empty(worker.GetCandidateTargets(seed, blocked, FusionComponentSide.Body));
+    }
+
+    /// <summary>
+    /// Keeps the G13 native primary targets when a Nincada component evolves and excludes its bonus individual.
+    /// </summary>
+    [Fact]
+    public void NincadaComponentPublishesOnlyItsPrimaryEvolution()
+    {
+        const long seed = 439_888_492;
+        const int source = 1 << MaterialIdBits | 382;
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        FusionEvolutionAssignmentWorker worker = new(catalog);
+
+        FusionEvolutionSourceAssignment assignment = worker.Generate(seed, source);
+
+        Assert.Collection(assignment.Branches,
+            body =>
+            {
+                Assert.Equal("BULBASAUR>IVYSAUR", body.ComponentBranchIdentity);
+                Assert.Equal(132 * catalog.NormalSpeciesCount + 556, body.TargetId);
+            },
+            head =>
+            {
+                Assert.Equal("NINCADA>NINJASK", head.ComponentBranchIdentity);
+                Assert.Equal(105 * catalog.NormalSpeciesCount + 304, head.TargetId);
+            });
+    }
+
+    /// <summary>
     /// Confirms every generated Ruby reference assignment is reproduced exactly.
     /// </summary>
     [Fact]

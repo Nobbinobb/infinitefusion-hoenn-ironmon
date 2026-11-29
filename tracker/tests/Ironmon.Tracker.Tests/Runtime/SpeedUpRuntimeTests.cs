@@ -69,6 +69,8 @@ public sealed class SpeedUpRuntimeTests(ITestOutputHelper output)
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+
+        runtime.ConnectRecipes(start);
         start.Environment[_sourceVariable] = sourceRoot;
         start.Environment[_outputVariable] = runRoot;
         start.Environment[_collectionVariable] = _suspended;

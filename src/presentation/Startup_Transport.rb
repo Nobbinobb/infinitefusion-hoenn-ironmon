@@ -2,8 +2,6 @@ module Ironmon
   module StartupTransport
     MAXIMUM_QUEUED_MESSAGES = 64
     MAXIMUM_QUEUED_BYTES = TRACKER_MAXIMUM_MESSAGE_BYTES
-    MAXIMUM_READ_BYTES = TRACKER_OUTPUT_WRITE_BYTES * 2
-    READ_BYTES = 16_384
 
     def self.active?
       return defined?(Ironmon::StartupPreparation) && Ironmon::StartupPreparation.active?
@@ -48,7 +46,22 @@ module Ironmon
       private
 
       def handle_message(message)
-        return super if !StartupTransport.active?
+        loading = StartupTransport.active?
+        if (loading || @startup_rejected_lookup_id) && message["type"] == "request" &&
+            message["payload"].is_a?(Hash) && message["payload"].key?("lookup_request_part")
+          # Upload parts can cross a load boundary. Reject once and drain the remaining frames
+          # without retaining their contents in the startup queue or touching an unloaded run.
+          return if @startup_rejected_lookup_id && @startup_rejected_lookup_id == message["request_id"]
+          if loading
+            validate_envelope(message)
+            @lookup_request_transfer = nil
+            @startup_rejected_lookup_id = message["request_id"]
+            queue_message(error_response(message["request_id"], "lookup_busy",
+              "Lookup is waiting for the game to finish loading.", message["run_id"] || ""))
+            return
+          end
+        end
+        return super unless loading
         validate_envelope(message)
         if message["type"] == "event"
           event = message["event"]
@@ -94,25 +107,6 @@ module Ironmon
         end
       end
 
-      def read_input
-        return super if !StartupTransport.active?
-        bytes = 0
-        while connected? && bytes < StartupTransport::MAXIMUM_READ_BYTES
-          return if !IO.select([@socket], nil, nil, 0)
-          data = @socket.recv([StartupTransport::READ_BYTES, StartupTransport::MAXIMUM_READ_BYTES - bytes].min)
-          if data.empty?
-            disconnect
-            return
-          end
-          bytes += data.bytesize
-          @input_buffer << data
-          raise "Ironmon tracker input exceeded the framing limit." if @input_buffer.bytesize > TRACKER_MAXIMUM_MESSAGE_BYTES
-          process_input_lines
-        end
-      rescue Errno::ECONNRESET, Errno::ECONNABORTED, IOError
-        disconnect
-      end
-
       def connection_established
         clear_startup_messages
         return super
@@ -126,6 +120,7 @@ module Ironmon
       def clear_startup_messages
         @startup_messages = []
         @startup_message_bytes = 0
+        @startup_rejected_lookup_id = nil
       end
     end
   end

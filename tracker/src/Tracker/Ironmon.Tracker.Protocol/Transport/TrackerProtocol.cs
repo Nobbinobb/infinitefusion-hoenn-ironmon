@@ -26,6 +26,16 @@ public static class TrackerProtocol
     public const int MaximumMessageCharacters = 1_048_576;
 
     /// <summary>
+    /// Identifies support for bounded, Base64-encoded lookup request parts.
+    /// </summary>
+    public const int LookupRequestEncodingVersion = 1;
+
+    /// <summary>
+    /// Identifies support for bounded, zlib-compressed lookup response parts.
+    /// </summary>
+    public const int LookupResponseEncodingVersion = 1;
+
+    /// <summary>
     /// Gets the newline delimiter used between protocol messages.
     /// </summary>
     public const string MessageDelimiter = "\n";

@@ -8,7 +8,7 @@ namespace Ironmon.Tracker.Connection.Transport;
 internal sealed class TrackerRequestSession : IDisposable
 {
     private readonly Lock _sync = new();
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<TrackerMessage>> _pendingRequests = new();
+    private readonly ConcurrentDictionary<string, TrackerPendingResponse> _pendingRequests = new();
     private readonly SemaphoreSlim _requestLock = new(TrackerConnectionConstants.SingleOperationCapacity, TrackerConnectionConstants.SingleOperationCapacity);
     private readonly SemaphoreSlim _writerLock = new(TrackerConnectionConstants.SingleOperationCapacity, TrackerConnectionConstants.SingleOperationCapacity);
     private readonly TrackerDiagnosticsStore _diagnostics;
@@ -76,8 +76,8 @@ internal sealed class TrackerRequestSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(response);
         return response.RequestId is not null
-            && _pendingRequests.TryRemove(response.RequestId, out TaskCompletionSource<TrackerMessage>? completion)
-            && completion.TrySetResult(response);
+            && _pendingRequests.TryGetValue(response.RequestId, out TrackerPendingResponse? completion)
+            && completion.Accept(response);
     }
 
     /// <summary>
@@ -103,7 +103,8 @@ internal sealed class TrackerRequestSession : IDisposable
                 writer = _writer ?? throw new InvalidOperationException("The game is not connected.");
 
             string requestId = Guid.NewGuid().ToString(TrackerProtocol.RequestIdFormat);
-            TaskCompletionSource<TrackerMessage> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            bool acceptsLookupParts = payload is RunLookupPreparationRequestPayload or PokemonObtainabilityRequestPayload or DebugPokemonObtainabilityRequestPayload;
+            TrackerPendingResponse completion = new(runId, acceptsLookupParts);
             if (!_pendingRequests.TryAdd(requestId, completion))
                 throw new InvalidOperationException("The tracker could not reserve a request identifier.");
 
@@ -111,11 +112,11 @@ internal sealed class TrackerRequestSession : IDisposable
             {
                 TrackerMessage request = TrackerMessageFactory.CreateRequest(requestId, command, payload, runId, battleId);
                 await WriteAsync(writer, request, cancellationToken).ConfigureAwait(false);
-                TrackerMessage response = await completion.Task.WaitAsync(TimeSpan.FromSeconds(TrackerProtocol.RequestTimeoutSeconds), cancellationToken).ConfigureAwait(false);
+                TrackerMessage response = await completion.WaitForResponseAsync(cancellationToken).ConfigureAwait(false);
                 if (response.Success != true)
                     throw new TrackerProtocolException(response.Error?.Code, response.Error?.Message ?? "The game rejected the tracker request.");
 
-                return TrackerJson.DeserializePayload<TResponse>(response.Payload);
+                return completion.ReadPayload<TResponse>(response);
             }
             catch (TrackerProtocolException exception)
             {
@@ -168,7 +169,7 @@ internal sealed class TrackerRequestSession : IDisposable
         lock (_sync)
             _writer = null;
 
-        foreach ((string requestId, TaskCompletionSource<TrackerMessage> completion) in _pendingRequests)
+        foreach ((string requestId, TrackerPendingResponse completion) in _pendingRequests)
         {
             if (_pendingRequests.TryRemove(requestId, out _))
                 completion.TrySetException(new IOException("The game disconnected before completing the tracker request."));

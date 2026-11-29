@@ -41,10 +41,17 @@ begin
   $ironmon_battle_run_hotkey_test_output_path = File.join(output_root, "battle-run.txt")
   $ironmon_feature_settings_result = File.join(output_root, "features.txt")
   [
+    ["run format cutoff", "Run-Format-Cutoff.rb"],
+    ["experimental doubles gameplay", "Experimental-Doubles-Gameplay.rb"],
+    ["species forms and single evolution", "Evolution-Party-Rules.rb"],
+    ["combat partners", "Combat-Partners.rb"],
+    ["doubles obtainability", "Doubles-Obtainability.rb"],
+    ["partner machines", "Partner-Machines.rb"],
     ["collection startup", "Collection-Startup.rb"],
     ["deterministic hashing", "Deterministic-Hashing.rb"],
     ["UTF-8 tracker text", "Tracker-JSON.rb"],
     ["battle Run shortcut", "Battle-Run-Hotkey.rb"],
+    ["battle move reordering", "Battle-Move-Swap.rb"],
     ["automatic battle party", "Battle-Party-Selection.rb"],
     ["feature settings", "Feature-Settings.rb"]
   ].each do |name, file|

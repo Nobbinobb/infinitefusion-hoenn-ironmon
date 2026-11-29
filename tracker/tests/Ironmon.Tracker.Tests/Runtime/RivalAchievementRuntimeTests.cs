@@ -77,6 +77,7 @@ public sealed class RivalAchievementRuntimeTests(ITestOutputHelper output)
 
         await File.WriteAllTextAsync(Path.Combine(runtime.DirectoryPath, _configuration), JsonSerializer.Serialize(new { gameFolder = gameRoot, customScript = Path.Combine(sourceRoot, _entryPoint), vsync = false, frameSkip = false, dataPathOrg = _testOrganization, dataPathApp = Path.GetFileName(runRoot) }));
         ProcessStartInfo start = new(Path.Combine(runtime.DirectoryPath, _executable)) { WorkingDirectory = runtime.DirectoryPath, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, RedirectStandardOutput = true, RedirectStandardError = true };
+        runtime.ConnectRecipes(start);
         start.Environment[_sourceVariable] = sourceRoot;
         start.Environment[_outputVariable] = runRoot;
         start.Environment[_collectionVariable] = _suspended;
@@ -117,7 +118,7 @@ public sealed class RivalAchievementRuntimeTests(ITestOutputHelper output)
             bool mainRival = encounter.GetProperty(_kind).GetString() == _rival;
             JsonElement[] events = [.. Enumerable.Range(0, 5).SelectMany(index => new[] { Occurrence(_startEvent, encounter.GetProperty(_started), index * 2 + 1, index), Occurrence(_endEvent, encounter.GetProperty(_ended), index * 2 + 2, index) })];
             await using GameplayCollectionStore store = new(Path.Combine(runRoot, Guid.NewGuid().ToString(_idFormat)));
-            JsonElement batch = JsonSerializer.SerializeToElement(new { schema_version = 1, profile_id = _profile, epoch_id = _epoch, stream_id = _stream, predecessor_stream_id = (string?)null, predecessor_final_sequence = (string?)null, events });
+            JsonElement batch = JsonSerializer.SerializeToElement(new { schema_version = 1, run_history_format = 1, profile_id = _profile, epoch_id = _epoch, stream_id = _stream, predecessor_stream_id = (string?)null, predecessor_final_sequence = (string?)null, events });
             await store.AcceptBatchAsync(batch);
             var earned = await store.GetAchievementsAsync();
             Assert.Contains(earned, item => item.Number == 45);

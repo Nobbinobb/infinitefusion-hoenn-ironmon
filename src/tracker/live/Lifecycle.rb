@@ -3,6 +3,10 @@
 #===============================================================================
 
 module Ironmon
+  def self.tracker_doubles_supported?
+    return tracker_connection.doubles_supported?
+  end
+
   TRACKER_STATE_INTERVAL_SECONDS = 0.1
 
   def self.tracker_connection
@@ -30,6 +34,8 @@ module Ironmon
     $PokemonGlobal.ironmon_tracker_active_run_preparation_run_id = nil
     $PokemonGlobal.ironmon_run_result = nil
     tracker_connection.reset_area_discoveries
+    @tracker_roster_json = nil
+    @tracker_member_summary_caches = nil
     @tracker_battle = nil
     @tracker_battle_id = nil
     @tracker_player_battler = nil
@@ -52,6 +58,8 @@ module Ironmon
 
   def self.refresh_tracker_run_after_load
     return if checkpoint_reset_loading?
+    @tracker_roster_json = nil
+    @tracker_member_summary_caches = nil
     tracker_connection.send_run_started
   end
 
@@ -129,6 +137,10 @@ module Ironmon
     return if !active? || !@tracker_battle_id || !battler
     register_statistics_battler_item(battler) if
       respond_to?(:register_statistics_battler_item)
+    if experimental_doubles?
+      @tracker_next_state_at = 0
+      return
+    end
     @tracker_player_battler = battler
     @tracker_player_pokemon = battler.pokemon
     if !battler.effects[PBEffects::Transform]
@@ -142,13 +154,25 @@ module Ironmon
 
   def self.tracker_player_move_menu_opened(battler)
     return if !active? || !@tracker_battle_id || !battler || !battler.pokemon
-    pokemon_id = battler.pokemon.personalID.to_s
+    pokemon_id = experimental_doubles? ? doubles_member_id(battler.pokemon) : battler.pokemon.personalID.to_s
     return if @tracker_move_menu_pokemon_id == pokemon_id
     @tracker_move_menu_pokemon_id = pokemon_id
     tracker_connection.send_event("player_move_menu_opened", { "pokemon_id" => pokemon_id })
   end
 
   def self.update_tracker_player
+    if experimental_doubles?
+      now = tracker_uptime_seconds
+      return if @tracker_next_state_at && now < @tracker_next_state_at
+      @tracker_next_state_at = now + TRACKER_STATE_INTERVAL_SECONDS
+      roster = tracker_player_roster
+      encoded = tracker_json_generate(roster)
+      if encoded != @tracker_roster_json
+        @tracker_roster_json = encoded
+        tracker_connection.send_event("player_roster_changed", roster)
+      end
+      return
+    end
     synchronize_tracker_player_from_party if !@tracker_battle_id
     return if !@tracker_player_pokemon
     return if @tracker_battle_id && !@tracker_player_battler
@@ -205,6 +229,16 @@ module Ironmon
     return if @tracker_next_enemy_state_at && now < @tracker_next_enemy_state_at
     @tracker_next_enemy_state_at = now + TRACKER_STATE_INTERVAL_SECONDS
     @tracker_enemy_battlers.each do |position, battler|
+      unless tracker_visible_enemy?(battler)
+        tracker_connection.send_event("enemy_left_field", {
+          "position" => position, "enemy_id" => @tracker_enemy_pokemon_ids.delete(position)
+        })
+        @tracker_enemy_battlers.delete(position)
+        @tracker_enemy_json.delete(position)
+        @tracker_enemy_move_signatures.delete(position)
+        @tracker_enemy_abilities.delete(position)
+        next
+      end
       tracker_enemy_move_if_changed(battler)
       snapshot = tracker_enemy_snapshot(battler)
       snapshot_json = tracker_json_generate(snapshot)

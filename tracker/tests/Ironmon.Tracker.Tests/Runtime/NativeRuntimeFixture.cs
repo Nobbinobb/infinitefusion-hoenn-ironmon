@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using Ironmon.Tracker.Connection.Obtainability;
+
 namespace Ironmon.Tracker.Tests.Runtime;
 
 /// <summary>
@@ -9,6 +12,7 @@ internal sealed class NativeRuntimeFixture : IDisposable
     private const string _idFormat = "N";
     private const int _maximumDirectoryLength = 120;
     private readonly string _parentDirectory;
+    private readonly FusionRecipeServer _recipes = new(Guid.NewGuid().ToString(_idFormat));
 
     /// <summary>
     /// Creates an isolated engine directory below the source checkout without exceeding the bundled engine's path limit.
@@ -30,10 +34,21 @@ internal sealed class NativeRuntimeFixture : IDisposable
     public string DirectoryPath { get; }
 
     /// <summary>
+    /// Starts a private recipe service in this test process and connects the isolated game to it.
+    /// </summary>
+    /// <param name="start">The process settings for the owned game copy.</param>
+    internal void ConnectRecipes(ProcessStartInfo start)
+    {
+        _recipes.Start();
+        start.Environment[FusionRecipeServer.PipeEnvironmentVariable] = _recipes.PipeName;
+    }
+
+    /// <summary>
     /// Removes only this fixture's generated engine directory, preserving the separately retained acceptance evidence.
     /// </summary>
     public void Dispose()
     {
+        _recipes.Dispose();
         if (Path.GetDirectoryName(DirectoryPath) != _parentDirectory || !Guid.TryParseExact(Path.GetFileName(DirectoryPath), _idFormat, out _))
             throw new InvalidOperationException("Refusing to remove a native runtime outside its owned fixture directory.");
 

@@ -49,6 +49,8 @@ module Ironmon
       @recipe = recipe
       @configuration = nil
       @plans = Hash.new { |hash, key| hash[key] = [] }
+      @fusion_body_plans = {}
+      @incoming_normal_plans = {}
       @obtainable_count = 0
       @direct_caught_fusions = {}
       @direct_fusion_material_pairs = {}
@@ -74,6 +76,10 @@ module Ironmon
       @material_ids = []
       @excluded_material_pair_offsets = []
       @tracker_obtainable_fusion_words = nil
+      @tracker_partner_only_words = nil
+      @non_partner_species = {}
+      @normal_evolution_options = {}
+      @direct_fusion_costs = {}
       @tracker_executable_evolution_edges = nil
       @fusion_mapping_complete = false
       @failure_reason = nil
@@ -229,6 +235,11 @@ module Ironmon
         end.compact.uniq,
         "fusion_closure_work" => fusion_closure_work_snapshot
       }
+      if @tracker_partner_only_words
+        result["partner_only_species_ids"] = result["obtainable_species_ids"].select do |value|
+          partner_only_identity?(value.split(":", 2)[0].to_sym)
+        end
+      end
       result["target"] = target_snapshot(species) if species
       return result
     end
@@ -276,7 +287,8 @@ module Ironmon
     def complete_fusion_closure_result(result)
       direct_fusions = tracker_direct_encounter_fusion_numbers(result)
       if !@derived_caught_fusions_expanded && !direct_fusions.empty?
-        begin_derived_caught_fusion_expansion(direct_fusions)
+        materials = direct_unfusion_materials(result, direct_fusions)
+        begin_derived_caught_fusion_expansion(direct_fusions, materials)
         return false
       end
       if @derived_caught_fusions_expanded &&
@@ -285,9 +297,22 @@ module Ironmon
           "invalid_query", "The tracker direct-fusion result changed between closure stages."
         )
       end
+      if !@configuration.doubles? && result["incoming_head_checked"] != true
+        raise TrackerLookupError.new(
+          "obtainability_incomplete",
+          "Update the tracker to calculate fusion obtainability from incoming acquisitions."
+        )
+      end
+      if result["fusion_body_checked"] != true
+        raise TrackerLookupError.new(
+          "obtainability_incomplete",
+          "Update the tracker to check whether a fusion body has already used its transformation."
+        )
+      end
       @derived_caught_fusions_expanded = true
       @derived_caught_fusion_numbers ||= direct_fusions
       apply_tracker_closure_summary(result)
+      @prepared_closure_work = nil
       @fusion_mapping_complete = true
       @phase = :complete
       return true
@@ -306,7 +331,7 @@ module Ironmon
       invalid_number = values.is_a?(Array) && values.each_with_index.any? do |number, index|
         cooperative_checkpoint if (index % 128).zero?
         !number.is_a?(Integer) || number <= NB_POKEMON ||
-          !Ironmon.custom_fusion_pool_service.include_number?(number)
+          !Ironmon.run_fusion_roster(@recipe["seed"]).include?(number)
       end
       if !values.is_a?(Array) || values.length > maximum ||
          values.uniq.length != values.length || invalid_number ||
@@ -318,13 +343,41 @@ module Ironmon
       return values.sort
     end
 
-    def begin_derived_caught_fusion_expansion(numbers)
+    def direct_unfusion_materials(result, numbers)
+      encoded = result["packed_direct_unfusion_materials"]
+      return nil if encoded.nil?
+      size = numbers.length * 4
+      if !encoded.is_a?(String) || encoded.bytesize != 4 * ((size + 2) / 3) ||
+         result["direct_encounter_fusion_ids"] != numbers
+        raise TrackerLookupError.new("invalid_query", "The wild fusion material list is malformed.")
+      end
+      bytes = encoded.unpack1("m0")
+      raise TrackerLookupError.new("invalid_query", "The wild fusion material list is incomplete.") unless bytes.bytesize == size
+      codes = bytes.unpack("V*")
+      codes.each_with_index do |code, i|
+        cooperative_checkpoint if (i % 128).zero?
+        body = code >> PlayerFusionMapper::MATERIAL_ID_BITS
+        head = code & PlayerFusionMapper::MATERIAL_ID_MASK
+        unless body.between?(1, NB_POKEMON) && head.between?(1, NB_POKEMON)
+          raise TrackerLookupError.new("invalid_query", "The wild fusion material list contains an invalid material.")
+        end
+      end
+      codes
+    rescue ArgumentError
+      raise TrackerLookupError.new("invalid_query", "The wild fusion material list has an invalid encoding.")
+    end
+
+    def begin_derived_caught_fusion_expansion(numbers, materials = nil)
+      Ironmon.tracker_search_fusion_name_parts(proc { cooperative_checkpoint })
       @derived_caught_fusion_numbers = numbers
+      @derived_unfusion_materials = materials
       @derived_caught_fusion_index = 0
       @derived_caught_fusions_expanded = true
       @material_pairs_prepared = false
+      @prepared_closure_work = nil
       @fusion_closure_job_id = nil
       @tracker_base_proof_snapshot = nil
+      @tracker_caught_proof_snapshot = nil
       @phase = :derived_caught_fusion_transformations
     end
 
@@ -353,7 +406,29 @@ module Ironmon
           "invalid_query", "The tracker obtainability count is malformed."
         )
       end
+      partner_words = batch["partner_only_words"]
+      if @configuration.doubles?
+        unless partner_words.is_a?(Array) && partner_words.length == maximum_words
+          raise TrackerLookupError.new("invalid_query", "The tracker partner-only bitset is missing or malformed.")
+        end
+        normal_words = Array.new((NB_POKEMON >> 5) + 1, 0)
+        @plans.each do |identity, plans|
+          next if plans.empty? || Ironmon.fusion_species_identity(identity)
+          number = species_number(identity)
+          normal_words[number >> 5] |= 1 << (number & 31)
+        end
+        if partner_words.each_with_index.any? do |word, index|
+             cooperative_checkpoint if (index % 128).zero?
+             !word.is_a?(Integer) || word < 0 || word > 0xFFFFFFFF ||
+               (word & ~(words[index] | normal_words[index].to_i)) != 0
+           end
+          raise TrackerLookupError.new("invalid_query", "The tracker partner-only bitset is malformed.")
+        end
+      elsif !partner_words.nil?
+        raise TrackerLookupError.new("invalid_query", "A Singles result cannot contain a partner-only bitset.")
+      end
       edges = decode_tracker_executable_edges(encoded_edges)
+      @tracker_partner_only_words = partner_words
       @tracker_executable_evolution_edges = edges
       @tracker_obtainable_fusion_words = words
       @obtainable_count = obtainable_count
@@ -431,29 +506,40 @@ module Ironmon
       body_species = GameData::Species.get(body)
       head_species = GameData::Species.get(head)
       fusion_species = GameData::Species.get(fusion)
-      @plans[body_species.id].each do |body_plan|
-        @plans[head_species.id].each do |head_plan|
+      head_plans = @incoming_normal_plans.fetch(head_species.id, [])
+      proven = false
+      @fusion_body_plans.fetch(body_species.id, []).each do |body_plan|
+        head_plans.each do |head_plan|
           combination = player_fusion_plan_combination(body_plan, head_plan)
           next if !combination
+          proven = true
           add_player_fusion_combination(
             fusion_species.id, body_species, head_species,
             body_plan, head_plan, combination
           )
         end
       end
-      if !@plans[fusion_species.id].empty?
-        return true
-      end
-      return false
+      return proven
     end
 
     def target_snapshot(species)
       identity = normalize_species_id(species)
       plan = best_plan(identity)
-      if plan
+      if partner_only_identity?(identity)
+        partner = Ironmon.combat_partner_species(identity, @recipe["seed"], generation_profile_id, Configuration::SCHEMA_3_COMBAT_PARTNER_RULES)
+        name = Ironmon.tracker_search_species_name(partner)
+        return {
+          "status" => "obtainable", "partner_only" => true,
+          "reason" => "Only obtainable as #{name}'s combat partner.",
+          "path" => plan ? materialize_plan_path(plan) : ["Acquire #{name} to receive its partner."],
+          "required_items" => plan ? stringify_counts(plan[:items]) : {}
+        }
+      end
+      if plan && !partner_origin_pending?(identity)
         return {
           "status" => "obtainable",
-          "reason" => plan[:reason],
+          "reason" => plan[:reason] == :combat_partner ?
+            "Partner of #{Ironmon.tracker_search_species_name(plan[:bulk_witness][2])}." : plan[:reason],
           "path" => materialize_plan_path(plan),
           "required_items" => stringify_counts(plan[:items])
         }
@@ -491,7 +577,7 @@ module Ironmon
     def passive_identity_status(identity, fusion_number = nil)
       raise_if_failed
       plans = @plans.key?(identity) ? @plans[identity] : nil
-      return "obtainable" if plans && !plans.empty?
+      return "obtainable" if plans && !plans.empty? && !partner_origin_pending?(identity)
       return "calculating" if !@fusion_mapping_complete
       if fusion_number && tracker_fusion_obtainable_number?(fusion_number)
         return "obtainable"
@@ -499,11 +585,23 @@ module Ironmon
       return "unobtainable"
     end
 
+    def partner_only_identity?(identity, number = nil)
+      return false if !@fusion_mapping_complete || !@tracker_partner_only_words || !@configuration || !@configuration.doubles?
+      number ||= species_number(identity)
+      word = @tracker_partner_only_words[number >> 5].to_i
+      return (word & (1 << (number & 31))) != 0
+    end
+
     private
+
+    def partner_origin_pending?(identity)
+      return !@fusion_mapping_complete && @configuration && @configuration.doubles? &&
+        !(@non_partner_species && @non_partner_species[identity])
+    end
 
     def obtainable_identity?(identity)
       plans = @plans.key?(identity) ? @plans[identity] : nil
-      return true if plans && !plans.empty?
+      return true if plans && !plans.empty? && !partner_origin_pending?(identity)
       species = GameData::Species.try_get(identity)
       return false if !species || !species.is_a?(GameData::FusedSpecies)
       return tracker_fusion_obtainable_number?(species.id_number)
@@ -555,10 +653,14 @@ module Ironmon
         @fusion_mapping_complete || @pending_fusion_closure_result
       @player_fusion_until = Ironmon.tracker_uptime_seconds +
         PLAYER_FUSION_LEASE_SECONDS
+      @prepared_closure_work
+    end
+
+    def build_fusion_closure_work
       info = Ironmon.custom_fusion_pool_info
       direct_encounter_only = !@derived_caught_fusions_expanded &&
         !@direct_fusion_pair_offsets.empty?
-      return {
+      snapshot = {
         "job_id" => fusion_closure_job_id,
         "source_catalog_fingerprint" =>
           Ironmon.tracker_obtainability_source_catalog["fingerprint"],
@@ -581,6 +683,7 @@ module Ironmon
         "direct_encounter_only" => direct_encounter_only,
         "reversible_fusion_ids" => direct_encounter_only ? [] :
           @direct_caught_fusions.keys.map do |identity|
+            cooperative_checkpoint
             species_number(identity)
           end.sort,
         "base_proofs" => direct_encounter_only ? [] :
@@ -598,6 +701,20 @@ module Ironmon
         "evolution_method_fingerprint" =>
           @recipe["evolution_method_fingerprint"]
       }
+      if @configuration.doubles? && !direct_encounter_only
+        @tracker_combat_partner_work ||= Ironmon.combat_partner_fusion_work(
+          @recipe["seed"], @recipe["generation_profile_id"]
+        ) { cooperative_checkpoint }
+        snapshot["combat_partners"] = @tracker_combat_partner_work
+        snapshot["combat_caught_proofs"] = tracker_direct_caught_proof_snapshot
+        snapshot["packed_simple_caught_proofs"] = @packed_simple_caught_proofs if @packed_simple_caught_proofs
+      end
+      unless direct_encounter_only
+        snapshot["packed_simple_base_proofs"] = @packed_simple_base_proofs if @packed_simple_base_proofs
+        snapshot["combat_incoming_proofs"] = tracker_incoming_normal_proof_snapshot
+        snapshot["fusion_body_proofs"] = tracker_proof_rows(@fusion_body_plans)
+      end
+      return snapshot
     end
 
     def fusion_closure_job_id
@@ -623,6 +740,9 @@ module Ironmon
         @recipe["run_id"], @recipe["seed"],
         @recipe["player_fusion_generator_version"], fingerprint
       ].join(":")
+      if @configuration.doubles?
+        @fusion_closure_job_id += ":combat-partners:#{Configuration::SCHEMA_3_COMBAT_PARTNER_RULES}:#{@recipe['generation_profile_id']}"
+      end
       if @native_material_pair_preparation
         @fusion_closure_job_id += ":native-material-pairs:#{NATIVE_MATERIAL_PAIR_PREPARATION_VERSION}"
       end
@@ -631,12 +751,94 @@ module Ironmon
 
     def tracker_base_proof_snapshot
       return @tracker_base_proof_snapshot if @tracker_base_proof_snapshot
-      result = []
+      non_partner = independent_normal_evolutions if @configuration && @configuration.doubles?
+      simple = [] if @derived_unfusion_materials
+      rows = tracker_proof_rows(@plans, non_partner, simple)
+      @packed_simple_base_proofs = simple && !simple.empty? ? [simple.pack("V*")].pack("m0") : nil
+      @tracker_base_proof_snapshot = rows
+    end
+
+    def independent_normal_evolutions
+      return @non_partner_species if @normal_evolution_options.empty?
+      entries = @non_partner_species.dup
+      pair = {}
       @plans.each do |identity, plans|
+        next if plans.empty? || Ironmon.fusion_species_identity(identity)
+        partner = Ironmon.combat_partner_species(identity, @recipe["seed"], generation_profile_id, Configuration::SCHEMA_3_COMBAT_PARTNER_RULES)
+        pair[identity] = [identity, partner].sort
+      end
+      roots = {}
+      @non_partner_species.each_key { |identity| roots[pair[identity]] = true if pair[identity] }
+      @normal_evolution_options.each_key do |target|
+        cooperative_checkpoint
+        next if entries[target] || !pair[target]
+        visited = {}
+        pending = []
+        add_predecessors = proc do |member, used|
+          (@normal_evolution_options[member] || {}).each do |source, items|
+            source_pair = pair[source]
+            next if !source_pair || source_pair == pair[target]
+            items.each do |item|
+              next_cost = used
+              if item
+                count = used[item].to_i + 1
+                next if count > @resource_supply[item].to_i
+                next_cost = used.merge(item => count)
+              end
+              pending << [source_pair, next_cost] if retain_entry_cost(visited, source_pair, next_cost)
+            end
+          end
+        end
+        add_predecessors.call(target, {})
+        until pending.empty?
+          source_pair, used = pending.pop
+          if roots[source_pair]
+            entries[target] = true
+            break
+          end
+          source_pair.each { |member| add_predecessors.call(member, used) }
+        end
+      end
+      return entries
+    end
+
+    def retain_entry_cost(index, key, cost)
+      list = (index[key] ||= [])
+      return false if list.any? { |prior| prior.all? { |item, count| count <= cost[item].to_i } }
+      list.delete_if { |prior| cost.all? { |item, count| count <= prior[item].to_i } }
+      list << cost
+      return true
+    end
+
+    def tracker_direct_caught_proof_snapshot
+      return @tracker_caught_proof_snapshot if @tracker_caught_proof_snapshot
+      simple = [] if @derived_unfusion_materials
+      rows = tracker_proof_rows(@direct_caught_fusions, nil, simple)
+      @packed_simple_caught_proofs = simple && !simple.empty? ? [simple.pack("V*")].pack("m0") : nil
+      @tracker_caught_proof_snapshot = rows
+    end
+
+    def tracker_incoming_normal_proof_snapshot
+      return tracker_proof_rows(@incoming_normal_plans)
+    end
+
+    def tracker_proof_rows(plans_by_species, non_partner = nil, simple = nil)
+      result = []
+      plans_by_species.each do |identity, plans|
         cooperative_checkpoint
         next if plans.empty?
-        result << {
-          "species_id" => species_number(identity),
+        number = species_number(identity)
+        costs = @direct_fusion_costs[identity] if non_partner
+        if simple && number > NB_POKEMON && plans.length == 1 &&
+           (!costs || costs.empty? || costs.first.empty?)
+          plan = plans.first
+          if plan[:items].empty? && plan[:constraints].empty? && plan[:source_uses].empty?
+            simple << number << ((plan[:path_length] << 1) | (non_partner && !non_partner[identity] ? 1 : 0))
+            next
+          end
+        end
+        row = {
+          "species_id" => number,
           "plans" => plans.map do |plan|
             {
               "items" => stringify_counts(plan[:items]),
@@ -646,11 +848,13 @@ module Ironmon
             }
           end
         }
+        if non_partner
+          row["partner_only"] = true if !non_partner[identity]
+          row["entry_item_costs"] = costs.map { |cost| stringify_counts(cost) } if costs && !costs.first.empty?
+        end
+        result << row
       end
-      @tracker_base_proof_snapshot = result.sort_by do |entry|
-        entry["species_id"]
-      end
-      return @tracker_base_proof_snapshot
+      return result.sort_by { |entry| entry["species_id"] }
     end
 
     def tracker_resource_supply_snapshot
@@ -660,9 +864,7 @@ module Ironmon
 
     def tracker_custom_fusion_pool_membership
       @tracker_custom_fusion_pool_membership ||=
-        [Ironmon.fusion_predecessor_index(
-          proc { cooperative_checkpoint }
-        ).packed_pool_membership].pack("m0")
+        [Ironmon.custom_fusion_pool_service.packed_pool_membership].pack("m0")
       return @tracker_custom_fusion_pool_membership
     end
 
@@ -674,9 +876,12 @@ module Ironmon
       return result
     end
 
-    def compatible_material_pair?(body, head)
-      return @plans[body].any? do |body_plan|
-        @plans[head].any? do |head_plan|
+    def compatible_pivot?(body, head)
+      incoming = @incoming_normal_plans[head]
+      bodies = @fusion_body_plans[body]
+      return false if !incoming || !bodies
+      return bodies.any? do |body_plan|
+        incoming.any? do |head_plan|
           player_fusion_plan_combination(body_plan, head_plan)
         end
       end
@@ -735,7 +940,8 @@ module Ironmon
       when :derived_caught_fusion_transformations
         if @derived_caught_fusion_index < @derived_caught_fusion_numbers.length
           apply_derived_caught_fusion_transformation(
-            @derived_caught_fusion_numbers[@derived_caught_fusion_index]
+            @derived_caught_fusion_numbers[@derived_caught_fusion_index],
+            @derived_unfusion_materials && @derived_unfusion_materials[@derived_caught_fusion_index]
           )
           @derived_caught_fusion_index += 1
         else
@@ -806,6 +1012,9 @@ module Ironmon
       pool_service = Ironmon.custom_fusion_pool_service
       pool_service.pool(proc { cooperative_checkpoint }) if
         pool_service.is_a?(ProfileCustomFusionPool)
+      if @configuration.doubles?
+        Ironmon.prepare_combat_partners(@recipe["seed"], generation_profile_id, Configuration::SCHEMA_3_COMBAT_PARTNER_RULES) { cooperative_checkpoint }
+      end
       Ironmon.tracker_area_catalog(proc { cooperative_checkpoint })
       @normal_generator ||= Ironmon.tracker_normal_evolution_generator(@recipe)
       @phase = :prepare_encounters
@@ -814,7 +1023,9 @@ module Ironmon
     def requested_evolution_species_identity(value)
       identity = value.to_s.to_sym
       fusion = Ironmon.fusion_species_identity(identity)
-      return fusion if fusion && Ironmon.custom_fusion_species?(fusion)
+      if fusion
+        return Ironmon.run_fusion_roster(@recipe["seed"]).include?(species_number(fusion)) ? fusion : nil
+      end
       species = GameData::Species.try_get(identity)
       return species ? species.id : nil
     end
@@ -1290,7 +1501,7 @@ module Ironmon
                           source_id = nil)
       fusion = Ironmon.fusion_species_identity(identity)
       if fusion
-        return if !Ironmon.custom_fusion_pool_service.include_number?(species_number(fusion))
+        return if !Ironmon.run_fusion_roster(@recipe["seed"]).include?(species_number(fusion))
         key = fusion
       else
         species = GameData::Species.try_get(identity)
@@ -1306,9 +1517,18 @@ module Ironmon
         :path_length => 1
       }
       added = add_plan(key, plan)
-      if added && caught && fusion
-        @direct_caught_fusions[key] ||= []
-        @direct_caught_fusions[key] << plan
+      if !fusion && !(constraints && constraints.key?(:starter))
+        witnesses = (@incoming_normal_plans[key] ||= [])
+        retain_acquisition_plan(witnesses, plan)
+      end
+      if caught && fusion && (added || (@configuration && @configuration.doubles?))
+        witnesses = (@direct_caught_fusions[key] ||= [])
+        if !@configuration || !@configuration.doubles?
+          witnesses << plan
+        elsif !witnesses.any? { |existing| plan_dominates?(existing, plan) }
+          witnesses.delete_if { |existing| plan_dominates?(plan, existing) }
+          witnesses << plan
+        end
       end
     end
 
@@ -1480,7 +1700,7 @@ module Ironmon
         next_plans = branch_plans(plan, branch, false)
         mark_possible_evolution(work[:source], branch) if !next_plans.empty?
         next_plans.each do |next_plan|
-          add_plan(branch[:target_id], next_plan)
+          add_plan(branch[:target_id], next_plan, true, true)
         end
         advance_normal_evolution_work
         processed += 1
@@ -1499,7 +1719,9 @@ module Ironmon
         @queued_normal_evolutions.delete(source)
         species = GameData::Species.get(source)
         branches = @normal_generator.branches_for(species)
-        plans = @plans[source].dup
+        # A cheaper unfusion route can prove ownership while only a more
+        # expensive independent route can still fuse after evolving.
+        plans = (@plans[source] + @fusion_body_plans.fetch(source, [])).uniq(&:object_id)
         next if branches.empty? || plans.empty?
         @normal_evolution_work = {
           :source => source,
@@ -1556,7 +1778,6 @@ module Ironmon
     end
 
     def evolution_method_item(method)
-      return :POKEBALL if method[:method] == :Shedinja
       return nil if !ITEM_EVOLUTION_METHODS.include?(method[:method])
       item = GameData::Item.try_get(method[:parameter])
       return item ? item.id : nil
@@ -1566,6 +1787,14 @@ module Ironmon
       target = GameData::Species.get(branch[:target_id]).id
       source_number = GameData::Species.get(source).id_number
       target_number = GameData::Species.get(target).id_number
+      if @configuration && @configuration.doubles?
+        options = (@normal_evolution_options[target] ||= {})
+        methods = (options[source] ||= [])
+        branch[:effective_methods].each do |method|
+          item = evolution_method_item(method)
+          methods << item if !methods.include?(item)
+        end
+      end
       mark_possible_evolution_numbers(source_number, target_number)
     end
 
@@ -1582,7 +1811,8 @@ module Ironmon
         (source_number << 20) | target_number
       ] == true
       if @tracker_executable_evolution_edges
-        key = (source_number << 32) | target_number
+        species_radix = NB_POKEMON * (NB_POKEMON + 1) + 1
+        key = source_number * species_radix + target_number
         low = 0
         high = @tracker_executable_evolution_edges.length - 1
         while low <= high
@@ -1619,53 +1849,44 @@ module Ironmon
       return @caught_fusion_index >= @caught_fusion_entries.length
     end
 
-    def apply_caught_fusion_transformation(identity, plan)
-      number = species_number(identity)
-      body = (number - 1) / NB_POKEMON
-      head = number - (body * NB_POKEMON)
-      components = [GameData::Species.get(body), GameData::Species.get(head)]
-      if @configuration.unfusion_setting !=
-         Configuration::UNFUSION_PLAYER_CHOICE
-        components.each do |component|
-          component_plan = clone_plan(plan)
-          choice_key = caught_unfusion_choice_key(identity, plan)
+    def apply_caught_fusion_transformation(identity, plan, material_code = nil)
+      if material_code
+        materials = [material_code >> PlayerFusionMapper::MATERIAL_ID_BITS, material_code & PlayerFusionMapper::MATERIAL_ID_MASK]
+      else
+        @caught_material_mapper ||= Ironmon.tracker_post_run_fusion_mapper(@recipe)
+        materials = @caught_material_mapper.canonical_material_ids(species_number(identity))
+      end
+      return unless materials
+      random_component = @configuration.unfusion_setting != Configuration::UNFUSION_PLAYER_CHOICE
+      choice_key = caught_unfusion_choice_key(identity, plan) if random_component
+      materials.uniq.each do |id|
+        component = GameData::Species.get(id)
+        component_plan = clone_plan(plan)
+        component_plan[:transformation_used] = true
+        if random_component
           component_plan[:constraints][choice_key] = component.id
           component_plan[:reason] = "Caught-fusion random-component unfusion"
-          component_plan[:path] = path_step(
-            plan[:path], nil,
-            "Unfuse the caught fusion and keep #{component.name}"
-          )
-          component_plan[:path_length] = plan[:path_length].to_i + 1
-          add_plan(component.id, component_plan)
+        else
+          component_plan[:reason] = "Caught-fusion unfusion"
         end
-        return
-      end
-      components.each do |component|
-        component_plan = clone_plan(plan)
-        component_plan[:reason] = "Caught-fusion unfusion"
-        component_plan[:path] = path_step(
-          plan[:path], nil,
-          "Unfuse the caught fusion and keep #{component.name}"
-        )
+        component_plan[:path] = path_step(plan[:path], nil, [:unfusion, component.id].freeze)
         component_plan[:path_length] = plan[:path_length].to_i + 1
         add_plan(component.id, component_plan)
       end
     end
 
-    def apply_derived_caught_fusion_transformation(number)
-      Ironmon.tracker_search_fusion_name_parts(proc { cooperative_checkpoint })
+    def apply_derived_caught_fusion_transformation(number, material_code = nil)
       identity = normalize_species_id(number)
-      name = Ironmon.tracker_search_species_name(identity)
       plan = {
         :items => {}, :constraints => {}, :source_uses => {},
         :reason => "Derived wild fusion",
-        :path => path_step(nil, nil, "Catch the derived wild fusion #{name}"),
+        :path => path_step(nil, nil, [:derived_catch, identity].freeze),
         :path_length => 1
       }
       add_plan(identity, plan)
       @direct_caught_fusions[identity] ||= []
       @direct_caught_fusions[identity] << plan
-      apply_caught_fusion_transformation(identity, plan)
+      apply_caught_fusion_transformation(identity, plan, material_code)
     end
 
     def caught_unfusion_choice_key(identity, plan)
@@ -1696,7 +1917,7 @@ module Ironmon
           cooperative_checkpoint if (pair_offset % 8).zero?
           second = @material_ids[second_index]
           @excluded_material_pair_offsets << pair_offset if
-            !compatible_material_pair?(first, second)
+            !compatible_pivot?(first, second) && (first == second || !compatible_pivot?(second, first))
           first_number = GameData::Species.get(first).id_number
           second_number = GameData::Species.get(second).id_number
           pair_code = (first_number << 10) | second_number
@@ -1709,10 +1930,12 @@ module Ironmon
     end
 
     def finish_material_pair_preparation
+      @prepared_closure_work = nil
       fusion_closure_job_id
       tracker_custom_fusion_pool_membership
-      tracker_base_proof_snapshot
-      tracker_resource_supply_snapshot
+      if @pair_count > 0
+        @prepared_closure_work = PreparedTrackerJsonObject.new(build_fusion_closure_work) { cooperative_checkpoint }
+      end
       @material_pairs_prepared = true
       @phase = @pair_count > 0 ? :player_fusions : :complete
     end
@@ -1780,7 +2003,7 @@ module Ironmon
       })
     end
 
-    def add_plan(identity, plan)
+    def add_plan(identity, plan, include_partner = true, evolution = false)
       fusion_identity = Ironmon.fusion_species_identity(identity)
       species = nil
       if fusion_identity
@@ -1793,25 +2016,30 @@ module Ironmon
         key = species.id
         fused = species.is_a?(GameData::FusedSpecies)
       end
+      if include_partner && !evolution && @configuration && @configuration.doubles?
+        @non_partner_species[key] = true
+        retain_entry_cost(@direct_fusion_costs, key, plan[:items]) if fused
+      end
       plans = @plans[key]
       newly_obtainable = plans.empty?
-      return false if plans.any? { |existing| plan_dominates?(existing, plan) }
-      plans.delete_if { |existing| plan_dominates?(plan, existing) }
-      plans << plan
-      if plans.length > 1
+      added = retain_acquisition_plan(plans, plan)
+      body_added = !fused && !plan[:transformation_used] &&
+        retain_acquisition_plan((@fusion_body_plans[key] ||= []), plan)
+      return false unless added || body_added
+      if added && plans.length > 1
         plans.sort_by! do |entry|
           [entry[:items].values.inject(0, :+), entry[:constraints].length,
            entry[:path_length].to_i]
         end
       end
-      added = true
       if plans.length > MAX_PLANS_PER_SPECIES
         plans.slice!(MAX_PLANS_PER_SPECIES, plans.length)
         added = plans.include?(plan)
       end
       @obtainable_count = @obtainable_count.to_i + 1 if
         added && newly_obtainable
-      if added && !fused
+      return false unless added || body_added
+      if !fused
         @queued_normal_evolutions ||= {}
         @normal_evolution_queue ||= []
         if !@queued_normal_evolutions[key]
@@ -1819,7 +2047,23 @@ module Ironmon
           @normal_evolution_queue << key
         end
       end
-      return added
+      if include_partner && @configuration && @configuration.doubles?
+        partner = Ironmon.combat_partner_species(key, @recipe["seed"], generation_profile_id, Configuration::SCHEMA_3_COMBAT_PARTNER_RULES)
+        paired = clone_plan(plan)
+        paired[:reason] = :combat_partner
+        paired[:path] = nil
+        paired[:bulk_witness] = [:combat_partner, plan, key]
+        paired[:path_length] = paired[:path_length].to_i + 1
+        add_plan(partner, paired, false)
+      end
+      return true
+    end
+
+    def retain_acquisition_plan(plans, plan)
+      return false if plans.any? { |existing| plan_dominates?(existing, plan) }
+      plans.delete_if { |existing| plan_dominates?(plan, existing) }
+      plans << plan
+      return true
     end
 
     def plan_dominates?(first, second)
@@ -1858,6 +2102,7 @@ module Ironmon
         :items => plan[:items].dup,
         :constraints => plan[:constraints].dup,
         :source_uses => plan[:source_uses].dup,
+        :transformation_used => plan[:transformation_used],
         :reason => plan[:reason],
         :path => plan[:path],
         :bulk_witness => plan[:bulk_witness],
@@ -1897,10 +2142,15 @@ module Ironmon
           next
         end
         detail = current[2]
-        step = if detail.is_a?(Array) && detail[0] == :fusion
+        step = case detail.is_a?(Array) && detail[0]
+               when :fusion
                  body = GameData::Species.get(detail[1])
                  head = GameData::Species.get(detail[2])
                  "Fuse #{body.name} as Body with #{head.name} as Head"
+               when :derived_catch
+                 "Catch the derived wild fusion #{Ironmon.tracker_search_species_name(detail[1])}"
+               when :unfusion
+                 "Unfuse the caught fusion and keep #{GameData::Species.get(detail[1]).name}"
                else
                  detail.to_s
                end
@@ -1915,6 +2165,10 @@ module Ironmon
       return materialize_path(plan[:path]) if plan[:path]
       witness = plan[:bulk_witness]
       return [] if !witness
+      if witness[0] == :combat_partner
+        name = Ironmon.tracker_search_species_name(witness[2])
+        return materialize_plan_path(witness[1]) + ["Acquire #{name} to receive its partner."]
+      end
       if witness[0] == :fusion
         body = GameData::Species.get(witness[1])
         head = GameData::Species.get(witness[2])
@@ -1944,7 +2198,7 @@ module Ironmon
         @recipe["seed"], :wild,
         @configuration.wild_policy,
         Ironmon.normal_species_pool,
-        Ironmon.custom_fusion_pool, {},
+        Ironmon.mapping_fusion_pool(@configuration.wild_policy, @recipe["seed"]), {},
         @recipe["species_generator_version"]
       )
       return @species_generator
@@ -2095,11 +2349,7 @@ module Ironmon
     return service.passive_target_snapshot(species)
   end
 
-  def self.tracker_obtainability_status(species, recipe)
-    return tracker_obtainability_snapshot(species, recipe)["status"]
-  end
-
-  def self.tracker_obtainability_identity_status(species_id, recipe)
+  def self.tracker_obtainability_mark(species_id, recipe)
     identity = species_id.to_s.split(":", 2)[0]
     fusion = /\AB(\d+)H(\d+)\z/.match(identity)
     fusion_number = nil
@@ -2107,15 +2357,17 @@ module Ironmon
       fusion_number = (fusion[1].to_i * NB_POKEMON) + fusion[2].to_i
     else
       species = GameData::Species.try_get(identity.to_sym)
-      return nil if !species
+      return {} if !species
       identity = species.id.to_s
     end
     service = tracker_obtainability_service(recipe)
-    return service.passive_identity_status(identity.to_sym, fusion_number)
+    mark = { "obtainability_status" => service.passive_identity_status(identity.to_sym, fusion_number) }
+    mark["partner_only"] = true if service.partner_only_identity?(identity.to_sym, fusion_number)
+    return mark
   end
 
   def self.update_tracker_obtainability
-    return if tracker_opening_loss_reset_pending?
+    return if tracker_lookup_animation_active? || tracker_opening_loss_reset_pending?
     archive_menu = tracker_archive_lookup_menu_ready?
     return if !archive_menu && !tracker_obtainability_session_ready?
     return if !tracker_obtainability_work_due?
@@ -2215,6 +2467,10 @@ module Ironmon
   def self.tracker_lookup_transition_pending?
     return @reset_in_progress || @tracker_seed_import_pending ||
       tracker_opening_loss_reset_pending?
+  end
+
+  def self.tracker_lookup_animation_active?
+    return defined?(SpeedTransitions) && SpeedTransitions.active?
   end
 
   def self.tracker_archive_lookup_menu_ready?

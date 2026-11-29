@@ -6,6 +6,11 @@ namespace Ironmon.Tracker.Protocol.Lookup;
 public sealed class PokemonObtainabilityRequestPayload
 {
     /// <summary>
+    /// Gets the multipart encoding the tracker accepts for oversized lookup responses.
+    /// </summary>
+    public int LookupResponseEncoding { get; } = TrackerProtocol.LookupResponseEncodingVersion;
+
+    /// <summary>
     /// Gets or initializes whether the tracker can filter material-pair feasibility from the game-owned proof inputs.
     /// </summary>
     public bool UseNativeMaterialPairPreparation { get; init; }
@@ -58,6 +63,11 @@ public sealed class PokemonObtainabilityRequestPayload
 /// </summary>
 public sealed class DebugPokemonObtainabilityRequestPayload
 {
+    /// <summary>
+    /// Gets the multipart encoding the tracker accepts for oversized lookup responses.
+    /// </summary>
+    public int LookupResponseEncoding { get; } = TrackerProtocol.LookupResponseEncodingVersion;
+
     /// <summary>
     /// Gets or initializes whether the tracker can filter material-pair feasibility from the game-owned proof inputs.
     /// </summary>
@@ -117,6 +127,11 @@ public sealed class PokemonObtainabilitySnapshot
     /// Gets or initializes the current proof status.
     /// </summary>
     public PokemonObtainabilityStatus Status { get; init; } = PokemonObtainabilityStatus.Calculating;
+
+    /// <summary>
+    /// Gets whether the species must first be acquired as the companion of its reciprocal partner.
+    /// </summary>
+    public bool PartnerOnly { get; init; }
 
     /// <summary>
     /// Gets or initializes the concise explanation for the status.
@@ -200,6 +215,11 @@ public sealed class PokemonObtainabilityResponsePayload
     public IReadOnlyList<string> ObtainableSpeciesIds { get; init; } = [];
 
     /// <summary>
+    /// Gets the requested species whose only acquisition is a partner grant.
+    /// </summary>
+    public IReadOnlyList<string> PartnerOnlySpeciesIds { get; init; } = [];
+
+    /// <summary>
     /// Gets or initializes the requested evolution-edge keys backed by a proven executable route.
     /// </summary>
     public IReadOnlyList<string> ObtainableEvolutionEdgeKeys { get; init; } = [];
@@ -220,6 +240,41 @@ public sealed class PokemonObtainabilityResponsePayload
 /// </summary>
 public sealed class PlayerFusionClosureWorkPayload
 {
+    /// <summary>
+    /// Gets the reciprocal partner table for fused Pokémon in a Doubles proof job, or <see langword="null"/> for Singles.
+    /// </summary>
+    public CombatPartnerWorkPayload? CombatPartners { get; init; }
+
+    /// <summary>
+    /// Gets the original catch witnesses eligible for the one-time fusion reversal in Doubles, or <see langword="null"/> for Singles.
+    /// </summary>
+    public IReadOnlyList<PlayerFusionProofSpeciesPayload>? CombatCaughtProofs { get; init; }
+
+    /// <summary>
+    /// Gets optional source-free fusion ownership proofs omitted from <see cref="BaseProofs"/>.
+    /// Each record contains the species number followed by the path length shifted left one bit, both as little-endian 32-bit words.
+    /// The low bit of the second word marks partner-only ownership in Doubles.
+    /// </summary>
+    public byte[]? PackedSimpleBaseProofs { get; init; }
+
+    /// <summary>
+    /// Gets optional source-free catch proofs omitted from <see cref="CombatCaughtProofs"/> in Doubles.
+    /// Records use the same encoding as <see cref="PackedSimpleBaseProofs"/> with a clear partner-only bit.
+    /// </summary>
+    public byte[]? PackedSimpleCaughtProofs { get; init; }
+
+    /// <summary>
+    /// Gets the acquisition proofs for unfused Pokémon that can arrive while the player holds a fusion body.
+    /// A final closure requires this list, which can be empty. Direct-encounter requests can omit it.
+    /// </summary>
+    public IReadOnlyList<PlayerFusionProofSpeciesPayload>? CombatIncomingProofs { get; init; }
+
+    /// <summary>
+    /// Gets the acquisition proofs for retained unfused Pokémon whose fusion action is still available.
+    /// A final closure requires this list, which can be empty. Direct-encounter requests can omit it.
+    /// </summary>
+    public IReadOnlyList<PlayerFusionProofSpeciesPayload>? FusionBodyProofs { get; init; }
+
     /// <summary>
     /// Gets or initializes whether the tracker must determine material-pair feasibility instead of receiving precomputed exclusions.
     /// </summary>
@@ -340,10 +395,37 @@ public sealed class PlayerFusionClosureWorkPayload
 }
 
 /// <summary>
+/// Encodes the game-validated combat partner assignments for the pinned custom fusion pool.
+/// </summary>
+public sealed class CombatPartnerWorkPayload
+{
+    /// <summary>
+    /// Gets the format version of the packed combat partner table.
+    /// </summary>
+    public required int Version { get; init; }
+
+    /// <summary>
+    /// Gets the SHA-256 digest of the packed bytes.
+    /// </summary>
+    public required string Sha256 { get; init; }
+
+    /// <summary>
+    /// Gets the base64-encoded little-endian 24-bit partner identifiers.
+    /// </summary>
+    public required string Pairs { get; init; }
+}
+
+/// <summary>
 /// Carries every nondominated base proof for one normal or directly caught fusion species.
 /// </summary>
 public sealed class PlayerFusionProofSpeciesPayload
 {
+    /// <summary>
+    /// Gets alternative evolution-item costs for a direct fusion acquisition. An empty list represents an item-free entry.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, int>> EntryItemCosts { get; init; } = [];
+
+
     /// <summary>
     /// Gets the numeric species identifier.
     /// </summary>
@@ -353,6 +435,11 @@ public sealed class PlayerFusionProofSpeciesPayload
     /// Gets the bounded nondominated proof states for the species.
     /// </summary>
     public IReadOnlyList<PlayerFusionProofPlanPayload> Plans { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether all native acquisition proofs for this species end with a partner grant.
+    /// </summary>
+    public bool PartnerOnly { get; init; }
 }
 
 /// <summary>
@@ -392,9 +479,24 @@ public sealed class PlayerFusionClosureResultPayload
     public required string JobId { get; init; }
 
     /// <summary>
+    /// Gets whether a final Singles calculation required a compatible incoming acquisition for every player-fusion head.
+    /// </summary>
+    public bool IncomingHeadChecked { get; init; }
+
+    /// <summary>
+    /// Gets whether the final calculation required an unused fusion action for each retained material.
+    /// </summary>
+    public bool FusionBodyChecked { get; init; }
+
+    /// <summary>
     /// Gets the packed final obtainability bitset in numeric custom-fusion order.
     /// </summary>
     public IReadOnlyList<uint> ObtainableFusionWords { get; init; } = [];
+
+    /// <summary>
+    /// Gets the optional final membership bits for species whose only acquisition is a partner grant.
+    /// </summary>
+    public IReadOnlyList<uint>? PartnerOnlyWords { get; init; }
 
     /// <summary>
     /// Gets the mapped fusion identifiers that can be caught through derived wild encounters.
@@ -402,7 +504,14 @@ public sealed class PlayerFusionClosureResultPayload
     public IReadOnlyList<int> DirectEncounterFusionIds { get; init; } = [];
 
     /// <summary>
-    /// Gets sorted executable evolution edges packed as unsigned delta varints.
+    /// Gets the first-stage canonical unfusion materials in the order of <see cref="DirectEncounterFusionIds"/>.
+    /// Each four-byte little-endian word contains the body number shifted left ten bits and the head number in the low ten bits.
+    /// </summary>
+    public byte[]? PackedDirectUnfusionMaterials { get; init; }
+
+    /// <summary>
+    /// Gets sorted executable evolution edges packed as unsigned delta varints. Each edge is its source number times
+    /// one more than the largest species number, plus its target number.
     /// </summary>
     public byte[] PackedExecutableEvolutionEdges { get; init; } = [];
 

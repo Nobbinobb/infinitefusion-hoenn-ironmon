@@ -64,11 +64,13 @@ module IronmonStartupPreparationTests
     PLAYER_VARIABLES.each { |name| Ironmon.instance_variable_set("@#{name}", nil) }
     $PokemonGlobal = PokemonGlobalMetadata.new
     $PokemonGlobal.ironmon_mode = true
+    $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
     $PokemonGlobal.ironmon_seed = 2_130_529_734
     $PokemonGlobal.ironmon_pivot_state = Ironmon::PivotState.new
     data = { :global_metadata => $PokemonGlobal }
     stats = Ironmon::BaseStatGenerator.new($PokemonGlobal.ironmon_seed, Ironmon.base_stat_source_fingerprint)
     connection = Object.new
+    connection.define_singleton_method(:doubles_supported?) { true }
     connection.define_singleton_method(:update_loading) { state[:pumps] += 1; true }
     connection.define_singleton_method(:send_startup_preparation_progress) do |payload|
       state[:events] << payload.dup
@@ -132,10 +134,6 @@ module IronmonStartupPreparationTests
     return @pool
   end
 
-  def self.full_pool
-    return @full_pool
-  end
-
   def self.test_loading_flow
     with_runtime do |state, data|
       assert(Game.load(data) == :loaded, "normal save loading preserves the underlying result")
@@ -143,7 +141,7 @@ module IronmonStartupPreparationTests
       assert(mapper.startup_prepared? && !Ironmon.instance_variable_get(:@player_fusion_preparation_fiber) &&
         mapper.instance_variable_get(:@work_checkpoint).nil?,
         "pairing and result lookup indexes finish before Game.load returns control")
-      assert(state[:phases][:result_index] && state[:progress] > 1 && state[:pumps] > 0,
+      assert(state[:phases][:prepared] && state[:progress] > 1 && state[:pumps] > 0,
         "loading reports cooperative progress and pumps its restricted connection")
       assert(state[:screens] == 1 && state[:opened] == 1 && state[:closed] == 1 && state[:anchors] == 1 &&
         state[:hooks] == 0 && !Ironmon::StartupPreparation.active?,
@@ -157,16 +155,48 @@ module IronmonStartupPreparationTests
         "loading renders preserve saved clocks and reset gameplay pacing")
       baseline = Ironmon::PlayerFusionMapper.new($PokemonGlobal.ironmon_seed, pool, {}, {}, Ironmon.base_stat_generator)
       baseline.prepare
-      baseline.prepare_startup_result_index
-      assert(mapper.instance_variable_get(:@fusion_pairs) == baseline.instance_variable_get(:@fusion_pairs) &&
-        mapper.instance_variable_get(:@result_bst_index) == baseline.instance_variable_get(:@result_bst_index),
-        "startup warming preserves exact seeded pairings and lookup index contents")
-      index = mapper.instance_variable_get(:@result_bst_index)
+      assert(mapper.recipe_species_ids == baseline.recipe_species_ids &&
+        mapper.species_pair(:BULBASAUR, :CHARMANDER) == baseline.species_pair(:BULBASAUR, :CHARMANDER),
+        "startup warming preserves seeded recipes and physical material orientation")
+      ids = mapper.recipe_species_ids
       Ironmon.finish_player_fusion_startup_preparation { |_current| }
-      assert(Ironmon.player_fusion_mapper.equal?(mapper) && mapper.instance_variable_get(:@result_bst_index).equal?(index) &&
+      assert(Ironmon.player_fusion_mapper.equal?(mapper) && mapper.recipe_species_ids.equal?(ids) &&
         !Ironmon.advance_player_fusion_pairing,
         "a fully warmed mapper is reused and leaves no passive calculation after the map opens")
     end
+  end
+
+  def self.test_starter_partners_on_continue
+    previous_map, previous_trainer = $game_map, $Trainer
+    prepare = Ironmon.method(:prepare_combat_partners)
+    with_runtime do |state, data|
+      $game_map = Struct.new(:map_id).new(Ironmon::STARTER_ENCOUNTER_MAP_ID)
+      $Trainer = Player.new("Starter", :YOUNGSTER)
+      prepared_seeds = []
+      Ironmon.define_singleton_method(:prepare_combat_partners) do |&checkpoint|
+        pumps = state[:pumps]
+        checkpoint.call
+        IronmonStartupPreparationTests.assert(Ironmon::StartupPreparation.active? && state[:pumps] > pumps,
+          "starter partners finish inside the responsive load screen")
+        prepared_seeds << $PokemonGlobal.ironmon_seed
+      end
+      Game.load(data)
+      assert(prepared_seeds.empty?, "Singles loads skip combat partners")
+      $PokemonGlobal.ironmon_configuration = Ironmon::Configuration.from(Ironmon.configuration.to_h.merge(
+        :schema_version => 3, :run_format => Ironmon::Configuration::DOUBLES_FORMAT))
+      Game.load(data)
+      ready = [$PokemonGlobal.ironmon_seed]
+      assert(prepared_seeds == ready, "Continue finishes partner preparation before the starter bag can open")
+      $game_map.map_id += 1
+      Game.load(data)
+      $game_map.map_id = Ironmon::STARTER_ENCOUNTER_MAP_ID
+      $Trainer.party << Pokemon.new(:PIKACHU, 5)
+      Game.load(data)
+      assert(prepared_seeds == ready, "other maps and a resumed team skip starter preparation")
+    end
+  ensure
+    Ironmon.define_singleton_method(:prepare_combat_partners, prepare)
+    $game_map, $Trainer = previous_map, previous_trainer
   end
 
   def self.test_skips_and_failures
@@ -279,26 +309,25 @@ module IronmonStartupPreparationTests
 
   def self.test_full_startup_helper
     with_runtime do |state, data|
-      Ironmon.define_singleton_method(:custom_fusion_pool_numbers) { IronmonStartupPreparationTests.full_pool }
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       assert(Game.load(data) == :loaded, "the full native startup helper completes behind the loading scope")
       elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
       mapper = Ironmon.player_fusion_mapper
-      index = mapper.instance_variable_get(:@result_bst_index)
-      assert(elapsed < 30 && mapper.startup_prepared? && index.values.sum(&:length) == full_pool.length &&
-        state[:phases][:result_index] && !Ironmon.advance_player_fusion_pairing,
-        "every real custom fusion is indexed before loading returns, with no passive work left for gameplay")
-      return { "seed" => $PokemonGlobal.ironmon_seed, "identities" => full_pool.length,
+      entries = mapper.recipe_species_ids.length
+      assert(elapsed < 30 && mapper.startup_prepared? && entries.between?(1, pool.length) &&
+        state[:phases][:prepared] && !Ironmon.advance_player_fusion_pairing,
+        "the playable roster is indexed before loading returns, with no passive work left for gameplay")
+      return { "seed" => $PokemonGlobal.ironmon_seed, "identities" => pool.length,
         "seconds" => elapsed, "progress_callbacks" => state[:progress], "phases" => state[:phases].keys.map(&:to_s),
-        "index_entries" => index.values.sum(&:length), "background_pending" => false,
+        "index_entries" => entries, "background_pending" => false,
         "stage_events" => state[:events] }
     end
   end
 
   def self.run_cases
-    @full_pool = Ironmon.custom_fusion_pool_numbers
-    @pool = 8.times.map { |index| @full_pool[index * @full_pool.length / 8] }
+    @pool = Ironmon.custom_fusion_pool_numbers
     test_loading_flow
+    test_starter_partners_on_continue
     test_skips_and_failures
     test_native_screen
     test_stage_only_events
