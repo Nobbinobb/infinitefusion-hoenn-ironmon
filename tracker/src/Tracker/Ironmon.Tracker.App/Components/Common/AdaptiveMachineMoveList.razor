@@ -1,0 +1,17 @@
+<div class="move-list" aria-label="@Title">
+    <MoveTableHeading Title="@Title" />
+    @foreach (string id in MoveIds)
+    {
+        @if (Catalog.TryGetValue(id, out MoveAccessEntrySnapshot? move))
+        {
+            <MoveRow @key="id" Name="@move.Name" Type="@move.Type" Category="@move.Category" Power="@move.Power" Accuracy="@move.Accuracy"
+                     PpText="@move.TotalPp.ToString(CultureInfo.InvariantCulture)" TotalPp="@move.TotalPp" Selected="() => SelectMove(move)" />
+        }
+    }
+</div>
+
+@if (_selectedMove is { } selected)
+{
+    <MoveDetailPanel Name="@selected.Name" Type="@selected.Type" Category="@selected.Category" Description="@selected.Description"
+                     Power="@selected.Power" Accuracy="@selected.Accuracy" PpText="@selected.TotalPp.ToString(CultureInfo.InvariantCulture)" Closed="CloseMove" />
+}

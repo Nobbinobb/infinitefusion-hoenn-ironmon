@@ -22,6 +22,7 @@ begin
     File.join(source_root, "src/load_order.json"),
     false
   )
+  Ironmon::GameplayCollection.directory_override = File.join(output_root, "collection")
   raise "The native graphics/input runtime is missing" if !defined?(Graphics) || !defined?(Input)
   raise "The selected Hoenn release is not supported" if !Ironmon.compatible?
   raise "Compiled species data is empty" if GameData::Species.keys.empty?
@@ -46,7 +47,7 @@ begin
     ["species forms and single evolution", "Evolution-Party-Rules.rb"],
     ["combat partners", "Combat-Partners.rb"],
     ["doubles obtainability", "Doubles-Obtainability.rb"],
-    ["partner machines", "Partner-Machines.rb"],
+    ["adaptive machines", "Partner-Machines.rb"],
     ["collection startup", "Collection-Startup.rb"],
     ["deterministic hashing", "Deterministic-Hashing.rb"],
     ["UTF-8 tracker text", "Tracker-JSON.rb"],

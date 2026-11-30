@@ -123,4 +123,9 @@ public sealed class GameCurrentStatePayload
     /// Gets the individual gym badge flags in trainer-card order, or null when unavailable.
     /// </summary>
     public IReadOnlyList<bool>? Badges { get; }
+
+    /// <summary>
+    /// Gets or initializes the current Doubles Adaptive Machine sets when supported.
+    /// </summary>
+    public AdaptiveMachineSetsSnapshot? AdaptiveMachineSets { get; init; }
 }

@@ -310,6 +310,20 @@ public sealed partial class TrackerRequestClient
     }
 
     /// <summary>
+    /// Requests a cursor change without committing the open game choice.
+    /// </summary>
+    /// <param name="request">The exact menu and set index to highlight.</param>
+    /// <param name="cancellationToken">The token that cancels waiting for the response.</param>
+    /// <returns>The game's acceptance or rejection of the request.</returns>
+    public Task<AdaptiveMachineSelectionResponsePayload> SelectAdaptiveMachineSetAsync(AdaptiveMachineSelectionRequestPayload request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ChoiceId);
+        ArgumentOutOfRangeException.ThrowIfNegative(request.SetIndex);
+        return _session.SendAsync<AdaptiveMachineSelectionRequestPayload, AdaptiveMachineSelectionResponsePayload>(TrackerCommands.SelectAdaptiveMachineSet, request, GetConnectedRunId(), cancellationToken);
+    }
+
+    /// <summary>
     /// Searches normal Pokemon in the connected game for Favorite Clause suggestions.
     /// </summary>
     /// <param name="query">The name fragment entered by the user.</param>

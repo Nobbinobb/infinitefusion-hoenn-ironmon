@@ -12,6 +12,7 @@ class Scene_Map
   alias ironmon_original_create_spritesets createSpritesets
   def createSpritesets
     Ironmon.pause_tracker_obtainability_for_map
+    Ironmon.patch_woods_adaptive_machine_reward($game_map.map_id, $game_map) if $game_map
     ironmon_original_create_spritesets
     reveal = Ironmon.checkpoint_reveal_frames
     @checkpoint_reveal_frames = reveal if Ironmon.finish_pending_reset
@@ -41,6 +42,7 @@ class Scene_Map
         Ironmon.resolve_pending_pivot(pending[:acquisition_id])
         return
       end
+      return if !pbMapInterpreterRunning? && Ironmon.resume_adaptive_machine_offer
     end
     result = ironmon_original_update
     if Ironmon.active?

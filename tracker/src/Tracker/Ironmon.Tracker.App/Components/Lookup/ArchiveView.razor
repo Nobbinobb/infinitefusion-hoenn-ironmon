@@ -17,12 +17,25 @@
             }
         </nav>
         <div class="obsidian-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Summary)" hidden="@(_selectedSection != ArchiveSection.Summary)">
-            <div class="obsidian-archive-run-actions">
-                <ArchiveRunEntry Recipe="selectedRecipe" />
-                <SeedTokenExportPanel @key="selectedRecipe.RunId" Recipe="selectedRecipe" Title="@Text["Seeds.ArchiveExport.Title"]" Description="@Text["Seeds.ArchiveExport.Description"]" Compact="true" />
-            </div>
-            <RunStatistics @key="selectedRecipe.RunId" Statistics="selectedRecipe.Statistics" />
-            <ArchivePokemonHistory Recipe="selectedRecipe" GameRoot="@GameRoot" PokemonSelected="OpenHistoryPokemon" />
+            @if (_adaptiveMachineSetsOpen && selectedRecipe.AdaptiveMachineSets is { } adaptiveMachineSets)
+            {
+                <ArchivedAdaptiveMachineSets @key="selectedRecipe.RunId" Archive="@adaptiveMachineSets" Back="CloseAdaptiveMachineSets" />
+            }
+            else
+            {
+                <div class="obsidian-archive-run-actions">
+                    <ArchiveRunEntry Recipe="selectedRecipe" />
+                    <div class="am-archive-actions">
+                        @if (selectedRecipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles && selectedRecipe.AdaptiveMachineSets is not null)
+                        {
+                            <button class="am-action" type="button" @onclick="OpenAdaptiveMachineSets">@Text["AdaptiveMachines.Title"]</button>
+                        }
+                        <SeedTokenExportPanel @key="selectedRecipe.RunId" Recipe="selectedRecipe" Title="@Text["Seeds.ArchiveExport.Title"]" Description="@Text["Seeds.ArchiveExport.Description"]" Compact="true" />
+                    </div>
+                </div>
+                <RunStatistics @key="selectedRecipe.RunId" Statistics="selectedRecipe.Statistics" />
+                <ArchivePokemonHistory Recipe="selectedRecipe" GameRoot="@GameRoot" PokemonSelected="OpenHistoryPokemon" />
+            }
         </div>
         @if (!LookupPreparationDeferred)
         {

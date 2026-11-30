@@ -19,6 +19,7 @@ public partial class ArchiveView : IDisposable
     private long _historyLookupVersion;
     private bool _explicitPreparationRequested;
     private bool _observedAutomaticSelection;
+    private bool _adaptiveMachineSetsOpen;
 
     /// <summary>
     /// Gets or initializes the completed-run recipe archive.
@@ -106,6 +107,7 @@ public partial class ArchiveView : IDisposable
     private void ShowHistory()
     {
         _showHistory = true;
+        _adaptiveMachineSetsOpen = false;
         StopObtainabilityPrecalculation();
     }
 
@@ -124,6 +126,7 @@ public partial class ArchiveView : IDisposable
         _selection.Select(runId);
         _selection.SetExpanded(true);
         _showHistory = false;
+        _adaptiveMachineSetsOpen = false;
         _explicitPreparationRequested = true;
         RestartObtainabilityPrecalculation();
     }
@@ -152,9 +155,22 @@ public partial class ArchiveView : IDisposable
     private void SelectSection(ArchiveSection section)
     {
         _selectedSection = section;
+        _adaptiveMachineSetsOpen = false;
         if (section != ArchiveSection.Summary || !LookupPreparationDeferred)
             RequestForegroundPreparation();
     }
+
+    /// <summary>
+    /// Opens the saved AM sets within the run Summary.
+    /// </summary>
+    private void OpenAdaptiveMachineSets()
+        => _adaptiveMachineSetsOpen = true;
+
+    /// <summary>
+    /// Returns to the archived run's main Summary.
+    /// </summary>
+    private void CloseAdaptiveMachineSets()
+        => _adaptiveMachineSetsOpen = false;
 
     /// <summary>
     /// Promotes an automatically selected run once the user requests its visible information.
@@ -217,7 +233,10 @@ public partial class ArchiveView : IDisposable
         _recipes = CompletedRuns.Recipes;
         _selection.Refresh([.. _recipes.Select(recipe => recipe.RunId)], requestedRunId);
         if (previous != _selection.SelectedRunId)
+        {
             _historySpeciesId = null;
+            _adaptiveMachineSetsOpen = false;
+        }
     }
 
     /// <summary>

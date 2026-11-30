@@ -68,6 +68,12 @@ public partial class PlayerCard
     public PlayerPokemonSnapshot? Player { get; set; }
 
     /// <summary>
+    /// Gets or sets the contextual Doubles action for inspecting Adaptive Machine sets.
+    /// </summary>
+    [Parameter]
+    public EventCallback AdaptiveMachineSetsRequested { get; set; }
+
+    /// <summary>
     /// Gets or sets the connected game installation directory.
     /// </summary>
     [Parameter]

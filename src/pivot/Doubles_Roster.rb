@@ -104,7 +104,7 @@ module Ironmon
     commit_pending_result(pending[:acquisition_id], result, action)
     if !action_selector
       pbMessage(_INTL("Your team is now {1} and {2}.", usable_party[0].name, usable_party[1].name))
-      announce_partner_machines(pair[1 - slot], pending[:awarded_partner_machines]) if pair.length == 2
+      resume_adaptive_machine_offer
       prompt_runner_nicknames
     end
     return true
@@ -157,7 +157,6 @@ module Ironmon
     replacement = pending[:companion] ||= build_evolution_companion(
       pending[:evolving], old, "#{pending[:id]}/partner")
     register_doubles_companion(replacement)
-    pending[:awarded_partner_machines] ||= award_partner_machines(old, pending[:id])
     if index
       $Trainer.party[index] = replacement
       saved_team = $PokemonGlobal.pokemonSelectionOriginalParty
@@ -167,7 +166,6 @@ module Ironmon
     pending[:evolving].instance_variable_set(:@ironmon_doubles_debug_override, false)
     state.pending_pair_evolution = nil
     GameplayCollection::Ownership.poll("partner_replacement", false, true)
-    announce_partner_machines(old, pending[:awarded_partner_machines])
     return true
   end
 

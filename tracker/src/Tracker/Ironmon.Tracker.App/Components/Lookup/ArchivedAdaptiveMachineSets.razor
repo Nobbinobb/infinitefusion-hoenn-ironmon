@@ -1,0 +1,60 @@
+<section class="am-sets" aria-label="@Text["AdaptiveMachines.Title"]">
+    @if (_replacement is { } replacement)
+    {
+        <button class="am-back" type="button" @onclick="CloseEntry">‹ @Text["AdaptiveMachines.Title"]</button>
+        <h2>@Text["AdaptiveMachines.Replaced", SetLetter(replacement.SetIndex)]</h2>
+        <p class="am-history-context">@FormatReplacement(replacement)</p>
+        <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Before"]" MoveIds="@replacement.PreviousMoves" Catalog="@Archive.Moves" />
+        <div class="am-offered-moves">
+            <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.After"]" MoveIds="@replacement.Moves" Catalog="@Archive.Moves" />
+        </div>
+    }
+    else if (_rewardOpen && Archive.Reward is { } selectedReward)
+    {
+        <button class="am-back" type="button" @onclick="CloseEntry">‹ @Text["AdaptiveMachines.Title"]</button>
+        <h2>@Text["AdaptiveMachines.Claimed", SetLetter(selectedReward.SetIndex)]</h2>
+        <p class="am-history-context">@selectedReward.Area</p>
+        <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Received"]" MoveIds="@selectedReward.Moves" Catalog="@Archive.Moves" />
+    }
+    else
+    {
+        <button class="am-back" type="button" @onclick="Back">‹ @Text["Archive.Sections.Summary"]</button>
+        <h2>@Text["AdaptiveMachines.Title"]</h2>
+        <AdaptiveMachineSetPicker Count="@DisplayedSets.Count" SelectedIndex="@_setIndex" SelectedIndexChanged="SelectSet" />
+        <div class="am-history-points" role="group" aria-label="@Text["AdaptiveMachines.Snapshot"]">
+            <button type="button" aria-pressed="@(!_final ? "true" : "false")" @onclick="ShowStarting">@Text["AdaptiveMachines.Starting"]</button>
+            <button type="button" aria-pressed="@(_final ? "true" : "false")" @onclick="ShowFinal">@Text["AdaptiveMachines.Final"]</button>
+        </div>
+        @if (DisplayedSets.Count > _setIndex)
+        {
+            <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Set", SetLetter(_setIndex)]" MoveIds="@DisplayedSets[_setIndex]" Catalog="@Archive.Moves" />
+        }
+        @if (Archive.Replacements.Count > 0)
+        {
+            <section class="am-history" aria-label="@Text["AdaptiveMachines.Replacements"]">
+                <h3>@Text["AdaptiveMachines.Replacements"]</h3>
+                <ol>
+                    @foreach (AdaptiveMachineReplacementPayload entry in Archive.Replacements.Reverse())
+                    {
+                        <li>
+                            <button type="button" @onclick="() => OpenReplacement(entry)">
+                                <span><strong>@Text["AdaptiveMachines.Replaced", SetLetter(entry.SetIndex)]</strong><small>@FormatReplacement(entry)</small></span>
+                                <span aria-hidden="true">›</span>
+                            </button>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+        @if (Archive.Reward is { } reward)
+        {
+            <section class="am-history" aria-label="@Text["AdaptiveMachines.Reward"]">
+                <h3>@Text["AdaptiveMachines.Reward"]</h3>
+                <button type="button" @onclick="OpenReward">
+                    <span><strong>@Text["AdaptiveMachines.Claimed", SetLetter(reward.SetIndex)]</strong><small>@reward.Area</small></span>
+                    <span aria-hidden="true">›</span>
+                </button>
+            </section>
+        }
+    }
+</section>

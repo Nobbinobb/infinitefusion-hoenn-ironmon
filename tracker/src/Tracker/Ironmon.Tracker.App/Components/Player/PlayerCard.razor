@@ -1,5 +1,15 @@
 <section class="obsidian obsidian-player" role="tabpanel" aria-label="@Text["Player.Card.PlayerPokemon"]">
-    <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@Player?.MemberId" SelectedMemberIdChanged="@SelectedMemberIdChanged" />
+    @if (AdaptiveMachineSetsRequested.HasDelegate)
+    {
+        <div class="am-roster-actions">
+            <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@Player?.MemberId" SelectedMemberIdChanged="@SelectedMemberIdChanged" />
+            <button type="button" class="am-action" @onclick="AdaptiveMachineSetsRequested">@Text["AdaptiveMachines.Title"]</button>
+        </div>
+    }
+    else
+    {
+        <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@Player?.MemberId" SelectedMemberIdChanged="@SelectedMemberIdChanged" />
+    }
     <ObsidianIdentityPanel GameRoot="@GameRoot" SpritePath="@Player?.SpritePath" SpriteLabel="@(Player?.SpeciesName ?? GetName())" Name="@GetName()" Kicker="@GetCardKicker()" Level="@Player?.Level" Gender="@Player?.Gender" DetailsLabel="@Text["Player.Card.PokemonDetails"]">
         <Metadata>
             @if (Player is not null)

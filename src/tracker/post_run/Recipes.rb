@@ -79,6 +79,8 @@ module Ironmon
       recipe["defer_automatic_preparation"] = true
     end
     recipe["collection_attempt_ids"] = tracker_owned_iv_attempt_ids(recipe, true)
+    sets = tracker_archived_adaptive_machine_sets
+    recipe["adaptive_machine_sets"] = sets if sets
     return recipe
   end
 

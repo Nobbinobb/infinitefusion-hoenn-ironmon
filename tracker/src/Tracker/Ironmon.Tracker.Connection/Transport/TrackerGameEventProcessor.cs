@@ -147,6 +147,14 @@ internal sealed class TrackerGameEventProcessor
             return;
         }
 
+        if (message.Event == TrackerEvents.AdaptiveMachineSetsChanged)
+        {
+            if (message.RunId is not null && _state.Snapshot.CurrentState?.RunId == message.RunId)
+                _runState.UpdateAdaptiveMachineSets(TrackerJson.DeserializePayload<AdaptiveMachineSetsSnapshot>(message.Payload));
+
+            return;
+        }
+
         if (message.Event == TrackerEvents.RunCompleted)
         {
             if (message.Payload.TryGetProperty(_recipeProperty, out JsonElement receipt) && !CompletedRunRecipePayload.HasCurrentFormat(receipt))
@@ -201,7 +209,7 @@ internal sealed class TrackerGameEventProcessor
         if (completed.RunId == state.RunId)
             return new(false, null, null, state.Sequence);
 
-        return new GameCurrentStatePayload(state.IronmonActive, state.RunId, state.BattleId, state.Sequence, state.Battle, state.Player, state.Enemies, state.StarterSelection, state.AttemptStatistics, null, state.TypeCoverage, state.FusionAssignments, state.ActiveRunPreparationReady, state.OverworldEncounters, state.Badges) { Roster = state.Roster };
+        return new GameCurrentStatePayload(state.IronmonActive, state.RunId, state.BattleId, state.Sequence, state.Battle, state.Player, state.Enemies, state.StarterSelection, state.AttemptStatistics, null, state.TypeCoverage, state.FusionAssignments, state.ActiveRunPreparationReady, state.OverworldEncounters, state.Badges) { Roster = state.Roster, AdaptiveMachineSets = state.AdaptiveMachineSets };
     }
 
     /// <summary>
@@ -217,7 +225,7 @@ internal sealed class TrackerGameEventProcessor
             return;
 
         RunStatisticsPayload? statistics = recipe.Statistics ?? current.AttemptStatistics;
-        GameCurrentStatePayload completed = new(current.IronmonActive, current.RunId, current.BattleId, message.Sequence ?? current.Sequence, current.Battle, current.Player, current.Enemies, current.StarterSelection, statistics, recipe, current.TypeCoverage, current.FusionAssignments, current.ActiveRunPreparationReady, current.OverworldEncounters, current.Badges) { Roster = _runState.Snapshot.Roster };
+        GameCurrentStatePayload completed = new(current.IronmonActive, current.RunId, current.BattleId, message.Sequence ?? current.Sequence, current.Battle, current.Player, current.Enemies, current.StarterSelection, statistics, recipe, current.TypeCoverage, current.FusionAssignments, current.ActiveRunPreparationReady, current.OverworldEncounters, current.Badges) { Roster = _runState.Snapshot.Roster, AdaptiveMachineSets = _runState.Snapshot.AdaptiveMachineSets };
         _state.Publish(TrackerConnectionStatus.Connected, game, completed);
     }
 

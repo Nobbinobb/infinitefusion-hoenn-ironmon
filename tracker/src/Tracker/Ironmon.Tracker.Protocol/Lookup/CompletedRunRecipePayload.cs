@@ -93,6 +93,12 @@ public sealed class CompletedRunRecipePayload : RunReproductionRecipePayload
     /// Gets or initializes authoritative attempt statistics when the recipe provides them.
     /// </summary>
     public RunStatisticsPayload? Statistics { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the recorded Adaptive Machine sets, when the run supported them.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ArchivedAdaptiveMachineSetsPayload? AdaptiveMachineSets { get; init; }
 }
 
 /// <summary>

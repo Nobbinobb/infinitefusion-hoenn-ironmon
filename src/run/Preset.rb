@@ -223,6 +223,7 @@ module Ironmon
     $game_switches[SWITCH_RANDOM_HELD_ITEMS] = false
     return rollback_preset_transaction(transaction) if
       !begin_run_attempt($PokemonGlobal.ironmon_seed)
+    adaptive_machine_sets_state if configuration.doubles?
   rescue Exception => e
     @preset_generation_error_message = _INTL(
       "Ironmon could not apply its randomization preset: {1}", e.message

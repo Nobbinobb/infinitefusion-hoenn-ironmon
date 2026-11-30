@@ -89,7 +89,10 @@ module IronmonDoublesGameplayTests
       known.caught_partners_revision != revision, "a second-slot pivot remembers both the departing and incoming pair")
     second_revision = known.caught_partners_revision
     assert(Ironmon.usable_party.map(&:species) == [:CHARMANDER, :BULBASAUR], "the caught Pokemon occupies the selected second slot")
-    assert(Ironmon.partner_machine_state[:stock] == { :TACKLE => 1 }, "only the unselected first runner issues PMs")
+    machines = Ironmon.adaptive_machine_sets_state
+    offer = machines[:pending_offers].last
+    assert(machines[:stock].empty? && offer[:donor] == first.name && offer[:moves].first == :TACKLE,
+      "only the unselected first runner supplies the AM replacement offer")
     assert($PokemonBag.pbQuantity(:POTION) == 1 && $PokemonBag.pbQuantity(:ANTIDOTE) == 1, "both outgoing held items return")
     acquire(Pokemon.new(:PIKACHU, 50), :swap)
     assert(known.caught_partners_revision == second_revision, "a repeated catch leaves the disclosure revision unchanged")
@@ -102,7 +105,7 @@ module IronmonDoublesGameplayTests
     first.status = :POISON
     first.item = :POTION
     first.moves = [Pokemon::Move.new(:TACKLE)]
-    stock_before_evolution = Ironmon.partner_machine_state[:stock].fetch(:TACKLE, 0)
+    machines_before_evolution = Ironmon.adaptive_machine_sets_state
     pending = Ironmon.prepare_doubles_evolution(second, :RAICHU)
     assert(!pending[:companion], "companion generation waits for the evolved species to settle")
     second.species = :RAICHU
@@ -114,10 +117,9 @@ module IronmonDoublesGameplayTests
     assert(mate.item_id == :POTION && mate.status == :POISON &&
       mate.hp == Ironmon.scaled_transformation_hp(17, first.totalhp, mate.totalhp), "held item and damaged status survive replacement")
     assert(Ironmon.doubles_member_lane(mate) == 1 && Ironmon.doubles_member_lane(evolved) == 0, "lanes survive menu reorder")
-    assert(!Ironmon.finish_doubles_evolution(pending) && Ironmon.partner_machine_state[:stock][:TACKLE] == stock_before_evolution + 1, "evolution issues one PM per move exactly once")
-    move = GameData::Move.get(:TACKLE)
-    assert(@notices == ["#{first.name} left you #{Ironmon.partner_machine_name(move)} #{move.name}!"],
-      "only the committed evolution announces the donor and the numbered move")
+    assert(!Ironmon.finish_doubles_evolution(pending) && Ironmon.adaptive_machine_sets_state.equal?(machines_before_evolution),
+      "evolution neither issues AMs nor stages a pivot offer")
+    assert(@notices.empty?, "evolution does not prompt for an AM replacement")
     replacement = Pokemon.new(:BULBASAUR, 10)
     Ironmon.replace_doubles_debug_member(mate, replacement)
     assert(Ironmon.usable_party == [replacement, evolved] && Ironmon.doubles_pair_debug_override?, "individual debug override leaves teammate")
@@ -225,7 +227,7 @@ module IronmonDoublesGameplayTests
       retiring.moves = [Pokemon::Move.new(:TACKLE)]
       old_max_hp = retiring.totalhp
       pending = Ironmon.prepare_doubles_evolution(evolving, :PIKACHU)
-      before = Ironmon.partner_machine_state[:stock].fetch(:TACKLE, 0)
+      before = Marshal.load(Marshal.dump(Ironmon.adaptive_machine_sets_state))
       assert(evolving.level == 31 && evolving.growth_rate.id == :Slow, "original Dratini uses the slow curve")
       evolving.species = :PIKACHU
       assert(evolving.level == 33 && evolving.growth_rate.id == :Medium, "same EXP settles at level 33 on Pikachu's curve")
@@ -247,8 +249,8 @@ module IronmonDoublesGameplayTests
       assert(mate.hp == Ironmon.scaled_transformation_hp(7, old_max_hp, mate.totalhp) &&
         mate.status == :POISON && mate.item_id == :ANTIDOTE, "HP and status scale to the final level and the held item transfers")
       assert(!interrupt_registration || mate.personalID == staged_id, "retry keeps the generated partner's identity")
-      assert(!Ironmon.resume_doubles_transitions && Ironmon.partner_machine_state[:stock].fetch(:TACKLE) == before + 1,
-        "resuming the settled transition twice grants each PM once")
+      assert(!Ironmon.resume_doubles_transitions && Ironmon.adaptive_machine_sets_state == before,
+        "resuming the settled evolution keeps AM sets and stock intact")
     end
   end
 
@@ -284,8 +286,10 @@ module IronmonDoublesGameplayTests
       order = [owned.species, candidate]
       assert(oriented.last == order && result.original_body.species == owned.species && result.original_head.species == candidate,
         "same fusion orientation and discovery as the single-run pivot for #{action}")
-      stock[:TACKLE] = stock.fetch(:TACKLE, 0) + 1
-      assert(Ironmon.partner_machine_state[:stock] == stock, "only the unselected runner's eligible moves are granted on fusion")
+      machines = Ironmon.adaptive_machine_sets_state
+      offer = machines[:pending_offers].last
+      assert(machines[:stock] == stock && offer[:moves] == [:TACKLE, :STRUGGLE],
+        "the unselected runner's exact moves are offered on fusion")
     end
     [:swap, :swap_and_reverse, :swap_and_unfuse].each do |action|
       catch = Ironmon.mark_caught_fusion(Pokemon.new(:B1H4, 30))
@@ -511,6 +515,7 @@ module IronmonDoublesGameplayTests
       assert(Ironmon.doubles_battle_context[:terminal_fainted] == [false, true], "terminal faint evidence retained across recovery")
     end
     Ironmon.pivot_state.doubles_capture_queue.clear
+    Ironmon.adaptive_machine_sets_state[:pending_offers].clear
     captures = [:BULBASAUR, :PIKACHU].map { |species| Pokemon.new(species, 8) }
     Ironmon.with_doubles_battle(:wild) { captures.each { |pokemon| Ironmon.queue_doubles_capture(pokemon) } }
     receipts = Ironmon.pivot_state.doubles_capture_queue.map { |entry| entry[:id] }
@@ -525,10 +530,19 @@ module IronmonDoublesGameplayTests
       notices = []
       Object.define_method(:pbMessage) { |message, *_args| notices << message }
       naming = []
+      swap_prompts = []
       entered = []
       prompts = Object.instance_method(:pbConfirmMessage)
       entry = Object.instance_method(:pbEnterPokemonName)
-      Object.define_method(:pbConfirmMessage) { |question| naming << question; true }
+      Object.define_method(:pbConfirmMessage) do |question|
+        if question.start_with?("Replace a set")
+          swap_prompts << question
+          false
+        else
+          naming << question
+          true
+        end
+      end
       Object.define_method(:pbEnterPokemonName) do |_label, _min, _max, _initial, member|
         entered << member
         $PokemonSystem.prompt_nicknames = false if entered.length == 2
@@ -539,8 +553,8 @@ module IronmonDoublesGameplayTests
       assert(naming.length == 1 && entered.map(&:species) == [:BULBASAUR, :CHARMANDER] &&
         entered.map(&:name) == ["Runner 1", "Runner 2"] && Ironmon.usable_party.none?(&:nicknamed?),
         "a committed pivot names each retained runner in order and immediately respects turning prompts off")
-      assert(notices.count { |message| message.include?("left you PM") } == 2,
-        "each successful catch reports PMs even when nickname prompts are disabled")
+      assert(swap_prompts.length == 2 && Ironmon.adaptive_machine_sets_state[:pending_offers].empty?,
+        "each successful pivot offers one AM swap even when nickname prompts are disabled")
     assert(receipts.all? { |id| Ironmon.pivot_state.completed?(id) } && Ironmon.pivot_state.doubles_capture_queue.empty?, "each individual capture receipt completes once")
     assert(Ironmon.finish_doubles_captures, "duplicate drain is a no-op")
   ensure
@@ -554,13 +568,14 @@ module IronmonDoublesGameplayTests
     end
   end
 
-  def self.test_swap_pm_retry
+  def self.test_swap_am_retry
     acquire(Pokemon.new(:PIKACHU, 25), :swap)
     first, second = Ironmon.usable_party
     first.moves = [Pokemon::Move.new(:EMBER)]
     second.moves = [Pokemon::Move.new(:GROWL)]
     first.item = :POTION
     stock = Ironmon.partner_machine_state[:stock].dup
+    offers = Ironmon.adaptive_machine_sets_state[:pending_offers].length
     quantity = $PokemonBag.pbQuantity(:POTION)
     $PokemonGlobal.pokemonSelectionOriginalParty = [second, first]
     state = Ironmon.pivot_state
@@ -577,16 +592,18 @@ module IronmonDoublesGameplayTests
       state.singleton_class.remove_method(:complete_pivot)
     end
     assert(Ironmon.usable_party == [first, second] && $PokemonGlobal.pokemonSelectionOriginalParty == [second, first] &&
-      $PokemonBag.pbQuantity(:POTION) == quantity && Ironmon.partner_machine_state[:stock] == stock && !state.caught_partners.key?(:DRATINI),
-      "failed pivot rolls back both parties, held items and PMs")
+      $PokemonBag.pbQuantity(:POTION) == quantity && Ironmon.partner_machine_state[:stock] == stock &&
+      Ironmon.adaptive_machine_sets_state[:pending_offers].length == offers && !state.caught_partners.key?(:DRATINI),
+      "failed pivot rolls back both parties, held items and the AM offer")
     $Trainer, $PokemonGlobal, $PokemonBag = Marshal.load(Marshal.dump([$Trainer, $PokemonGlobal, $PokemonBag]))
     Ironmon.resolve_pending_pivot(receipt, proc { raise "prompt repeated on retry" })
     companion, caught = Ironmon.usable_party
-    stock[:EMBER] = stock.fetch(:EMBER, 0) + 1
+    pending = Ironmon.adaptive_machine_sets_state[:pending_offers]
     assert(caught.species == :DRATINI && companion.species == :CLEFAIRY && Ironmon.pivot_state.caught_partners[:DRATINI] == :CLEFAIRY &&
       $PokemonGlobal.pokemonSelectionOriginalParty == [caught, companion] && $PokemonBag.pbQuantity(:POTION) == quantity + 1 &&
-      Ironmon.partner_machine_state[:stock] == stock && Ironmon.pivot_state.completed?(receipt),
-      "reload commits the selected second slot and retiring partner's PM exactly once")
+      Ironmon.partner_machine_state[:stock] == stock && pending.length == offers + 1 &&
+      pending.last[:moves] == [:EMBER] && Ironmon.pivot_state.completed?(receipt),
+      "reload commits the selected second slot and stages the outgoing runner's AM offer exactly once")
   ensure
     $PokemonGlobal.pokemonSelectionOriginalParty = nil
   end
@@ -687,6 +704,8 @@ module IronmonDoublesGameplayTests
     $PokemonSystem = PokemonSystem.new
     $PokemonSystem.prompt_nicknames = false
     $PokemonGlobal = PokemonGlobalMetadata.new
+    $PokemonGlobal.ironmon_seed = 22
+    $PokemonGlobal.ironmon_generation_profile_id = "a" * 64
     $PokemonTemp = PokemonTemp.new
     $PokemonBag = PokemonBag.new
     $game_switches = Game_Switches.new
@@ -708,7 +727,7 @@ module IronmonDoublesGameplayTests
     test_wild_battlers
     test_battle
     test_settlement_and_capture_replay
-    test_swap_pm_retry
+    test_swap_am_retry
     test_opening
     test_restricted_exhibition
     with_evolution_notices { test_evolved_growth_curve }

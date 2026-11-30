@@ -16,6 +16,11 @@ public static class TrackerCommands
     public const string CurrentState = "current_state";
 
     /// <summary>
+    /// Moves the cursor in an open Adaptive Machine set menu.
+    /// </summary>
+    public const string SelectAdaptiveMachineSet = "select_adaptive_machine_set";
+
+    /// <summary>
     /// Gets the tracker-settings update command.
     /// </summary>
     public const string UpdateSettings = "update_settings";

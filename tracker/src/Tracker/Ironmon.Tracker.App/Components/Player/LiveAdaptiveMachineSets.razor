@@ -1,0 +1,16 @@
+<section class="am-sets" aria-label="@Text["AdaptiveMachines.Title"]">
+    <button class="am-back" type="button" @onclick="Back">‹ @Text["App.Shell.Player"]</button>
+    <h2>@Text["AdaptiveMachines.Title"]</h2>
+    <AdaptiveMachineSetPicker Count="@Snapshot.Sets.Count" SelectedIndex="@_setIndex" SelectedIndexChanged="SelectSetAsync" />
+    @if (Snapshot.Sets.Count > _setIndex)
+    {
+        <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Set", (char)('A' + _setIndex)]" MoveIds="@Snapshot.Sets[_setIndex]" Catalog="@Snapshot.Moves" />
+    }
+    @if (Snapshot.Choice is { OfferedMoves.Count: > 0 } offer)
+    {
+        <div class="am-offered-moves">
+            <AdaptiveMachineMoveList Title="@(offer.DonorMoveCount == offer.OfferedMoves.Count ? Text["AdaptiveMachines.DonorMoves", offer.Donor ?? string.Empty] : Text["AdaptiveMachines.ProposedSet"])"
+                                     MoveIds="@offer.OfferedMoves" Catalog="@Snapshot.Moves" />
+        </div>
+    }
+</section>

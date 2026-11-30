@@ -467,7 +467,7 @@ module Ironmon
     if doubles_recipe?(recipe)
       ids = tracker_partner_machine_moves(species, recipe)
       result["partner_machine_moves"] = ids.each_with_index.map do |move_id, index|
-        tracker_move_access_entry(move_id, "partner_machine", index, "Partner Machine")
+        tracker_move_access_entry(move_id, "partner_machine", index, "Adaptive Machine")
       end
     end
     return result

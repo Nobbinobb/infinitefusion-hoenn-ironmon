@@ -26,6 +26,11 @@ public static class TrackerEvents
     public const string RunStarted = "run_started";
 
     /// <summary>
+    /// Updates the exposed Adaptive Machine sets or current menu cursor.
+    /// </summary>
+    public const string AdaptiveMachineSetsChanged = "adaptive_machine_sets_changed";
+
+    /// <summary>
     /// Gets the event announcing that an active run may begin background preparation.
     /// </summary>
     public const string ActiveRunPreparationReady = "active_run_preparation_ready";

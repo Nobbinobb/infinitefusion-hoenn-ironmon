@@ -47,6 +47,8 @@ module Ironmon
         tracker_active_run_preparation_ready?
     }
     payload["roster"] = roster if roster
+    sets = tracker_adaptive_machine_sets
+    payload["adaptive_machine_sets"] = sets if sets
     coverage = tracker_type_coverage_context
     payload["type_coverage"] = coverage if coverage
     assignments = tracker_active_fusion_assignment_recipe
