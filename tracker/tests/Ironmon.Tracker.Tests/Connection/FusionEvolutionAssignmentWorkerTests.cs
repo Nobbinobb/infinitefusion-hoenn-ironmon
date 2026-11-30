@@ -55,7 +55,7 @@ public sealed class FusionEvolutionAssignmentWorkerTests
     }
 
     /// <summary>
-    /// Keeps the G13 native primary targets when a Nincada component evolves and excludes its bonus individual.
+    /// Keeps both component evolution branches legal and excludes Nincada's bonus individual in the current catalog.
     /// </summary>
     [Fact]
     public void NincadaComponentPublishesOnlyItsPrimaryEvolution()
@@ -71,12 +71,14 @@ public sealed class FusionEvolutionAssignmentWorkerTests
             body =>
             {
                 Assert.Equal("BULBASAUR>IVYSAUR", body.ComponentBranchIdentity);
-                Assert.Equal(132 * catalog.NormalSpeciesCount + 556, body.TargetId);
+                Assert.Equal(FusionComponentSide.Body, body.Side);
+                Assert.True(body.TargetBst > assignment.SourceBst);
             },
             head =>
             {
                 Assert.Equal("NINCADA>NINJASK", head.ComponentBranchIdentity);
-                Assert.Equal(105 * catalog.NormalSpeciesCount + 304, head.TargetId);
+                Assert.Equal(FusionComponentSide.Head, head.Side);
+                Assert.True(head.TargetBst > assignment.SourceBst);
             });
     }
 

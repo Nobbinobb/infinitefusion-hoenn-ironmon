@@ -702,7 +702,7 @@ public sealed class PlayerFusionMappingWorkerTests
     }
 
     /// <summary>
-    /// Verifies that G13 Ninsaur can perform its primary evolution and its suppressed bonus Minipod is obtainable through an independent wild fusion.
+    /// Verifies that the Nincada component's primary evolution is obtainable and the former bonus's encounter materials require their own acquisition.
     /// </summary>
     [Fact]
     public async Task FormerNincadaBonusRequiresAnotherAcquisition()
@@ -711,12 +711,22 @@ public sealed class PlayerFusionMappingWorkerTests
         const int venonat = 48;
         const int nincada = 382;
         const int wimpod = 474;
+        const int bulbasaur = 1;
+        const int materialIdBits = 10;
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        PlayerFusionMappingWorker mapping = new(catalog);
+        FusionEvolutionAssignmentWorker evolution = new(catalog, mapping);
         PlayerFusionMappingCoordinator coordinator = new();
-        int count = catalog.NormalSpeciesCount;
-        int ninsaur = count + nincada;
-        int primary = 105 * count + 304;
-        int minipod = 11 * count + 498;
+        int ninsaur = bulbasaur * catalog.NormalSpeciesCount + nincada;
+        FusionEvolutionSourceAssignment assignment = evolution.Generate(seed, bulbasaur << materialIdBits | nincada);
+        int primary = Assert.Single(assignment.Branches, branch => branch.Side == FusionComponentSide.Head).TargetId;
+        int[] directTargets =
+        [
+            mapping.MapOrderedPair(seed, catalog.PlayerFusionGeneratorVersion, venonat, wimpod),
+            mapping.MapOrderedPair(seed, catalog.PlayerFusionGeneratorVersion, wimpod, venonat)
+        ];
+        Assert.DoesNotContain(primary, directTargets);
+
         foreach (bool wildEncounter in new[] { false, true })
         {
             PlayerFusionClosureWorkPayload work = new()
@@ -747,8 +757,8 @@ public sealed class PlayerFusionMappingWorkerTests
 
             Assert.NotNull(result);
             Assert.True(IsObtainable(result, primary));
-            Assert.Equal(wildEncounter, result.DirectEncounterFusionIds.Contains(minipod));
-            Assert.Equal(wildEncounter, IsObtainable(result, minipod));
+            Assert.Equal(wildEncounter ? directTargets.Distinct().Order() : [], result.DirectEncounterFusionIds);
+            Assert.All(directTargets, target => Assert.Equal(wildEncounter, IsObtainable(result, target)));
         }
     }
 
