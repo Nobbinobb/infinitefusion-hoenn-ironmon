@@ -151,7 +151,7 @@ jobs:
           path: |
             runtime
             runtime-dependencies
-          key: windows-ruby-smoke-v2-${{ needs.inputs.outputs.game_commit }}-mesa26.2.0
+          key: windows-ruby-smoke-v3-${{ needs.inputs.outputs.game_commit }}-mesa26.2.0
       - name: Fetch only the pinned runtime and smoke-test assets
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -170,6 +170,7 @@ jobs:
             /Data/*.rxdata
             !/Data/Map[0-9]*.rxdata
             /Data/Map005.rxdata
+            /Data/Map030.rxdata
             /Data/Scripts/
             /Data/sprites/
             /Fonts/
@@ -187,7 +188,7 @@ jobs:
           path: |
             runtime
             runtime-dependencies
-          key: windows-ruby-smoke-v2-${{ needs.inputs.outputs.game_commit }}-mesa26.2.0
+          key: windows-ruby-smoke-v3-${{ needs.inputs.outputs.game_commit }}-mesa26.2.0
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: 11.0.100
