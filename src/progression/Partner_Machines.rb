@@ -1,46 +1,17 @@
-# A PM is stored by move ID inside this attempt. It never enters the item registry.
+# An AM is stored by move ID inside this attempt. The save key retains its original name.
 class PokemonGlobalMetadata
   attr_accessor :ironmon_partner_machines
 end
 
 module Ironmon
   def self.reset_partner_machines
-    $PokemonGlobal.ironmon_partner_machines = { :stock => {}, :receipts => {} }
+    $PokemonGlobal.ironmon_partner_machines = { :stock => {} }
   end
 
   def self.partner_machine_state
     state = $PokemonGlobal.ironmon_partner_machines || reset_partner_machines
     settle_partner_machine_lesson(state) if state[:lesson] && !@teaching_partner_machine
     return state
-  end
-
-  def self.award_partner_machines(retiring, transition_id)
-    return [] unless experimental_doubles?
-    raise ArgumentError, "Missing Partner Machine grant identity" if transition_id.to_s.empty?
-    state = partner_machine_state
-    return [] if state[:receipts][transition_id]
-    stock = state[:stock].dup
-    grants = []
-    retiring.moves.each do |slot|
-      move = GameData::Move.try_get(slot.id)
-      next unless move && !MoveAccessGenerator::EXCLUDED_MOVES.include?(move.id)
-      stock[move.id] = stock.fetch(move.id, 0) + 1
-      grants << move.id
-    end
-    $PokemonGlobal.ironmon_partner_machines = state.merge(
-      :stock => stock, :receipts => state[:receipts].merge(transition_id => true)
-    )
-    return grants
-  end
-
-  def self.announce_partner_machines(donor, grants)
-    return if !grants || grants.empty?
-    labels = grants.tally.map do |id, count|
-      move = GameData::Move.get(id)
-      label = _INTL("{1} {2}", partner_machine_name(move), move.name)
-      count > 1 ? _INTL("{1} ×{2}", label, count) : label
-    end
-    pbMessage(_INTL("{1} left you {2}!", donor.name, labels.join(", ")))
   end
 
   def self.partner_machine_compatible?(species, move, seed, profile)
@@ -104,7 +75,7 @@ module Ironmon
   end
 
   def self.partner_machine_name(move)
-    return sprintf("PM%02d", move.id_number)
+    return sprintf("AM%02d", move.id_number)
   end
 
   def self.choose_partner_machine_recipient(move)
@@ -152,7 +123,7 @@ Game.singleton_class.prepend(IronmonPartnerMachineLoad)
 
 module Ironmon
   # Native item windows accept an item object directly. Its identity only exists
-  # in this Bag screen, so even a future registered item named PM01 stays separate.
+  # in this Bag screen, so even a future registered item named AM01 stays separate.
   class PartnerMachineItem < GameData::Item
     def initialize(move)
       super(:move => move.id, :field_use => 3, :pocket => PokemonBagScreen::POCKET_TM)
@@ -240,13 +211,13 @@ module Ironmon
 
     def update_visible_machines
       groups = @machine_rows.group_by do |item, _quantity|
-        next :pm if item.is_a?(PartnerMachineItem)
+        next :am if item.is_a?(PartnerMachineItem)
         machine = GameData::Item.get(item)
         next :tm if machine.is_TM?
         next :hm if machine.is_HM?
         next :tr if machine.is_TR?
       end
-      @filter_kinds = @stock.empty? ? [] : [:tm, :hm, :tr, :pm].select { |kind| groups.key?(kind) }
+      @filter_kinds = @stock.empty? ? [] : [:tm, :hm, :tr, :am].select { |kind| groups.key?(kind) }
       @machine_filter = nil unless @filter_kinds.include?(@machine_filter)
       @visible_machines = @machine_filter ? groups.fetch(@machine_filter) : @machine_rows
     end

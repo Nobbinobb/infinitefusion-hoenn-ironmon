@@ -72,13 +72,18 @@ Singles seed.
   replacement gets the higher of the evolved runner’s and outgoing partner’s
   levels. It comes with its own moves and carries over the outgoing partner’s
   held item, status and proportion of HP.
-- **PMs.** When a partner leaves through evolution or a pivot, the game lists
-  the PMs it gives you, one per eligible move it knew. Each PM carries its
-  move’s number. Find them alongside TMs and HMs in **Bag → Machines**, or
-  filter the pocket to **PM**. Select one to see which runner can learn it. Each
-  species’ compatibility with a move is fixed for the seed, with a 75% chance
-  for a matching type and 50% otherwise, subject to move restrictions.
-  Teaching the move uses one PM. Cancelling keeps it.
+- **Adaptive Machines (AMs).** Each Doubles run starts with five seeded sets
+  of four moves. After choosing your starter, browse them under
+  **Player → AM Sets**. After a pivot, you can replace one set with the
+  outgoing partner’s current moves in slot order.
+  A partner with three moves creates a three-move set. Highlight a set in the
+  game or tracker to preview it in both, then confirm in the game.
+- **Petalburg Woods reward.** After handing over the randomized story item,
+  the Devon employee lets you choose one set and gives you one AM per move in
+  it. Find AMs alongside TMs and HMs in **Bag → Machines**, or filter to **AM**.
+  Select a machine to see which runner can learn its move. Compatibility is
+  fixed for the seed, with a 75% chance for a matching type and 50% otherwise,
+  subject to move restrictions. Teaching a move uses one AM. Cancelling keeps it.
 
 ### Following both Pokémon in the tracker
 
@@ -98,9 +103,11 @@ Singles seed.
   the focused Pokémon in place as more branches load. Use **Via partner
   only** in the graph footer to cycle through matching Pokémon already loaded.
 - Run history shows each runner’s pivots and evolutions separately. Late
-  history records sync on reconnect and refresh the archived list. The
-  **PM** tab in Pokémon lookup and the archive lists that species’ compatible
-  moves. Search by PM number, move, type, or damage category, including
+  history records sync on reconnect and refresh the archived list.
+  **Archive → Summary → AM Sets** shows the starting and final sets, swaps
+  newest first, and the Woods reward. The **AM** tab in Pokémon lookup and
+  the archive lists that species’ compatible moves. Search by AM number,
+  move, type, or damage category, including
   **physical**, **special**, and **status**. With diagnostic access, select
   either runner to heal it, change its level or replace it.
 - Background lookup finishes sooner in Singles and Doubles. The tracker now

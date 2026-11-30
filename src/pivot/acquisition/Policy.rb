@@ -280,7 +280,7 @@ module Ironmon
       end
       if doubles && original_members.length == 2
         departing_partner = original_members.fetch(1 - pending.fetch(:chosen_pair_slot))
-        grants = award_partner_machines(departing_partner, "acquisition/#{acquisition_id}")
+        stage_adaptive_machine_offer(departing_partner, "acquisition/#{acquisition_id}")
       end
       if saved_team
         saved_team.map! do |entry|
@@ -289,7 +289,6 @@ module Ironmon
         end
       end
       state.complete_pivot(acquisition_id)
-      pending[:awarded_partner_machines] = grants if grants && !grants.empty?
       if result_pokemon.instance_variable_defined?(:@ironmon_pivot_return_items)
         result_pokemon.remove_instance_variable(:@ironmon_pivot_return_items)
       end

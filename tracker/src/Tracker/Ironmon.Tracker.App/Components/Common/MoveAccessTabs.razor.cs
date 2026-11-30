@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 namespace Ironmon.Tracker.App.Components.Common;
 
 /// <summary>
-/// Renders the generated move-access channels and filters compatible PMs.
+/// Renders the generated move-access channels and filters compatible Adaptive Machines.
 /// </summary>
 public partial class MoveAccessTabs
 {
@@ -42,7 +42,7 @@ public partial class MoveAccessTabs
     }
 
     /// <summary>
-    /// Filters PM compatibility by machine number, move name, type, or damage category.
+    /// Filters Adaptive Machine compatibility by machine number, move name, type, or damage category.
     /// </summary>
     /// <param name="args">The search input.</param>
     private void FilterPartnerMachines(ChangeEventArgs args)

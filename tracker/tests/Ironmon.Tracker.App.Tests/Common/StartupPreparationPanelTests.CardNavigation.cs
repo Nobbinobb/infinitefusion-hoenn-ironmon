@@ -1,7 +1,9 @@
 using Ironmon.Tracker.App.Components.Navigation;
 using Ironmon.Tracker.App.Components.Pages;
 using Ironmon.Tracker.App.Controls;
+using Ironmon.Tracker.Connection.RunState;
 using Ironmon.Tracker.Protocol.Live;
+using Ironmon.Tracker.Protocol.Pokemon;
 using Microsoft.AspNetCore.Components.Web;
 
 namespace Ironmon.Tracker.App.Tests.Common;
@@ -87,6 +89,133 @@ public sealed partial class StartupPreparationPanelTests
             Navigate(activator.Home!, _handleGlobalView, TrackerView.Player);
             Assert.Equal(original, markup());
         }, renderCards: true);
+    }
+
+    /// <summary>
+    /// Keeps starter selection exclusive until the game has supplied the player's starters and closed the picker.
+    /// </summary>
+    /// <returns>Completion after opening, closing, and reopening the starter picker with live sets available.</returns>
+    [Fact]
+    public async Task StarterSelectionHidesAndClosesAdaptiveMachineSets()
+    {
+        const string runStateProperty = "RunState";
+        const string openSets = "OpenAdaptiveMachineSets";
+        const string starterHeading = "Choose your starter";
+        const string setsTitle = "AM Sets";
+        const string firstSet = "Set A";
+
+        await WithHomeAsync((_, activator, markup) =>
+        {
+            Home home = activator.Home!;
+            var runs = (TrackerRunState)typeof(Home).GetProperty(runStateProperty, _members)!.GetValue(home)!;
+            runs.UpdateAdaptiveMachineSets(new() { Sets = [[]], Moves = new Dictionary<string, MoveAccessEntrySnapshot>() });
+            Assert.DoesNotContain(setsTitle, markup());
+
+            runs.UpdateStarterSelection(new() { Active = true });
+            runs.UpdateRoster(new() { Members = [Runner(_firstRunner, 5, 0), Runner(_secondRunner, 5, 2)] });
+            Assert.Contains(starterHeading, markup());
+            Assert.DoesNotContain(setsTitle, markup());
+
+            runs.UpdateStarterSelection(new());
+            Assert.Contains(setsTitle, markup());
+            Navigate(home, openSets);
+            Assert.Contains(firstSet, markup());
+
+            runs.UpdateStarterSelection(new() { Active = true });
+            Assert.Contains(starterHeading, markup());
+            Assert.DoesNotContain(setsTitle, markup());
+            runs.UpdateStarterSelection(new());
+            Assert.Contains(setsTitle, markup());
+            Assert.DoesNotContain(firstSet, markup());
+        }, renderCards: true);
+    }
+
+    /// <summary>
+    /// Keeps the inspected AM set and its move dialog mounted across live roster updates.
+    /// </summary>
+    /// <returns>Completion after switching through the sets and inspecting a move on Set E.</returns>
+    [Fact]
+    public async Task AdaptiveMachineBrowsingKeepsTheSetAndMoveDialogDuringRosterUpdates()
+    {
+        const string runStateProperty = "RunState";
+        const string openSets = "OpenAdaptiveMachineSets";
+        const string setEMove = "Growl";
+        PlayerRosterSnapshot roster = new() { Members = [Runner(_firstRunner, 5, 0), Runner(_secondRunner, 5, 2)] };
+        string[] moveNames = ["Tackle", "Splash", "Ember", "Water Gun", setEMove];
+        AdaptiveMachineSetsSnapshot sets = new()
+        {
+            Sets = [.. moveNames.Select(name => new[] { name })],
+            Moves = moveNames.ToDictionary(name => name, name => new MoveAccessEntrySnapshot { Id = name, Name = name, Type = "NORMAL", Source = "partner_machine", SourceLabel = "Adaptive Machine" })
+        };
+
+        await WithHomeAsync((_, activator, markup) =>
+        {
+            Home home = activator.Home!;
+            var runs = (TrackerRunState)typeof(Home).GetProperty(runStateProperty, _members)!.GetValue(home)!;
+            runs.UpdateAdaptiveMachineSets(sets);
+            Navigate(home, openSets);
+
+            for (int index = 1; index < moveNames.Length; index++)
+            {
+                Assert.True(activator.MachineSetPicker!.SelectedIndexChanged.InvokeAsync(index).IsCompletedSuccessfully);
+                runs.UpdateRoster(roster);
+                Assert.Equal(index, activator.MachineSetPicker.SelectedIndex);
+                Assert.Contains(moveNames[index], markup());
+            }
+
+            Assert.True(activator.MachineMoveRow!.Selected.InvokeAsync().IsCompletedSuccessfully);
+            runs.UpdateRoster(roster);
+            Assert.Equal(4, activator.MachineSetPicker!.SelectedIndex);
+            Assert.Contains("aria-label=\"" + setEMove + "\"", markup());
+            Assert.Contains("role=\"dialog\"", markup());
+        }, roster: roster, renderCards: true);
+    }
+
+    /// <summary>
+    /// Opens the shared set view when the game begins an AM choice and keeps the normal primary tabs.
+    /// </summary>
+    /// <returns>Completion after rendering the cursor and offered move through the live shell.</returns>
+    [Fact]
+    public async Task AdaptiveMachineChoiceNavigatesToPlayerAndFollowsTheGameCursor()
+    {
+        const string runStateProperty = "RunState";
+        const string moveId = "TACKLE";
+        const string otherMoveId = "GROWL";
+        const string moveName = "Tackle";
+        const string otherMoveName = "Growl";
+        const string source = "partner_machine";
+        const string sourceLabel = "Adaptive Machine";
+        const string type = "NORMAL";
+        const string choiceId = "replacement";
+        const string kind = "replace";
+        PlayerRosterSnapshot roster = new() { Members = [Runner(_firstRunner, 17, 0), Runner(_secondRunner, 19, 2)] };
+        IReadOnlyList<IReadOnlyList<string>> sets = [[moveId], [otherMoveId]];
+        Dictionary<string, MoveAccessEntrySnapshot> catalog = new()
+        {
+            [moveId] = new() { Id = moveId, Name = moveName, Type = type, Source = source, SourceLabel = sourceLabel },
+            [otherMoveId] = new() { Id = otherMoveId, Name = otherMoveName, Type = type, Source = source, SourceLabel = sourceLabel }
+        };
+
+        await WithHomeAsync((_, activator, markup) =>
+        {
+            Home home = activator.Home!;
+            var runs = (TrackerRunState)typeof(Home).GetProperty(runStateProperty, _members)!.GetValue(home)!;
+            Assert.DoesNotContain("AM Sets", markup());
+            runs.UpdateAdaptiveMachineSets(new() { Sets = sets, Moves = catalog });
+            Assert.Contains("AM Sets", markup());
+            Navigate(home, _handleGlobalView, TrackerView.Enemy);
+            runs.UpdateAdaptiveMachineSets(new()
+            {
+                Sets = sets,
+                Moves = catalog,
+                Choice = new() { Id = choiceId, Kind = kind, SetIndex = 1, Donor = _firstRunner, DonorMoveCount = 1, OfferedMoves = [moveId] }
+            });
+            string active = markup();
+            Assert.Contains(_firstRunner + "&#x2019;s moves", active);
+            Assert.Contains("Growl", active);
+            Assert.Contains("Tackle", active);
+            Assert.Contains("AM Sets", active);
+        }, roster: roster, renderCards: true);
     }
 
     /// <summary>

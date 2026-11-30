@@ -109,6 +109,10 @@
         {
             <StarterSelection Selection="@_run.StarterSelection" GameRoot="@_connection.Game?.GameRoot" />
         }
+        else if (_adaptiveMachineSetsOpen && _run.AdaptiveMachineSets is { } adaptiveMachineSets)
+        {
+            <LiveAdaptiveMachineSets Snapshot="@adaptiveMachineSets" Back="CloseAdaptiveMachineSets" SetRequested="RequestAdaptiveMachineSetAsync" />
+        }
         else
         {
             <PlayerCard Player="@_selectedMember" Roster="@_run.Roster" SelectedMemberIdChanged="id => _selectedMemberId = id" Enemies="@_run.Enemies"
@@ -119,7 +123,8 @@
                         InBattle="@(_run.Battle is not null)"
                         HighlightedPosition="@MoveTargetPosition"
                         BattleId="@_run.Battle?.BattleId"
-                        TargetPosition="@GetSelectedEnemy()?.Position" />
+                        TargetPosition="@GetSelectedEnemy()?.Position"
+                        AdaptiveMachineSetsRequested="@(CanOpenAdaptiveMachineSets ? EventCallback.Factory.Create(this, OpenAdaptiveMachineSets) : default)" />
         }
     }
     else if (_selectedView == TrackerView.Enemy)

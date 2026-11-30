@@ -41,6 +41,7 @@ public partial class Home : IDisposable
     private TrackerObtainabilityProgressSnapshot _obtainabilityProgress = TrackerObtainabilityProgressSnapshot.Idle;
     private TrackerRunStateSnapshot _run = new(null, null);
     private TrackerView _selectedView = TrackerView.Player;
+    private bool _adaptiveMachineSetsOpen;
     private string? _activeRunId;
     private string? _selectedEnemyId;
     private string? _selectedMemberId;
@@ -61,6 +62,11 @@ public partial class Home : IDisposable
     /// Gets whether startup preparation currently owns tracker interaction.
     /// </summary>
     private bool IsStartupPreparationVisible => ConnectionState.StartupPreparation.Snapshot.Status is TrackerStartupPreparationStatus.Running or TrackerStartupPreparationStatus.Failed;
+
+    /// <summary>
+    /// Gets whether the player has a runner and can leave the normal player card to browse AM sets.
+    /// </summary>
+    private bool CanOpenAdaptiveMachineSets => _run is { StarterSelection: null, Player: not null, AdaptiveMachineSets: not null };
 
     /// <summary>
     /// Gets or initializes the route used to support direct achievement-page navigation.
@@ -121,6 +127,12 @@ public partial class Home : IDisposable
         if (_selectedEnemyId is not null)
             _selectedView = TrackerView.Enemy;
 
+        if (CanOpenAdaptiveMachineSets && _run.AdaptiveMachineSets?.Choice is not null)
+        {
+            _selectedView = TrackerView.Player;
+            _adaptiveMachineSetsOpen = true;
+        }
+
         ConnectionState.Changed += HandleConnectionChanged;
         ConnectionState.StartupPreparation.Changed += HandleStartupPreparationChanged;
         TrackerConnection.Requests.ObtainabilityProgress.Changed += HandleObtainabilityProgressChanged;
@@ -154,7 +166,37 @@ public partial class Home : IDisposable
         _accessOpen = false;
         _seedsOpen = false;
         _settingsOpen = false;
+        _adaptiveMachineSetsOpen = false;
         _selectedView = view;
+    }
+
+    /// <summary>
+    /// Opens the Doubles set view within Player.
+    /// </summary>
+    private void OpenAdaptiveMachineSets()
+        => _adaptiveMachineSetsOpen = CanOpenAdaptiveMachineSets;
+
+    /// <summary>
+    /// Returns to the current Player view.
+    /// </summary>
+    private void CloseAdaptiveMachineSets()
+        => _adaptiveMachineSetsOpen = false;
+
+    /// <summary>
+    /// Requests a game cursor update while leaving confirmation in the game.
+    /// </summary>
+    /// <param name="request">The current menu identity and requested slot.</param>
+    /// <returns>Completion after the game acknowledges the request or the connection closes.</returns>
+    private async Task RequestAdaptiveMachineSetAsync(AdaptiveMachineSelectionRequestPayload request)
+    {
+        try
+        {
+            await TrackerConnection.Requests.SelectAdaptiveMachineSetAsync(request);
+        }
+        catch (Exception exception) when (exception is TrackerProtocolException or InvalidOperationException or TimeoutException or IOException or OperationCanceledException)
+        {
+            // The game retains the native cursor when a request cannot be delivered.
+        }
     }
 
     /// <summary>
@@ -624,7 +666,12 @@ public partial class Home : IDisposable
         bool battleEnded = _run.Battle is not null && next.Battle is null;
         bool enemyAppeared = next.Enemies.Any(enemy => _run.Enemies.All(previous => previous.EnemyId != enemy.EnemyId));
         bool starterSelectionAppeared = _run.StarterSelection is null && next.StarterSelection is not null;
+        bool adaptiveMachineChoiceAppeared = next.AdaptiveMachineSets?.Choice is { } choice &&
+            (choice.Id != _run.AdaptiveMachineSets?.Choice?.Id || !CanOpenAdaptiveMachineSets);
         _run = next;
+        if (!CanOpenAdaptiveMachineSets)
+            _adaptiveMachineSetsOpen = false;
+
         if (_selectedEnemyId is null || _run.Enemies.All(enemy => enemy.EnemyId != _selectedEnemyId))
             _selectedEnemyId = _run.Enemies.Count > 0 ? _run.Enemies[0].EnemyId : null;
 
@@ -661,6 +708,12 @@ public partial class Home : IDisposable
                 (_, true, _) or (_, _, true) => TrackerView.Player,
                 _ => _selectedView
             };
+        }
+
+        if (adaptiveMachineChoiceAppeared && CanOpenAdaptiveMachineSets && !_completedRunNavigationPending && !IsStartupPreparationVisible)
+        {
+            SelectView(TrackerView.Player);
+            OpenAdaptiveMachineSets();
         }
 
         _lastMoveMenuPokemonId = _run.MoveMenuPokemonId;

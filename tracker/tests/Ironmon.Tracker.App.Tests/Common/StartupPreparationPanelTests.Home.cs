@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using System.Reflection;
 
 namespace Ironmon.Tracker.App.Tests.Common;
@@ -249,12 +250,14 @@ public sealed partial class StartupPreparationPanelTests
         services.AddSingleton<IComponentActivator>(activator);
         services.AddSingleton<NavigationManager, HomeNavigation>();
         services.AddSingleton<IStringLocalizer<TrackerResources>, StartupLocalizer>();
+        services.AddSingleton<IJSRuntime>(new StartupJavaScript());
         services.AddSingleton(state);
         services.AddSingleton(runs);
         services.AddSingleton(knowledge);
         services.AddSingleton(archive);
         services.AddSingleton(options);
         services.AddSingleton(connection);
+        services.AddSingleton(connection.Requests);
         services.AddSingleton(new TrackerGlobalShortcutService(state, connection, profiles ?? new ControlProfiles(() => null, _ => { })));
         await using ServiceProvider provider = services.BuildServiceProvider();
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -298,6 +301,16 @@ public sealed partial class StartupPreparationPanelTests
         internal StartupPreparationPanel? Panel { get; private set; }
 
         /// <summary>
+        /// Gets the mounted AM set picker for its selection callback.
+        /// </summary>
+        internal AdaptiveMachineSetPicker? MachineSetPicker { get; private set; }
+
+        /// <summary>
+        /// Gets the most recently rendered move row in the AM sets fixture.
+        /// </summary>
+        internal MoveRow? MachineMoveRow { get; private set; }
+
+        /// <summary>
         /// Gets the initial active-page instance to verify it remains mounted during takeover.
         /// </summary>
         internal SuppressedChild? Underlay { get; private set; }
@@ -324,7 +337,16 @@ public sealed partial class StartupPreparationPanelTests
             if (componentType == typeof(ObsidianIcon))
                 return new ObsidianIcon();
 
-            if (RenderCards && (componentType == typeof(Components.Player.PlayerCard) || componentType == typeof(Components.Enemy.EnemyCard) || componentType == typeof(Components.Player.PlayerRosterSelector)))
+            if (RenderCards && (componentType == typeof(Components.Player.PlayerCard) || componentType == typeof(Components.Enemy.EnemyCard) || componentType == typeof(Components.Player.PlayerRosterSelector) || componentType == typeof(Components.Starter.StarterSelection)))
+                return (IComponent)Activator.CreateInstance(componentType)!;
+
+            if (RenderCards && componentType == typeof(AdaptiveMachineSetPicker))
+                return MachineSetPicker = new();
+
+            if (RenderCards && componentType == typeof(MoveRow))
+                return MachineMoveRow = (MoveRow)Activator.CreateInstance(componentType)!;
+
+            if (RenderCards && (componentType == typeof(Components.Player.LiveAdaptiveMachineSets) || componentType == typeof(AdaptiveMachineMoveList) || componentType == typeof(MoveTableHeading) || componentType == typeof(MoveDetailPanel) || componentType == typeof(ObsidianDialog) || componentType == typeof(ObsidianDialogScope)))
                 return (IComponent)Activator.CreateInstance(componentType)!;
 
             SuppressedChild child = new();

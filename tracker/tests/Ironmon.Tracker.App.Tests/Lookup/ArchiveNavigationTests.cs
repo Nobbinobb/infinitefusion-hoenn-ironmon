@@ -9,6 +9,8 @@ using Ironmon.Tracker.Connection.Diagnostics;
 using Ironmon.Tracker.Connection.Knowledge;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Lookup;
+using Ironmon.Tracker.Protocol.Pokemon;
+using Ironmon.Tracker.Protocol.Transport;
 using Ironmon.Tracker.Seeds;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -83,6 +85,57 @@ public sealed partial class ArchiveNavigationTests
             Assert.Contains("<h4>Team member 2</h4>", markup);
             Assert.Equal(2, markup.Split("Last Pokémon · ", StringSplitOptions.None).Length - 1);
             Assert.True(markup.IndexOf(_historyStarterName, StringComparison.Ordinal) < markup.IndexOf("<h4>Team member 2", StringComparison.Ordinal));
+        });
+    }
+
+    /// <summary>
+    /// Inspects the starting and final sets, newest-first swaps, and the separate Woods grant after a protocol round trip.
+    /// </summary>
+    /// <returns>Completion after rendering each archived view with the shared move rows.</returns>
+    [Fact]
+    public async Task ArchivedAdaptiveMachinesRetainTheExactEarlierReward()
+    {
+        const string start = "Tackle";
+        const string award = "Growl";
+        const string final = "Ember";
+        const string firstDonor = "Lombre";
+        const string latestDonor = "Electrike";
+        const string woods = "Petalburg Woods";
+        const string type = "NORMAL";
+        const string source = "partner_machine";
+        const string label = "Adaptive Machine";
+        const string openReward = "OpenReward";
+        const string showFinal = "ShowFinal";
+        const string closeEntry = "CloseEntry";
+        ArchivedAdaptiveMachineSetsPayload snapshot = new()
+        {
+            StartingSets = [[start]],
+            FinalSets = [[final]],
+            Moves = new[] { start, award, final }.ToDictionary(name => name, name =>
+                new MoveAccessEntrySnapshot { Id = name, Name = name, Type = type, Source = source, SourceLabel = label }),
+            Replacements =
+            [
+                new() { Donor = firstDonor, PreviousMoves = [start], Moves = [award] },
+                new() { Donor = latestDonor, PreviousMoves = [award], Moves = [final] }
+            ],
+            Reward = new() { Area = woods, Moves = [award] }
+        };
+
+        var saved = TrackerJson.DeserializePayload<ArchivedAdaptiveMachineSetsPayload>(TrackerJson.SerializePayload(snapshot));
+        await RenderAsync<ArchivedAdaptiveMachineSets>(new() { [nameof(ArchivedAdaptiveMachineSets.Archive)] = saved }, async (components, html) =>
+        {
+            ArchivedAdaptiveMachineSets view = components.Get<ArchivedAdaptiveMachineSets>();
+            string overview = html();
+            Assert.Contains(start, overview);
+            Assert.True(overview.IndexOf(latestDonor, StringComparison.Ordinal) < overview.IndexOf(firstDonor, StringComparison.Ordinal));
+            Assert.True(overview.IndexOf(firstDonor, StringComparison.Ordinal) < overview.IndexOf(woods, StringComparison.Ordinal));
+            await InvokeAsync(view, showFinal);
+            Assert.Contains(final, html());
+            await InvokeAsync(view, openReward);
+            Assert.Contains(award, html());
+            Assert.DoesNotContain(final, html());
+            await InvokeAsync(view, closeEntry);
+            Assert.Contains(final, html());
         });
     }
 

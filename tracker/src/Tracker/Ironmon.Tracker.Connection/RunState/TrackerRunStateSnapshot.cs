@@ -42,4 +42,9 @@ public sealed class TrackerRunStateSnapshot(BattleSnapshot? battle, PlayerPokemo
     /// Gets the active starter-selection view when one exists.
     /// </summary>
     public StarterSelectionSnapshot? StarterSelection { get; } = starterSelection;
+
+    /// <summary>
+    /// Gets or initializes the visible Adaptive Machine sets for the active Doubles run.
+    /// </summary>
+    public AdaptiveMachineSetsSnapshot? AdaptiveMachineSets { get; init; }
 }

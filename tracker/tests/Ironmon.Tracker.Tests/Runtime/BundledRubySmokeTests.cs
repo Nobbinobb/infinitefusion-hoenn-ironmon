@@ -45,6 +45,7 @@ public sealed class BundledRubySmokeTests(ITestOutputHelper output)
     private const string _allFiles = "*";
     private const string _mapPattern = @"^Map\d+\.rxdata$";
     private const string _starterEncounterMap = "Map005.rxdata";
+    private const string _woodsRewardMap = "Map030.rxdata";
     private const string _datExtension = ".dat";
     private const string _jsonExtension = ".json";
     private const string _rxdataExtension = ".rxdata";
@@ -172,6 +173,7 @@ public sealed class BundledRubySmokeTests(ITestOutputHelper output)
         string data = Path.Combine(destination, _dataDirectory);
         Directory.CreateDirectory(data);
         File.Copy(Path.Combine(source, _dataDirectory, _starterEncounterMap), Path.Combine(data, _starterEncounterMap));
+        File.Copy(Path.Combine(source, _dataDirectory, _woodsRewardMap), Path.Combine(data, _woodsRewardMap));
         foreach (string path in Directory.EnumerateFiles(Path.Combine(source, _dataDirectory)))
         {
             if (Path.GetExtension(path) is not (_datExtension or _jsonExtension or _rxdataExtension) || Regex.IsMatch(Path.GetFileName(path), _mapPattern))

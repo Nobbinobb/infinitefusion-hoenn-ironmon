@@ -1,0 +1,58 @@
+using Microsoft.AspNetCore.Components;
+
+namespace Ironmon.Tracker.App.Components.Player;
+
+/// <summary>
+/// Presents the live sets and mirrors the game cursor during a replacement or reward.
+/// </summary>
+public partial class LiveAdaptiveMachineSets
+{
+    private int _setIndex;
+
+    /// <summary>
+    /// Gets or sets the live Doubles set state.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required AdaptiveMachineSetsSnapshot Snapshot { get; set; }
+
+    /// <summary>
+    /// Gets or sets the callback that returns to the player card.
+    /// </summary>
+    [Parameter]
+    public EventCallback Back { get; set; }
+
+    /// <summary>
+    /// Gets or sets the callback that requests a move of the game cursor.
+    /// </summary>
+    [Parameter]
+    public EventCallback<AdaptiveMachineSelectionRequestPayload> SetRequested { get; set; }
+
+    /// <summary>
+    /// Keeps the browsed set across live updates and follows the game cursor when it highlights a set.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (Snapshot.Choice is { SetIndex: >= 0 } choice && choice.SetIndex < Snapshot.Sets.Count)
+        {
+            _setIndex = choice.SetIndex;
+        }
+        else if (_setIndex >= Snapshot.Sets.Count)
+        {
+            _setIndex = 0;
+        }
+    }
+
+    /// <summary>
+    /// Changes the inspected set locally or requests a cursor change in the active game menu.
+    /// </summary>
+    /// <param name="index">The zero-based index of the selected set.</param>
+    /// <returns>Completion after the cursor request, if one was required.</returns>
+    private Task SelectSetAsync(int index)
+    {
+        if (Snapshot.Choice is { } choice)
+            return SetRequested.InvokeAsync(new AdaptiveMachineSelectionRequestPayload { ChoiceId = choice.Id, SetIndex = index });
+
+        _setIndex = index;
+        return Task.CompletedTask;
+    }
+}

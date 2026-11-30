@@ -28,7 +28,7 @@ public sealed class MoveAccessSnapshot
     public IReadOnlyList<MoveAccessEntrySnapshot> MachineMoves { get; init; } = [];
 
     /// <summary>
-    /// Gets PM compatibility for this species in an Experimental Doubles run.
+    /// Gets Adaptive Machine compatibility for this species in an Experimental Doubles run.
     /// </summary>
     public IReadOnlyList<MoveAccessEntrySnapshot>? PartnerMachineMoves { get; init; }
 

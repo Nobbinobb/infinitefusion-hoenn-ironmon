@@ -1139,7 +1139,10 @@ module Ironmon
       quantity = entry["quantity"].to_i
       entry["item_ids"].each do |item_id|
         item = GameData::Item.get(item_id.to_sym)
-        if entry["tm_gift"] == true && item.is_TM?
+        if entry["tm_gift"] == true && Ironmon.randomized_woods_adaptive_machine_gift?(item.id, entry["slot_id"], @recipe)
+          generator = tracker_item_generator
+          item = GameData::Item.get(Ironmon.resolve_ground_reward(item, entry["slot_id"], generator)) if generator
+        elsif entry["tm_gift"] == true && item.is_TM?
           generator = tracker_item_generator
           item = GameData::Item.get(
             Ironmon.resolve_tm_gift(item, entry["slot_id"], generator)

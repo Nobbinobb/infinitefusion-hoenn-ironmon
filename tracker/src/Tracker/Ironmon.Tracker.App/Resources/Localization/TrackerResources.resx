@@ -368,7 +368,7 @@
     <value>In Experimental Doubles, you play with two Pokémon and face trainers in double battles.</value>
   </data>
   <data name="Common.MoveAccess.FilterPM" xml:space="preserve">
-    <value>Search by PM number, move, type, or damage category</value>
+    <value>Search by AM number, move, type, or damage category</value>
   </data>
   <data name="Lookup.Areas.PartnerOnCatch" xml:space="preserve">
     <value>Partner on catch</value>
@@ -377,8 +377,24 @@
     <value>No compatible moves match your search.</value>
   </data>
   <data name="Common.MoveAccess.PartnerMachines" xml:space="preserve">
-    <value>PM</value>
+    <value>AM</value>
   </data>
+  <data name="AdaptiveMachines.Title" xml:space="preserve"><value>AM Sets</value></data>
+  <data name="AdaptiveMachines.Picker" xml:space="preserve"><value>Inspect a set</value></data>
+  <data name="AdaptiveMachines.Set" xml:space="preserve"><value>Set {0}</value></data>
+  <data name="AdaptiveMachines.ProposedSet" xml:space="preserve"><value>Proposed set</value></data>
+  <data name="AdaptiveMachines.DonorMoves" xml:space="preserve"><value>{0}’s moves</value></data>
+  <data name="AdaptiveMachines.Snapshot" xml:space="preserve"><value>Set snapshot</value></data>
+  <data name="AdaptiveMachines.Starting" xml:space="preserve"><value>Starting sets</value></data>
+  <data name="AdaptiveMachines.Final" xml:space="preserve"><value>Final sets</value></data>
+  <data name="AdaptiveMachines.Replacements" xml:space="preserve"><value>Replacements</value></data>
+  <data name="AdaptiveMachines.Replaced" xml:space="preserve"><value>Set {0} replaced</value></data>
+  <data name="AdaptiveMachines.ReplacementContext" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="AdaptiveMachines.Before" xml:space="preserve"><value>Before swap</value></data>
+  <data name="AdaptiveMachines.After" xml:space="preserve"><value>After swap</value></data>
+  <data name="AdaptiveMachines.Reward" xml:space="preserve"><value>Reward</value></data>
+  <data name="AdaptiveMachines.Claimed" xml:space="preserve"><value>Set {0} claimed</value></data>
+  <data name="AdaptiveMachines.Received" xml:space="preserve"><value>Machines received</value></data>
   <data name="Common.MoveAccess.NoSupportedMoves" xml:space="preserve">
     <value>No supported moves in this channel.</value>
   </data>

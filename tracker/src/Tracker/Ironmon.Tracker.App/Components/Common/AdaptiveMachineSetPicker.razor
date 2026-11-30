@@ -1,0 +1,8 @@
+<div class="am-set-picker" role="group" aria-label="@Text["AdaptiveMachines.Picker"]">
+    @foreach (int index in Enumerable.Range(0, Count))
+    {
+        <button type="button" aria-pressed="@(index == SelectedIndex ? "true" : "false")" @onclick="() => SelectedIndexChanged.InvokeAsync(index)">
+            @Text["AdaptiveMachines.Set", (char)('A' + index)]
+        </button>
+    }
+</div>

@@ -39,7 +39,26 @@ public sealed class TrackerRunState
     internal void Recover(GameCurrentStatePayload state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        Publish(state.Battle, state.Roster?.Members.FirstOrDefault() ?? state.Player, EnemiesInScreenOrder(state.Enemies), null, state.StarterSelection, state.Roster, true);
+        Publish(state.Battle, state.Roster?.Members.FirstOrDefault() ?? state.Player, EnemiesInScreenOrder(state.Enemies), null, state.StarterSelection, state.Roster, true, state.AdaptiveMachineSets, true);
+    }
+
+    /// <summary>
+    /// Applies a set or cursor snapshot while preserving the other live run data.
+    /// </summary>
+    /// <param name="sets">The game-authoritative update.</param>
+    internal void UpdateAdaptiveMachineSets(AdaptiveMachineSetsSnapshot sets)
+    {
+        lock (_sync)
+        {
+            TrackerRunStateSnapshot current = _snapshot;
+            _snapshot = new(current.Battle, current.Player, current.Enemies, current.MoveMenuPokemonId, current.StarterSelection)
+            {
+                Roster = current.Roster,
+                AdaptiveMachineSets = sets
+            };
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -153,10 +172,16 @@ public sealed class TrackerRunState
     /// <param name="starterSelection">The active starter-selection view when one exists.</param>
     /// <param name="roster">A complete replacement roster when supplied by the game.</param>
     /// <param name="replaceRoster">Whether to replace the previous roster, including a return to Singles.</param>
-    private void Publish(BattleSnapshot? battle, PlayerPokemonSnapshot? player, IReadOnlyList<EnemyPokemonSnapshot> enemies, string? moveMenuPokemonId = null, StarterSelectionSnapshot? starterSelection = null, PlayerRosterSnapshot? roster = null, bool replaceRoster = false)
+    /// <param name="adaptiveMachineSets">The set snapshot from complete recovery, when supplied.</param>
+    /// <param name="replaceAdaptiveMachineSets">Whether to replace the previous set snapshot, including a return to Singles.</param>
+    private void Publish(BattleSnapshot? battle, PlayerPokemonSnapshot? player, IReadOnlyList<EnemyPokemonSnapshot> enemies, string? moveMenuPokemonId = null, StarterSelectionSnapshot? starterSelection = null, PlayerRosterSnapshot? roster = null, bool replaceRoster = false, AdaptiveMachineSetsSnapshot? adaptiveMachineSets = null, bool replaceAdaptiveMachineSets = false)
     {
         lock (_sync)
-            _snapshot = new TrackerRunStateSnapshot(battle, player, enemies, moveMenuPokemonId, starterSelection) { Roster = replaceRoster ? roster : _snapshot.Roster };
+            _snapshot = new TrackerRunStateSnapshot(battle, player, enemies, moveMenuPokemonId, starterSelection)
+            {
+                Roster = replaceRoster ? roster : _snapshot.Roster,
+                AdaptiveMachineSets = replaceAdaptiveMachineSets ? adaptiveMachineSets : _snapshot.AdaptiveMachineSets
+            };
 
         Changed?.Invoke(this, EventArgs.Empty);
     }

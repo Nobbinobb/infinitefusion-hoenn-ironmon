@@ -41,6 +41,7 @@
   { "source": "randomization/move_access/Readiness.rb", "output": "003_Move_Access_Readiness.rb" },
   { "source": "randomization/move_access/Runtime_Integration.rb", "output": "003_Move_Access_Runtime_Integration.rb" },
   { "source": "progression/Partner_Machines.rb", "output": "003_Partner_Machines.rb" },
+  { "source": "progression/Adaptive_Machine_Sets.rb", "output": "003_Partner_Machines_Adaptive_Machine_Sets.rb" },
   { "source": "run/Lifecycle.rb", "output": "003_Run_Lifecycle.rb" },
   { "source": "randomization/species/Generator.rb", "output": "003_Species_Generators.rb" },
   { "source": "randomization/species/Pools.rb", "output": "003_Species_Generators_1_Pools.rb" },

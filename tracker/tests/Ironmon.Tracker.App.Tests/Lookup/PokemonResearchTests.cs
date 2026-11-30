@@ -30,7 +30,7 @@ public sealed partial class PokemonResearchTests
     private const string _partnerId = "PIDGEOT";
     private const string _partnerName = "Pidgeot";
     private const string _partnerLabel = "Combat partner";
-    private const string _partnerMachineSourceLabel = "Partner Machine";
+    private const string _partnerMachineSourceLabel = "Adaptive Machine";
     private const string _selectRelation = "SelectAsync";
     private const string _abilityId = "SUPERLUCK";
     private const string _abilityName = "Super Luck";
@@ -348,7 +348,7 @@ public sealed partial class PokemonResearchTests
             LearnedLevel = partnerMachines ? null : index,
             Source = channel,
             SourceLabel = partnerMachines ? _partnerMachineSourceLabel : string.Empty,
-            ItemName = partnerMachines ? $"PM{index:00}" : null
+            ItemName = partnerMachines ? $"AM{index:00}" : null
         })];
 
         await RenderAsync<MoveAccessTabs>(new()
@@ -356,11 +356,11 @@ public sealed partial class PokemonResearchTests
             [nameof(MoveAccessTabs.Access)] = new MoveAccessSnapshot { Learnset = moves, EggMoves = moves, MachineMoves = moves, TutorMoves = moves, PartnerMachineMoves = channel == MoveAccessTabIds.PartnerMachine ? moves : null }
         }, false, async (component, html) =>
         {
-            Assert.Equal(channel == MoveAccessTabIds.PartnerMachine, html().Contains(">PM</button>", StringComparison.Ordinal));
+            Assert.Equal(channel == MoveAccessTabIds.PartnerMachine, html().Contains(">AM</button>", StringComparison.Ordinal));
             await InvokeAsync(component, _selectTab, channel);
             Assert.DoesNotContain(_partnerMachineSourceLabel, html());
             if (partnerMachines)
-                Assert.Contains(">PM01</strong>", html());
+                Assert.Contains(">AM01</strong>", html());
 
             Assert.Equal(15, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
             Assert.Contains("Move 01", html());
@@ -380,8 +380,8 @@ public sealed partial class PokemonResearchTests
             Assert.Contains("Move 16", html());
             if (channel == MoveAccessTabIds.PartnerMachine)
             {
-                await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "pm31" });
-                Assert.Contains(">PM31</strong>", html());
+                await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "am31" });
+                Assert.Contains(">AM31</strong>", html());
                 Assert.Contains("Move 31", html());
                 Assert.DoesNotContain("Move 17", html());
                 await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "move 17" });
