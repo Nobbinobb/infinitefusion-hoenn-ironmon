@@ -106,9 +106,15 @@ update relaunch. **Later** dismisses an available update for that launch;
 standalone updater for installation review. You can also use **Check for
 updates** beside the Settings heading.
 
-On 0.10.1 or earlier, use the new signed Setup once and point it at your
-existing game folder. During prerelease testing, choose the new release under
-Setup's advanced version options.
+Use signed Setup to upgrade from 0.10.2 or earlier to a build with standalone
+updater channel selection. Point Setup at your existing game folder and choose
+the target test release under **Advanced** when applicable. When the standalone
+updater is marked stable, the 0.10.2 tracker can show an offer but cannot launch it.
+
+The tracker uses stable standalone updaters by default. To try a newer
+prerelease of the updater itself, enable **Use test updater builds** under
+**Settings → Updates**. **Include test releases** controls which game and tracker
+builds the tracker offers.
 
 Updates default directly to latest; intermediate releases are unnecessary.
 Expand **Advanced: Ironmon version** to select an available version newer than

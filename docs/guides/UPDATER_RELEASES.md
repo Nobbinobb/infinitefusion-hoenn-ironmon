@@ -50,7 +50,7 @@ Run **Prepare standalone updater** (`standalone-updater.yml`) on `main` with
 the approved source commit and a new increasing numeric worker version. The
 workflow builds and tests the self-contained Windows updater and signs its
 candidate in the protected release environment. It leaves a private
-`vupdater-<version>` draft with three verified assets. Inspect the draft before
+`updater-v<version>` draft with three verified assets. Inspect the draft before
 publishing it. A published worker version cannot be reused by this workflow.
 
 For a local packaging rehearsal, build the updater independently of the game
@@ -76,13 +76,29 @@ dotnet run --project $tool -c Release -p:UpdaterMetadataOnly=true -- worker-sign
 dotnet run --project $tool -c Release -p:UpdaterMetadataOnly=true -- worker-verify $candidate $trust
 ```
 
-Attach all three candidate files to `vupdater-<version>` in the Ironmon
-repository. Publish the worker release with GitHub's prerelease flag so the
-ordinary stable tracker feed continues to identify a game release. The tracker
-discovers the highest numeric published worker from this tag namespace and
-verifies the signed descriptor and executable hash before launch. Keep the
-published worker files immutable. A worker fix gets a new worker tag and can
-serve the same signed game and tracker release.
+Attach all three candidate files to `updater-v<version>` in the Ironmon
+repository. Publish the signed draft as a prerelease with
+`gh release edit updater-v<version> --draft=false --prerelease --latest=false`.
+Opt in through **Settings → Updates → Use test updater builds** and launch an
+update to test the worker. The game and tracker target follows its own **Include
+test releases** setting. The default updater channel selects the highest
+published stable worker version. Opting in also makes newer published worker
+prereleases eligible. Both channels verify the signed descriptor and executable
+hash before launch.
+
+After acceptance, promote the tested release in place with
+`gh release edit updater-v<version> --prerelease=false --latest=false`.
+Keep the tested tag and signed assets intact. Verify the public release list
+returns the expected worker channel and the latest stable release still points
+to the game. A worker fix gets a higher worker version and can serve the same
+signed game and tracker release.
+
+Keep the original `vupdater-1.0.0` release marked as a prerelease while trackers
+that predate updater channel selection still need to update. Those trackers use
+that release as their launcher. New trackers treat it as a stable fallback, and
+the `updater-v<version>` tags keep future test workers out of older trackers'
+automatic selection. Switch the legacy release to stable only when old trackers
+have another supported upgrade path.
 
 ## Published game and tracker artifacts
 

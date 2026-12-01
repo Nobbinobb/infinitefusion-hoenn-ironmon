@@ -16,6 +16,16 @@ internal static class UpdateText
     internal const string TestReleasesDescription = "Updates.TestReleasesDescription";
 
     /// <summary>
+    /// Identifies the standalone updater prerelease opt-in label.
+    /// </summary>
+    internal const string IncludeTestUpdaterReleases = "Updates.IncludeTestUpdaterReleases";
+
+    /// <summary>
+    /// Identifies the explanation of the standalone updater opt-in.
+    /// </summary>
+    internal const string TestUpdaterReleasesDescription = "Updates.TestUpdaterReleasesDescription";
+
+    /// <summary>
     /// Identifies the visible marker for a selected prerelease.
     /// </summary>
     internal const string TestRelease = "Updates.TestRelease";

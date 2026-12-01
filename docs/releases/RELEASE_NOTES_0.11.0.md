@@ -15,15 +15,16 @@ replaced while the displayed version stays the same.
 
 ## Installing or refreshing the test build
 
-- **From the installed 0.10.2 tracker**, enable **Settings → Updates →
-  Include test releases**, then check for updates. Close the game before
-  installing the update.
-- **For a fresh install or an upgrade from 0.10.1 or earlier**, run the
-  latest signed Setup. Under **Advanced**, select **0.11.0 (Test release)**.
-  Setup selects the stable release by default.
+- **For a fresh install or an upgrade from 0.10.2 or earlier**, run signed
+  Setup from the 0.11.0 release. Under **Advanced**, select **0.11.0 (Test
+  release)**. The 0.10.2 tracker only discovers standalone updaters marked as
+  prereleases, and the standalone updater is now stable.
 - **For a replacement build of 0.11.0**, download the refreshed Setup and
   select 0.11.0 again, or reinstall the complete matching ZIP. The tracker
   offers automatic updates when the display version increases.
+- This build uses stable standalone updaters by default. To try a newer
+  prerelease of the updater itself, enable **Settings → Updates → Use test
+  updater builds**. **Include test releases** controls game and tracker builds.
 - Both Windows packages require an x64 CPU supported by .NET 11.
   **Runtime included** bundles .NET. For **Runtime required**, install the
   Windows x64 .NET 11 Runtime. [Download the .NET 11 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0#runtime-11.0.0)

@@ -95,6 +95,14 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     }
 
     /// <summary>
+    /// Persists the channel used to launch the standalone updater.
+    /// </summary>
+    /// <param name="args">The updater checkbox's selected state.</param>
+    /// <returns>The completed preference change.</returns>
+    private Task ChangeTestUpdaterReleasesAsync(ChangeEventArgs args)
+        => Session.SetIncludeTestUpdaterReleasesAsync(args.Value is true);
+
+    /// <summary>
     /// Subscribes to progress without delaying the first normal tracker render.
     /// </summary>
     protected override void OnInitialized()

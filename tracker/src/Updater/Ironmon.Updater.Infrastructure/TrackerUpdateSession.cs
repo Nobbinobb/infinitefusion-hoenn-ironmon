@@ -152,6 +152,16 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     public bool IncludeTestReleases => _discovery.IncludeTestReleases;
 
     /// <summary>
+    /// Gets whether this session launches a separately released updater.
+    /// </summary>
+    public bool CanChooseUpdaterChannel => _standalone is not null;
+
+    /// <summary>
+    /// Gets the persistent opt-in to prereleases of the standalone updater.
+    /// </summary>
+    public bool IncludeTestUpdaterReleases => _discovery.IncludeTestUpdaterReleases;
+
+    /// <summary>
     /// Gets whether the latest authenticated offer is a test release independently of an intermediate selection.
     /// </summary>
     public bool LatestIsTestRelease => _latestIsTestRelease;
@@ -304,6 +314,14 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         ReleaseChoices = [];
         await CheckCoreAsync(true, token).ConfigureAwait(false);
     });
+
+    /// <summary>
+    /// Saves the updater channel without changing the offered game and tracker release.
+    /// </summary>
+    /// <param name="includeTestReleases">Whether the next handoff can use a prerelease updater.</param>
+    /// <returns>The completed durable preference change.</returns>
+    public Task SetIncludeTestUpdaterReleasesAsync(bool includeTestReleases)
+        => RunAsync(TrackerUpdatePhase.Checking, token => _discovery.SetIncludeTestUpdaterReleasesAsync(includeTestReleases, token));
 
     /// <summary>
     /// Refreshes forward version availability and discards consent tied to the previous review.
