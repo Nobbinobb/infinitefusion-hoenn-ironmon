@@ -34,7 +34,7 @@ module Ironmon
 
   def self.stage_adaptive_machine_offer(donor, transition_id)
     state = adaptive_machine_sets_state
-    return false if !state
+    return false if !state || state[:woods_reward]
     offers = state.fetch(:pending_offers)
     return false if offers.any? { |offer| offer[:id] == transition_id }
     moves = donor.moves.filter_map do |slot|
@@ -52,7 +52,8 @@ module Ironmon
     return false if @adaptive_machine_offer_in_progress || !experimental_doubles? ||
       failed_run_locked? || ($game_temp && $game_temp.in_battle)
     state = adaptive_machine_sets_state
-    offer = state && state[:pending_offers].first
+    return false if !state || state[:woods_reward]
+    offer = state[:pending_offers].first
     return false if !offer
     @adaptive_machine_offer_in_progress = true
     begin
@@ -75,6 +76,7 @@ module Ironmon
 
   def self.replace_adaptive_machine_set(offer, index)
     state = adaptive_machine_sets_state
+    return false if !state || state[:woods_reward]
     sets = state[:sets].dup
     event = { :set_index => index, :donor => offer[:donor], :area => offer[:area],
       :previous_moves => sets.fetch(index), :moves => offer[:moves] }
@@ -148,7 +150,8 @@ module Ironmon
     choice = @adaptive_machine_choice
     offer = choice && choice[:offer]
     snapshot = {
-      "sets" => sets, "moves" => tracker_adaptive_machine_catalog(sets + [offer ? offer[:moves] : []])
+      "sets" => sets, "moves" => tracker_adaptive_machine_catalog(sets + [offer ? offer[:moves] : []]),
+      "reward_claimed" => !!state[:woods_reward]
     }
     if choice
       snapshot["choice"] = {
@@ -183,7 +186,7 @@ module Ironmon
     stock = state[:stock].dup
     moves.each { |move| stock[move] = stock.fetch(move, 0) + 1 }
     $PokemonGlobal.ironmon_partner_machines = state.merge(
-      :stock => stock,
+      :stock => stock, :pending_offers => [],
       :woods_reward => { :set_index => index, :area => adaptive_machine_area, :moves => moves }
     )
     return true

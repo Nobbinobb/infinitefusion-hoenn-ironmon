@@ -64,9 +64,9 @@ public partial class Home : IDisposable
     private bool IsStartupPreparationVisible => ConnectionState.StartupPreparation.Snapshot.Status is TrackerStartupPreparationStatus.Running or TrackerStartupPreparationStatus.Failed;
 
     /// <summary>
-    /// Gets whether the player has a runner and can leave the normal player card to browse AM sets.
+    /// Gets whether the player can browse the live AM sets before claiming the Woods reward.
     /// </summary>
-    private bool CanOpenAdaptiveMachineSets => _run is { StarterSelection: null, Player: not null, AdaptiveMachineSets: not null };
+    private bool CanOpenAdaptiveMachineSets => _run is { StarterSelection: null, Player: not null, AdaptiveMachineSets.RewardClaimed: false };
 
     /// <summary>
     /// Gets or initializes the route used to support direct achievement-page navigation.
@@ -668,9 +668,10 @@ public partial class Home : IDisposable
         bool starterSelectionAppeared = _run.StarterSelection is null && next.StarterSelection is not null;
         bool adaptiveMachineChoiceAppeared = next.AdaptiveMachineSets?.Choice is { } choice &&
             (choice.Id != _run.AdaptiveMachineSets?.Choice?.Id || !CanOpenAdaptiveMachineSets);
+        bool adaptiveMachineChoiceClosed = _run.AdaptiveMachineSets?.Choice is not null && next.AdaptiveMachineSets?.Choice is null;
         _run = next;
-        if (!CanOpenAdaptiveMachineSets)
-            _adaptiveMachineSetsOpen = false;
+        if (adaptiveMachineChoiceClosed || !CanOpenAdaptiveMachineSets)
+            CloseAdaptiveMachineSets();
 
         if (_selectedEnemyId is null || _run.Enemies.All(enemy => enemy.EnemyId != _selectedEnemyId))
             _selectedEnemyId = _run.Enemies.Count > 0 ? _run.Enemies[0].EnemyId : null;

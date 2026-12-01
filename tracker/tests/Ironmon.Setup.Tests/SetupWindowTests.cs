@@ -373,6 +373,42 @@ public sealed class SetupWindowTests
     }
 
     /// <summary>
+    /// Shows update details and required prerequisites without offering fresh-install extras.
+    /// </summary>
+    /// <returns>Completion after rendering a verified standalone update review.</returns>
+    [Fact]
+    public async Task StandaloneReviewOmitsSpriteLibraryAndDesktopShortcut()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        fixture.Release.Write(GameExe, [77, 90, 0]);
+        fixture.Release.Write(GameIni, System.Text.Encoding.UTF8.GetBytes(Ini));
+        fixture.Release.Write(GitHead, System.Text.Encoding.UTF8.GetBytes(SignedReleaseFixture.Commit));
+        using var versions = await SetupReleaseCatalogFixture.CreateAsync(fixture.Release);
+        using var sprites = new CustomSpriteSheetInstaller();
+        using var session = CreateSession(fixture, sprites, versions);
+        var root = fixture.Release.Root;
+        var target = new StandaloneUpdateTarget(root, fixture.Release.Manifest.IronmonVersion, TransactionStorage.Hash(fixture.Release.Evidence.Manifest));
+        session.BindUpdateTarget(target);
+        await session.ReviewAsync(root, null, true);
+        Assert.Null(session.Error);
+        Assert.NotNull(session.Review);
+
+        RunSta(() =>
+        {
+            var window = new SetupWindow(session);
+            TextBlock[] details = [.. Descendants<TextBlock>((DependencyObject)window.Content)];
+            string[] labels = [.. details.SelectMany(text => text.Inlines.OfType<System.Windows.Documents.Run>()).Select(run => run.Text)];
+            Assert.DoesNotContain(UpdaterText.SetupReviewSpriteLibrary, labels);
+            Assert.DoesNotContain(UpdaterText.SetupReviewDesktopShortcut, labels);
+            Assert.Contains(UpdaterText.SetupReviewTrackerPackage, labels);
+            Assert.Contains(details, text => text.Text == UpdaterText.SetupReviewEstimatedDownload);
+            Assert.Contains(UpdaterText.SetupReviewRequiredBadge, labels);
+            Assert.Single(details, text => text.Text == UpdaterText.SetupReviewNotSelected);
+            window.Close();
+        });
+    }
+
+    /// <summary>
     /// Fits optional-work failures and completion actions on the ready page without scrolling or displacing buttons.
     /// </summary>
     [Fact]

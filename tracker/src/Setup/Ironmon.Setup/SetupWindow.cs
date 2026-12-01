@@ -630,20 +630,24 @@ internal sealed class SetupWindow : Window
         ];
 
         ReviewGroup(versions);
-        var spriteEstimate = _session.SpriteDownloadEstimate;
-        var spriteSize = spriteEstimate is null ? UpdaterText.SetupReviewVaries : DownloadSize(spriteEstimate.Bytes, true);
-        var spriteHint = spriteEstimate is null ? UpdaterText.SetupReviewSpritesSizeHint : UpdaterText.SetupReviewSpritesMeasuredHint(spriteEstimate.MeasuredAt.ToLocalTime().ToString(DateFormat, CultureInfo.CurrentCulture));
-        List<ReviewDetail> options =
-        [
-            new(UpdaterText.SetupReviewSpriteLibrary, Selection(_sprites), _sprites ? spriteSize : string.Empty, _sprites, SizeHint: spriteHint),
-            new(UpdaterText.SetupReviewDesktopShortcut, Selection(_shortcut), string.Empty, _shortcut)
-        ];
+        bool showSetupOptions = _session.UpdateTarget is null;
+        List<ReviewDetail> options = [];
+        if (showSetupOptions)
+        {
+            var spriteEstimate = _session.SpriteDownloadEstimate;
+            var spriteSize = spriteEstimate is null ? UpdaterText.SetupReviewVaries : DownloadSize(spriteEstimate.Bytes, true);
+            var spriteHint = spriteEstimate is null ? UpdaterText.SetupReviewSpritesSizeHint : UpdaterText.SetupReviewSpritesMeasuredHint(spriteEstimate.MeasuredAt.ToLocalTime().ToString(DateFormat, CultureInfo.CurrentCulture));
+            options.Add(new(UpdaterText.SetupReviewSpriteLibrary, Selection(_sprites), _sprites ? spriteSize : string.Empty, _sprites, SizeHint: spriteHint));
+            options.Add(new(UpdaterText.SetupReviewDesktopShortcut, Selection(_shortcut), string.Empty, _shortcut));
+        }
 
         if (_session.NeedsWebView && !_session.IsBusy)
             options.Add(new(UpdaterText.SetupReviewWebView, Selection(_webViewConsent), DownloadSize(_session.WebViewDownloadBytes), _webViewConsent, true));
 
-        ReviewGroup([.. options]);
-        var summary = SetupDownloadSummary.Create(review, _session.NeedsWebView && _webViewConsent, _session.WebViewDownloadBytes, _sprites, _session.SpriteDownloadEstimate?.Bytes);
+        if (options.Count > 0)
+            ReviewGroup([.. options]);
+
+        var summary = SetupDownloadSummary.Create(review, _session.NeedsWebView && _webViewConsent, _session.WebViewDownloadBytes, showSetupOptions && _sprites, _session.SpriteDownloadEstimate?.Bytes);
         var totalHint = review.SupportDownloadBytes > 0 ? UpdaterText.SetupReviewTotalHint(DownloadSize(review.SupportDownloadBytes)) : UpdaterText.SetupReviewCachedTotalHint;
         if (summary.Incomplete)
             totalHint += Environment.NewLine + UpdaterText.SetupReviewIncompleteHint;

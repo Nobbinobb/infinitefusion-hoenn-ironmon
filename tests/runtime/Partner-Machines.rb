@@ -68,19 +68,31 @@ module IronmonPartnerMachineChecks
     raise "Set selection did not consume the offer" unless Ironmon.adaptive_machine_sets_state[:pending_offers].empty?
     raise "Set selection didn't save the donor's three moves" unless Ironmon.tracker_adaptive_machine_sets["sets"][1] == donor_moves
     raise "Set start was mutated by a replacement" unless Ironmon.adaptive_machine_sets_state[:starting_sets] == initial
-    raise "Woods claim failed" unless Ironmon.claim_woods_adaptive_machine_set(1)
-    raise "Woods awarded the wrong moves" unless Ironmon.partner_machine_state[:stock] == offer[:moves].tally
-    raise "Woods let the player claim twice" if Ironmon.claim_woods_adaptive_machine_set(1)
     donor.moves = [Pokemon::Move.new(move.id)]
     Ironmon.stage_adaptive_machine_offer(donor, "acquisition/2")
     second = Ironmon.adaptive_machine_sets_state[:pending_offers].first
     raise "One-move offer added moves" unless second[:moves] == [move.id]
-    Ironmon.replace_adaptive_machine_set(second, 1)
+    Ironmon.replace_adaptive_machine_set(second, 0)
+    Ironmon.stage_adaptive_machine_offer(donor, "acquisition/3")
+    pending = Ironmon.adaptive_machine_sets_state[:pending_offers]
+    raise "AM Sets closed before the Woods reward" if Ironmon.tracker_adaptive_machine_sets["reward_claimed"]
+    raise "Woods claim failed" unless Ironmon.claim_woods_adaptive_machine_set(1)
+    raise "Woods awarded the wrong moves" unless Ironmon.partner_machine_state[:stock] == offer[:moves].tally
+    raise "Woods let the player claim twice" if Ironmon.claim_woods_adaptive_machine_set(1)
+    raise "Woods claim retained a queued offer" unless Ironmon.adaptive_machine_sets_state[:pending_offers].empty?
+    $PokemonGlobal.ironmon_partner_machines = Marshal.load(Marshal.dump(Ironmon.partner_machine_state.merge(:pending_offers => pending)))
+    raise "Tracker lost the Woods claim after reload" unless Ironmon.tracker_adaptive_machine_sets["reward_claimed"]
+    raise "A post-Woods pivot queued an AM swap" if Ironmon.stage_adaptive_machine_offer(donor, "acquisition/4")
+    raise "An older save resumed an AM swap after claiming the reward" if Ironmon.resume_adaptive_machine_offer
+    raise "An offer replaced an AM set after the claim" if Ironmon.replace_adaptive_machine_set(second, 1)
     archive = Ironmon.tracker_archived_adaptive_machine_sets
     raise "Archive lost the original set or an applied swap" unless archive["starting_sets"] == initial &&
-      archive["replacements"].map { |entry| entry[:previous_moves] } == [initial[1], offer[:moves]] &&
-      archive["final_sets"][1] == second[:moves]
+      archive["replacements"].map { |entry| entry[:previous_moves] } == [initial[1], initial[0]] &&
+      archive["final_sets"][0] == second[:moves] && archive["final_sets"][1] == offer[:moves]
     raise "Later pivots changed the awarded set" unless archive["reward"][:moves] == offer[:moves]
+    Ironmon.reset_partner_machines
+    raise "A fresh run kept its old Woods claim" if Ironmon.tracker_adaptive_machine_sets["reward_claimed"]
+    raise "A fresh run could not stage an AM offer" unless Ironmon.stage_adaptive_machine_offer(donor, "acquisition/1")
   end
 
   def self.check_native_set_cursor(offer)

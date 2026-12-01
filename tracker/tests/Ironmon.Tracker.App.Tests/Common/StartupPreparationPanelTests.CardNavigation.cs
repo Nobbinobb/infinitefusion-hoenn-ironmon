@@ -172,9 +172,9 @@ public sealed partial class StartupPreparationPanelTests
     }
 
     /// <summary>
-    /// Opens the shared set view when the game begins an AM choice and keeps the normal primary tabs.
+    /// Opens live AM menus, returns to the player card on close, and hides claimed sets until a new run.
     /// </summary>
-    /// <returns>Completion after rendering the cursor and offered move through the live shell.</returns>
+    /// <returns>Completion after following the game cursor, both menu closures, and a new starter selection.</returns>
     [Fact]
     public async Task AdaptiveMachineChoiceNavigatesToPlayerAndFollowsTheGameCursor()
     {
@@ -188,6 +188,8 @@ public sealed partial class StartupPreparationPanelTests
         const string type = "NORMAL";
         const string choiceId = "replacement";
         const string kind = "replace";
+        const string rewardChoiceId = "woods-reward";
+        const string rewardKind = "reward";
         PlayerRosterSnapshot roster = new() { Members = [Runner(_firstRunner, 17, 0), Runner(_secondRunner, 19, 2)] };
         IReadOnlyList<IReadOnlyList<string>> sets = [[moveId], [otherMoveId]];
         Dictionary<string, MoveAccessEntrySnapshot> catalog = new()
@@ -215,6 +217,27 @@ public sealed partial class StartupPreparationPanelTests
             Assert.Contains("Growl", active);
             Assert.Contains("Tackle", active);
             Assert.Contains("AM Sets", active);
+
+            runs.UpdateAdaptiveMachineSets(new() { Sets = sets, Moves = catalog });
+            string afterSwap = markup();
+            Assert.Contains("AM Sets", afterSwap);
+            Assert.DoesNotContain("Set B", afterSwap);
+            Assert.Contains(_secondRunner, afterSwap);
+
+            runs.UpdateAdaptiveMachineSets(new() { Sets = sets, Moves = catalog, Choice = new() { Id = rewardChoiceId, Kind = rewardKind, SetIndex = 0 } });
+            Assert.Contains("Set A", markup());
+            runs.UpdateAdaptiveMachineSets(new() { Sets = sets, Moves = catalog, RewardClaimed = true });
+            runs.UpdateRoster(roster);
+            string afterReward = markup();
+            Assert.DoesNotContain("AM Sets", afterReward);
+            Assert.DoesNotContain("Set A", afterReward);
+            Assert.Contains(_secondRunner, afterReward);
+
+            runs.UpdateStarterSelection(new() { Active = true });
+            runs.UpdateAdaptiveMachineSets(new() { Sets = sets, Moves = catalog });
+            Assert.DoesNotContain("AM Sets", markup());
+            runs.UpdateStarterSelection(new());
+            Assert.Contains("AM Sets", markup());
         }, roster: roster, renderCards: true);
     }
 
