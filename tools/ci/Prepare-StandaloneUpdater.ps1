@@ -12,7 +12,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_REF -ne 'refs/heads/main') {
 
 $directory = Join-Path $env:GITHUB_WORKSPACE 'candidate'
 $trust = Join-Path $env:GITHUB_WORKSPACE 'resources/updater/trusted-keys.json'
-$tag = "vupdater-$Version"
+$tag = "updater-v$Version"
 $names = @('Ironmon-Standalone-Updater-win-x64.exe', 'updater-bootstrap.json', 'updater-bootstrap.sig.json')
 $manifest = Get-Content -LiteralPath (Join-Path $directory 'updater-bootstrap.json') -Raw | ConvertFrom-Json
 if ($manifest.version -cne $Version -or $manifest.repository -cne $env:GITHUB_REPOSITORY) {
@@ -21,7 +21,7 @@ if ($manifest.version -cne $Version -or $manifest.repository -cne $env:GITHUB_RE
 
 $existing = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName,isDraft,isPrerelease | ConvertFrom-Json)
 foreach ($release in $existing) {
-  if ($release.tagName -cmatch '^vupdater-(\d+\.\d+\.\d+)$' -and -not $release.isDraft -and [version]$Matches[1] -ge [version]$Version) {
+  if ($release.tagName -cmatch '^(?:updater-v|vupdater-)(\d+\.\d+\.\d+)$' -and -not $release.isDraft -and [version]$Matches[1] -ge [version]$Version) {
     throw 'The worker version must be greater than every published worker version.'
   }
 }

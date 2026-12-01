@@ -28,6 +28,11 @@ public static partial class UpdaterText
     public static string SetupVersionsNewerSetupRequired => Get(nameof(SetupVersionsNewerSetupRequired));
 
     /// <summary>
+    /// Gets the error for a release channel without an eligible standalone updater.
+    /// </summary>
+    public static string StandaloneUpdaterNoPublishedRelease => Get(nameof(StandaloneUpdaterNoPublishedRelease));
+
+    /// <summary>
     /// Gets the explanation for an unavailable or unverifiable pinned game revision.
     /// </summary>
     public static string SetupVersionsGameUnavailable => Get(nameof(SetupVersionsGameUnavailable));

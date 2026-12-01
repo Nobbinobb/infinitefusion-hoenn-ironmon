@@ -202,9 +202,12 @@ public sealed class ReleaseHttpClient : IArtifactSource, IDisposable
         if (!uri.IsAbsoluteUri || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
             throw new InvalidDataException(UpdaterText.ReleaseHttpClientTheReleaseURLIsNotACredentialFreePublic);
 
+        var releaseDownload = uri.Host == GitHubHost
+            && (uri.AbsoluteUri.StartsWith(ReleaseProtocol.ReleaseBaseUrl + ReleaseProtocol.DownloadSegment, StringComparison.Ordinal)
+                || uri.AbsoluteUri.StartsWith(ReleaseProtocol.ReleaseBaseUrl + ReleaseProtocol.StandaloneUpdaterDownloadSegment, StringComparison.Ordinal));
         var allowed = initial
-            ? IsSetupEndpoint(uri) || uri.AbsoluteUri == ReleaseProtocol.LatestReleaseUrl || uri.Host == GitHubHost && uri.AbsoluteUri.StartsWith(ReleaseProtocol.ReleaseBaseUrl + ReleaseProtocol.DownloadSegment, StringComparison.Ordinal)
-            : uri.Host is AssetsHost or ObjectsHost || uri.Host == GitHubHost && uri.AbsoluteUri.StartsWith(ReleaseProtocol.ReleaseBaseUrl + ReleaseProtocol.DownloadSegment, StringComparison.Ordinal);
+            ? IsSetupEndpoint(uri) || uri.AbsoluteUri == ReleaseProtocol.LatestReleaseUrl || releaseDownload
+            : uri.Host is AssetsHost or ObjectsHost || releaseDownload;
 
         if (!allowed)
             throw new InvalidDataException(UpdaterText.ReleaseHttpClientTheReleaseRequestOrRedirectIsOutsideTheFixed);

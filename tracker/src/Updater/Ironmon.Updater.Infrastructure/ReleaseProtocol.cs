@@ -53,6 +53,8 @@ public static partial class ReleaseProtocol
     internal const string FinishRun = "finish-run-before-game-update";
     internal const string ReleaseBaseUrl = "https://github.com/" + Repository + "/releases/";
     internal const string DownloadSegment = "download/v";
+    internal const string StandaloneUpdaterTagPrefix = "updater-v";
+    internal const string StandaloneUpdaterDownloadSegment = "download/" + StandaloneUpdaterTagPrefix;
     internal const string EngineVersion = "1.0.0";
     private const string StablePattern = "\\A(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\z";
     private const string ShaPattern = "\\A[0-9a-fA-F]{64}\\z";

@@ -2554,6 +2554,12 @@
   <data name="Updates.TestReleasesDescription" xml:space="preserve">
     <value>Receive published prerelease builds for testing. These builds may change and contain bugs.</value>
   </data>
+  <data name="Updates.IncludeTestUpdaterReleases" xml:space="preserve">
+    <value>Use test updater builds</value>
+  </data>
+  <data name="Updates.TestUpdaterReleasesDescription" xml:space="preserve">
+    <value>Open a newer prerelease of the standalone updater when available. Choose game and tracker test releases separately.</value>
+  </data>
   <data name="Updates.TestRelease" xml:space="preserve">
     <value>Test release</value>
   </data>

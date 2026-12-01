@@ -36,7 +36,7 @@ internal static class TrackerUpdateRegistration
         services.AddSingleton(services => new CombinedGitVerification(services.GetRequiredService<MinGitCache>(), services.GetRequiredService<RepositoryPolicy>(), CachePath(GitHome)));
         services.AddSingleton<ProtectedUpdateClient>();
         services.AddSingleton<TrackerUpdatePreparation>();
-        services.AddSingleton<IStandaloneUpdater, StandaloneUpdater>();
+        services.AddSingleton<IStandaloneUpdater>(services => new StandaloneUpdater(services.GetRequiredService<ReleaseHttpClient>(), services.GetRequiredService<ReleaseVerifier>(), services.GetRequiredService<ReleaseDownloadStore>(), services.GetRequiredService<ReleaseDiscovery>()));
         services.AddSingleton(services => new TrackerUpdateSession(services.GetRequiredService<ReleaseDiscovery>(), services.GetRequiredService<ReleaseVerifier>(), services.GetRequiredService<TrackerUpdatePreparation>(), services.GetRequiredService<ReleaseDownloadStore>(), services.GetRequiredService<ITrackerUpdateHost>(), null, services.GetRequiredService<IStandaloneUpdater>()));
     }
 

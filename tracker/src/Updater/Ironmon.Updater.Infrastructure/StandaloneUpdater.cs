@@ -36,7 +36,10 @@ public sealed class StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier ve
     internal const string ExecutableName = "Ironmon-Standalone-Updater-win-x64.exe";
     private const string WorkerRole = "standalone-updater";
     private const string CacheName = "standalone";
-    private const string Watermark = "highest.json";
+    private const string LegacyTag = TagPrefix + "1.0.0";
+    private const string LegacyWatermark = "highest.json";
+    private const string StableWatermark = "highest-stable.json";
+    private const string TestWatermark = "highest-test.json";
     private const string LockName = "selection.lock";
     private const int MetadataLimit = 16 * 1024;
     private const int FeedLimit = 2 * 1024 * 1024;
@@ -44,6 +47,18 @@ public sealed class StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier ve
     private const string Prerelease = "prerelease";
     private const string Tag = "tag_name";
     private const string PartialSuffix = ".partial";
+    private readonly ReleaseDiscovery? _discovery;
+
+    /// <summary>
+    /// Creates a launcher that reads the tracker's standalone updater channel preference.
+    /// </summary>
+    /// <param name="http">The bounded public release transport.</param>
+    /// <param name="verifier">The embedded updater trust.</param>
+    /// <param name="downloads">The authenticated asset cache.</param>
+    /// <param name="discovery">The owner of the persisted channel preference.</param>
+    public StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier verifier, ReleaseDownloadStore downloads, ReleaseDiscovery discovery)
+        : this(http, verifier, downloads)
+        => _discovery = discovery;
 
     /// <summary>
     /// Opens a verified executable with the exact selected release and installation as review hints.
@@ -68,23 +83,21 @@ public sealed class StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier ve
 
         var cache = PlainPaths.Child(downloads.Root, CacheName);
         Directory.CreateDirectory(cache);
-        var version = await FindVersionAsync(cancellationToken).ConfigureAwait(false);
-        var manifest = await http.ReadAsync(new Uri(AssetUrl(version, ManifestName)), MetadataLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var signature = await http.ReadAsync(new Uri(AssetUrl(version, SignatureName)), ReleaseJson.SignatureLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var (tag, version, isTestRelease) = await FindVersionAsync(_discovery?.IncludeTestUpdaterReleases == true, cancellationToken).ConfigureAwait(false);
+        var manifest = await http.ReadAsync(new Uri(AssetUrl(tag, ManifestName)), MetadataLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var signature = await http.ReadAsync(new Uri(AssetUrl(tag, SignatureName)), ReleaseJson.SignatureLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
         var evidence = new ReleaseEvidence(manifest.Bytes, signature.Bytes, []);
         var worker = ReadVerified(verifier, evidence, version);
-        var asset = AsAsset(worker);
+        var asset = AsAsset(tag, worker);
         var archive = await downloads.GetAsync(asset, cancellationToken).ConfigureAwait(false);
         await using var lease = await AcquireAsync(PlainPaths.Child(cache, LockName), cancellationToken).ConfigureAwait(false);
-        var watermarkPath = PlainPaths.Child(cache, Watermark);
-        if (File.Exists(watermarkPath))
-        {
-            var previousEvidence = ReleaseJson.Parse<ReleaseEvidence>(File.ReadAllBytes(watermarkPath), 4 * MetadataLimit);
-            var previous = ReadVerified(verifier, previousEvidence);
-            var ordering = ReleaseProtocol.ParseVersion(worker.Version).CompareTo(ReleaseProtocol.ParseVersion(previous.Version));
-            if (ordering < 0 || ordering == 0 && !evidence.Manifest.AsSpan().SequenceEqual(previousEvidence.Manifest))
-                throw new InvalidDataException(UpdaterText.ReleaseDiscoveryTheReleaseFeedAttemptedToRollBackOrReplace);
-        }
+        var stablePath = PlainPaths.Child(cache, StableWatermark);
+        var testPath = PlainPaths.Child(cache, TestWatermark);
+        var watermarkPath = isTestRelease ? testPath : stablePath;
+        var parsedVersion = ReleaseProtocol.ParseVersion(version);
+        RequireCompatibleWatermark(stablePath, parsedVersion, evidence, allowOlder: isTestRelease);
+        RequireCompatibleWatermark(testPath, parsedVersion, evidence, allowOlder: !isTestRelease);
+        RequireCompatibleWatermark(PlainPaths.Child(cache, LegacyWatermark), parsedVersion, evidence, allowOlder: isTestRelease);
 
         var expected = ReleaseProtocol.Content(asset.Bytes, asset.Sha256);
         var path = await StageAsync(cache, worker.Version, archive, expected, cancellationToken).ConfigureAwait(false);
@@ -102,6 +115,25 @@ public sealed class StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier ve
         start.ArgumentList.Add(target.Version);
         start.ArgumentList.Add(target.ManifestSha256);
         launch(start);
+    }
+
+    /// <summary>
+    /// Rejects channel rollbacks and binds equal-version promotions to the same signed worker descriptor.
+    /// </summary>
+    /// <param name="path">The authenticated worker watermark to compare.</param>
+    /// <param name="version">The selected worker version.</param>
+    /// <param name="evidence">The selected worker's authenticated metadata.</param>
+    /// <param name="allowOlder">Whether the watermark belongs to another updater channel.</param>
+    private void RequireCompatibleWatermark(string path, Version version, ReleaseEvidence evidence, bool allowOlder)
+    {
+        if (!File.Exists(path))
+            return;
+
+        var previousEvidence = ReleaseJson.Parse<ReleaseEvidence>(TransactionStorage.ReadBytes(path), 4 * MetadataLimit);
+        var previous = ReadVerified(verifier, previousEvidence);
+        var ordering = version.CompareTo(ReleaseProtocol.ParseVersion(previous.Version));
+        if ((!allowOlder && ordering < 0) || (ordering == 0 && !evidence.Manifest.AsSpan().SequenceEqual(previousEvidence.Manifest)))
+            throw new InvalidDataException(UpdaterText.ReleaseDiscoveryTheReleaseFeedAttemptedToRollBackOrReplace);
     }
 
     /// <summary>
@@ -174,39 +206,47 @@ public sealed class StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier ve
     }
 
     /// <summary>
-    /// Reads the newest public worker tag independently of the selected game release channel.
+    /// Reads the newest published worker eligible for the selected updater channel.
     /// </summary>
+    /// <param name="includeTestReleases">Whether newer prerelease workers are eligible.</param>
     /// <param name="cancellationToken">The caller cancellation token.</param>
-    /// <returns>The exact version to authenticate.</returns>
-    private async Task<string> FindVersionAsync(CancellationToken cancellationToken)
+    /// <returns>The exact worker tag, version and channel to authenticate.</returns>
+    private async Task<(string Tag, string Version, bool IsTestRelease)> FindVersionAsync(bool includeTestReleases, CancellationToken cancellationToken)
     {
         var response = await http.ReadAsync(new Uri(ReleaseProtocol.ReleaseListUrl), FeedLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
         ReleaseJson.Validate(response.Bytes, FeedLimit);
         using var feed = JsonDocument.Parse(response.Bytes);
         Version? latest = null;
-        string? version = null;
+        (string Tag, string Version, bool IsTestRelease)? selected = null;
         foreach (var release in feed.RootElement.EnumerateArray())
         {
             if (release.ValueKind != JsonValueKind.Object || !release.TryGetProperty(Draft, out var draft) || draft.ValueKind != JsonValueKind.False
-                || !release.TryGetProperty(Prerelease, out var prerelease) || prerelease.ValueKind != JsonValueKind.True
-                || !release.TryGetProperty(Tag, out var entry) || entry.ValueKind != JsonValueKind.String
-                || entry.GetString() is not { } tag || !tag.StartsWith(TagPrefix, StringComparison.Ordinal))
+                || !release.TryGetProperty(Prerelease, out var prerelease) || prerelease.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                || !release.TryGetProperty(Tag, out var entry) || entry.ValueKind != JsonValueKind.String || entry.GetString() is not { } tag)
             {
                 continue;
             }
 
-            var candidate = tag[TagPrefix.Length..];
+            var prefix = tag.StartsWith(ReleaseProtocol.StandaloneUpdaterTagPrefix, StringComparison.Ordinal) ? ReleaseProtocol.StandaloneUpdaterTagPrefix : TagPrefix;
+            if (!tag.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+
+            var isTestRelease = prerelease.ValueKind == JsonValueKind.True && tag != LegacyTag;
+            if (isTestRelease && !includeTestReleases)
+                continue;
+
+            var candidate = tag[prefix.Length..];
             if (!Version.TryParse(candidate, out var parsed) || parsed.Build < 0 || parsed.Revision >= 0 || parsed.ToString(3) != candidate)
                 continue;
 
             if (latest is null || parsed > latest)
             {
                 latest = parsed;
-                version = candidate;
+                selected = (tag, candidate, isTestRelease);
             }
         }
 
-        return version ?? throw new InvalidDataException(UpdaterText.SetupVersionsNewerSetupRequired);
+        return selected ?? throw new InvalidDataException(UpdaterText.StandaloneUpdaterNoPublishedRelease);
     }
 
     /// <summary>
@@ -236,19 +276,20 @@ public sealed class StandaloneUpdater(ReleaseHttpClient http, ReleaseVerifier ve
     /// <summary>
     /// Maps a verified worker to the shared content-addressed download cache.
     /// </summary>
+    /// <param name="tag">The validated worker release tag.</param>
     /// <param name="manifest">The independently authenticated worker.</param>
     /// <returns>The bounded download descriptor.</returns>
-    private static ReleaseAsset AsAsset(StandaloneUpdaterManifest manifest)
-        => new(ExecutableName, WorkerRole, AssetUrl(manifest.Version, ExecutableName), manifest.Bytes, manifest.Sha256);
+    private static ReleaseAsset AsAsset(string tag, StandaloneUpdaterManifest manifest)
+        => new(ExecutableName, WorkerRole, AssetUrl(tag, ExecutableName), manifest.Bytes, manifest.Sha256);
 
     /// <summary>
     /// Forms a version-bound download path in the existing credential-free release transport.
     /// </summary>
-    /// <param name="version">The validated worker version.</param>
+    /// <param name="tag">The validated worker release tag.</param>
     /// <param name="name">The fixed asset basename.</param>
     /// <returns>The only accepted initial worker download URL.</returns>
-    private static string AssetUrl(string version, string name)
-        => ReleaseProtocol.ReleaseBaseUrl + "download/" + TagPrefix + version + '/' + name;
+    private static string AssetUrl(string tag, string name)
+        => ReleaseProtocol.ReleaseBaseUrl + "download/" + tag + '/' + name;
 }
 
 /// <summary>

@@ -1736,6 +1736,9 @@
   <data name="SetupVersionsNewerSetupRequired" xml:space="preserve">
     <value>This release requires a newer installer. Download Setup from the latest release.</value>
   </data>
+  <data name="StandaloneUpdaterNoPublishedRelease" xml:space="preserve">
+    <value>No standalone updater is available for the selected release channel. Check again later.</value>
+  </data>
   <data name="SetupVersionsGameUnavailable" xml:space="preserve">
     <value>The matching Infinite Fusion revision is unavailable or could not be verified. Refresh to check again.</value>
   </data>

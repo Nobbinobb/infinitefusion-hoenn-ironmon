@@ -69,6 +69,13 @@
                                 <input type="checkbox" checked="@Session.IncludeTestReleases" disabled="@Session.IsBusy" @onchange="ChangeTestReleasesAsync" />
                                 <span><strong>@Text[UpdateText.IncludeTestReleases]</strong><small>@Text[UpdateText.TestReleasesDescription]</small></span>
                             </label>
+                            @if (Session.CanChooseUpdaterChannel)
+                            {
+                                <label class="tracker-update-version-option">
+                                    <input type="checkbox" checked="@Session.IncludeTestUpdaterReleases" disabled="@Session.IsBusy" @onchange="ChangeTestUpdaterReleasesAsync" />
+                                    <span><strong>@Text[UpdateText.IncludeTestUpdaterReleases]</strong><small>@Text[UpdateText.TestUpdaterReleasesDescription]</small></span>
+                                </label>
+                            }
                         </section>
                     }
                     @if (Session.CanApplyUpdates && Session.LatestVersion is not null && !Session.NeedsRecovery)

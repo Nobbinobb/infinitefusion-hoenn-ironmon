@@ -11,11 +11,14 @@ namespace Ironmon.Updater.Tests;
 public sealed class StandaloneUpdaterBundleTests
 {
     private const string KeyId = "fixture-worker";
+    private const string LegacyWorkerVersion = "1.0.0";
     private const string WorkerVersion = "1.2.3";
     private const string NextWorkerVersion = "1.2.4";
+    private const string DraftWorkerVersion = "1.2.5";
     private const string Executable = "fixture.exe";
     private const string Candidate = "worker";
     private const string Trust = "trust.json";
+    private const string Preferences = "discovery";
 
     /// <summary>
     /// Verifies an independently signed worker and rejects a replacement binary or mismatched public tag.
@@ -53,7 +56,7 @@ public sealed class StandaloneUpdaterBundleTests
     }
 
     /// <summary>
-    /// Downloads two independently released worker versions for the same tracker target and rejects a replayed older worker.
+    /// Switches updater channels, promotes an exact test worker, and rejects a replayed older stable worker.
     /// </summary>
     [Fact]
     public async Task NewWorkerCanLaunchTheSameReleaseWithoutChangingTheGameOrTracker()
@@ -61,15 +64,29 @@ public sealed class StandaloneUpdaterBundleTests
         using var workspace = new TestWorkspace();
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var verifier = new ReleaseVerifier(new Dictionary<string, byte[]> { [KeyId] = key.ExportSubjectPublicKeyInfo() });
-        byte[] first = [1, 2, 3];
-        byte[] second = [4, 5, 6];
-        var version = WorkerVersion;
+        var legacyTag = StandaloneUpdater.TagPrefix + LegacyWorkerVersion;
+        var stableTag = ReleaseProtocol.StandaloneUpdaterTagPrefix + WorkerVersion;
+        var testTag = ReleaseProtocol.StandaloneUpdaterTagPrefix + NextWorkerVersion;
+        byte[] legacy = [1, 2, 3];
+        byte[] stable = [4, 5, 6];
+        byte[] test = [7, 8, 9];
+        var legacyRelease = new { tag_name = legacyTag, draft = false, prerelease = true };
+        var stableRelease = new { tag_name = stableTag, draft = false, prerelease = false };
+        var testRelease = new { tag_name = testTag, draft = false, prerelease = true };
+        var draftRelease = new { tag_name = ReleaseProtocol.StandaloneUpdaterTagPrefix + DraftWorkerVersion, draft = true, prerelease = true };
+        var feed = new[] { legacyRelease };
         using var transport = new ReleaseHttpClient(new Handler(uri =>
         {
             if (uri.AbsoluteUri == ReleaseProtocol.ReleaseListUrl)
-                return ReleaseJson.Serialize(new[] { new { tag_name = StandaloneUpdater.TagPrefix + version, draft = false, prerelease = true } });
+                return ReleaseJson.Serialize(feed);
 
-            var binary = version == WorkerVersion ? first : second;
+            var (version, binary) = uri.Segments[^2].TrimEnd('/') switch
+            {
+                var tag when tag == legacyTag => (LegacyWorkerVersion, legacy),
+                var tag when tag == stableTag => (WorkerVersion, stable),
+                var tag when tag == testTag => (NextWorkerVersion, test),
+                _ => throw new InvalidOperationException()
+            };
             var worker = new StandaloneUpdaterManifest(StandaloneUpdater.DocumentType, 1, ReleaseProtocol.Repository, version, binary.Length, TransactionStorage.Hash(binary));
             var manifest = ReleaseJson.Serialize(worker);
             return uri.Segments[^1] switch
@@ -80,21 +97,48 @@ public sealed class StandaloneUpdaterBundleTests
                 _ => throw new InvalidOperationException()
             };
         }), TimeProvider.System);
-        var updater = new StandaloneUpdater(transport, verifier, new ReleaseDownloadStore(workspace.PathFor(Candidate), transport));
+        var downloads = new ReleaseDownloadStore(workspace.PathFor(Candidate), transport);
+        var defaultUpdater = new StandaloneUpdater(transport, verifier, downloads);
+        var preferences = workspace.PathFor(Preferences);
+        var discovery = new ReleaseDiscovery(transport, verifier, preferences);
+        var updater = new StandaloneUpdater(transport, verifier, downloads, discovery);
         var target = new StandaloneUpdateTarget(workspace.Root, SignedReleaseFixture.VersionB, TransactionStorage.Hash([7]));
         var launched = new List<byte[]>();
 
-        await updater.LaunchAsync(target, start => launched.Add(File.ReadAllBytes(start.FileName)), CancellationToken.None);
-        version = NextWorkerVersion;
-        await updater.LaunchAsync(target, start =>
+        var recordLaunch = (System.Diagnostics.ProcessStartInfo start) =>
         {
             Assert.Equal(target, StandaloneUpdateTarget.ReadArguments([.. start.ArgumentList]));
             launched.Add(File.ReadAllBytes(start.FileName));
-        }, CancellationToken.None);
-        version = WorkerVersion;
-        await Assert.ThrowsAsync<InvalidDataException>(() => updater.LaunchAsync(target, _ => throw new InvalidOperationException(), CancellationToken.None));
-        Assert.Equal(first, launched[0]);
-        Assert.Equal(second, launched[1]);
+        };
+
+        await defaultUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None);
+        feed = [legacyRelease with { prerelease = false }];
+        await defaultUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None);
+        feed = [testRelease, legacyRelease, stableRelease, draftRelease];
+        await discovery.SetIncludeTestReleasesAsync(true);
+        await updater.LaunchAsync(target, recordLaunch, CancellationToken.None);
+
+        await discovery.SetIncludeTestUpdaterReleasesAsync(true);
+        await discovery.SetIncludeTestReleasesAsync(false);
+        var restarted = new ReleaseDiscovery(transport, verifier, preferences);
+        Assert.False(restarted.IncludeTestReleases);
+        Assert.True(restarted.IncludeTestUpdaterReleases);
+        var restartedUpdater = new StandaloneUpdater(transport, verifier, downloads, restarted);
+        await restartedUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None);
+
+        await restarted.SetIncludeTestUpdaterReleasesAsync(false);
+        await restartedUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None);
+        feed = [testRelease with { prerelease = false }, stableRelease, legacyRelease];
+        var testedBytes = test;
+        test = [10, 11, 12];
+        await Assert.ThrowsAsync<InvalidDataException>(() => restartedUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None));
+        test = testedBytes;
+        await restartedUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None);
+
+        feed = [stableRelease, legacyRelease];
+        await Assert.ThrowsAsync<InvalidDataException>(() => restartedUpdater.LaunchAsync(target, recordLaunch, CancellationToken.None));
+        Assert.Collection(launched, bytes => Assert.Equal(legacy, bytes), bytes => Assert.Equal(legacy, bytes), bytes => Assert.Equal(stable, bytes), bytes => Assert.Equal(test, bytes),
+            bytes => Assert.Equal(stable, bytes), bytes => Assert.Equal(test, bytes));
     }
 
     /// <summary>

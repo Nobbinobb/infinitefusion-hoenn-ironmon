@@ -55,7 +55,9 @@ public sealed partial class ReleaseDiscovery : IUpdateReleaseProvider, IDisposab
         _cachePath = PlainPaths.Child(PlainPaths.Full(cacheDirectory), CacheName);
         _testCachePath = PlainPaths.Child(PlainPaths.Full(cacheDirectory), TestCacheName);
         _preferencesPath = PlainPaths.Child(PlainPaths.Full(cacheDirectory), PreferencesName);
-        IncludeTestReleases = ReadPreferences();
+        _updaterPreferencesPath = PlainPaths.Child(PlainPaths.Full(cacheDirectory), UpdaterPreferencesName);
+        IncludeTestReleases = ReadPreferences(_preferencesPath);
+        IncludeTestUpdaterReleases = ReadPreferences(_updaterPreferencesPath);
     }
 
     /// <summary>

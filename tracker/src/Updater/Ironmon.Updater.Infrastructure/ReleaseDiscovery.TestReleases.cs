@@ -10,14 +10,21 @@ public sealed partial class ReleaseDiscovery
 {
     private const string TestCacheName = "discovery-test.json";
     private const string PreferencesName = "discovery-preferences.json";
+    private const string UpdaterPreferencesName = "updater-preferences.json";
     private const int MaximumReleaseCount = 100;
     private readonly string _testCachePath;
     private readonly string _preferencesPath;
+    private readonly string _updaterPreferencesPath;
 
     /// <summary>
     /// Gets the persistent explicit opt-in to published test releases; missing or unreadable preferences default to stable only.
     /// </summary>
     public bool IncludeTestReleases { get; private set; }
+
+    /// <summary>
+    /// Gets whether the user opted into prereleases of the standalone updater itself.
+    /// </summary>
+    public bool IncludeTestUpdaterReleases { get; private set; }
 
     /// <summary>
     /// Gets the channel-specific authenticated cache without sharing conditional headers or rollback watermarks.
@@ -30,19 +37,46 @@ public sealed partial class ReleaseDiscovery
     /// <param name="includeTestReleases">Whether published prereleases may be offered alongside stable releases.</param>
     /// <param name="cancellationToken">The caller's cancellation token while waiting for an active check.</param>
     /// <returns>The completed durable preference change; a failed write leaves the active channel unchanged.</returns>
-    public async Task SetIncludeTestReleasesAsync(bool includeTestReleases, CancellationToken cancellationToken = default)
+    public Task SetIncludeTestReleasesAsync(bool includeTestReleases, CancellationToken cancellationToken = default)
+        => SetTestReleasePreferenceAsync(includeTestReleases, updater: false, cancellationToken);
+
+    /// <summary>
+    /// Persists the standalone updater opt-in independently of the game and tracker channel.
+    /// </summary>
+    /// <param name="includeTestReleases">Whether the standalone updater can use published prereleases.</param>
+    /// <param name="cancellationToken">The caller's cancellation token while waiting to save.</param>
+    /// <returns>The completed durable preference change.</returns>
+    public Task SetIncludeTestUpdaterReleasesAsync(bool includeTestReleases, CancellationToken cancellationToken = default)
+        => SetTestReleasePreferenceAsync(includeTestReleases, updater: true, cancellationToken);
+
+    /// <summary>
+    /// Writes a release preference before making the change visible to the running tracker.
+    /// </summary>
+    /// <param name="includeTestReleases">The requested opt-in state.</param>
+    /// <param name="updater">Whether the choice applies to the standalone updater.</param>
+    /// <param name="cancellationToken">The caller's cancellation token while waiting to save.</param>
+    /// <returns>The completed durable preference change.</returns>
+    private async Task SetTestReleasePreferenceAsync(bool includeTestReleases, bool updater, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (IncludeTestReleases == includeTestReleases)
+            if ((updater ? IncludeTestUpdaterReleases : IncludeTestReleases) == includeTestReleases)
                 return;
 
             cancellationToken.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(Path.GetDirectoryName(_preferencesPath)!);
-            TransactionStorage.WriteDurable(_preferencesPath, ReleaseJson.Serialize(new DiscoveryPreferences(1, includeTestReleases)));
-            IncludeTestReleases = includeTestReleases;
-            _startupObservation = null;
+            var path = updater ? _updaterPreferencesPath : _preferencesPath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            TransactionStorage.WriteDurable(path, ReleaseJson.Serialize(new DiscoveryPreferences(1, includeTestReleases)));
+            if (updater)
+            {
+                IncludeTestUpdaterReleases = includeTestReleases;
+            }
+            else
+            {
+                IncludeTestReleases = includeTestReleases;
+                _startupObservation = null;
+            }
         }
         finally
         {
@@ -53,15 +87,16 @@ public sealed partial class ReleaseDiscovery
     /// <summary>
     /// Loads the shared user preference without letting optional malformed settings opt a player into testing.
     /// </summary>
+    /// <param name="path">The channel preference file to load.</param>
     /// <returns>The valid stored opt-in, or false when it is missing, unsupported, or unreadable.</returns>
-    private bool ReadPreferences()
+    private static bool ReadPreferences(string path)
     {
         try
         {
-            if (!File.Exists(_preferencesPath))
+            if (!File.Exists(path))
                 return false;
 
-            var preferences = ReleaseJson.Parse<DiscoveryPreferences>(TransactionStorage.ReadBytes(_preferencesPath), ReleaseJson.ManifestLimit);
+            var preferences = ReleaseJson.Parse<DiscoveryPreferences>(TransactionStorage.ReadBytes(path), ReleaseJson.ManifestLimit);
             return preferences.SchemaVersion == 1 && preferences.IncludeTestReleases;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
