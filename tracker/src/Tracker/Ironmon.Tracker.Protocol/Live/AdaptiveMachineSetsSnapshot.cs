@@ -16,6 +16,11 @@ public sealed class AdaptiveMachineSetsSnapshot
     public required IReadOnlyDictionary<string, MoveAccessEntrySnapshot> Moves { get; init; }
 
     /// <summary>
+    /// Gets or initializes whether this run has claimed the Petalburg Woods set.
+    /// </summary>
+    public bool RewardClaimed { get; init; }
+
+    /// <summary>
     /// Gets or initializes the pending in-game selection, or null during ordinary browsing.
     /// </summary>
     public AdaptiveMachineChoiceSnapshot? Choice { get; init; }

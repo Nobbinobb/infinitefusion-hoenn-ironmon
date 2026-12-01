@@ -14,6 +14,7 @@ module Ironmon
   ].freeze
   SIMPLE_MOVE_POWER_FIELDS = ["id", "mode", "fixed_value"].freeze
   DEFERRED_MOVE_POWER_PRESENTATION = { "deferred" => true }.freeze
+  TrackerVisibleWeightBattler = Struct.new(:pbWeight, :effects)
 
   class TrackerMovePokemonAdapter
     attr_reader :pokemon
@@ -166,6 +167,9 @@ module Ironmon
                                       user, target, battler, enemy, sensitive)
     mode = definition["mode"]
     return tracker_power_presentation(MOVE_POWER_UNKNOWN) if sensitive
+    if native_move.is_a?(PokeBattle_Move_09A) || native_move.is_a?(PokeBattle_Move_09B)
+      return tracker_weight_move_power_presentation(move, native_move, battler, target, enemy)
+    end
     case mode
     when "condition"
       return tracker_power_presentation(move.base_damage)
@@ -215,6 +219,30 @@ module Ironmon
     return tracker_power_presentation(power)
   end
 
+  def self.tracker_weight_move_power_presentation(move, native_move, battler, target, enemy)
+    return tracker_power_presentation(MOVE_POWER_UNKNOWN) if !battler || !@tracker_battle || !target || target.fainted?
+
+    targeting = native_move.pbTarget(battler)
+    return tracker_power_presentation(MOVE_POWER_UNKNOWN) unless
+      @tracker_battle.pbMoveCanTarget?(battler.index, target.index, targeting)
+
+    visible_target = if @tracker_battle.pbOwnedByPlayer?(target.index)
+                       target
+                     elsif @tracker_enemy_pokemon_ids && tracker_visible_enemy?(target)
+                       tracker_visible_weight_battler(target)
+                     end
+    return tracker_power_presentation(MOVE_POWER_UNKNOWN) if !visible_target
+
+    user = enemy ? tracker_visible_weight_battler(battler) : battler
+    return tracker_power_presentation(tracker_native_move_power(move, native_move, user, visible_target))
+  end
+
+  def self.tracker_visible_weight_battler(battler)
+    # Native opponent weight also incorporates unrevealed abilities and items.
+    weight = battler.pokemon.species_data.weight + battler.effects[PBEffects::WeightChange]
+    return TrackerVisibleWeightBattler.new([weight, 1].max, battler.effects)
+  end
+
   def self.tracker_calculated_move_power(move, definition, native_move, user,
                                          target, battler)
     return move.base_damage if !battler && !definition["offline_native"]
@@ -224,6 +252,12 @@ module Ironmon
     )
     return counter_power if counter_power
     tracker_prepare_native_move_power(move, definition, native_move, battler)
+    return tracker_native_move_power(move, native_move, user, target)
+  rescue Exception
+    return move.base_damage
+  end
+
+  def self.tracker_native_move_power(move, native_move, user, target)
     base_damage = native_move.pbBaseDamage(move.base_damage, user, target)
     multiplier = 1.0
     if target && target.effects[PBEffects::Minimize] &&
@@ -233,8 +267,6 @@ module Ironmon
     multiplier = native_move.pbBaseDamageMultiplier(multiplier, user, target)
     multiplier = native_move.pbModifyDamage(multiplier, user, target)
     return (base_damage * multiplier).round
-  rescue Exception
-    return move.base_damage
   end
 
   def self.tracker_prospective_counter_power(move, definition, user, battler)

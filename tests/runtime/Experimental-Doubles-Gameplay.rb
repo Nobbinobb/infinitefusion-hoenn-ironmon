@@ -500,6 +500,60 @@ module IronmonDoublesGameplayTests
     fields.zip(saved) { |field, value| Ironmon.instance_variable_set(field, value) }
   end
 
+  def self.test_tracker_weight_move_power
+    fields = [:@tracker_battle, :@tracker_battle_command, :@tracker_selected_target_position,
+      :@tracker_enemy_pokemon_ids, :@tracker_move_power_catalog]
+    saved = fields.map { |field| Ironmon.instance_variable_get(field) }
+    previous_party = $Trainer.party
+    heavy_slam_user = Pokemon.new(:SNORLAX, 50)
+    heavy = Pokemon.new(:LAPRAS, 50)
+    heavy.item = :FLOATSTONE
+    heavy.ability = :LIGHTMETAL
+    light = Pokemon.new(:PIKACHU, 50)
+    $Trainer.party = [heavy_slam_user, Pokemon.new(:EEVEE, 50)]
+    catalog = [:HEAVYSLAM, :HEATCRASH, :LOWKICK, :GRASSKNOT].to_h { |id| [id.to_s, { "mode" => "calculated" }] }
+
+    Ironmon.with_doubles_battle(:wild) do
+      battle = PokeBattle_Battle.new(nil, $Trainer.party, [heavy, light], $Trainer, nil)
+      pbPrepareBattle(battle)
+      battle.pbEnsureParticipants
+      battle.pbSetUpSides
+      user, heavy_target, light_target = battle.battlers.values_at(0, 1, 3)
+      ids = [heavy_target, light_target].to_h { |target| [target.index, Ironmon.tracker_enemy_id(target.pokemon)] }
+      fields.zip([battle, { "battler_index" => user.index }, nil, ids, catalog]) do |field, value|
+        Ironmon.instance_variable_set(field, value)
+      end
+      power = lambda do |id, battler = user|
+        Ironmon.tracker_move_snapshot(Pokemon::Move.new(id), battler, heavy_slam_user)
+          .fetch("power_presentation").fetch("display")
+      end
+
+      assert(catalog.keys.all? { |id| power.call(id.to_sym) == "???" },
+        "weight-based moves show unknown power before a Doubles target is selected")
+      assert(power.call(:HEAVYSLAM, nil) == "???", "no active target produces an unknown preview")
+      Ironmon.instance_variable_set(:@tracker_selected_target_position, heavy_target.index)
+      assert([:HEAVYSLAM, :HEATCRASH].all? { |id| power.call(id) == "60" },
+        "highlighting the heavier foe shows its relative-weight power")
+      assert([:LOWKICK, :GRASSKNOT].all? { |id| power.call(id) == "120" },
+        "moves based on the target's weight show a single native power")
+      native_move = PokeBattle_Move.from_pokemon_move(battle, Pokemon::Move.new(:HEAVYSLAM))
+      assert(native_move.pbBaseDamage(1, user, heavy_target) != 60, "the preview excludes hidden opponent weight modifiers")
+      heavy_target.effects[PBEffects::WeightChange] = -1000
+      assert(power.call(:HEAVYSLAM) == "80", "an announced weight change affects the preview")
+      user.item = :FLOATSTONE
+      assert(power.call(:HEAVYSLAM) == "40", "the player's known held item affects the preview")
+      ids.delete(heavy_target.index)
+      assert(power.call(:HEAVYSLAM) == "???", "a highlighted but unannounced opponent has no weight preview")
+      Ironmon.instance_variable_set(:@tracker_selected_target_position, nil)
+      assert(power.call(:HEAVYSLAM) == "???", "clearing the target restores unknown power in Doubles")
+      heavy_target.hp = 0
+      assert(power.call(:HEAVYSLAM) == "120", "the sole remaining opponent is an unambiguous target")
+    end
+  ensure
+    $Trainer.party = previous_party
+    fields.zip(saved) { |field, value| Ironmon.instance_variable_set(field, value) }
+  end
+
   def self.test_settlement_and_capture_replay
     acquire(Pokemon.new(:PIKACHU, 40), :swap)
     donor, recipient = Ironmon.usable_party
@@ -725,6 +779,7 @@ module IronmonDoublesGameplayTests
     test_capture_menu
     test_capture_after_battle_return
     test_wild_battlers
+    test_tracker_weight_move_power
     test_battle
     test_settlement_and_capture_replay
     test_swap_am_retry

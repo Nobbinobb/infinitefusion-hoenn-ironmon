@@ -25,6 +25,8 @@ replaced while the displayed version stays the same.
 - This build uses stable standalone updaters by default. To try a newer
   prerelease of the updater itself, enable **Settings → Updates → Use test
   updater builds**. **Include test releases** controls game and tracker builds.
+  Standalone updater 1.0.1 omits the sprite sheet and desktop shortcut options
+  from tracker-launched update reviews.
 - Both Windows packages require an x64 CPU supported by .NET 11.
   **Runtime included** bundles .NET. For **Runtime required**, install the
   Windows x64 .NET 11 Runtime. [Download the .NET 11 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0#runtime-11.0.0)
@@ -75,13 +77,16 @@ Singles seed.
   held item, status and proportion of HP.
 - **Adaptive Machines (AMs).** Each Doubles run starts with five seeded sets
   of four moves. After choosing your starter, browse them under
-  **Player → AM Sets**. After a pivot, you can replace one set with the
-  outgoing partner’s current moves in slot order.
+  **Player → AM Sets**. Before claiming the Woods reward, you can replace one
+  set after a pivot with the outgoing partner’s current moves in slot order.
   A partner with three moves creates a three-move set. Highlight a set in the
-  game or tracker to preview it in both, then confirm in the game.
+  game or tracker to preview it in both, then confirm in the game. Closing the
+  replacement menu returns the tracker to the Player card.
 - **Petalburg Woods reward.** After handing over the randomized story item,
   the Devon employee lets you choose one set and gives you one AM per move in
-  it. Find AMs alongside TMs and HMs in **Bag → Machines**, or filter to **AM**.
+  it. Choosing a set returns the tracker to the Player card, hides the live
+  AM Sets button, and ends replacement offers for the rest of the run. Find
+  AMs alongside TMs and HMs in **Bag → Machines**, or filter to **AM**.
   Select a machine to see which runner can learn its move. Compatibility is
   fixed for the seed, with a 75% chance for a matching type and 50% otherwise,
   subject to move restrictions. Teaching a move uses one AM. Cancelling keeps it.
@@ -121,6 +126,9 @@ Singles seed.
 
 ## Battle controls and lookup
 
+- Heavy Slam, Heat Crash, Low Kick, and Grass Knot show one power value
+  for the active target based on visible weight information. In Doubles
+  with multiple opponents, they show **`???`** until you highlight a target.
 - In the fight menu, press **R** on a keyboard or **Select / Back** on a
   controller to mark a move. Highlight its new slot and confirm to swap, or
   cancel to clear the selection. Reordering keeps you in the fight menu
