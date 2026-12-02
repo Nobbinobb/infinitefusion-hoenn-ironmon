@@ -77,6 +77,7 @@ module Ironmon
     mapper = PlayerFusionMapper.new(seed, custom_fusion_pool_numbers, {}, {},
       BaseStatGenerator.new(seed, base_stat_source_fingerprint, base_stat_formula_version),
       player_fusion_generator_version, work_checkpoint)
+    yield mapper if block_given?
     roster = RunFusionRoster.new(mapper)
     @run_fusion_rosters.shift while @run_fusion_rosters.length >= 2
     @run_fusion_rosters[key] = roster

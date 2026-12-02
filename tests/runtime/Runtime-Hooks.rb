@@ -125,6 +125,44 @@ module IronmonRuntimeHookTests
       !Ironmon.patch_mode_entry_map(1, map),
       "the mode-entry patch does not alter unrelated maps"
     )
+    test_starting_gameplay_options(commands)
+  end
+
+  def self.test_starting_gameplay_options(commands)
+    original_system, original_global, original_trainer = $PokemonSystem, $PokemonGlobal, $Trainer
+    $PokemonSystem = PokemonSystem.new
+    $PokemonGlobal = PokemonGlobalMetadata.new
+    $Trainer = Player.new("Runner", :YOUNGSTER)
+    options = GameplayOptionsScene.new.pbGetOptions.to_h { |option| [option.name, option] }
+    encounters = options.fetch(_INTL("Overworld Encounters"))
+    speed = options.fetch(_INTL("Speed-up type"))
+    nicknames = options.fetch(_INTL("Prompt Nicknames"))
+    assert([encounters.get, speed.get, nicknames.get] == [1, 1, 0],
+      "fresh Gameplay Options show Off, Toggle, and On")
+
+    starting_options_index = commands.index do |command|
+      command.code == 355 && command.parameters[0] == "set_starting_options"
+    end
+    assert(starting_options_index, "the authentic Hoenn intro runs starting options")
+    interpreter = Interpreter.allocate
+    starting_options_commands = commands[starting_options_index, 3] + [RPG::EventCommand.new]
+    interpreter.instance_variable_set(:@list, starting_options_commands)
+    interpreter.instance_variable_set(:@index, 0)
+    interpreter.command_355
+    assert([encounters.get, speed.get, nicknames.get] == [1, 1, 0],
+      "the intro keeps the fresh Gameplay Options defaults")
+    assert($Trainer.has_running_shoes, "the intro still grants the running shoes")
+
+    encounters.set(0)
+    speed.set(0)
+    nicknames.set(1)
+    $PokemonSystem = Marshal.load(Marshal.dump($PokemonSystem))
+    interpreter.instance_variable_set(:@index, 0)
+    interpreter.command_355
+    assert([encounters.get, speed.get, nicknames.get] == [0, 0, 1],
+      "saved Gameplay Options retain explicit alternatives through the intro")
+  ensure
+    $PokemonSystem, $PokemonGlobal, $Trainer = original_system, original_global, original_trainer
   end
 
   def self.test_legacy_randomizer_common_event_suppression

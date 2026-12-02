@@ -291,6 +291,7 @@ module IronmonSeededRunImportRuntimeTests
       :@profile_custom_fusion_pool_services
     )
     begin
+      Ironmon.deactivate_run_generation_profile
       $PokemonGlobal = PokemonGlobalMetadata.new
       $PokemonGlobal.ironmon_run_format_version = Ironmon::RUN_FORMAT_VERSION
       $game_switches = []
@@ -299,7 +300,7 @@ module IronmonSeededRunImportRuntimeTests
         Ironmon.generation_profile_component_path("custom_fusion_pool")
       )
       Ironmon.instance_variable_set(
-        :@custom_fusion_pool_service, pool_service
+        :@custom_fusion_pool_service, Ironmon::CustomFusionPool.new({})
       )
       Ironmon.instance_variable_set(
         :@profile_custom_fusion_pool_services,

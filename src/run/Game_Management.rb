@@ -46,7 +46,7 @@ module Ironmon
     return true unless saved_ironmon?(data)
     begin
       validate_run_save_format!(data)
-      profile_id = saved_active_run_generation_profile_id(data)
+      profile_id = saved_run_generation_profile_id(data)
       generation_profile(profile_id) if profile_id
       return true if tracker_can_load_save?(data)
       message = _INTL("Connect a compatible Ironmon tracker before continuing this save.")

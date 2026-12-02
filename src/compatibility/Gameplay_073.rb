@@ -164,7 +164,10 @@ def hoennRivalBattle(loseDialog = "...", canLose = false, items = [])
   reset_started = Ironmon.reset_after_early_game_loss(won, first_battle)
   Ironmon.abort_current_early_game_event if !won && first_battle
   Ironmon.heal_after_first_rival_victory(won, first_battle)
-  Ironmon::CombatPartners.discard_unfinished_reset_preparation if won && first_battle
+  if won && first_battle
+    Ironmon.discard_opening_reset_recipes
+    Ironmon::CombatPartners.discard_unfinished_reset_preparation
+  end
   return false if reset_started
   return won
 end

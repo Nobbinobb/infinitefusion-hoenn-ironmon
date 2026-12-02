@@ -31,6 +31,19 @@ replaced while the displayed version stays the same.
   **Runtime included** bundles .NET. For **Runtime required**, install the
   Windows x64 .NET 11 Runtime. [Download the .NET 11 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0#runtime-11.0.0)
 
+## Latest test build
+
+- The starter rescue and first rival losses return safely to starter selection,
+  including after replaying an archived seed. Singles prepares the next attempt's
+  fusion recipes during the opening menus to shorten the reset.
+- Seed imports and failed-reset recovery use the correct saved or installed
+  generation profile, so changes to local sprite files do not affect replay.
+- Gameplay Options now defaults **Overworld Encounters** to **Off** and
+  **Speed Up** to **Toggle** for new settings.
+- The tracker shows Hidden Power's calculated power and type and credits custom
+  fusion art in the enlarged sprite viewer when the local credit is available.
+- Battle status labels sit below the HP bars in Singles and Doubles.
+
 ## Experimental Doubles
 
 Choose **Run format → Experimental Doubles** when starting a new Ironmon run

@@ -107,7 +107,10 @@ module Ironmon
     transaction = @reset_transaction
     begin
       raise "the reset transaction is unavailable" if !transaction
-      generated = apply_preset(:f7_reset, nil, false)
+      recipes = transaction["opening_recipes"]
+      recipes&.finish
+      @seed_to_avoid = nil if recipes
+      generated = apply_preset(:f7_reset, recipes&.seed, false)
       raise generation_error_message if !generated
       save_slot = transaction["save_slot"]
       if save_slot
@@ -269,7 +272,7 @@ module Ironmon
 
     @tracker_reset_requested = false
     warning = _INTL("Restart this Ironmon run from the starter selection with a new randomization? The current run will be replaced.")
-    return true unless pbConfirmMessage(warning) { advance_opening_reset_preparation }
+    return true unless pbConfirmMessage(warning) { advance_opening_reset_preparation if experimental_doubles? }
 
     start_checkpoint_reset(false)
     return true
@@ -309,6 +312,8 @@ module Ironmon
       end
       completion = stage_run_completion(:abandoned)
       configuration_snapshot = Ironmon.configuration_snapshot
+      recipes = opening_reset_recipes if opening_loss
+      discard_opening_reset_recipes if !recipes
       remember_current_seed_for_reset
       @reset_transaction = {
         "rollback_data" => rollback_data,
@@ -318,6 +323,7 @@ module Ironmon
         "save_slot" => slot,
         "automatic" => automatic,
         "opening_loss" => opening_loss,
+        "opening_recipes" => recipes,
         "seed_to_avoid" => seed_to_avoid
       }
       @reset_in_progress = true
@@ -330,18 +336,7 @@ module Ironmon
     rescue Exception => e
       @seed_to_avoid = seed_to_avoid
       rollback_error = restore_live_save_snapshot(rollback_data)
-      message = if rollback_error
-                  _INTL(
-                    "The Ironmon reset could not start, and restoring the previous attempt also failed. {1} Rollback: {2}",
-                    e.message, rollback_error
-                  )
-                else
-                  _INTL(
-                    "The Ironmon reset could not start. The previous attempt was restored. {1}",
-                    e.message
-                  )
-                end
-      pbMessage(message)
+      @reset_notice = { :type => :reset_failed, :message => e.message.to_s, :rollback_error => rollback_error }
       @reset_transaction = nil
       @reset_save_slot = nil
       @reset_in_progress = false
@@ -374,6 +369,8 @@ class IronmonCheckpointLoadScene
       Ironmon.with_checkpoint_reset_load { Game.load(@save_data) }
       Ironmon.configuration = @configuration_snapshot
       Ironmon.restore_run_ledger(@ledger_snapshot)
+      reveal = Ironmon.checkpoint_reveal_frames
+      $scene.checkpoint_reveal_frames = reveal if Ironmon.finish_pending_reset
     rescue Exception => e
       Ironmon.fail_pending_reset(e)
     end

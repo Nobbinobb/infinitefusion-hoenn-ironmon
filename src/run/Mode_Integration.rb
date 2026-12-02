@@ -14,6 +14,8 @@ module Ironmon
   ].freeze
   MODE_ENTRY_DEFERRED_SCRIPT =
     "# Ironmon defers the base randomizer setup until its mode is known."
+  MODE_ENTRY_ENCOUNTER_SETTING_SCRIPT =
+    "$PokemonSystem.overworld_encounters="
   LEGACY_RANDOMIZER_APPLY_COMMON_EVENT_ID = 28
   MODE_ENTRY_CONDITION_SCRIPT =
     "Ironmon.mode_available? || $game_switches[SWITCH_NEW_GAME_PLUS]"
@@ -48,12 +50,36 @@ module Ironmon
       next if !MODE_ENTRY_LEGACY_RANDOMIZER_SCRIPTS.include?(script.strip)
       command.parameters[0] = MODE_ENTRY_DEFERRED_SCRIPT
     end
+    commands.each_cons(2) do |command, continuation|
+      next if command.code != 355 || continuation.code != 655 ||
+              command.parameters[0] != MODE_ENTRY_ENCOUNTER_SETTING_SCRIPT ||
+              continuation.parameters[0] != "true"
+      command.parameters[0] = "# Keep the encounter setting from Gameplay Options."
+      continuation.parameters[0] = ""
+    end
     return true
   end
 
   def self.base_randomizer_setup_required?(game_mode)
     return game_mode != :IRONMON
   end
+end
+
+class PokemonSystem
+  alias ironmon_original_gameplay_options_initialize initialize
+  def initialize
+    ironmon_original_gameplay_options_initialize
+    @overworld_encounters = false
+    @speedup = 1
+  end
+end
+
+alias ironmon_original_set_starting_options set_starting_options
+def set_starting_options
+  overworld_encounters = $PokemonSystem.overworld_encounters
+  result = ironmon_original_set_starting_options
+  $PokemonSystem.overworld_encounters = overworld_encounters
+  return result
 end
 
 class Interpreter

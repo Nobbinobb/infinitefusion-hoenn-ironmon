@@ -36,7 +36,8 @@ internal sealed class PokemonSpriteDialogService
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(size, 0);
 
-        List<PokemonSpriteDialogImage> images = [new(source, label, PokemonSpritePart.Fusion)];
+        string? artist = LocalSpriteArtistLoader.Load(gameRoot, spritePath, source);
+        List<PokemonSpriteDialogImage> images = [new(source, label, PokemonSpritePart.Fusion, artist)];
         if (LocalSpriteComponentsLoader.Load(gameRoot, spritePath) is { } components)
         {
             string? head = LocalSpriteLoader.Load(gameRoot, components.Head.SpritePath);
@@ -133,7 +134,8 @@ internal enum PokemonSpritePart
 /// <param name="source">The fully materialized image data.</param>
 /// <param name="label">The displayed Pokémon's name.</param>
 /// <param name="part">The image's visual role.</param>
-internal sealed class PokemonSpriteDialogImage(string source, string label, PokemonSpritePart part)
+/// <param name="artist">The credited artist of this exact image when available.</param>
+internal sealed class PokemonSpriteDialogImage(string source, string label, PokemonSpritePart part, string? artist = null)
 {
     /// <summary>
     /// Gets the fully materialized image source.
@@ -149,4 +151,9 @@ internal sealed class PokemonSpriteDialogImage(string source, string label, Poke
     /// Gets the complete-sprite or component role represented by this image.
     /// </summary>
     public PokemonSpritePart Part { get; } = part;
+
+    /// <summary>
+    /// Gets the credited artist of the displayed sprite when available.
+    /// </summary>
+    public string? Artist { get; } = artist;
 }
