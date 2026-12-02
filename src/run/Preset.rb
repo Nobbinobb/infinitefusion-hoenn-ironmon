@@ -115,7 +115,9 @@ module Ironmon
   def self.apply_preset(context = :new_run, seed_override = nil, start_tracker = true, expected_compatibility_fingerprint = nil)
     return false if !$PokemonGlobal || !$game_switches || !$game_variables
     transaction = preset_transaction_snapshot
-    activate_run_generation_profile(current_generation_profile_id) if context == :f7_reset
+    if [:f7_reset, :seed_import].include?(context)
+      activate_run_generation_profile(current_generation_profile_id)
+    end
     @preset_generation_error_message = nil
     @ability_randomization_error_message = nil
     @base_stat_randomization_error_message = nil

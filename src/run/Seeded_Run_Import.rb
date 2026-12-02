@@ -195,6 +195,7 @@ module Ironmon
         "save_slot" => ($Trainer ? $Trainer.save_slot : nil)
       })
       @tracker_seed_import_pending = nil
+      discard_opening_reset_recipes
       @seed_import_in_progress = true
       @reset_in_progress = true
       @reset_save_slot = @seed_import_transaction["save_slot"]

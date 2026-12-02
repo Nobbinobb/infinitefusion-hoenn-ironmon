@@ -29,6 +29,12 @@ public sealed class FusionSpriteComponentsTests
 {
     private const string _fixtureFolder = "ironmon-fusion-sprite-tests";
     private const string _spritePath = "Graphics/CustomBattlers/local_sprites/IronmonTracker/custom-94-6-a.png";
+    private const string _indexedMainSprite = "Graphics/CustomBattlers/local_sprites/indexed/94/94.6.png";
+    private const string _generatedSprite = "Graphics/CustomBattlers/local_sprites/IronmonTracker/autogen-94-6-main.png";
+    private const string _creditList = "Data/sprites/Sprite_Credits.csv";
+    private const string _proofSuffix = ".credit-sha256";
+    private const string _alternateArtist = "alternate artist & collaborator";
+    private const string _mainArtist = "main artist";
     private const string _headPath = "Graphics/head.png";
     private const string _bodyPath = "Graphics/body.png";
     private const string _metadataFolder = "Graphics/CustomBattlers/local_sprites/IronmonTracker";
@@ -122,6 +128,9 @@ public sealed class FusionSpriteComponentsTests
     public async Task SharedViewerSwitchesImagesWithoutOpeningAnotherDialog()
     {
         using SpriteFixture fixture = new();
+        fixture.WriteCredits();
+        string sprite = Path.Combine(fixture.Root, _spritePath);
+        File.WriteAllText(sprite + _proofSuffix, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(sprite))));
         await RenderAsync<PokemonSpriteDialogHost>(fixture, [], async (host, html, service) =>
         {
             service.Open(LocalSpriteLoader.Load(fixture.Root, _spritePath)!, _fusionName, 288, fixture.Root, _spritePath, PokemonSpritePart.Head);
@@ -130,15 +139,43 @@ public sealed class FusionSpriteComponentsTests
             Assert.Equal(3, request.Images.Count);
             Assert.Equal(1, html().Split(_dialogMarkup).Length - 1);
             Assert.Contains(_headAltMarkup, html());
+            Assert.DoesNotContain(_alternateArtist, WebUtility.HtmlDecode(html()));
             typeof(PokemonSpriteDialogHost).GetMethod(_selectMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(host.Component, [PokemonSpritePart.Body]);
             await host.InvokeRenderAsync();
             Assert.Same(request, service.Current);
             Assert.Equal(1, html().Split(_dialogMarkup).Length - 1);
             Assert.Contains(_bodyAltMarkup, html());
+            typeof(PokemonSpriteDialogHost).GetMethod(_selectMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(host.Component, [PokemonSpritePart.Fusion]);
+            await host.InvokeRenderAsync();
+            Assert.Contains($"Sprite by {_alternateArtist}", WebUtility.HtmlDecode(html()));
+            Assert.DoesNotContain(_mainArtist, html());
             service.Close();
             await host.InvokeRenderAsync();
             Assert.DoesNotContain(_dialogMarkup, html());
         });
+    }
+
+    /// <summary>
+    /// Credits a directly installed image and excludes generated images and unconfirmed cached renders.
+    /// </summary>
+    [Fact]
+    public void CreditRequiresTheExactInstalledOrConfirmedCachedImage()
+    {
+        using SpriteFixture fixture = new();
+        fixture.WriteCredits();
+        string installed = Path.Combine(fixture.Root, _indexedMainSprite);
+        Directory.CreateDirectory(Path.GetDirectoryName(installed)!);
+        File.Copy(Path.Combine(fixture.Root, _spritePath), installed);
+        string generated = Path.Combine(fixture.Root, _generatedSprite);
+        File.Copy(installed, generated);
+        string source = LocalSpriteLoader.Load(fixture.Root, _indexedMainSprite)!;
+        Assert.Equal(_mainArtist, LocalSpriteArtistLoader.Load(fixture.Root, _indexedMainSprite, source));
+        Assert.Null(LocalSpriteArtistLoader.Load(fixture.Root, _generatedSprite, source));
+        Assert.Null(LocalSpriteArtistLoader.Load(fixture.Root, _spritePath, source));
+        File.WriteAllText(Path.Combine(fixture.Root, _spritePath) + _proofSuffix, new string('0', 64));
+        Assert.Null(LocalSpriteArtistLoader.Load(fixture.Root, _spritePath, source));
+        File.Delete(Path.Combine(fixture.Root, _creditList));
+        Assert.Null(LocalSpriteArtistLoader.Load(fixture.Root, _indexedMainSprite, source));
     }
 
     /// <summary>
@@ -496,6 +533,16 @@ public sealed class FusionSpriteComponentsTests
         /// <param name="bodyPath">The body image path stored in the metadata.</param>
         public void WriteMetadata(string head, string body, string bodyPath)
             => File.WriteAllText(MetadataPath, JsonSerializer.Serialize(new { schema_version = 1, sprite_path = _spritePath, head = new { name = head, sprite_path = _headPath }, body = new { name = body, sprite_path = bodyPath } }));
+
+        /// <summary>
+        /// Writes distinct credits for the fusion's main and alternate images.
+        /// </summary>
+        public void WriteCredits()
+        {
+            string path = Path.Combine(Root, _creditList);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllLines(path, [$"94.6,{_mainArtist},main,", $"94.6a,{_alternateArtist},alt,"]);
+        }
 
         /// <summary>
         /// Removes only the fixture's uniquely owned temporary directory.

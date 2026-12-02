@@ -242,6 +242,7 @@ module Ironmon
   end
 
   def self.reset_failed_run_runtime_state
+    discard_opening_reset_recipes
     @failed_run_notice_id = nil
     @automatic_reset_attempted_id = nil
   end
@@ -318,7 +319,8 @@ Ironmon.register_game_save_hook(
 )
 
 Ironmon.register_game_load_hook(
-  :run_lifecycle, nil,
+  :run_lifecycle,
+  proc { |_save_data| Ironmon.discard_opening_reset_recipes unless Ironmon.checkpoint_reset_loading? },
   proc do |_save_data, _result|
     Ironmon.run_ledger if $PokemonGlobal
     Ironmon.resume_run_duration

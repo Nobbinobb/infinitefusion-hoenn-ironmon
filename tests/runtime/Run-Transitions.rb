@@ -543,6 +543,54 @@ module IronmonRunTransitionRuntimeTests
     end
   end
 
+  def self.test_opening_reset_reuses_prepared_recipe_seed
+    previous_seed = Ironmon.instance_variable_get(:@seed_to_avoid)
+    Ironmon.instance_variable_set(:@seed_to_avoid, 44)
+    with_reset_stubs(true, true) do |events, arguments|
+      recipes = Object.new
+      recipes.define_singleton_method(:seed) { 55 }
+      recipes.define_singleton_method(:finish) { events << :prepare_recipes }
+      transaction = reset_transaction(true, nil)
+      transaction["completed_recipe"] = nil
+      transaction["opening_recipes"] = recipes
+      prepare_reset(transaction)
+      assert(Ironmon.finish_pending_reset, "the opening reset commits with its reserved seed")
+      assert(arguments == [[:f7_reset, 55, false]] &&
+        events == [:prepare_recipes, :generate, :start_tracker],
+        "the replacement attempt uses the same seed as the ready recipes")
+    end
+  ensure
+    Ironmon.instance_variable_set(:@seed_to_avoid, previous_seed)
+  end
+
+  def self.test_replaced_map_preserves_reset_error_for_ready_scene
+    original_scene = $scene
+    original_notice = Ironmon.instance_variable_get(:@reset_notice)
+    discarded_scene = Scene_Map.new
+    $scene = Scene_Map.new
+    notice = { :type => :reset_failed, :message => "injected recipe failure" }
+    Ironmon.instance_variable_set(:@reset_notice, notice)
+    discarded_scene.update
+    assert(Ironmon.instance_variable_get(:@reset_notice).equal?(notice),
+      "a disposed map cannot display a notice on a replacement map before its spritesets exist")
+  ensure
+    $scene = original_scene
+    Ironmon.instance_variable_set(:@reset_notice, original_notice)
+  end
+
+  def self.test_lost_attempt_keeps_pinned_generation_profile
+    with_active_run_runtime do
+      profile = Ironmon.current_generation_profile_id
+      ledger = ledger_fixture
+      ledger["current_attempt"].merge!("result" => "lost", "generation_profile_id" => profile)
+      $PokemonGlobal.ironmon_run_ledger = ledger
+      restored = Ironmon.prepare_generation_profile_load({ :global_metadata => $PokemonGlobal })
+      Ironmon.finish_generation_profile_load(restored)
+      assert(restored == profile && Ironmon.generation_profile_context?(profile),
+        "the restored loss keeps the pinned profile for encounter and evolution validation")
+    end
+  end
+
   def self.test_live_snapshot_restore_uses_normal_load
     save_data_singleton = class << SaveData; self; end
     game_singleton = class << Game; self; end
@@ -646,6 +694,9 @@ module IronmonRunTransitionRuntimeTests
     test_save_failure_rollback
     test_successful_reset_commit_order
     test_automatic_reset_does_not_republish_loss
+    test_opening_reset_reuses_prepared_recipe_seed
+    test_replaced_map_preserves_reset_error_for_ready_scene
+    test_lost_attempt_keeps_pinned_generation_profile
     test_live_snapshot_restore_uses_normal_load
     test_checkpoint_load_failure_is_caught
     File.binwrite(OUTPUT_PATH, "run-transition runtime tests passed\n")

@@ -1212,6 +1212,7 @@ body:has(.tracker-shell:is(.obsidian,.obsidian-access-shell)) {
     color:#c7d2e4;
     text-align:center;
     font-size:13px;
+    overflow-wrap:anywhere;
 }
 
 .obsidian-sprite-caption strong {

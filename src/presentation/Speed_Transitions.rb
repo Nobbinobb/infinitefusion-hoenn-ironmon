@@ -43,7 +43,6 @@ module Ironmon
       def update
         # Hoenn still iterates the return fade after the opening attempt is lost.
         return if Ironmon.discarding_opening_battle_return?
-        return if Ironmon.finish_queued_early_game_loss_reset
         return super
       end
 

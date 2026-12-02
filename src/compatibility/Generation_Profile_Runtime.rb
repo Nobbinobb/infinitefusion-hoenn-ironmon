@@ -151,7 +151,7 @@ module Ironmon
     return profile_id
   end
 
-  def self.saved_active_run_generation_profile_id(save_data)
+  def self.saved_run_generation_profile_id(save_data)
     return nil if !save_data.is_a?(Hash)
     global = save_data[:global_metadata] || save_data["global_metadata"]
     return nil if !global || global.ironmon_mode != true
@@ -160,7 +160,7 @@ module Ironmon
     attempt = ledger["current_attempt"] || ledger[:current_attempt]
     return nil if !attempt.is_a?(Hash)
     result = attempt["result"] || attempt[:result]
-    return nil if result.to_s != "active"
+    return nil if !RUN_RESULTS.include?(result.to_s)
     profile_id = attempt["generation_profile_id"] ||
                  attempt[:generation_profile_id]
     return validate_generation_profile_id(profile_id)
@@ -209,19 +209,13 @@ module Ironmon
     validate_run_save_format!(save_data) if saved_ironmon?(save_data) || checkpoint_reset_loading?
     deactivate_run_generation_profile
     return nil if checkpoint_reset_loading?
-    profile_id = saved_active_run_generation_profile_id(save_data)
+    profile_id = saved_run_generation_profile_id(save_data)
     activate_run_generation_profile(profile_id) if profile_id
     return profile_id
   end
 
   def self.finish_generation_profile_load(profile_id)
-    return true if checkpoint_reset_loading?
-    attempt = current_run_attempt if respond_to?(:current_run_attempt)
-    active = attempt.is_a?(Hash) && attempt["result"].to_s == "active"
-    if !active
-      deactivate_run_generation_profile
-      return true
-    end
+    return true if checkpoint_reset_loading? || !profile_id
     pinned = pinned_generation_profile_id
     if profile_id != pinned || run_generation_profile_id != pinned
       raise GenerationProfileUnavailable,

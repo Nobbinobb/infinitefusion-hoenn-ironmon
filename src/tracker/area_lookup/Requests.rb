@@ -241,7 +241,7 @@ module Ironmon
   def self.tracker_recreate_recorded_sprite(species_id, path)
     prefix = Regexp.escape(TRACKER_SPRITE_CACHE_FOLDER)
     match = /\A#{prefix}\/(custom|base|autogen)-([1-9][0-9]*)-(0|[1-9][0-9]*)-([a-zA-Z]+)\.png\z/.match(path)
-    return if !match || File.file?(path)
+    return if !match
     type = match[1].upcase.to_sym
     head = match[2].to_i
     body = match[3].to_i
@@ -254,16 +254,23 @@ module Ironmon
       body = nil
     else
       return if body == 0 || species_id != "B#{body}H#{head}:0"
-      letters = ValidatedCustomSprites.allowed_letters(head, body)
-      return if letters && (type != :CUSTOM || !letters.include?(letter))
       return if type == :AUTOGEN && !letter.empty?
     end
     pif_sprite = PIFSprite.new(type, head, body, letter)
     return if tracker_materialized_sprite_path(pif_sprite) != path
+    if File.file?(path)
+      tracker_restore_cached_sprite_credit(pif_sprite, path)
+      return
+    end
+    if type != :BASE
+      letters = ValidatedCustomSprites.allowed_letters(head, body)
+      return if letters && (type != :CUSTOM || !letters.include?(letter))
+    end
     sprite = BattleSpriteLoader.new.get_sprite_extractor_instance(type).load_sprite(pif_sprite)
     return if !tracker_sprite_bitmap_visible?(sprite)
     ensure_tracker_sprite_cache_folder
     sprite.bitmap.save_to_png(path)
+    tracker_record_sprite_credit(path, true) if type == :CUSTOM
     tracker_store_sprite_components(pif_sprite, path)
   rescue Exception => exception
     echoln "Ironmon archived sprite materialization failed: #{exception.message}"

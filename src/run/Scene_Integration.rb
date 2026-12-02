@@ -3,6 +3,8 @@
 #===============================================================================
 
 class Scene_Map
+  attr_writer :checkpoint_reveal_frames
+
   alias ironmon_original_spriteset spriteset
   def spriteset
     return nil if !@spritesets
@@ -14,8 +16,6 @@ class Scene_Map
     Ironmon.pause_tracker_obtainability_for_map
     Ironmon.patch_woods_adaptive_machine_reward($game_map.map_id, $game_map) if $game_map
     ironmon_original_create_spritesets
-    reveal = Ironmon.checkpoint_reveal_frames
-    @checkpoint_reveal_frames = reveal if Ironmon.finish_pending_reset
     Ironmon.refresh_pending_static_events
   end
 
@@ -27,6 +27,8 @@ class Scene_Map
 
   alias ironmon_original_update update
   def update
+    return if !$scene.equal?(self)
+    return if Ironmon.finish_queued_early_game_loss_reset
     return if Ironmon.show_pending_reset_notice
     return if Ironmon.handle_seed_import
     return if Ironmon.handle_reset_hotkey

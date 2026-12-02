@@ -85,6 +85,45 @@ module IronmonMovePowerPresentationRuntimeTests
     )
   end
 
+  def self.test_hidden_power
+    previous_battle = Ironmon.instance_variable_get(:@tracker_battle)
+    previous_enemies = Ironmon.instance_variable_get(:@tracker_enemy_battlers)
+    pokemon = Pokemon.new(:PIKACHU, 50, nil, false)
+    pokemon.iv.each_key { |stat| pokemon.iv[stat] = 0 }
+    pokemon.iv[:SPEED] = 2
+    opponent = Pokemon.new(:PIDGEY, 50, nil, false)
+    player = Player.new("Hidden Power acceptance", :POKEMONTRAINER_Red)
+    player.party = [pokemon]
+    battle = PokeBattle_Battle.new(PokeBattle_Scene.new, [pokemon], [opponent], player, nil)
+    battler = PokeBattle_Battler.new(battle, 0)
+    battle.battlers[0] = battler
+    battle.positions[0] = PokeBattle_ActivePosition.new
+    battler.pbInitialize(pokemon, 0)
+    Ironmon.instance_variable_set(:@tracker_battle, battle)
+    Ironmon.instance_variable_set(:@tracker_enemy_battlers, {})
+
+    types = { nil => "FIGHTING", :FIRE => "FIRE", :QMARK => "NEUTRAL",
+              :ICEFIREELECTRIC => "NEUTRAL", :PSYCHICFLYING => "NEUTRAL",
+              :GROUNDELECTRICPSYCHIC => "NEUTRAL" }
+    [:HIDDENPOWER, :HIDDENPOWER2].each do |move_id|
+      move = Pokemon::Move.new(move_id)
+      types.each do |forced_type, expected|
+        pokemon.hiddenPowerType = forced_type
+        [nil, battler].each do |user|
+          snapshot = Ironmon.tracker_move_snapshot(move, user, pokemon)
+          assert(snapshot["type"] == expected && snapshot.dig("power_presentation", "display") == "35",
+            "#{move_id} displays #{expected} and its IV-based power without a target")
+        end
+      end
+      enemy = Ironmon.tracker_move_power_presentation(move, pokemon, nil, true)
+      assert(enemy["type"] == move.type.to_s && enemy["display"] == "???",
+        "observing #{move_id} does not expose an enemy's IV-derived type or power")
+    end
+  ensure
+    Ironmon.instance_variable_set(:@tracker_battle, previous_battle)
+    Ironmon.instance_variable_set(:@tracker_enemy_battlers, previous_enemies)
+  end
+
   def self.test_offline_calculation
     pokemon = Pokemon.new(:PIKACHU, 50, nil, false)
     pokemon.happiness = 255
@@ -146,27 +185,6 @@ module IronmonMovePowerPresentationRuntimeTests
       hidden_enemy_power["display"] == "???",
       "enemy-sensitive calculations do not expose hidden state"
     )
-    hidden_power = Ironmon.tracker_move_power_presentation(
-      Pokemon::Move.new(:HIDDENPOWER), pokemon
-    )
-    expected_hidden_power_type = pbHiddenPower(
-      pokemon, pokemon.hiddenPowerType
-    )[0]
-    expected_hidden_power_type = :NEUTRAL if
-      Settings::TRIPLE_TYPES.include?(expected_hidden_power_type)
-    assert(
-      hidden_power["type"] == expected_hidden_power_type.to_s,
-      "Hidden Power resolves its current type outside battle"
-    )
-    pokemon.hiddenPowerType = :ICEFIREELECTRIC
-    neutral_hidden_power = Ironmon.tracker_move_power_presentation(
-      Pokemon::Move.new(:HIDDENPOWER), pokemon
-    )
-    assert(
-      neutral_hidden_power["type"] == "NEUTRAL",
-      "composite Hidden Power types use the game's single Neutral label"
-    )
-    pokemon.hiddenPowerType = nil
     counterfeit = nil
     GameData::Move.each do |move_data|
       counterfeit = move_data if move_data.name == "Counterfeit"
@@ -352,6 +370,7 @@ module IronmonMovePowerPresentationRuntimeTests
   def self.run
     test_catalog
     test_active_battle_types
+    test_hidden_power
     test_offline_calculation
     test_prospective_counters
     test_random_details

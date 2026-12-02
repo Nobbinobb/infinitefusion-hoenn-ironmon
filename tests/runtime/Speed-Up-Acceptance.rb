@@ -6,6 +6,7 @@ $ironmon_speed_up_output = output_root
 $ironmon_move_learning_protection_output = output_root
 $ironmon_controls_test_output_path = File.join(output_root, "controls.txt")
 $ironmon_run_transition_test_output_path = File.join(output_root, "run-transitions.txt")
+$ironmon_move_power_presentation_test_output_path = File.join(output_root, "move-power-presentation.txt")
 $stdout.sync = true
 $stderr.sync = true
 cases = []
@@ -61,6 +62,9 @@ begin
     "run_transitions" => "Run-Transitions.rb",
     "transitions" => "Speed-Transitions.rb",
     "sky_drop" => "Sky-Drop.rb",
+    "battle_status_labels" => "Battle-Status-Labels.rb",
+    "sprite_artist_credits" => "Sprite-Artist-Credits.rb",
+    "move_power_presentation" => "Move-Power-Presentation.rb",
     "switch_out_moves" => "Switch-Out-Moves.rb",
     "loss" => "Speed-Up-Loss.rb",
     "performance" => "Gameplay-Performance.rb",

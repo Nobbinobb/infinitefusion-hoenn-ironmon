@@ -305,14 +305,18 @@ module Ironmon
   end
 
   def self.advance_opening_reset_preparation
-    return if @reset_in_progress || !experimental_doubles?
+    return if @reset_in_progress || !active?
     attempt = current_run_attempt
     return unless attempt && attempt["result"] == "active"
     profile = current_generation_profile_id
     return unless active_generation_profile_id == profile
-    return if CombatPartners.advance_opening_preparation($PokemonGlobal.ironmon_seed, profile)
-    CombatPartners.prepare_reset($PokemonGlobal.ironmon_seed, profile)
-    CombatPartners.advance_reset_preparation
+    if experimental_doubles?
+      return if CombatPartners.advance_opening_preparation($PokemonGlobal.ironmon_seed, profile)
+      CombatPartners.prepare_reset($PokemonGlobal.ironmon_seed, profile)
+      CombatPartners.advance_reset_preparation
+    elsif !@active_generation_profile_id && tracker_ready? && player_fusion_pairing_ready?
+      opening_reset_recipes&.advance_when_due
+    end
   end
 
   def self.advance_opening_menu_reset_preparation
@@ -339,7 +343,8 @@ module Ironmon
     return false if !@early_game_loss_reset_queued
     return false if pbMapInterpreterRunning?
     @early_game_loss_reset_queued = false
-    return start_checkpoint_reset(true, opening_loss: true)
+    start_checkpoint_reset(true, opening_loss: true)
+    return true
   end
 
   def self.give_lab_starter(starter)

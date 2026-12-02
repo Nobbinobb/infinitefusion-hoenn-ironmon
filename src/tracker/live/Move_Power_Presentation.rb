@@ -157,7 +157,11 @@ module Ironmon
     return move.type if !definition["dynamic_type"] || sensitive
     return move.type if !battler && !definition["offline_native"]
     type = native_move.pbBaseType(user)
-    return :NEUTRAL if Settings::TRIPLE_TYPES.include?(type)
+    # Hoenn's special type list omits some types with neutral attacking matchups.
+    if type && GameData::Type.exists?(type) &&
+       GameData::Type::DATA.each_value.none? { |defense| defense.effectiveness(type) != Effectiveness::NORMAL_EFFECTIVE_ONE }
+      return :NEUTRAL
+    end
     return type
   rescue Exception
     return move.type
@@ -246,7 +250,8 @@ module Ironmon
   def self.tracker_calculated_move_power(move, definition, native_move, user,
                                          target, battler)
     return move.base_damage if !battler && !definition["offline_native"]
-    return move.base_damage if battler && !target
+    # Hidden Power's native base damage depends only on the user.
+    return move.base_damage if battler && !target && !native_move.is_a?(PokeBattle_Move_090)
     counter_power = tracker_prospective_counter_power(
       move, definition, user, battler
     )
