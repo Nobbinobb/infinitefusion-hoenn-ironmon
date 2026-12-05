@@ -76,6 +76,7 @@ module Ironmon
        player_level_override_battle?
       return $game_variables[Settings::OVERRIDE_BATTLE_LEVEL_VALUE_VAR]
     end
+    return trainer_scaled_level(level) if respond_to?(:trainer_scaled_level)
     return respond_to?(:scaled_level) ? scaled_level(level) : level.to_i
   end
 

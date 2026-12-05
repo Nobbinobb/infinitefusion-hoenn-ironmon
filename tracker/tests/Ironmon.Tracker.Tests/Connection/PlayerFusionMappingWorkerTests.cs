@@ -83,6 +83,27 @@ public sealed class PlayerFusionMappingWorkerTests
     }
 
     /// <summary>
+    /// Checks that a high-BST self-pair can use the existing high-material exception to retain a playable reverse.
+    /// </summary>
+    [Fact]
+    public void HighStrengthSelfPairCanUseABackedFamilyWhenItsOriginalReverseIsUnreachable()
+    {
+        int[] reverse = [0, 0, 0, 4, 3, 6, 5];
+        int[] fusionBst = [0, 0, 0, 755, 755, 700, 700];
+        ulong[] fusionTypes = [0, 0, 0, 1, 1, 1, 1];
+        PlayerFusionRecipeAllocator allocator = new(2026, [0, 720, 650], [0, 1, 1], reverse, fusionBst, fusionTypes, [[0, 2], [1], [], [], [], [], []]);
+
+        int[] forward = allocator.Allocate();
+        int[] canonical = allocator.CanonicalMaterials();
+        Assert.Contains(forward[0], new[] { 5, 6 });
+        Assert.All(forward, result =>
+        {
+            Assert.NotEqual(0, canonical[result]);
+            Assert.NotEqual(0, canonical[reverse[result]]);
+        });
+    }
+
+    /// <summary>
     /// Verifies the continuous range's breakpoint and both upside and downside caps.
     /// </summary>
     [Theory]
@@ -113,6 +134,7 @@ public sealed class PlayerFusionMappingWorkerTests
     [InlineData(116_872_428)]
     [InlineData(1_434_294_273)]
     [InlineData(1_851_036_422)]
+    [InlineData(1_430_761_594)]
     public void GlobalReversePairsRemainStrengthCompatible(long seed)
     {
         PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();

@@ -42,6 +42,34 @@ module Ironmon
     ) == true
   end
 
+  def self.mark_final_grass_level(result)
+    return if !result
+    result[1] = result[1].clamp(EARLY_GRASS_LEVELS)
+    result.instance_variable_set(:@ironmon_final_grass_level, true)
+    if @wild_table_battle
+      (@wild_table_battle[:final_grass_results] ||= []) << result
+    end
+  end
+
+  def self.keep_final_grass_level(pokemon)
+    return if !pokemon || pokemon.instance_variable_get(:@ironmon_level_scaled)
+    selected = current_wild_table_spawn_result
+    final_level = selected && selected.instance_variable_get(:@ironmon_final_grass_level) &&
+      selected[1] == pokemon.level
+    if !final_level && @wild_table_battle
+      choices = @wild_table_battle[:final_grass_results] || []
+      index = choices.index do |entry|
+        entry[1] == pokemon.level &&
+          GameData::Species.get(entry[0]).id == pokemon.species
+      end
+      final_level = choices.delete_at(index) if index
+    end
+    if final_level
+      pokemon.instance_variable_set(:@ironmon_final_grass_level, true)
+      pokemon.instance_variable_set(:@ironmon_level_scaled, true)
+    end
+  end
+
   def self.with_wild_table_battle
     previous = @wild_table_battle
     @wild_table_battle = {}
@@ -156,6 +184,11 @@ module Ironmon
     return nil if !fusion
     level = (first.level + second.level) / 2
     pokemon = with_deferred_wild_moves { Pokemon.new(fusion, level) }
+    if first.instance_variable_get(:@ironmon_final_grass_level) &&
+       second.instance_variable_get(:@ironmon_final_grass_level)
+      pokemon.instance_variable_set(:@ironmon_final_grass_level, true)
+      pokemon.instance_variable_set(:@ironmon_level_scaled, true)
+    end
     pokemon.instance_variable_set(:@ironmon_wild_policy_mapped, true)
     first_source = wild_source_for(first)
     second_source = wild_source_for(second)
@@ -187,6 +220,7 @@ class PokemonEncounters
   alias ironmon_original_setup setup
   def setup(map_id)
     result = ironmon_original_setup(map_id)
+    @ironmon_adjusted_grass_tables = false
     return result if !Ironmon.active? || Ironmon.checkpoint_reset_loading?
     mode = getEncounterMode()
     data = mode.get(map_id, $PokemonGlobal.encounter_version)
@@ -195,10 +229,16 @@ class PokemonEncounters
     ) if !data
     return result if !data
     @encounter_tables.each do |encounter_type, entries|
+      adjusted = Ironmon.early_grass_encounter?(map_id, encounter_type)
+      @ironmon_adjusted_grass_tables ||= adjusted
       entries.each_with_index do |entry, slot|
         context = [:table, mode.name, data.map, data.version,
                    encounter_type, slot]
         entry[1] = Ironmon.wild_species_for(entry[1], context)
+        if adjusted
+          entry[2] = Ironmon.early_grass_level_bound(entry[2])
+          entry[3] = Ironmon.early_grass_level_bound(entry[3])
+        end
       end
     end
     return result
@@ -207,6 +247,9 @@ class PokemonEncounters
   alias ironmon_original_choose_wild_pokemon choose_wild_pokemon
   def choose_wild_pokemon(enc_type, *arguments)
     result = ironmon_original_choose_wild_pokemon(enc_type, *arguments)
+    if @ironmon_adjusted_grass_tables && enc_type.to_s.start_with?("Land")
+      Ironmon.mark_final_grass_level(result)
+    end
     return Ironmon.mark_wild_table_result(result)
   end
 

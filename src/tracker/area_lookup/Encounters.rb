@@ -121,6 +121,7 @@ module Ironmon
     return metadata.map do |entry|
       encountered = discoveries.key?(entry["entry_id"])
       revealed = full_details || encountered
+      minimum, maximum = wild_slot_battle_level_bounds(entry, recipe["generation_profile_id"])
       result = {
         "entry_id" => entry["entry_id"],
         "map_id" => entry["map_id"],
@@ -131,8 +132,8 @@ module Ironmon
         ),
         "slot" => entry["slot"],
         "probability_percent" => entry["probability_percent"],
-        "minimum_level" => scaled_level(entry["minimum_level"]),
-        "maximum_level" => scaled_level(entry["maximum_level"]),
+        "minimum_level" => minimum,
+        "maximum_level" => maximum,
         "encountered" => encountered,
         "details_revealed" => revealed,
         "independent_fusion" => false
@@ -181,16 +182,14 @@ module Ironmon
     return sources
   end
 
-  def self.tracker_area_encounter_battle_levels(row, sources)
+  def self.tracker_area_encounter_battle_levels(row, sources, profile_id = nil)
     first, second = sources
-    authored = (first["minimum_level"]..first["maximum_level"]).to_a
-    if second && row["origin"].start_with?("overworld")
-      # The two visible spawns have already been scaled when the fusion is created.
-      levels = authored.map { |level| scaled_level(level) }
-      others = (second["minimum_level"]..second["maximum_level"]).map { |level| scaled_level(level) }
-      authored = levels.product(others).map { |left, right| (left + right) / 2 }.uniq.sort
-    end
-    return authored.map { |level| scaled_level(level) }.uniq
+    levels = wild_slot_battle_levels(first, profile_id)
+    return levels unless second && row["origin"].start_with?("overworld")
+    others = wild_slot_battle_levels(second, profile_id)
+    averages = levels.product(others).map { |left, right| (left + right) / 2 }.uniq.sort
+    return averages if early_grass_pair?(first, second, profile_id)
+    return averages.map { |level| scaled_level(level) }.uniq
   end
 
   def self.tracker_area_encounter_battle_details(rows, sources, recipe, full_details, archived, observed_ability_ids = nil)
@@ -217,7 +216,9 @@ module Ironmon
       end
       disclosed.each do |row|
         species_id = row["species_id"]
-        levels = tracker_area_encounter_battle_levels(row, sources.fetch(row["entry_id"]))
+        levels = tracker_area_encounter_battle_levels(
+          row, sources.fetch(row["entry_id"]), recipe["generation_profile_id"]
+        )
         members = { "wild" => battle_set.call(species_id, levels, false) }
         partner = partners[species_id]
         members["partner"] = battle_set.call(partner["species_id"], levels, true) if partner
@@ -475,7 +476,9 @@ module Ironmon
     end
     result_index = 0
     return descriptors.map do |descriptor|
-      row = tracker_area_encounter_fusion_metadata(descriptor, discoveries)
+      row = tracker_area_encounter_fusion_metadata(
+        descriptor, discoveries, recipe["generation_profile_id"]
+      )
       row["details_revealed"] = tracker_area_encounter_fusion_revealed?(
         descriptor, discoveries, full_details
       )
@@ -509,7 +512,7 @@ module Ironmon
     end
   end
 
-  def self.tracker_area_encounter_fusion_metadata(descriptor, discoveries)
+  def self.tracker_area_encounter_fusion_metadata(descriptor, discoveries, profile_id = nil)
     first_source = descriptor["first"]
     second_source = descriptor["second"]
     first = first_source["metadata"]
@@ -519,18 +522,15 @@ module Ironmon
       first_source, second_source, origin
     )
     cross = origin.end_with?("cross")
-    minimum_level = if origin.start_with?("overworld")
-                      (scaled_level(first["minimum_level"]) +
-                        scaled_level(second["minimum_level"])) / 2
-                    else
-                      first["minimum_level"]
-                      end
-      maximum_level = if origin.start_with?("overworld")
-                        (scaled_level(first["maximum_level"]) +
-                          scaled_level(second["maximum_level"])) / 2
-                      else
-                        first["maximum_level"]
-                      end
+    minimum, maximum = wild_slot_battle_level_bounds(first, profile_id)
+    if origin.start_with?("overworld")
+      other_min, other_max = wild_slot_battle_level_bounds(second, profile_id)
+      minimum = (minimum + other_min) / 2
+      maximum = (maximum + other_max) / 2
+      if !early_grass_pair?(first, second, profile_id)
+        minimum, maximum = scaled_level(minimum), scaled_level(maximum)
+      end
+    end
       {
         "entry_id" => key,
         "origin" => origin,
@@ -546,8 +546,8 @@ module Ironmon
         "fusion_chance_percent" => tracker_area_encounter_fusion_chance(
           origin
         ),
-        "minimum_level" => scaled_level(minimum_level),
-        "maximum_level" => scaled_level(maximum_level)
+        "minimum_level" => minimum,
+        "maximum_level" => maximum
       }
   end
 

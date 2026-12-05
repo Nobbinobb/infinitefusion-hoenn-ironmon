@@ -46,7 +46,8 @@ module IronmonAreaCatalogExporter
     areas.sort_by! { |area| area["map_ids"].first }
     document = {
       "schema_version" => 1, "areas" => areas,
-      "encounter_triggers" => encounter_triggers, "trainer_sources_version" => 1
+      "encounter_triggers" => encounter_triggers, "trainer_sources_version" => 1,
+      "early_game_balance" => 1
     }
     temporary_path = "#{output_path}.tmp"
     File.open(temporary_path, "wb") { |file| Marshal.dump(document, file) }

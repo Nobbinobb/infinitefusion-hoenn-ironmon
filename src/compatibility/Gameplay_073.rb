@@ -159,7 +159,13 @@ alias ironmon_073_original_hoenn_rival_battle hoennRivalBattle
 def hoennRivalBattle(loseDialog = "...", canLose = false, items = [])
   first_battle = Ironmon.first_rival_battle_active?
   won = Ironmon.with_opening_battle_presentation(first_battle) do
-    ironmon_073_original_hoenn_rival_battle(loseDialog, canLose, items)
+    if first_battle && $game_map&.map_id == Ironmon::EARLY_GAME_LAB_MAP_ID
+      Ironmon.with_opening_rival_level do
+        ironmon_073_original_hoenn_rival_battle(loseDialog, canLose, items)
+      end
+    else
+      ironmon_073_original_hoenn_rival_battle(loseDialog, canLose, items)
+    end
   end
   reset_started = Ironmon.reset_after_early_game_loss(won, first_battle)
   Ironmon.abort_current_early_game_event if !won && first_battle

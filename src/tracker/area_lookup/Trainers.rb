@@ -138,10 +138,12 @@ module Ironmon
     end
   end
 
-  def self.tracker_area_trainer_party(trainer, recipe, generator)
+  def self.tracker_area_trainer_party(trainer, recipe, generator, map_id = nil)
     return [] if !trainer
     party = trainer.pokemon.each_with_index.map do |pokemon, slot|
-      level = scaled_level(pokemon[:level])
+      level = trainer_slot_battle_level(
+        pokemon[:level], trainer, map_id, recipe["generation_profile_id"]
+      )
       mapped = tracker_area_trainer_slot_species(
         trainer, pokemon[:species], slot, level, recipe, generator
       )
@@ -187,7 +189,7 @@ module Ironmon
   end
 
   def self.tracker_area_trainer_party_for_entry(trainer, entry, recipe, generator)
-    party = tracker_area_trainer_party(trainer, recipe, generator)
+    party = tracker_area_trainer_party(trainer, recipe, generator, entry["map_id"])
     return party unless party.length == 1 && tracker_area_trainer_allows_partner?(entry, recipe)
     first = party.first
     companion = tracker_area_trainer_partner(first["species"].id, recipe)

@@ -452,7 +452,22 @@ internal sealed class PlayerFusionRecipeAllocator
                 }
 
                 if (donor < 0)
-                    throw new InvalidDataException($"Could not back reverse fusion for {row.First}+{row.Second}.");
+                {
+                    pick = Find(row, row.Floor, row.Ceiling, Choice.Backed, enforceFloors: true);
+                    if (pick == 0 && !row.HighException && row.Weak >= _highMaterialLimit)
+                    {
+                        row.HighException = true;
+                        row.Min = _highResultFloor;
+                        row.Max += _rangeStep;
+                        pick = Find(row, row.Floor, row.Ceiling, Choice.Backed, enforceFloors: true);
+                    }
+
+                    if (pick == 0)
+                        throw new InvalidDataException($"Could not back reverse fusion for {row.First}+{row.Second}.");
+
+                    Set(i, pick);
+                    continue;
+                }
 
                 Set(i, result);
             }

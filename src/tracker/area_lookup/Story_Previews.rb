@@ -219,7 +219,7 @@ module Ironmon
         $PokemonGlobal.ironmon_rival_lab_decision = nil if rival_lab_choice_enabled?
         rival = initializeRivalBattledTrainer
         $PokemonGlobal.battledTrainers[BATTLED_TRAINER_RIVAL_KEY] = rival
-        stages[1] = tracker_preview_story_party(rival)
+        stages[1] = with_opening_rival_level { tracker_preview_story_party(rival) }
         if last_stage > 1
           apply_rival_lab_decision(post_lab_decision) if rival_lab_choice_enabled?
           updateRivalTeamForSecondBattle
