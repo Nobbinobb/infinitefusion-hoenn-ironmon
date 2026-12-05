@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Numerics;
 using System.Text;
 
 namespace Ironmon.Tracker.Connection.Obtainability;
@@ -518,7 +519,7 @@ internal sealed class PlayerFusionMappingWorker
                 {
                     EnsureStrengthPartnerExists(ordered[position], targets, maximumPairDifference, cancellationToken);
                     EnsureStrengthPartnerExists(ordered[position + 1], targets, maximumPairDifference, cancellationToken);
-                    bool repaired = RepairStrengthPair(pairs, ordered[position], ordered[position + 1], maximumPairDifference);
+                    bool repaired = RepairStrengthPair(pairs, ordered[position], ordered[position + 1], maximumPairDifference, cancellationToken);
                     if (repaired)
                         continue;
 
@@ -600,8 +601,9 @@ internal sealed class PlayerFusionMappingWorker
     /// <param name="currentFirst">The first blocked target requiring a reverse partner.</param>
     /// <param name="currentSecond">The second blocked target requiring a reverse partner.</param>
     /// <param name="maximumPairDifference">The largest permitted BST difference between reverse partners.</param>
+    /// <param name="cancellationToken">The token checked during the repair search.</param>
     /// <returns>True when a direct repair or alternating-chain repair incorporates both blocked targets.</returns>
-    private static bool RepairStrengthPair(List<TargetPair> pairs, TargetData currentFirst, TargetData currentSecond, int maximumPairDifference)
+    private static bool RepairStrengthPair(List<TargetPair> pairs, TargetData currentFirst, TargetData currentSecond, int maximumPairDifference, CancellationToken cancellationToken)
     {
         ((int Distance, int TypePenalty, int PairIndex) Score, int PairIndex, TargetPair First, TargetPair Second)? best = null;
         for (int pairIndex = 0; pairIndex < pairs.Count; pairIndex++)
@@ -630,7 +632,7 @@ internal sealed class PlayerFusionMappingWorker
         }
 
         if (best is null)
-            return RepairStrengthChain(pairs, currentFirst, currentSecond, maximumPairDifference);
+            return RepairStrengthChain(pairs, currentFirst, currentSecond, maximumPairDifference, cancellationToken);
 
         pairs.RemoveAt(best.Value.PairIndex);
         pairs.Add(best.Value.First);
@@ -645,46 +647,100 @@ internal sealed class PlayerFusionMappingWorker
     /// <param name="currentFirst">The first blocked target that starts the repair search.</param>
     /// <param name="currentSecond">The second blocked target that must close the repair chain.</param>
     /// <param name="maximumPairDifference">The largest permitted BST difference between reverse partners.</param>
+    /// <param name="cancellationToken">The token checked during the repair search.</param>
     /// <returns>True when an alternating chain incorporates both targets; otherwise false without modifying the pairs.</returns>
-    private static bool RepairStrengthChain(List<TargetPair> pairs, TargetData currentFirst, TargetData currentSecond, int maximumPairDifference)
+    private static bool RepairStrengthChain(List<TargetPair> pairs, TargetData currentFirst, TargetData currentSecond, int maximumPairDifference, CancellationToken cancellationToken)
     {
-        Queue<(TargetData Current, TargetPair[] Replacements, int[] Removed)> queue = new();
-        queue.Enqueue((currentFirst, [], []));
-        HashSet<int> visited = [currentFirst.Id];
-        while (queue.TryDequeue(out var work))
-        {
-            for (int index = 0; index < pairs.Count; index++)
-            {
-                if (work.Removed.Contains(index))
-                    continue;
+        if (pairs.Count == 0)
+            return false;
 
-                TargetPair previous = pairs[index];
-                for (int orientation = 0; orientation < 2; orientation++)
+        const int start = -1;
+        int orientationCount = pairs.Count * 2;
+        int wordCount = (orientationCount + 63) / 64;
+        int maxBst = pairs.Max(pair => Math.Max(pair.First.Bst, pair.Second.Bst));
+        ulong[][] atMost = [.. Enumerable.Range(0, maxBst + 2).Select(_ => new ulong[wordCount])];
+        for (int orientation = 0; orientation < orientationCount; orientation++)
+            atMost[Partner(orientation).Bst + 1][orientation >> 6] |= 1UL << (orientation & 63);
+
+        for (int bound = 1; bound < atMost.Length; bound++)
+        {
+            for (int word = 0; word < wordCount; word++)
+                atMost[bound][word] |= atMost[bound - 1][word];
+        }
+
+        // The bit positions preserve pair and orientation order. Each visited orientation leaves the search once.
+        ulong[] unvisited = (ulong[])atMost[^1].Clone();
+        int[] previous = new int[orientationCount];
+        Queue<int> queue = new();
+        queue.Enqueue(start);
+        while (queue.TryDequeue(out int pathEnd))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            TargetData current = Displaced(pathEnd);
+            ulong[] below = atMost[Math.Clamp(current.Bst - maximumPairDifference, 0, atMost.Length - 1)];
+            ulong[] above = atMost[Math.Clamp(current.Bst + maximumPairDifference + 1, 0, atMost.Length - 1)];
+            for (int word = 0; word < wordCount; word++)
+            {
+                ulong candidates = unvisited[word] & above[word] & ~below[word];
+                while (candidates != 0)
                 {
-                    TargetData partner = orientation == 0 ? previous.First : previous.Second;
-                    TargetData displaced = orientation == 0 ? previous.Second : previous.First;
-                    if (visited.Contains(displaced.Id) || !StrengthPairCompatible(work.Current, partner, maximumPairDifference))
+                    int orientation = word * 64 + BitOperations.TrailingZeroCount(candidates);
+                    candidates &= candidates - 1;
+                    if (SharesComponent(current, Partner(orientation)) || PathContainsPair(pathEnd, orientation / 2))
                         continue;
 
-                    TargetPair replacement = new(work.Current, partner);
-                    if (StrengthPairCompatible(displaced, currentSecond, maximumPairDifference))
+                    previous[orientation] = pathEnd;
+                    if (StrengthPairCompatible(Displaced(orientation), currentSecond, maximumPairDifference))
                     {
-                        foreach (int removed in work.Removed.Append(index).OrderDescending())
-                            pairs.RemoveAt(removed);
-
-                        pairs.AddRange(work.Replacements);
-                        pairs.Add(replacement);
-                        pairs.Add(new TargetPair(displaced, currentSecond));
+                        ApplyPath(orientation);
                         return true;
                     }
 
-                    visited.Add(displaced.Id);
-                    queue.Enqueue((displaced, [.. work.Replacements, replacement], [.. work.Removed, index]));
+                    unvisited[word] &= ~(1UL << (orientation & 63));
+                    queue.Enqueue(orientation);
                 }
             }
         }
 
         return false;
+
+        TargetData Partner(int orientation)
+        {
+            TargetPair pair = pairs[orientation / 2];
+            return (orientation & 1) == 0 ? pair.First : pair.Second;
+        }
+
+        TargetData Displaced(int orientation) => orientation == start ? currentFirst : Partner(orientation ^ 1);
+
+        bool PathContainsPair(int path, int pairIndex)
+        {
+            for (int edge = path; edge != start; edge = previous[edge])
+            {
+                if (edge / 2 == pairIndex)
+                    return true;
+            }
+
+            return false;
+        }
+
+        void ApplyPath(int path)
+        {
+            List<TargetPair> replacements = [];
+            List<int> removed = [];
+            for (int edge = path; edge != start; edge = previous[edge])
+            {
+                replacements.Add(new TargetPair(Displaced(previous[edge]), Partner(edge)));
+                removed.Add(edge / 2);
+            }
+
+            TargetData last = Displaced(path);
+            foreach (int pairIndex in removed.OrderDescending())
+                pairs.RemoveAt(pairIndex);
+
+            replacements.Reverse();
+            pairs.AddRange(replacements);
+            pairs.Add(new TargetPair(last, currentSecond));
+        }
     }
 
     /// <summary>

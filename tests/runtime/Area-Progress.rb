@@ -294,12 +294,13 @@ module IronmonAreaProgressRuntimeTests
           entry["encounter_type"] == occurrence_source["encounter_type"] &&
           entry["slot"] == occurrence_source["slot"]
       end
+      expected_minimum, expected_maximum = Ironmon.wild_slot_battle_level_bounds(
+        occurrence_source, active_recipe["generation_profile_id"]
+      )
       assert(
         wild_occurrence &&
-          wild_occurrence["minimum_level"] ==
-            Ironmon.scaled_level(occurrence_source["minimum_level"]) &&
-          wild_occurrence["maximum_level"] ==
-            Ironmon.scaled_level(occurrence_source["maximum_level"]),
+          wild_occurrence["minimum_level"] == expected_minimum &&
+          wild_occurrence["maximum_level"] == expected_maximum,
         "Pokemon lookup reports effective scaled wild levels: " +
           "source=#{occurrence_source.inspect}, " +
           "target=#{occurrence_target.inspect}, " +
@@ -632,11 +633,12 @@ module IronmonAreaProgressRuntimeTests
       )
       debug_source = paged_encounter_entries[0]
       debug_encounter = debug_page["encounters"][0]
+      expected_minimum, expected_maximum = Ironmon.wild_slot_battle_level_bounds(
+        debug_source, active_recipe["generation_profile_id"]
+      )
       assert(
-        debug_encounter["minimum_level"] ==
-          Ironmon.scaled_level(debug_source["minimum_level"]) &&
-          debug_encounter["maximum_level"] ==
-            Ironmon.scaled_level(debug_source["maximum_level"]),
+        debug_encounter["minimum_level"] == expected_minimum &&
+          debug_encounter["maximum_level"] == expected_maximum,
         "area lookup reports effective scaled wild levels"
       )
       $PokemonGlobal.ironmon_wild_species_map = {}

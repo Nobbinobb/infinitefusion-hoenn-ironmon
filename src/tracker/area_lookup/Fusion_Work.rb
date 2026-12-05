@@ -173,7 +173,9 @@ module Ironmon
     rows = descriptors.map do |descriptor|
       first = descriptor["first"]["metadata"]
       second = descriptor["second"]["metadata"]
-      metadata = tracker_area_encounter_fusion_metadata(descriptor, discoveries)
+      metadata = tracker_area_encounter_fusion_metadata(
+        descriptor, discoveries, recipe["generation_profile_id"]
+      )
       revealed = tracker_area_encounter_fusion_revealed?(
         descriptor, discoveries, full_details
       )

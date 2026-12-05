@@ -52,6 +52,8 @@ begin
     ["deterministic hashing", "Deterministic-Hashing.rb"],
     ["UTF-8 tracker text", "Tracker-JSON.rb"],
     ["battle Run shortcut", "Battle-Run-Hotkey.rb"],
+    ["delayed attacks during move locks", "Delayed-Moves.rb"],
+    ["early battle levels", "Early-Balance.rb"],
     ["battle move reordering", "Battle-Move-Swap.rb"],
     ["automatic battle party", "Battle-Party-Selection.rb"],
     ["feature settings", "Feature-Settings.rb"]

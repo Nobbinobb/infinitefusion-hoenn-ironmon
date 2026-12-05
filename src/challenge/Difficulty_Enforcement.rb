@@ -5,6 +5,75 @@
 module Ironmon
   LEVEL_MULTIPLIER = 1.5
   MAX_SCALED_LEVEL = 100
+  EARLY_GRASS_MAPS = [5, 10, 11, 12, 30].freeze
+  EARLY_GRASS_LEVELS = (5..8).freeze
+  EARLY_TRAINER_BONUSES = {
+    [:YOUNGSTER, "Allen"] => 20,
+    [:YOUNGSTER, "Charlie"] => 30,
+    [:BUGCATCHER, "Rick"] => 40
+  }.freeze
+
+  def self.early_game_balance?(profile_id = nil)
+    return tracker_area_catalog_document(
+      profile_id || active_generation_profile_id
+    )["early_game_balance"] == 1
+  end
+
+  def self.early_grass_encounter?(map_id, encounter_type, profile_id = nil)
+    return EARLY_GRASS_MAPS.include?(map_id) &&
+      encounter_type.to_s.start_with?("Land") && early_game_balance?(profile_id)
+  end
+
+  def self.early_grass_level_bound(level)
+    return (level * LEVEL_MULTIPLIER).round.clamp(EARLY_GRASS_LEVELS)
+  end
+
+  def self.wild_slot_battle_levels(entry, profile_id = nil)
+    minimum, maximum = entry.values_at("minimum_level", "maximum_level")
+    if early_grass_encounter?(entry["map_id"], entry["encounter_type"], profile_id)
+      return (early_grass_level_bound(minimum)..early_grass_level_bound(maximum)).to_a
+    end
+    return (minimum..maximum).map { |level| scaled_level(level) }.uniq
+  end
+
+  def self.wild_slot_battle_level_bounds(entry, profile_id = nil)
+    minimum, maximum = entry.values_at("minimum_level", "maximum_level")
+    if early_grass_encounter?(entry["map_id"], entry["encounter_type"], profile_id)
+      return [early_grass_level_bound(minimum), early_grass_level_bound(maximum)]
+    end
+    return [scaled_level(minimum), scaled_level(maximum)]
+  end
+
+  def self.early_grass_pair?(first, second, profile_id = nil)
+    return [first, second].all? do |entry|
+      early_grass_encounter?(entry["map_id"], entry["encounter_type"], profile_id)
+    end
+  end
+
+  def self.early_trainer_bonus(map_id, type, name, party_id, profile_id = nil)
+    return nil if map_id != 10 || party_id != 0
+    bonus = EARLY_TRAINER_BONUSES[[type.to_sym, name]]
+    return bonus if bonus && early_game_balance?(profile_id)
+    return nil
+  end
+
+  def self.with_opening_rival_level
+    return with_trainer_level_bonus(early_game_balance? ? 10 : nil) { yield }
+  end
+
+  def self.with_trainer_level_bonus(bonus)
+    previous = @trainer_level_bonus
+    @trainer_level_bonus = bonus
+    return yield
+  ensure
+    @trainer_level_bonus = previous
+  end
+
+  def self.trainer_slot_battle_level(level, trainer, map_id, profile_id = nil)
+    type, name, party_id = trainer.id
+    bonus = early_trainer_bonus(map_id, type, name, party_id, profile_id)
+    return trainer_scaled_level(level, bonus)
+  end
 
   LOCKED_GAMEPLAY_OPTIONS = [
     _INTL("Difficulty"),
@@ -21,7 +90,16 @@ module Ironmon
   ].freeze
 
   def self.scaled_level(original_level)
-    scaled = original_level.to_i * LEVEL_MULTIPLIER
+    return rounded_scaled_level(original_level, LEVEL_MULTIPLIER)
+  end
+
+  def self.trainer_scaled_level(original_level, bonus = @trainer_level_bonus)
+    return scaled_level(original_level) unless bonus
+    return rounded_scaled_level(original_level, Rational(100 + bonus, 100))
+  end
+
+  def self.rounded_scaled_level(original_level, multiplier)
+    scaled = original_level.to_i * multiplier
     rounded = scaled.floor
     rounded += 1 if scaled != rounded && rounded.odd?
     return [[rounded, 1].max, MAX_SCALED_LEVEL].min
@@ -33,7 +111,7 @@ module Ironmon
     return $game_variables[Settings::OVERRIDE_BATTLE_LEVEL_VALUE_VAR].is_a?(Integer)
   end
 
-  def self.scale_battle_pokemon(pokemon)
+  def self.scale_battle_pokemon(pokemon, trainer: false)
     return pokemon if !active? || !pokemon
     if player_level_override_battle?
       pokemon.instance_variable_set(:@ironmon_level_scaling_exempt, true)
@@ -41,7 +119,8 @@ module Ironmon
     end
     return pokemon if pokemon.instance_variable_get(:@ironmon_level_scaling_exempt)
     return pokemon if pokemon.instance_variable_get(:@ironmon_level_scaled)
-    pokemon.level = scaled_level(pokemon.level)
+    pokemon.level = trainer ? trainer_scaled_level(pokemon.level) :
+      scaled_level(pokemon.level)
     pokemon.calc_stats
     pokemon.instance_variable_set(:@ironmon_level_scaled, true)
     return pokemon
@@ -53,7 +132,7 @@ module Ironmon
     randomized_moves = move_access_randomization_active?
     trainer.party.each do |pokemon|
       previous_level = pokemon.level
-      scale_battle_pokemon(pokemon)
+      scale_battle_pokemon(pokemon, trainer: true)
       next if pokemon.shadowPokemon?
       if randomized_moves || (pokemon.level != previous_level &&
           pokemon.instance_variable_get(:@ironmon_scripted_moves_species) != pokemon.species)
@@ -143,7 +222,8 @@ module Ironmon
     return nil if !trainer || trainer.pokemon.empty?
     levels = trainer.pokemon.map { |pokemon| pokemon[:level] }.compact
     return nil if levels.empty?
-    return levels.map { |level| scaled_level(level) }.min
+    map_id = $game_map&.map_id
+    return levels.map { |level| trainer_slot_battle_level(level, trainer, map_id) }.min
   rescue Exception => error
     echoln "Ironmon optional trainer warning failed: #{error.message}"
     return nil
@@ -287,6 +367,12 @@ module GameData
     def to_trainer
       return ironmon_difficulty_original_to_trainer if !Ironmon.active?
 
+      bonus = Ironmon.early_trainer_bonus($game_map&.map_id, *id) unless
+        $game_switches[SWITCH_IS_REMATCH]
+      return Ironmon.with_trainer_level_bonus(bonus) { ironmon_build_scaled_trainer }
+    end
+
+    def ironmon_build_scaled_trainer
       # The base method applies Hard Mode's 1.2 multiplier while constructing
       # ordinary parties. Suppress only that calculation, then restore Hard
       # Mode before the trainer can enter battle so its AI remains enabled.
@@ -300,7 +386,7 @@ module GameData
       end
       trainer.party.each_with_index do |pokemon, slot|
         previous_level = pokemon.level
-        Ironmon.scale_battle_pokemon(pokemon)
+        Ironmon.scale_battle_pokemon(pokemon, trainer: true)
         next if pokemon.level == previous_level || Ironmon.move_access_randomization_active? || pokemon.shadowPokemon?
         source = @pokemon.fetch(slot)
         # The native builder keeps explicit moves only for the original species.
@@ -315,8 +401,10 @@ end
 
 Events.onWildPokemonCreate += proc do |_sender, event_args|
   Ironmon.enforce_difficulty_settings if Ironmon.active?
-  Ironmon.scale_battle_pokemon(event_args[0])
-  Ironmon.set_wild_starting_moves(event_args[0])
+  pokemon = event_args[0]
+  Ironmon.keep_final_grass_level(pokemon) if Ironmon.active?
+  Ironmon.scale_battle_pokemon(pokemon)
+  Ironmon.set_wild_starting_moves(pokemon)
 end
 
 Events.onTrainerPartyLoad += proc do |_sender, event_args|

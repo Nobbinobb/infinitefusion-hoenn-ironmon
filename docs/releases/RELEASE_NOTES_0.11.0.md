@@ -33,6 +33,15 @@ replaced while the displayed version stays the same.
 
 ## Latest test build
 
+- New runs use a trainer level ramp through Route 102. The lab rival is Lv. 6,
+  and Allen brings one Lv. 4 and one Lv. 6 Pokémon. Grass encounters on
+  Routes 101, 103, 102, and 104 South and in Petalburg Woods roll within
+  Lv. 5–8. The tracker shows the levels for the selected run’s generation
+  profile, including when browsing saved runs.
+- The tracker handles reverse-fusion recipes that previously failed to
+  allocate, and checks for cancellation during long pairing repairs.
+- Doom Desire and Future Sight can resolve while a Pokémon is locked into
+  another move.
 - The starter rescue and first rival losses return safely to starter selection,
   including after replaying an archived seed. Singles prepares the next attempt's
   fusion recipes during the opening menus to shorten the reset.

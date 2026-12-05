@@ -134,6 +134,7 @@
   { "source": "presentation/Battle_Quick_Items.rb", "output": "023_Battle_Quick_Items.rb" },
   { "source": "presentation/Battle_Run_Hotkey.rb", "output": "023_Battle_Run_Hotkey.rb" },
   { "source": "presentation/Battle_Status_Labels.rb", "output": "023_Battle_Status_Labels.rb" },
+  { "source": "compatibility/Delayed_Moves.rb", "output": "023_Delayed_Moves.rb" },
   { "source": "presentation/Hidden_Item_Markers.rb", "output": "023_Hidden_Item_Markers.rb" },
   { "source": "presentation/Move_Learning_Protection.rb", "output": "023_Move_Learning_Protection.rb" },
   { "source": "compatibility/Sky_Drop.rb", "output": "023_Sky_Drop.rb" },

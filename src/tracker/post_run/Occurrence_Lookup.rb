@@ -92,6 +92,7 @@ module Ironmon
       end
       next if mapped != target.id_number
       source = GameData::Species.get(entry["source_species"])
+      minimum, maximum = wild_slot_battle_level_bounds(entry, recipe["generation_profile_id"])
       occurrences << {
         "entry_id" => entry["entry_id"],
         "map_id" => entry["map_id"],
@@ -100,8 +101,8 @@ module Ironmon
         "encounter_version" => entry["version"],
         "encounter_type" => entry["encounter_type"],
         "slot" => entry["slot"],
-        "minimum_level" => scaled_level(entry["minimum_level"]),
-        "maximum_level" => scaled_level(entry["maximum_level"]),
+        "minimum_level" => minimum,
+        "maximum_level" => maximum,
         "source_species_id" => "#{source.id}:0",
         "source_species_name" => source.name,
         "chance_percent" => entry["probability_percent"],
@@ -220,7 +221,9 @@ module Ironmon
   end
 
   def self.tracker_derived_wild_occurrence(descriptor, recipe)
-    metadata = tracker_area_encounter_fusion_metadata(descriptor, {})
+    metadata = tracker_area_encounter_fusion_metadata(
+      descriptor, {}, recipe["generation_profile_id"]
+    )
     first = descriptor["first"]["metadata"]
     second = descriptor["second"]["metadata"]
     first_species = GameData::Species.get(descriptor["first"]["species"])
@@ -266,7 +269,7 @@ module Ironmon
         "source_species_id" => "#{source.id}:0",
         "source_species_name" => source.name
       }
-      tracker_append_trainer_locations(occurrences, occurrence, trainer)
+      tracker_append_trainer_locations(occurrences, occurrence, trainer, recipe)
     end
     occurrences.uniq! do |entry|
       [entry["trainer_id"], entry["slot"], entry["source_species_id"],
@@ -391,14 +394,18 @@ module Ironmon
     return components.map { |component| component.to_s }.join(":")
   end
 
-  def self.tracker_append_trainer_locations(occurrences, occurrence, trainer)
+  def self.tracker_append_trainer_locations(occurrences, occurrence, trainer, recipe)
     locations = tracker_lookup_trainer_locations(trainer)
     if locations.empty?
       occurrences << occurrence
       return
     end
     locations.each do |location|
-      occurrences << occurrence.merge(location)
+      level = trainer_slot_battle_level(
+        trainer.pokemon.fetch(occurrence["slot"] - 1)[:level], trainer,
+        location["map_id"], recipe["generation_profile_id"]
+      )
+      occurrences << occurrence.merge(location).merge("level" => level)
     end
   end
 
