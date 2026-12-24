@@ -49,7 +49,7 @@
   { "source": "randomization/species/Mapping.rb", "output": "003_Species_Generators_2_Mapping.rb" },
   { "source": "randomization/species/Readiness.rb", "output": "003_Species_Generators_3_Readiness.rb" },
   { "source": "encounters/Core.rb", "output": "004_Encounter_Hooks.rb" },
-  { "source": "encounters/Controls.rb", "output": "004_Encounter_Hooks_Controls.rb" },
+  { "source": "encounters/Controls.rb", "output": "004_Encounter_Hooks_0_Controls.rb" },
   { "source": "encounters/Trainers.rb", "output": "004_Encounter_Hooks_1_Trainers.rb" },
   { "source": "encounters/Wild_Battles.rb", "output": "004_Encounter_Hooks_2_Wild_Battles.rb" },
   { "source": "encounters/Gifts_And_Starters.rb", "output": "004_Encounter_Hooks_3_Gifts_And_Starters.rb" },
