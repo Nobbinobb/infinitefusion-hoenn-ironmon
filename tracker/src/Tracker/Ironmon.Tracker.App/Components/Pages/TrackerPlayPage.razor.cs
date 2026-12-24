@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace Ironmon.Tracker.App.Components.Pages;
 
@@ -8,8 +9,6 @@ namespace Ironmon.Tracker.App.Components.Pages;
 public partial class TrackerPlayPage : IDisposable
 {
     private const string SelectedStepClass = "selected";
-    private const string SlotCssClass = "run-slot";
-    private const string SelectedSlotCssClass = "run-slot selected";
     private const string StepAriaCurrent = "step";
     private readonly CancellationTokenSource _cancellation = new();
     private GameManagementPayload? _snapshot;
@@ -27,11 +26,116 @@ public partial class TrackerPlayPage : IDisposable
     private bool _creating;
     private bool _busy;
     private bool _confirm;
+    private bool _profileOpen;
+    private bool _showRules;
+    private bool _accepted;
+    private DateTimeOffset _acceptedAt;
+    private const string _timeoutKey = "Prism.WaitForRun";
+    private const string _notAcceptedKey = "Prism.NotAccepted";
+    private const string _profileLengthKey = "Prism.ProfileLength";
+    private const string _profileLimitKey = "Prism.ProfileLimit";
+    private const string _profileSavedKey = "Prism.ProfileSaved";
+    private const string _needsDoublesKey = "Prism.NeedsDoubles";
+    private string? _file;
+    private const string _changed = "Prism.SelectionChanged";
+    private const string _mixed = "Prism.Mixed";
+    private const string _fusions = "Prism.Fusions";
+    private const string _normal = "Prism.Normal";
+    private const string _singles = "Prism.Singles";
+    private const string _doubles = "Prism.Doubles";
+    private const string _random = "Prism.Random";
+    private const string _choice = "Prism.Choice";
+
+    private const string _completedStep = "complete";
+
+    /// <summary>
+    /// Gets the manual files offered by the current menu.
+    /// </summary>
+    private IEnumerable<GameSaveSlotPayload> Manual => (_snapshot?.Slots ?? []).Where(slot => slot.Manual);
+
+    /// <summary>
+    /// Gets the valid run carousel in game order.
+    /// </summary>
+    private List<GameSaveSlotPayload> Saves => [.. Manual.Where(slot => slot.Ironmon && slot.Loadable)];
+
+    /// <summary>
+    /// Gets the latest saved run when a modification time is available.
+    /// </summary>
+    private GameSaveSlotPayload? Latest => Saves.MaxBy(slot => slot.ModifiedSeconds ?? 0);
+
+    /// <summary>
+    /// Gets the active carousel file, falling back only for display.
+    /// </summary>
+    private GameSaveSlotPayload? CurrentSave => Saves.Find(slot => slot.Slot == _file) ?? Latest;
+
+    /// <summary>
+    /// Gets whether the draft name identifies a previously saved profile.
+    /// </summary>
+    private bool Updating => _profiles.Exists(profile => string.Equals(profile.Name, _profileName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Gets the available randomization policies.
+    /// </summary>
+    private IReadOnlyList<(string, string, bool)> Policies => [(RunManagementProtocol.MixedPolicy, Text[_mixed], false), (RunManagementProtocol.FusionPolicy, Text[_fusions], false), (RunManagementProtocol.NormalPolicy, Text[_normal], false)];
+
+    /// <summary>
+    /// Gets the formats supported by the connected game.
+    /// </summary>
+    private IReadOnlyList<(string, string, bool)> Formats => [(string.Empty, Text[_singles], false), (RunManagementProtocol.ExperimentalDoubles, Text[_doubles], ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)];
+
+    /// <summary>
+    /// Gets the unfusion policies.
+    /// </summary>
+    private IReadOnlyList<(string, string, bool)> Unfusion => [(RunManagementProtocol.RandomUnfusion, Text[_random], false), (RunManagementProtocol.ChooseUnfusion, Text[_choice], false)];
+
+    /// <summary>
+    /// Gets or sets the callback for returning to the live tracker.
+    /// </summary>
+    [Parameter]
+    public EventCallback BackRequested { get; set; }
+
+    /// <summary>
+    /// Gets or sets the notification after the game accepts a request.
+    /// </summary>
+    [Parameter]
+    public EventCallback Accepted { get; set; }
 
     /// <summary>
     /// Gets whether the connected game is ready for run management at the title screen or main menu.
     /// </summary>
     private bool CanManageRuns => ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected && _snapshot?.State is RunManagementProtocol.MainMenuState or RunManagementProtocol.TitleScreenState;
+
+    /// <summary>
+    /// Unsubscribes from connection changes and cancels polling when the page is disposed.
+    /// </summary>
+    public void Dispose()
+    {
+        ConnectionState.Changed -= ConnectionChanged;
+        _cancellation.Cancel();
+    }
+
+    /// <summary>
+    /// Gets the display label for a species-policy identifier.
+    /// </summary>
+    /// <param name="policy">The wire identifier.</param>
+    /// <returns>The custom-fusion or normal-species label, or the mixed-policy label for other identifiers.</returns>
+    internal static string PolicyLabel(string policy)
+    {
+        return policy switch
+        {
+            RunManagementProtocol.FusionPolicy => _fusions,
+            RunManagementProtocol.NormalPolicy => _normal,
+            _ => _mixed
+        };
+    }
+
+    /// <summary>
+    /// Gets the display label for an unfusion-rule identifier.
+    /// </summary>
+    /// <param name="setting">The saved or draft unfusion rule.</param>
+    /// <returns>The random-component or player-choice label.</returns>
+    internal static string UnfusionLabel(string setting)
+        => setting == RunManagementProtocol.RandomUnfusion ? _random : _choice;
 
     /// <summary>
     /// Starts title-state polling for the mounted page.
@@ -43,11 +147,69 @@ public partial class TrackerPlayPage : IDisposable
     }
 
     /// <summary>
+    /// Rotates the carousel while preserving an available rules overlay.
+    /// </summary>
+    /// <param name="delta">The signed file offset.</param>
+    private void StepSave(int delta)
+    {
+        var saves = Saves;
+        if (_busy || saves.Count == 0)
+            return;
+
+        var next = saves[(saves.IndexOf(CurrentSave!) + delta + saves.Count) % saves.Count];
+        _file = next.Slot;
+        _showRules &= next.Rules is not null;
+        _status = null;
+    }
+
+    /// <summary>
+    /// Hides the rule overlay without changing the selected save.
+    /// </summary>
+    /// <param name="args">The key event from the run manager.</param>
+    private void HandlePlayKey(KeyboardEventArgs args)
+    {
+        if (args.Key == TrackerKeyboardKeys.Escape)
+            _showRules = false;
+    }
+
+    /// <summary>
+    /// Starts naming a profile without changing the run draft.
+    /// </summary>
+    private void OpenProfile()
+    {
+        _profileName = _profiles[_profileIndex].Name;
+        _status = null;
+        _profileOpen = true;
+    }
+
+    /// <summary>
+    /// Discards an unsubmitted profile name.
+    /// </summary>
+    private void CancelProfile()
+    {
+        _profileOpen = false;
+        _status = null;
+    }
+
+    /// <summary>
     /// Rerenders run availability when the shared connection state changes.
     /// </summary>
     /// <param name="sender">The shared connection state.</param>
     /// <param name="args">The connection change notification.</param>
-    private void ConnectionChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+    private void ConnectionChanged(object? sender, EventArgs args)
+    {
+        _ = InvokeAsync(() =>
+        {
+            if (ConnectionState.Snapshot.Status != TrackerConnectionStatus.Connected)
+            {
+                _snapshot = null;
+                _accepted = _confirm = _profileOpen = false;
+                _busy = false;
+            }
+
+            StateHasChanged();
+        });
+    }
 
     /// <summary>
     /// Refreshes game-owned slot and menu state without simulating game input.
@@ -60,26 +222,65 @@ public partial class TrackerPlayPage : IDisposable
         {
             do
             {
-                if (ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected && !_busy)
+                if (ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected && (!_busy || _accepted))
                 {
                     try
                     {
                         GameManagementPayload next = await Requests.GetGameManagementAsync(_cancellation.Token);
                         await InvokeAsync(() =>
                         {
+                            if (_cancellation.IsCancellationRequested || (_busy && !_accepted))
+                                return;
+
+                            if (_accepted && ConnectionState.StartupPreparation.Snapshot.Status == TrackerStartupPreparationStatus.Running)
+                                return;
+
+                            if (_accepted && next.State == _snapshot?.State && next.MenuId == _snapshot?.MenuId && ConnectionState.StartupPreparation.Snapshot.Status != TrackerStartupPreparationStatus.Failed)
+                            {
+                                if (DateTimeOffset.UtcNow - _acceptedAt < TimeSpan.FromSeconds(30))
+                                    return;
+
+                                _status = Text[_timeoutKey];
+                            }
+                            _busy = _accepted = false;
                             if (_snapshot?.MenuId != next.MenuId)
                             {
-                                _creating = false;
-                                _confirm = false;
+                                _creating = _confirm = _profileOpen = _showRules = false;
                                 _selected = null;
                             }
+                            else if (_selected is { } reviewed && !next.Slots.Any(slot => slot.Slot == reviewed.Slot && slot.Revision == reviewed.Revision))
+                            {
+                                _confirm = _profileOpen = false;
+                                _selected = null;
+                                _step = 1;
+                                _status = Text[_changed];
+                            }
+
+                            if (_snapshot is null && !_accepted && !_creating && !_profileOpen)
+                                _status = null;
                             _snapshot = next;
+                            if (_file is not null && !Saves.Exists(slot => slot.Slot == _file))
+                            {
+                                _status = Text[_changed];
+                                _showRules = false;
+                            }
+
+                            _file = CurrentSave?.Slot;
                             StateHasChanged();
                         });
                     }
                     catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
                     {
-                        await InvokeAsync(() => { _snapshot = null; _status = error.Message; StateHasChanged(); });
+                        await InvokeAsync(() =>
+                        {
+                            if (_cancellation.IsCancellationRequested)
+                                return;
+
+                            _confirm = _profileOpen = false;
+                            _snapshot = null;
+                            _status = error.Message;
+                            StateHasChanged();
+                        });
                     }
                 }
             } while (await timer.WaitForNextTickAsync(_cancellation.Token));
@@ -93,6 +294,7 @@ public partial class TrackerPlayPage : IDisposable
     private void BeginNew()
     {
         _creating = true;
+        _selected = Manual.FirstOrDefault(slot => !slot.Occupied);
         _step = 1;
         _status = null;
         ApplyProfile();
@@ -104,6 +306,13 @@ public partial class TrackerPlayPage : IDisposable
     /// <param name="slot">The current slot snapshot.</param>
     private void SelectSlot(GameSaveSlotPayload slot)
         => _selected = slot;
+
+    /// <summary>
+    /// Returns to a completed step from the navigation bar or review screen.
+    /// </summary>
+    /// <param name="step">The one-based step to edit.</param>
+    private void SelectStep(int step)
+        => _step = step;
 
     /// <summary>
     /// Advances the new-run wizard.
@@ -132,35 +341,7 @@ public partial class TrackerPlayPage : IDisposable
     /// <param name="step">The displayed step.</param>
     /// <returns>The selected-state class for the active step, or null for another step.</returns>
     private string? StepClass(int step)
-        => _step == step ? SelectedStepClass : null;
-
-    /// <summary>
-    /// Gets the CSS classes for one save-slot card.
-    /// </summary>
-    /// <param name="slot">The displayed slot.</param>
-    /// <returns>The selected or unselected save-slot classes.</returns>
-    private string SlotClass(GameSaveSlotPayload slot)
-        => slot.Slot == _selected?.Slot ? SelectedSlotCssClass : SlotCssClass;
-
-    /// <summary>
-    /// Gets the display label for a species-policy identifier.
-    /// </summary>
-    /// <param name="policy">The wire identifier.</param>
-    /// <returns>The custom-fusion or normal-species label, or the mixed-policy label for other identifiers.</returns>
-    private static string PolicyLabel(string policy) => policy switch
-    {
-        RunManagementProtocol.FusionPolicy => "Custom fusions only",
-        RunManagementProtocol.NormalPolicy => "Normal only",
-        _ => "Mixed"
-    };
-
-    /// <summary>
-    /// Gets the display label for an unfusion-rule identifier.
-    /// </summary>
-    /// <param name="setting">The saved or draft unfusion rule.</param>
-    /// <returns>The random-component or player-choice label.</returns>
-    private static string UnfusionLabel(string setting)
-        => setting == RunManagementProtocol.RandomUnfusion ? "Random component" : "Player choice";
+        => _step == step ? SelectedStepClass : step < _step ? _completedStep : null;
 
     /// <summary>
     /// Selects a stored profile and copies its rules.
@@ -204,14 +385,14 @@ public partial class TrackerPlayPage : IDisposable
         string name = _profileName.Trim();
         if (name.Length is < 1 or > 40)
         {
-            _status = "Enter a profile name of up to 40 characters.";
+            _status = Text[_profileLengthKey];
             return;
         }
 
         int index = _profiles.FindIndex(profile => string.Equals(profile.Name, name, StringComparison.OrdinalIgnoreCase));
         if (index < 0 && _profiles.Count >= 32)
         {
-            _status = "You can keep up to 32 profiles.";
+            _status = Text[_profileLimitKey];
             return;
         }
 
@@ -228,7 +409,8 @@ public partial class TrackerPlayPage : IDisposable
 
         _profileIndex = index;
         RunProfileStore.Save(_profiles);
-        _status = "Profile saved. Existing runs keep their own rules.";
+        _profileOpen = false;
+        _status = Text[_profileSavedKey];
     }
 
     /// <summary>
@@ -239,7 +421,7 @@ public partial class TrackerPlayPage : IDisposable
     {
         if (_format == RunManagementProtocol.ExperimentalDoubles && ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)
         {
-            _status = "Update the connected Ironmon game to start Experimental Doubles.";
+            _status = Text[_needsDoublesKey];
             return Task.CompletedTask;
         }
 
@@ -284,12 +466,31 @@ public partial class TrackerPlayPage : IDisposable
     /// <returns>A task representing the request and its displayed outcome.</returns>
     private async Task ExecuteAsync(string command, GameSaveSlotPayload slot, bool overwrite, IronmonRunRules? rules)
     {
+        if (_busy || !CanManageRuns || !_snapshot!.Slots.Any(current => current.Slot == slot.Slot && current.Revision == slot.Revision))
+            return;
+
         _busy = true;
+        _status = null;
         try
         {
             GameManagementResponsePayload response = await Requests.ManageGameAsync(command, new() { MenuId = _snapshot?.MenuId, Slot = slot.Slot, Revision = slot.Revision, Overwrite = overwrite, Rules = rules }, _cancellation.Token);
-            _status = response.Accepted ? "Opening the Ironmon run in the game…" : "The game did not accept this action.";
-            _confirm = false;
+            if (_cancellation.IsCancellationRequested)
+                return;
+
+            if (response.Accepted)
+            {
+                _acceptedAt = DateTimeOffset.UtcNow;
+                _accepted = true;
+                _confirm = false;
+                await Accepted.InvokeAsync();
+            }
+            else
+            {
+                _status = Text[_notAcceptedKey];
+            }
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
+        {
         }
         catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
         {
@@ -297,16 +498,7 @@ public partial class TrackerPlayPage : IDisposable
         }
         finally
         {
-            _busy = false;
+            _busy = _accepted;
         }
-    }
-
-    /// <summary>
-    /// Unsubscribes from connection changes and cancels polling when the page is disposed.
-    /// </summary>
-    public void Dispose()
-    {
-        ConnectionState.Changed -= ConnectionChanged;
-        _cancellation.Cancel();
     }
 }

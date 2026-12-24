@@ -13,6 +13,10 @@ public sealed class TrackerDiagnosticsStore
     private readonly string? _automaticErrorPath;
     private readonly Lock _persistenceSync = new();
     private readonly Lock _sync = new();
+    private const string _blockedEventsFile = "protocol-blacklist.json";
+    private const string _heartbeatAlias = "heartbeat";
+    private readonly HashSet<string> _blocked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string? _blockedEventsPath;
     private string? _lastProtocolError;
 
     /// <summary>
@@ -31,6 +35,36 @@ public sealed class TrackerDiagnosticsStore
     {
         ArgumentNullException.ThrowIfNull(options);
         _automaticErrorPath = Path.Combine(options.RootDirectory, TrackerStorageNames.DiagnosticsDirectory, TrackerStorageNames.LatestProtocolErrorFile);
+        _blockedEventsPath = Path.Combine(options.RootDirectory, TrackerStorageNames.DiagnosticsDirectory, _blockedEventsFile);
+        try
+        {
+            if (File.Exists(_blockedEventsPath))
+            {
+                string[] names = JsonSerializer.Deserialize<string[]>(File.ReadAllText(_blockedEventsPath)) ?? [];
+                _blocked.UnionWith(names.Where(IsValidEventName));
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            BlacklistPersistenceFailed = true;
+        }
+    }
+
+    /// <summary>
+    /// Gets whether the event filter failed to load or save.
+    /// </summary>
+    public bool BlacklistPersistenceFailed { get; private set; }
+
+    /// <summary>
+    /// Gets a sorted snapshot of names excluded from future history.
+    /// </summary>
+    public IReadOnlyList<string> BlockedEvents
+    {
+        get
+        {
+            lock (_sync)
+                return [.. _blocked.Order(StringComparer.OrdinalIgnoreCase)];
+        }
     }
 
     /// <summary>
@@ -68,12 +102,65 @@ public sealed class TrackerDiagnosticsStore
     public string? AutomaticErrorPath => _automaticErrorPath;
 
     /// <summary>
+    /// Checks the protocol ID syntax used by the local filter.
+    /// </summary>
+    /// <param name="name">The event, command, response or lifecycle ID to check.</param>
+    /// <returns>Whether the ID can be added.</returns>
+    public static bool IsValidEventName(string? name)
+        => name is { Length: > 0 and <= 96 } && name.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '.' or '-' or ':');
+
+    /// <summary>
+    /// Updates the filter without changing retained entries. An unavailable file leaves the choice active for the session.
+    /// </summary>
+    /// <param name="name">The ID to change.</param>
+    /// <param name="blocked">Whether future events with this ID should be omitted.</param>
+    /// <returns>Whether the filter changed.</returns>
+    public bool SetBlocked(string name, bool blocked)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        name = name.Trim();
+        if (!IsValidEventName(name))
+            throw new ArgumentException("Enter a valid event ID.", nameof(name));
+
+        if (name.Equals(_heartbeatAlias, StringComparison.OrdinalIgnoreCase) || name.Equals(RunManagementProtocol.HeartbeatEvent, StringComparison.OrdinalIgnoreCase))
+            name = RunManagementProtocol.HeartbeatEvent;
+
+        lock (_persistenceSync)
+        {
+            lock (_sync)
+            {
+                if (!(blocked ? _blocked.Add(name) : _blocked.Remove(name)))
+                    return false;
+            }
+
+            if (_blockedEventsPath is not null)
+            {
+                try
+                {
+                    TrackerAtomicFileWriter.WriteAllText(_blockedEventsPath, JsonSerializer.Serialize(BlockedEvents));
+                    BlacklistPersistenceFailed = false;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    BlacklistPersistenceFailed = true;
+                }
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
     /// Records one incoming validated protocol message.
     /// </summary>
     /// <param name="message">The received protocol message.</param>
     public void RecordIncoming(TrackerMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
+        if (IsBlocked(GetMessageName(message)))
+            return;
+
         if (message.Event is GameplayCollectionProtocol.AchievementOverlayStart or GameplayCollectionProtocol.AchievementOverlayFrame or GameplayCollectionProtocol.AchievementOverlayStop)
             return;
 
@@ -94,6 +181,9 @@ public sealed class TrackerDiagnosticsStore
     public void RecordOutgoing(TrackerMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
+        if (IsBlocked(GetMessageName(message)))
+            return;
+
         if (message.Event == GameplayCollectionProtocol.AchievementOverlayReady)
             return;
 
@@ -149,6 +239,17 @@ public sealed class TrackerDiagnosticsStore
     }
 
     /// <summary>
+    /// Tests whether a protocol entry should bypass serialization and retention.
+    /// </summary>
+    /// <param name="name">The entry ID.</param>
+    /// <returns>Whether to skip this event.</returns>
+    private bool IsBlocked(string name)
+    {
+        lock (_sync)
+            return _blocked.Contains(name);
+    }
+
+    /// <summary>
     /// Adds one bounded history entry.
     /// </summary>
     /// <param name="direction">The entry source and direction.</param>
@@ -159,6 +260,9 @@ public sealed class TrackerDiagnosticsStore
         TrackerDiagnosticEntry entry = new(DateTimeOffset.UtcNow, direction, name, rawValue);
         lock (_sync)
         {
+            if (_blocked.Contains(name))
+                return;
+
             if (_entries.Count >= TrackerDiagnosticConstants.EntryLimit)
                 _entries.RemoveAt(0);
 
@@ -200,11 +304,14 @@ public sealed class TrackerDiagnosticsStore
     /// </summary>
     /// <param name="message">The protocol message.</param>
     /// <returns>The event, command, or response name.</returns>
-    private static string GetMessageName(TrackerMessage message) => message.Type switch
+    private static string GetMessageName(TrackerMessage message)
     {
-        TrackerMessageType.Event => message.Event ?? TrackerDiagnosticConstants.EventFallback,
-        TrackerMessageType.Request => message.Command ?? TrackerDiagnosticConstants.RequestFallback,
-        TrackerMessageType.Response => message.Success == true ? TrackerDiagnosticConstants.Response : TrackerDiagnosticConstants.ErrorResponse,
-        _ => TrackerDiagnosticConstants.MessageFallback
-    };
+        return message.Type switch
+        {
+            TrackerMessageType.Event => message.Event ?? TrackerDiagnosticConstants.EventFallback,
+            TrackerMessageType.Request => message.Command ?? TrackerDiagnosticConstants.RequestFallback,
+            TrackerMessageType.Response => message.Success == true ? TrackerDiagnosticConstants.Response : TrackerDiagnosticConstants.ErrorResponse,
+            _ => TrackerDiagnosticConstants.MessageFallback
+        };
+    }
 }

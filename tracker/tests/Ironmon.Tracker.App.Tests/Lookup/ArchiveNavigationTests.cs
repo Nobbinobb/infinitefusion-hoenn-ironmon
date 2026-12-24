@@ -1,5 +1,7 @@
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Lookup;
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Lookup.Archive;
+using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.App.Seeds;
 using Ironmon.Tracker.App.Tests.Settings;
 using Ironmon.Tracker.Connection.Access;
@@ -47,7 +49,7 @@ public sealed partial class ArchiveNavigationTests
     private const string _selectSection = "SelectSection";
     private const string _selectedSection = "_selectedSection";
     private const string _historyRun = "OpenHistoryRun";
-    private const string _runTabs = "obsidian-lookup-tabs obsidian-archive-tabs";
+    private const string _runTabs = "tracker-base-lookup-tabs tracker-base-archive-tabs";
     private const string _navigationSection = "archive-navigation";
     private const BindingFlags _members = BindingFlags.Instance | BindingFlags.NonPublic;
     private const string _historyEntries = "_entries";
@@ -127,8 +129,18 @@ public sealed partial class ArchiveNavigationTests
             ArchivedAdaptiveMachineSets view = components.Get<ArchivedAdaptiveMachineSets>();
             string overview = html();
             Assert.Contains(start, overview);
-            Assert.True(overview.IndexOf(latestDonor, StringComparison.Ordinal) < overview.IndexOf(firstDonor, StringComparison.Ordinal));
-            Assert.True(overview.IndexOf(firstDonor, StringComparison.Ordinal) < overview.IndexOf(woods, StringComparison.Ordinal));
+            Assert.Contains("am-all-sets", overview);
+            Assert.Contains(woods, overview);
+            await InvokeAsync(view, "OpenLog");
+            string log = html();
+            Assert.Contains(latestDonor, log);
+            Assert.True(log.IndexOf(latestDonor, StringComparison.Ordinal) < log.IndexOf(firstDonor, StringComparison.Ordinal));
+            await InvokeAsync(view, "OpenReplacement", saved.Replacements[0]);
+            Assert.Contains(start, html());
+            Assert.Contains(award, html());
+            await InvokeAsync(view, closeEntry);
+            Assert.Contains(firstDonor, html());
+            await InvokeAsync(view, "CloseLog");
             await InvokeAsync(view, showFinal);
             Assert.Contains(final, html());
             await InvokeAsync(view, openReward);
@@ -274,6 +286,12 @@ public sealed partial class ArchiveNavigationTests
             await InvokeAsync(components.Get<SaveSlotAttemptHistory>(), _selectSlot, _secondSlot);
             Assert.DoesNotContain("Run 31", html());
             Assert.Contains("Run 42", html());
+            var history = components.Get<SaveSlotAttemptHistory>();
+            await InvokeAsync(history, _keyDown, new KeyboardEventArgs { Key = "ArrowRight" });
+            Assert.Contains("aria-selected=\"true\">Unassigned", html());
+            await InvokeAsync(history, _keyDown, new KeyboardEventArgs { Key = "ArrowRight" });
+            Assert.Contains("Run 31", html());
+            Assert.DoesNotContain("Run 42", html());
         });
     }
 
@@ -285,14 +303,15 @@ public sealed partial class ArchiveNavigationTests
     /// <param name="attempt">The recorded attempt number.</param>
     /// <param name="collectionAttempts">The exact ownership histories associated with this archived run.</param>
     /// <returns>A recipe accepted by the production archive.</returns>
-    private static CompletedRunRecipePayload CreateRecipe(string id, string? slot, int attempt, IReadOnlyList<string>? collectionAttempts = null) => new()
-    {
-        RunId = id, Result = _result, GenerationProfileId = new string('a', 64), GameVersion = _fixture, IronmonVersion = _fixture,
-        Configuration = new() { SchemaVersion = 1, WildPolicy = _fixture, TrainerPolicy = _fixture, UnfusionSetting = _fixture },
-        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _fixture }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _fixture }, PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _fixture },
-        Statistics = slot is null ? null : new() { SchemaVersion = 1, Result = _result, SaveSlot = slot, AttemptNumber = attempt, AttemptsStarted = 7 },
-        CollectionAttemptIds = collectionAttempts ?? []
-    };
+    private static CompletedRunRecipePayload CreateRecipe(string id, string? slot, int attempt, IReadOnlyList<string>? collectionAttempts = null)
+        => new()
+        {
+            RunId = id, Result = _result, GenerationProfileId = new string('a', 64), GameVersion = _fixture, IronmonVersion = _fixture,
+            Configuration = new() { SchemaVersion = 1, WildPolicy = _fixture, TrainerPolicy = _fixture, UnfusionSetting = _fixture },
+            SpeciesGenerator = new() { Version = 1, PoolFingerprint = _fixture }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _fixture }, PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _fixture },
+            Statistics = slot is null ? null : new() { SchemaVersion = 1, Result = _result, SaveSlot = slot, AttemptNumber = attempt, AttemptsStarted = 7 },
+            CollectionAttemptIds = collectionAttempts ?? []
+        };
 
     /// <summary>
     /// Renders production components with isolated persistence and an optional fixture transport.
@@ -321,7 +340,7 @@ public sealed partial class ArchiveNavigationTests
         services.AddSingleton<IComponentActivator>(components);
         services.AddSingleton<IStringLocalizer<TrackerResources>, Localizer>();
         services.AddSingleton<IJSRuntime, SettingsJsRuntime>();
-        services.AddSingleton<Ironmon.Tracker.App.Components.Common.PokemonSpriteDialogService>();
+        services.AddSingleton<PokemonSpriteDialogService>();
         services.AddSingleton<TrackerWindowService>();
         services.AddSingleton(archive);
         services.AddSingleton(_ => new Ironmon.Tracker.Collection.GameplayCollectionStore(storage.RootDirectory));
@@ -406,7 +425,8 @@ public sealed partial class ArchiveNavigationTests
         /// </summary>
         /// <typeparam name="T">The requested component type.</typeparam>
         /// <returns>The captured component.</returns>
-        public T Get<T>() where T : IComponent => (T)_components[typeof(T)];
+        public T Get<T>() where T : IComponent
+            => (T)_components[typeof(T)];
 
         /// <summary>
         /// Creates and captures a production component.
@@ -443,6 +463,7 @@ public sealed partial class ArchiveNavigationTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent resources should be included.</param>
         /// <returns>An empty resource sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

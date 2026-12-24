@@ -1,0 +1,38 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<div class="tracker-base-identity">
+    <div class="tracker-base-identity-top">
+        @if (Level is not null)
+        {
+            <SceneFrame Types="@Scenery" Class="battle-portrait">
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Label="@SpriteLabel" Types="@Scenery" BaseStatTotal="@BaseStatTotal" Size="154" CssClass="tracker-base-sprite" FitVisibleBounds="true" />
+            </SceneFrame>
+        }
+        else
+        {
+            <div class="starlight" aria-hidden="true"></div>
+        }
+        <div class="tracker-base-name">
+            <p class="card-kicker tracker-base-sprite-kicker">
+                <span>@Kicker</span>
+                <span class="tracker-base-sprite-level">@Text["Player.Card.LevelValue", Level?.ToString() ?? "—"] <GenderIcon Gender="@Gender" /></span>
+            </p>
+            <h2 title="@Name">@Name</h2>
+            @if (_components is not null)
+            {
+                <button type="button" class="tracker-base-species tracker-base-fusion-components" aria-haspopup="dialog" aria-label="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" title="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" @onclick="OpenComponents"><span>@_components.Head.Name + @_components.Body.Name</span><UiIcon Kind="UiIconKind.ChevronDown" /></button>
+            }
+            else
+            {
+                @Metadata
+            }
+            @Types
+            <div class="tracker-base-hp">@Health</div>
+        </div>
+    </div>
+    <div class="tracker-base-identity-actions" aria-label="@DetailsLabel">@Details</div>
+    @if (Footer is not null)
+    {
+        <div class="tracker-base-identity-footer">@Footer</div>
+    }
+</div>

@@ -1,0 +1,34 @@
+@using Ironmon.Updater.Core
+@using Ironmon.Updater.Infrastructure
+
+<ModalDialog Title="@Text[UpdateText.Conflicts]" Class="prism-files-dialog" Closed="Cancelled">
+    <ChildContent>
+        <p>@Text[UpdateText.ConflictDescription]</p>
+        <div class="tracker-update-conflicts">
+            @foreach (FilePlanEntry entry in Conflicts)
+            {
+                <div @key="entry.Path" class="tracker-update-conflict">
+                    @if (entry.CanReplaceAfterBackup)
+                    {
+                        <label><input type="checkbox" checked="@_selected.Contains(entry.Path)" disabled="@Blocked" @onchange="args => SelectFile(entry, args.Value is true)" /><span>@Text[UpdateText.Replace]<code>@entry.Path</code></span></label>
+                    }
+                    else
+                    {
+                        <code>@entry.Path</code><p>@Text[UpdateText.StructuralConflict]</p>
+                    }
+                </div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="tracker-update-secondary" @onclick="Cancelled">@Text[UpdateText.Cancel]</button>
+        @if (Blocked)
+        {
+            <button type="button" class="tracker-update-primary" @onclick="CheckAgain">@Text[UpdateText.CheckAgainShort]</button>
+        }
+        else
+        {
+            <button type="button" class="tracker-update-primary" disabled="@(!Complete)" @onclick="ConfirmAsync">@Text["Prism.ApproveFiles"]</button>
+        }
+    </Footer>
+</ModalDialog>

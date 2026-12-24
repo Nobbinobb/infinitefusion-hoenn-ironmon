@@ -66,148 +66,8 @@ internal sealed partial class CollectionDatabase
     private const int _historyMaximumRecord = 128 * 1024 * 1024;
     private readonly Dictionary<string, IReadOnlyList<SqliteColumnInfo>> _historyColumns = [];
 
-    /// <summary>
-    /// Carries one bounded archive record; no achievement definitions are serialized.
-    /// </summary>
-    /// <remarks>
-    /// Initializes an exact tagged record for authenticated streaming.
-    /// </remarks>
-    /// <param name="Kind">The fixed format record kind.</param>
-    /// <param name="Data">The complete lossless record payload.</param>
-    private sealed record HistoryRecord(string Kind, JsonElement Data);
-
-    /// <summary>
-    /// Binds an archive to the originating profile and compatible generic catalogue.
-    /// </summary>
-    /// <remarks>
-    /// Initializes an encrypted archive manifest without copying achievement progress.
-    /// </remarks>
-    /// <param name="Id">The independent exactly-once import identity.</param>
-    /// <param name="Profile">The original collection profile.</param>
-    /// <param name="Epoch">The original tracking epoch.</param>
-    /// <param name="Bindings">Stable generic definition digests; additive catalogue updates remain compatible.</param>
-    private sealed record HistoryHeader(Guid Id, string Profile, string Epoch, Dictionary<string, string> Bindings);
-
     private const string _historyFamilyBinding = "family:";
     private const string _historyGroupBinding = "group:";
-
-    /// <summary>
-    /// Binds only existing generic definitions so adding new achievements or projections does not reject old archives.
-    /// </summary>
-    /// <returns>Stable identities and definition digests without private achievement definitions.</returns>
-    private Dictionary<string, string> HistoryBindings()
-    {
-        Dictionary<string, string> bindings = _catalogue.Families.ToDictionary(family => _historyFamilyBinding + family.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), family => Convert.ToHexString(SHA256.HashData(CollectionEncoding.Canonical(family.Definition))));
-        foreach (var group in _directGroups.Values)
-            bindings.Add(_historyGroupBinding + group.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Convert.ToHexString(SHA256.HashData(CollectionEncoding.Canonical(group.Definition))));
-
-        return bindings;
-    }
-
-    /// <summary>
-    /// Reads the exact physical row values with generated columns omitted.
-    /// </summary>
-    /// <param name="table">A fixed maintenance-owned table name.</param>
-    /// <returns>Complete stored rows as exact typed tagged values.</returns>
-    private IEnumerable<Dictionary<string, JsonElement>> HistoryRows(string table)
-    {
-        if (!_historyColumns.TryGetValue(table, out var columns))
-        {
-            columns = CollectionSqliteMaintenance.ReadTableColumns(_db, _transaction, table);
-            _historyColumns[table] = columns;
-        }
-
-        foreach (object[] row in CollectionSqliteMaintenance.StreamTableRows(_db, _transaction, table))
-            yield return columns.Where(column => column.Hidden == 0).ToDictionary(column => column.Name, column => Pack(row[checked((int)column.Ordinal)]));
-    }
-
-    /// <summary>
-    /// Inserts metadata using the provider's generated exact-row operation.
-    /// </summary>
-    /// <param name="table">The fixed metadata table.</param>
-    /// <param name="values">The complete stored values in declared order.</param>
-    private void HistoryInsert(string table, params object[] values)
-        => CollectionSqliteMaintenance.InsertRebuiltRow(_db, _transaction, table, CollectionSqliteMaintenance.ReadTableColumns(_db, _transaction, table), values);
-
-    /// <summary>
-    /// Protects complete observations used by any shipped rule, including locked achievements.
-    /// </summary>
-    /// <returns>Series that must remain fully resident.</returns>
-    private HashSet<long> HistoryProtectedSeries()
-    {
-        AchievementPack pack = new();
-        HashSet<Guid> all = [.. pack.Nodes.Select(node => node.Id)];
-        AchievementRule[] rules = [.. pack.Nodes.Select(node => pack.Open(node.Id, all)).Where(rule => rule.Available)];
-        HashSet<long> result = [];
-        Dictionary<long, JsonElement> decoded = [];
-        foreach (var group in rules.GroupBy(rule => rule.Group))
-        {
-            foreach (var pair in ReadAchievementEvidenceRows(group.Key, decoded))
-            {
-                if (group.Any(rule => AchievementEvaluator.Matches(rule.Filter, pair.Value)))
-                    result.Add(pair.Key);
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Streams complete unrelated family frames and unrelated additive or set observations.
-    /// </summary>
-    /// <returns>Eligible history only; live ordered state and identity scaffolding remain resident.</returns>
-    /// <param name="runDirectory">Optional tracker-owned recipe root.</param>
-    private IEnumerable<HistoryRecord> HistoryRecords(string? runDirectory = null)
-    {
-        if (runDirectory is not null && Directory.Exists(runDirectory))
-        {
-            EnumerationOptions options = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            foreach (string path in Directory.EnumerateFiles(runDirectory, _historyJsonPattern, options))
-            {
-                string name = Path.GetRelativePath(runDirectory, path);
-                byte[] payload = File.ReadAllBytes(path);
-                yield return new(_historyRecipe, JsonSerializer.SerializeToElement(new { name, payload }));
-            }
-        }
-        foreach (var row in HistoryRows(_historyCold))
-        {
-            int family = checked((int)(long)Unpack(row[_historyFieldFamilyId]));
-            long block = (long)Unpack(row[_historyFieldBaseBlockId]);
-            yield return new(_historyClosedFrame, ReadArchiveFrame(block, family));
-        }
-
-        foreach (var row in HistoryRows(_historyHot))
-        {
-            long scope = (long)Unpack(row[_historyFieldScopeId]);
-            int family = checked((int)(long)Unpack(row[_historyFieldFamilyId]));
-            long partition = (long)Unpack(row[_historyFieldPartitionId]);
-            JsonElement frame = ReadPartition(scope, family, partition);
-            if (frame.GetProperty(_archiveSeriesProperty).GetArrayLength() > 0)
-                yield return new(_historyFrame, JsonSerializer.SerializeToElement(new { format = 2, family, scope, series = frame.GetProperty(_archiveSeriesProperty), ordered = Array.Empty<object>() }));
-        }
-
-        HashSet<long> protectedSeries = HistoryProtectedSeries();
-        Dictionary<int, JsonElement> groups = _directGroups.Values.ToDictionary(group => group.Id, group => group.Definition);
-        var scalars = HistoryRows(_historyScalars).ToLookup(row => (long)Unpack(row[_historySeries]));
-        var members = HistoryRows(_historyMembers).ToLookup(row => (long)Unpack(row[_historySeries]));
-        foreach (var state in HistoryRows(_historyStates))
-        {
-            long series = (long)Unpack(state[_historySeries]);
-            if (protectedSeries.Contains(series))
-                continue;
-
-            int group = checked((int)(long)Unpack(state[_historyGroup]));
-            int measure = checked((int)(long)Unpack(state[_historyMeasure]));
-            JsonElement definition = groups[group].GetProperty(_measuresProperty)[measure];
-            string kind = definition.GetProperty(_kindProperty).GetString()!;
-            if (kind != _exactSet && (kind != _scalar || definition.GetProperty(_mergeProperty).GetString() != _sum))
-                continue;
-
-            var actualScalars = scalars[series].Where(row => (long)Unpack(row[_historyMeasure]) == measure).ToArray();
-            var actualMembers = members[series].Where(row => (long)Unpack(row[_historyMeasure]) == measure).ToArray();
-            yield return new(_historyDirect, JsonSerializer.SerializeToElement(new { state, scalars = actualScalars, members = actualMembers }));
-        }
-    }
 
     /// <summary>
     /// Measures conservative disk savings on an isolated database copy without changing progress or source data.
@@ -236,7 +96,7 @@ internal sealed partial class CollectionDatabase
         path = Path.GetFullPath(path);
         if (path.StartsWith(Path.GetDirectoryName(_databasePath)! + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Choose an archive location outside the active collection folder.");
-        if (File.Exists(path) && new FileInfo(path).Length != 0)
+        if (File.Exists(path))
             throw new IOException("Choose a new archive filename. Existing archives are never overwritten.");
 
         long before = HistoryStorageBytes(_databasePath);
@@ -262,7 +122,7 @@ internal sealed partial class CollectionDatabase
             }
 
             ReadHistory(pending, null);
-            File.Move(pending, path, true);
+            File.Move(pending, path);
             using SqliteTransaction transaction = _db.BeginTransaction();
             _transaction = transaction;
             try
@@ -397,6 +257,124 @@ internal sealed partial class CollectionDatabase
         CollectionSqliteMaintenance.Vacuum(_db, null);
         CollectionSqliteMaintenance.CheckpointTruncate(_db, null);
         return JsonSerializer.SerializeToElement(new HistoryMaintenanceResult(HistoryStorageBytes(_databasePath), new FileInfo(path).Length, 0, 0));
+    }
+
+    /// <summary>
+    /// Binds only existing generic definitions so adding new achievements or projections does not reject old archives.
+    /// </summary>
+    /// <returns>Stable identities and definition digests without private achievement definitions.</returns>
+    private Dictionary<string, string> HistoryBindings()
+    {
+        Dictionary<string, string> bindings = _catalogue.Families.ToDictionary(family => _historyFamilyBinding + family.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), family => Convert.ToHexString(SHA256.HashData(CollectionEncoding.Canonical(family.Definition))));
+        foreach (var group in _directGroups.Values)
+            bindings.Add(_historyGroupBinding + group.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Convert.ToHexString(SHA256.HashData(CollectionEncoding.Canonical(group.Definition))));
+
+        return bindings;
+    }
+
+    /// <summary>
+    /// Reads the exact physical row values with generated columns omitted.
+    /// </summary>
+    /// <param name="table">A fixed maintenance-owned table name.</param>
+    /// <returns>Complete stored rows as exact typed tagged values.</returns>
+    private IEnumerable<Dictionary<string, JsonElement>> HistoryRows(string table)
+    {
+        if (!_historyColumns.TryGetValue(table, out var columns))
+        {
+            columns = CollectionSqliteMaintenance.ReadTableColumns(_db, _transaction, table);
+            _historyColumns[table] = columns;
+        }
+
+        foreach (object[] row in CollectionSqliteMaintenance.StreamTableRows(_db, _transaction, table))
+            yield return columns.Where(column => column.Hidden == 0).ToDictionary(column => column.Name, column => Pack(row[checked((int)column.Ordinal)]));
+    }
+
+    /// <summary>
+    /// Inserts metadata using the provider's generated exact-row operation.
+    /// </summary>
+    /// <param name="table">The fixed metadata table.</param>
+    /// <param name="values">The complete stored values in declared order.</param>
+    private void HistoryInsert(string table, params object[] values)
+        => CollectionSqliteMaintenance.InsertRebuiltRow(_db, _transaction, table, CollectionSqliteMaintenance.ReadTableColumns(_db, _transaction, table), values);
+
+    /// <summary>
+    /// Protects complete observations used by any shipped rule, including locked achievements.
+    /// </summary>
+    /// <returns>Series that must remain fully resident.</returns>
+    private HashSet<long> HistoryProtectedSeries()
+    {
+        AchievementPack pack = new();
+        HashSet<Guid> all = [.. pack.Nodes.Select(node => node.Id)];
+        AchievementRule[] rules = [.. pack.Nodes.Select(node => pack.Open(node.Id, all)).Where(rule => rule.Available)];
+        HashSet<long> result = [];
+        Dictionary<long, JsonElement> decoded = [];
+        foreach (var group in rules.GroupBy(rule => rule.Group))
+        {
+            foreach (var pair in ReadAchievementEvidenceRows(group.Key, decoded))
+            {
+                if (group.Any(rule => AchievementEvaluator.Matches(rule.Filter, pair.Value)))
+                    result.Add(pair.Key);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Streams complete unrelated family frames and unrelated additive or set observations.
+    /// </summary>
+    /// <returns>Eligible history only; live ordered state and identity scaffolding remain resident.</returns>
+    /// <param name="runDirectory">Optional tracker-owned recipe root.</param>
+    private IEnumerable<HistoryRecord> HistoryRecords(string? runDirectory = null)
+    {
+        if (runDirectory is not null && Directory.Exists(runDirectory))
+        {
+            EnumerationOptions options = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (string path in Directory.EnumerateFiles(runDirectory, _historyJsonPattern, options))
+            {
+                string name = Path.GetRelativePath(runDirectory, path);
+                byte[] payload = File.ReadAllBytes(path);
+                yield return new(_historyRecipe, JsonSerializer.SerializeToElement(new { name, payload }));
+            }
+        }
+        foreach (var row in HistoryRows(_historyCold))
+        {
+            int family = checked((int)(long)Unpack(row[_historyFieldFamilyId]));
+            long block = (long)Unpack(row[_historyFieldBaseBlockId]);
+            yield return new(_historyClosedFrame, ReadArchiveFrame(block, family));
+        }
+
+        foreach (var row in HistoryRows(_historyHot))
+        {
+            long scope = (long)Unpack(row[_historyFieldScopeId]);
+            int family = checked((int)(long)Unpack(row[_historyFieldFamilyId]));
+            long partition = (long)Unpack(row[_historyFieldPartitionId]);
+            JsonElement frame = ReadPartition(scope, family, partition);
+            if (frame.GetProperty(_archiveSeriesProperty).GetArrayLength() > 0)
+                yield return new(_historyFrame, JsonSerializer.SerializeToElement(new { format = 2, family, scope, series = frame.GetProperty(_archiveSeriesProperty), ordered = Array.Empty<object>() }));
+        }
+
+        HashSet<long> protectedSeries = HistoryProtectedSeries();
+        Dictionary<int, JsonElement> groups = _directGroups.Values.ToDictionary(group => group.Id, group => group.Definition);
+        var scalars = HistoryRows(_historyScalars).ToLookup(row => (long)Unpack(row[_historySeries]));
+        var members = HistoryRows(_historyMembers).ToLookup(row => (long)Unpack(row[_historySeries]));
+        foreach (var state in HistoryRows(_historyStates))
+        {
+            long series = (long)Unpack(state[_historySeries]);
+            if (protectedSeries.Contains(series))
+                continue;
+
+            int group = checked((int)(long)Unpack(state[_historyGroup]));
+            int measure = checked((int)(long)Unpack(state[_historyMeasure]));
+            JsonElement definition = groups[group].GetProperty(_measuresProperty)[measure];
+            string kind = definition.GetProperty(_kindProperty).GetString()!;
+            if (kind != _exactSet && (kind != _scalar || definition.GetProperty(_mergeProperty).GetString() != _sum))
+                continue;
+
+            var actualScalars = scalars[series].Where(row => (long)Unpack(row[_historyMeasure]) == measure).ToArray();
+            var actualMembers = members[series].Where(row => (long)Unpack(row[_historyMeasure]) == measure).ToArray();
+            yield return new(_historyDirect, JsonSerializer.SerializeToElement(new { state, scalars = actualScalars, members = actualMembers }));
+        }
     }
 
     /// <summary>
@@ -670,4 +648,26 @@ internal sealed partial class CollectionDatabase
 
         return path;
     }
+
+    /// <summary>
+    /// Carries one bounded archive record; no achievement definitions are serialized.
+    /// </summary>
+    /// <remarks>
+    /// Initializes an exact tagged record for authenticated streaming.
+    /// </remarks>
+    /// <param name="Kind">The fixed format record kind.</param>
+    /// <param name="Data">The complete lossless record payload.</param>
+    private sealed record HistoryRecord(string Kind, JsonElement Data);
+
+    /// <summary>
+    /// Binds an archive to the originating profile and compatible generic catalogue.
+    /// </summary>
+    /// <remarks>
+    /// Initializes an encrypted archive manifest without copying achievement progress.
+    /// </remarks>
+    /// <param name="Id">The independent exactly-once import identity.</param>
+    /// <param name="Profile">The original collection profile.</param>
+    /// <param name="Epoch">The original tracking epoch.</param>
+    /// <param name="Bindings">Stable generic definition digests; additive catalogue updates remain compatible.</param>
+    private sealed record HistoryHeader(Guid Id, string Profile, string Epoch, Dictionary<string, string> Bindings);
 }

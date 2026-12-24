@@ -1,80 +1,66 @@
-<section class="obsidian obsidian-enemy" role="tabpanel" aria-label="@Text["Enemy.Card.EnemyPokemon"]">
-    @if (Enemies.Count > 1)
-    {
-        <nav class="obsidian-enemy-selector" aria-label="@Text["Enemy.Card.OpposingPokemon"]">
-            @foreach (EnemyPokemonSnapshot candidate in Enemies)
-            {
-                int enemyNumber = candidate.Position / 2 + 1;
-                <div @key="candidate.EnemyId" class="obsidian-roster-entry">
-                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@candidate.SpritePath" Label="@candidate.SpeciesName" Size="32" FitVisibleBounds="true" />
-                    <button class="obsidian-enemy-option" type="button" aria-pressed="@((candidate.EnemyId == SelectedEnemy?.EnemyId).ToString().ToLowerInvariant())" @onclick="() => SelectEnemy(candidate.EnemyId)">
-                        <strong title="@candidate.SpeciesName">@candidate.SpeciesName</strong>
-                        <small>@Text["Enemy.Card.EnemyNumber", enemyNumber] · @Text["Enemy.Card.LevelValue", candidate.Level]</small>
-                    </button>
-                </div>
-            }
-        </nav>
-    }
-    <ObsidianIdentityPanel GameRoot="@GameRoot" SpritePath="@SelectedEnemy?.SpritePath" SpriteLabel="@GetName()" Name="@GetName()" Kicker="@Text[SelectedEnemy?.Fusion == true ? "Enemy.Card.OpposingFusionHeading" : "Enemy.Card.OpposingPokemonHeading"]" Level="@SelectedEnemy?.Level" DetailsLabel="@Text["Enemy.Card.HiddenEnemyDetails"]">
-        <Metadata>
-            @if (SelectedEnemy is null)
-            {
-                <p class="obsidian-species">@Text["Enemy.Card.EnemyWaitingDescription"]</p>
-            }
-            else
-            {
-                <p class="obsidian-species">@Text["Enemy.Card.LevelValue", SelectedEnemy.Level]</p>
-            }
-        </Metadata>
-        <Types>
-            @if (SelectedEnemy is not null)
-            {
-                <div class="obsidian-types">
-                    @foreach (string type in SelectedEnemy.Types)
-                    {
-                        <button type="button" class="typing-type @MovePresentation.GetTypeColorClass(type)" title="@Text["Defense.OpenTypes"]" aria-label="@Text["Defense.OpenType", type]" @onclick="OpenDefense">@type</button>
-                    }
-                </div>
-            }
-        </Types>
-        <Details>
+@using Ironmon.Tracker.App.Components.Common.Defense
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<BattleCard BaseStatTotal="@SelectedEnemy?.BaseStatTotal" Opponent="true" GameRoot="@GameRoot" SpritePath="@SelectedEnemy?.SpritePath" SpriteLabel="@GetName()" Name="@GetName()" Kicker="@Text[SelectedEnemy?.Fusion == true ? "Enemy.Card.OpposingFusionHeading" : "Enemy.Card.OpposingPokemonHeading"]" Level="@SelectedEnemy?.Level" Types="@(SelectedEnemy?.Types ?? [])" Badges="@Badges" OpenDefense="OpenDefense">
+    <Selector>
+        @if (Enemies.Count > 1)
+        {
+            <BattleSlotSelector TSlot="EnemyPokemonSnapshot" Slots="Enemies" Label="@Text["Enemy.Card.OpposingPokemon"]" SlotKey="enemy => enemy.EnemyId" Selection="@SelectedEnemy?.EnemyId" Selected="@SelectedEnemyIdChanged">
+                <Portrait Context="enemy">
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@enemy.SpritePath" Types="@enemy.Types" BaseStatTotal="@enemy.BaseStatTotal" Label="@enemy.SpeciesName" Size="44" FitVisibleBounds="true" />
+                </Portrait>
+                <Content Context="enemy">
+                    <span class="slot-number">@EnemyNumber(enemy)</span>
+                    <strong title="@enemy.SpeciesName">@enemy.SpeciesName</strong>
+                    <small>@Text["Enemy.Card.EnemyNumber", EnemyNumber(enemy)] · @Text["Enemy.Card.LevelValue", enemy.Level]
+                        @if (enemy.CatchChancePercent is double chance)
+                        {
+                            <span class="tracker-base-catch">@Text["Enemy.Card.PokeBall"] @FormatCatchChance(chance)</span>
+                        }
+                    </small>
+                </Content>
+            </BattleSlotSelector>
+        }
+        else if (SelectedEnemy?.CatchChancePercent is double chance)
+        {
+            <div class="tracker-base-catch">@Text["Enemy.Card.PokeBall"] <strong>@FormatCatchChance(chance)</strong></div>
+        }
+    </Selector>
+    <Facts>
             <button type="button" disabled="@(GetAbilities().Count == 0)" @onclick="OpenAbilities"><span>@Text["Enemy.Card.Ability"]</span><strong>@GetFirstAbilityName() @if (GetAbilities().Count > 1) { <em>+@(GetAbilities().Count - 1)</em> }</strong></button>
-            <div class="obsidian-hidden-detail"><span>@Text["Enemy.Card.Item"]</span><strong>@(SelectedEnemy is null ? "--" : Text["Enemy.Card.Hidden"])</strong></div>
-        </Details>
-        <Health>
-            <div class="obsidian-hp-caption"><span>HP <span class="obsidian-condition">@(SelectedEnemy is null ? Text["Enemy.Card.StatusUnknown"] : Text["Enemy.Card.StatusHidden"])</span></span><strong>-- / --</strong></div>
-            <div class="obsidian-hp-track obsidian-unknown-hp" aria-label="@Text["Enemy.Card.EnemyHpUnknown"]"></div>
-        </Health>
-        <Footer>
-            <span>@Text["Enemy.Card.Highest"] <strong>@FormatHighestLevel()</strong></span>
-            @if (SelectedEnemy?.CatchChancePercent is double catchChance)
+            <div class="tracker-base-hidden-detail"><span>@Text["Enemy.Card.Item"]</span><strong>@(SelectedEnemy is null ? "--" : Text["Enemy.Card.Hidden"])</strong></div>
+            <div class="tracker-base-hidden-detail"><span>@Text["Enemy.Card.Highest"]</span><strong>@FormatHighestLevel()</strong></div>
+    </Facts>
+    <Health>
+        <HealthBar Reading="@HealthReading" Label="@HealthLabel" Percent="@SelectedEnemy?.HpPercent" Fill="@HealthFill">
+            @if (SelectedEnemy is { HpPercent: null, Status: null })
             {
-                <span class="obsidian-catch">@Text["Enemy.Card.PokeBall"] <strong>@FormatCatchChance(catchChance)</strong></span>
+                <span class="tracker-sr-only">@Text["Enemy.Card.StatusHidden"]</span>
             }
-        </Footer>
-    </ObsidianIdentityPanel>
-    <EnemyStatNotes Enemy="@SelectedEnemy" />
-    @{ var activeMembers = ActiveMembers; }
-    <EnemyMoveList @key="(BattleId, SelectedEnemy?.EnemyId)" Enemy="@SelectedEnemy" BattleId="@BattleId"
-                   PlayerTypes="@(activeMembers.Count == 1 ? activeMembers[0].Types : PlayerTypes)"
-                   PlayerEvasionStage="@(activeMembers.Count == 1 ? activeMembers[0].StatStages.Evasion : PlayerEvasionStage)"
-                   Targets="@GetMoveTargets(activeMembers)" GameRoot="@GameRoot" />
-    <GymBadgeProgress GameRoot="@GameRoot" Badges="Badges" />
-</section>
+            <ConditionBadges Status="@SelectedEnemy?.Status" Confused="@(SelectedEnemy?.Confused == true)" />
+        </HealthBar>
+    </Health>
+    <Stats><EnemyStatNotes Enemy="@SelectedEnemy" /></Stats>
+    <Moves>
+        <EnemyMoveList @key="(BattleId, SelectedEnemy?.EnemyId)" Enemy="@SelectedEnemy" BattleId="@BattleId"
+                   PlayerTypes="@TargetTypes" PlayerEvasionStage="@TargetEvasionStage"
+                   Targets="@MoveTargets" GameRoot="@GameRoot" />
+    </Moves>
+</BattleCard>
 
 @if (_defenseOpen && SelectedEnemy is not null)
 {
-    <ObsidianDefenseDialog Name="@GetName()" Defense="@SelectedEnemy.DefensiveOverview" Closed="CloseDefense" />
+    <DefenseDialog GameRoot="@GameRoot" SpritePath="@SelectedEnemy.SpritePath" Health="@HealthReading" Name="@GetName()" Defense="@SelectedEnemy.DefensiveOverview" Closed="CloseDefense" />
 }
 @if (_abilitiesOpen)
 {
-    <ObsidianDialog Title="@(GetAbilities().Count == 1 ? GetFirstAbilityName() : Text["Redesign.Enemy.ObservedAbilities"])" Eyebrow="@GetName()" Closed="CloseAbilities">
+    <ModalDialog Title="@(GetAbilities().Count == 1 ? GetFirstAbilityName() : Text["Redesign.Enemy.ObservedAbilities"])" Eyebrow="@GetName()" Closed="CloseAbilities">
         @foreach (AbilitySnapshot ability in GetAbilities())
         {
-            <section class="obsidian-ability-entry">
+            <section class="tracker-base-ability-entry">
                 @if (GetAbilities().Count > 1) { <h3>@ability.Name</h3> }
                 <p class="detail-description">@ability.Description</p>
             </section>
         }
-    </ObsidianDialog>
+    </ModalDialog>
 }

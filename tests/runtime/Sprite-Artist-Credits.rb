@@ -64,6 +64,42 @@ module IronmonSpriteArtistCreditTests
     File.delete(path) if path && File.file?(path)
   end
 
+  def self.test_base_art(directory)
+    path = File.join(directory, "base-133-0-aa.png")
+    proof = path + Ironmon::TRACKER_SPRITE_CREDIT_SUFFIX
+    base = PIFSprite.new(:BASE, 133, nil, "aa")
+    artwork = sprite(Color.new(20, 40, 60))
+    artwork.scale_bitmap(3)
+    artwork.bitmap.save_to_png(path)
+
+    extractor = BaseSpriteExtracter.instance
+    original_path = extractor.method(:getSpritesheetPath)
+    original_tile = extractor.method(:ironmon_sprite_fix_original_load_bitmap_from_spritesheet)
+    extractor.define_singleton_method(:getSpritesheetPath) { |_requested| path }
+    color = nil
+    extractor.define_singleton_method(:ironmon_sprite_fix_original_load_bitmap_from_spritesheet) do |requested|
+      raise "Checked the wrong tile" unless requested.alt_letter == "aa"
+      IronmonSpriteArtistCreditTests.sprite(color).bitmap
+    end
+    Ironmon.tracker_restore_cached_sprite_credit(base, path)
+    assert(File.binread(proof) == "generated", "an empty variant cannot credit main fallback art")
+    File.delete(proof)
+    color = Color.new(90, 85, 100)
+    Ironmon.tracker_restore_cached_sprite_credit(base, path)
+    assert(File.binread(proof) == "generated", "different base pixels must not receive credit")
+    File.delete(proof)
+    color = Color.new(20, 40, 60)
+    Ironmon.tracker_restore_cached_sprite_credit(base, path)
+    assert(File.binread(proof) == Digest::SHA256.hexdigest(File.binread(path)),
+      "the exact enlarged base tile receives its matching digest")
+  ensure
+    artwork.dispose if artwork
+    extractor.define_singleton_method(:getSpritesheetPath, original_path) if original_path
+    extractor.define_singleton_method(:ironmon_sprite_fix_original_load_bitmap_from_spritesheet, original_tile) if original_tile
+    File.delete(proof) if proof && File.file?(proof)
+    File.delete(path) if path && File.file?(path)
+  end
+
   def self.run
     pif_sprite = PIFSprite.new(:CUSTOM, 94, 6, "a")
     test_materialization(pif_sprite)
@@ -71,6 +107,7 @@ module IronmonSpriteArtistCreditTests
     Dir.mkdir(directory)
     created = true
     test_recorded_art(pif_sprite, directory)
+    test_base_art(directory)
   ensure
     Dir.rmdir(directory) if created
   end

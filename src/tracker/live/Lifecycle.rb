@@ -58,6 +58,7 @@ module Ironmon
 
   def self.refresh_tracker_run_after_load
     return if checkpoint_reset_loading?
+    restrict_encounter_controls if tracker_connection.connected?
     @tracker_roster_json = nil
     @tracker_member_summary_caches = nil
     tracker_connection.send_run_started
@@ -119,6 +120,9 @@ module Ironmon
     changed = !@tracker_overworld_encounters.nil? &&
       @tracker_overworld_encounters != mode
     @tracker_overworld_encounters = mode
+    map_id = $game_map && $game_map.map_id
+    changed ||= map_id && map_id != @tracker_encounter_map_id
+    @tracker_encounter_map_id = map_id
     tracker_connection.send_event(
       "encounter_mode_changed", tracker_current_state
     ) if changed

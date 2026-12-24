@@ -1,0 +1,96 @@
+.tracker-base-archive .tracker-base-archive-content{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#48556c transparent;padding-right:2px}
+.tracker-base-archive .tracker-base-archive-surface{background:radial-gradient(ellipse at 8% 0%,#1b2330,transparent 70%),#11161e;border:1px solid #2a3544;border-radius:11px;margin-bottom:12px;overflow:hidden}
+.tracker-base-archive .tracker-base-archive-disclosure{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer}
+.tracker-base-archive .tracker-base-archive-disclosure::-webkit-details-marker{display:none}
+.tracker-base-archive .tracker-base-archive-disclosure>svg:first-child{color:#b0a3ff}
+.tracker-base-archive .tracker-base-archive-disclosure>span{flex:1}
+.tracker-base-archive .tracker-base-archive-disclosure strong{display:block;font-size:14px;font-weight:600}
+.tracker-base-archive .tracker-base-archive-disclosure small{color:#9eafc6;font-size:11px}
+.tracker-base-archive .tracker-base-archive-disclosure>.tracker-base-line-icon:last-child{width:14px;color:#b0a3ff;transition:transform .12s}
+.tracker-base-archive details[open]>.tracker-base-archive-disclosure>.tracker-base-line-icon:last-child{transform:rotate(90deg)}
+.tracker-base-archive .tracker-base-archive-history-body{padding:0 14px 14px}
+.tracker-base-archive .tracker-base-archive-file-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 11px}
+.tracker-base-archive .tracker-base-archive-file-tabs button{padding:5px 12px;border:1px solid #354257;background:#151d29;border-radius:6px;color:#aebed4;font-size:12px}
+.tracker-base-archive .tracker-base-archive-file-tabs button[aria-selected=true]{color:#dcd4ff;border-color:#8276b9;background:#28273b}
+.tracker-base-archive .tracker-base-archive-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tracker-base-archive .tracker-base-archive-counts strong{display:block;font-size:21px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:#e7ecf7}
+.tracker-base-archive .tracker-base-archive-counts small{color:#acbad0;font-size:11px}
+.tracker-base-archive .tracker-base-archive-counts .tracker-base-archive-lost strong{color:#ff819d}
+.tracker-base-archive .tracker-base-archive-counts .tracker-base-archive-won strong{color:#55eaa5}
+.tracker-base-archive .tracker-base-archive-completed{margin:0 0 12px}
+.tracker-base-archive .tracker-base-archive-completed>.tracker-base-archive-disclosure{padding:0 0 10px}
+.tracker-base-archive .tracker-base-archive-run-select{width:100%;background:#111823;border:1px solid #364459;color:#e4eaf5;border-radius:8px;padding:10px 32px 10px 12px;font-size:13px;min-width:0}
+.tracker-base-archive .tracker-base-archive-label{display:block;font-size:11px;color:#a8bad2;margin-bottom:5px}
+.tracker-base-archive .tracker-base-archive-run-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 13px}
+.tracker-base-archive .tracker-base-archive-run-context{font-size:11px;color:#acbad0;display:flex;gap:6px;align-items:center}
+.tracker-base-archive .tracker-base-archive-run-context svg{width:13px;color:#b0a3ff}
+.tracker-base-archive .tracker-base-archive-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+.tracker-base-archive .tracker-base-archive-tabs button{display:flex;gap:6px;justify-content:center;align-items:center}
+.tracker-base-archive .tracker-base-archive-tabs svg{width:14px;height:14px}
+.tracker-base-archive .tracker-base-archive-stats{padding:14px}
+.tracker-base-archive .tracker-base-archive-section-heading{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.tracker-base-archive .tracker-base-archive-section-heading h3{font-size:16px;font-weight:600;margin:0;flex:1}
+.tracker-base-archive .tracker-base-archive-section-heading small{font-size:11px;color:#a6b6cc}
+.tracker-base-archive .tracker-base-archive-stat-tabs{display:flex;gap:16px;border-bottom:1px solid #2a3544;margin-bottom:14px}
+.tracker-base-archive .tracker-base-archive-stat-tabs button{padding:0 2px 9px;background:none;border:0;border-bottom:2px solid transparent;color:#a7b8cf;font-size:12px}
+.tracker-base-archive .tracker-base-archive-stat-tabs button[aria-selected=true]{border-bottom-color:#b0a3ff;color:#e4ddff}
+.tracker-base-archive .tracker-base-archive-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}
+.tracker-base-archive .tracker-base-archive-overview>.tracker-base-metric{display:flex;align-items:center;gap:11px;min-width:0}
+.tracker-base-archive .tracker-base-archive-overview strong{display:block;font-size:21px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.tracker-base-archive .tracker-base-archive-overview small{display:block;font-size:11px;color:#aabbd2;margin-top:3px}
+.tracker-base-archive .tracker-base-archive-pairs{margin:0}
+.tracker-base-archive .tracker-base-archive-pair{display:flex;gap:15px;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #2a354480}
+.tracker-base-archive .tracker-base-archive-pair:first-child{padding-top:0}
+.tracker-base-archive .tracker-base-archive-pair:last-child{border-bottom:0}
+.tracker-base-archive .tracker-base-archive-pair dt{color:#afbdd1;font-size:12px;flex:1;min-width:0}
+.tracker-base-archive .tracker-base-archive-pair dd{margin:0;text-align:right;font-size:13px;font-weight:600;max-width:62%;overflow-wrap:anywhere}
+.tracker-base-archive .tracker-base-archive-pair dd small{display:block;color:#9facbf;font-size:11px;font-weight:400;margin-top:2px}
+.tracker-base-archive .tracker-base-archive-item-usage{border-top:1px solid #2a3544;margin:0;padding:0;list-style:none}
+.tracker-base-archive .tracker-base-archive-used-item{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #2a354480}
+.tracker-base-archive .tracker-base-archive-used-item:last-child{border-bottom:0;padding-bottom:0}
+.tracker-base-archive .tracker-base-archive-used-item-icon{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:9px;background:#55eaa50d;color:#55eaa5}
+.tracker-base-archive .tracker-base-archive-used-item-icon svg{width:22px;height:22px}
+.tracker-base-archive .tracker-base-archive-used-item-name{flex:1;min-width:0;font-size:16px;font-weight:600;color:#e4ebf7;overflow-wrap:anywhere}
+.tracker-base-archive .tracker-base-archive-used-item-count{font-size:19px;font-weight:600;color:#dfe8f7;font-variant-numeric:tabular-nums}
+.tracker-base-archive .tracker-base-archive-note{color:#a2b3c9;font-size:11px;line-height:1.6;margin:10px 0 0}
+.tracker-base-archive .tracker-base-archive-items-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.tracker-base-archive .tracker-base-archive-items-totals strong{display:block;font-size:24px;font-weight:600}
+.tracker-base-archive .tracker-base-archive-items-totals small{display:block;color:#a6b7ce;font-size:11px}
+.tracker-shell.tracker-base:has(>.tracker-base-archive) { height:100vh; min-height:0; overflow:hidden; }
+.tracker-base-archive { display:flex; flex-direction:column; min-height:0; min-width:0; color:#edf1f8; }
+.tracker-base-archive [hidden] { display:none!important; }
+.tracker-base-archive .tracker-base-settings-heading { margin:0 1px 14px; }
+.tracker-base-archive .tracker-base-archive-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tracker-base-archive .tracker-base-archive-tabs button { display:flex; align-items:center; justify-content:center; gap:6px; }
+.tracker-base-archive .tracker-base-archive-tabs .tracker-base-line-icon { width:14px; height:14px; }
+.tracker-base-archive .tracker-base-archive-disclosure>.tracker-base-line-icon:last-child { width:14px; color:#b0a3ff; }
+.tracker-base-archive details[open]>.tracker-base-archive-disclosure>.tracker-base-line-icon:last-child { transform:rotate(90deg); }
+.tracker-base-archive .tracker-base-archive-label .tracker-base-archive-run-select { margin-top:5px; }
+.tracker-base-archive .tracker-base-archive-export { text-align:right; }
+.tracker-base-archive .tracker-base-archive-export .tracker-base-button { white-space:nowrap; }
+.tracker-base-metric { display:flex; align-items:center; gap:11px; min-width:0; }
+.tracker-base-metric-icon { width:34px; height:34px; display:grid; place-items:center; border-radius:8px; color:#b5c8e3; background:#202939; flex-shrink:0; }
+.tracker-base-metric strong { display:block; font-size:21px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+.tracker-base-metric small { display:block; margin-top:3px; color:#aabbd2; font-size:11px; }
+@media(max-width:390px) {
+    .tracker-base-archive .tracker-base-archive-stats { padding:12px; }
+    .tracker-base-archive .tracker-base-archive-counts { gap:7px; }
+    .tracker-base-archive .tracker-base-archive-counts strong { font-size:19px; }
+    .tracker-base-archive .tracker-base-archive-tabs button { font-size:11px; gap:4px; }
+}
+
+.tracker-base-archive .archive-pokemon-history{padding:14px}
+.archive-pokemon-history-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.archive-pokemon-history-list>li{position:relative;min-width:0}
+.archive-pokemon-history-list>li+li:before{content:"";position:absolute;left:29px;top:-12px;height:12px;border-left:1px solid #47536b}
+.archive-pokemon-history-entry{display:grid;grid-template-columns:40px minmax(0,1fr) auto 14px;gap:10px;align-items:center;width:100%;min-width:0;text-align:left;padding:10px 9px;background:#121a24;border:1px solid #2b384a;border-radius:9px;color:#e7eef9;cursor:pointer;font:inherit}
+.archive-pokemon-history-entry:hover,.archive-pokemon-history-entry:focus-visible{background:#20283a;border-color:#b0a3ff;outline:2px solid transparent;outline-offset:2px}
+.archive-pokemon-history-last{border-color:#66578b;background:linear-gradient(100deg,#292339,#151c28)}
+.archive-pokemon-history-identity{min-width:0;display:grid;gap:3px}
+.archive-pokemon-history-identity small{font-size:10px;color:#b9accf;line-height:1.4;overflow-wrap:anywhere}
+.archive-pokemon-history-identity strong{font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.archive-pokemon-history-level{font-size:12px;white-space:nowrap;color:#d9e3f5}
+.archive-pokemon-history-entry>svg{width:14px;height:14px;color:#a99bbd}
+.archive-pokemon-history-entry .pokemon-sprite{display:flex;align-items:center;justify-content:center;cursor:inherit}
+.archive-pokemon-history-note{font-size:12px;line-height:1.5;color:#a6b6cc;margin:0}
+.archive-pokemon-history-note button{background:none;border:0;color:#c5b8ff;text-decoration:underline;cursor:pointer;padding:3px}

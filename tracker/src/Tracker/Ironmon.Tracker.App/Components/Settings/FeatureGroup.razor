@@ -1,0 +1,11 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+
+<ContentSection Title="@Title" Icon="Icon" Class="prism-feature-group">
+    @foreach (FeatureOption option in Features)
+    {
+        <SettingRow @key="option.Key" Label="@option.Label" Help="@option.Help" ControlId="@option.Key" Summary="@option.Summary" ShowBindings="ShowBindings">
+            <ToggleField ControlId="@option.Key" Label="@option.Label" Value="option.Value" ValueChanged="value => Changed.InvokeAsync((option, value))" LabelMode="LabelMode.External" />
+        </SettingRow>
+    }
+    @ChildContent
+</ContentSection>

@@ -1,0 +1,46 @@
+@if (Visible)
+{
+    <div class="tracker-base-archive-content archive-history-content">
+        <section class="archive-save-history" aria-label="@Text["Archive.Navigation.History"]">
+            <p class="archive-history-scope">@Text["Archive.Navigation.AllFiles"]</p>
+            <header class="archive-history-heading"><h2>@Text["Archive.Navigation.History"]</h2></header>
+            @if (_slots.Count > 0)
+            {
+                @if (_slots.Count > 1 || UnidentifiedRecipes.Count > 0)
+                {
+                    <nav class="tracker-base-archive-file-tabs" role="tablist" aria-label="@Text["Archive.SaveSlots.Tabs"]" @onkeydown="HandleKeyDown">
+                        @foreach (KeyValuePair<string, RunStatisticsPayload> slot in _slots)
+                        {
+                            <button type="button" role="tab" @key="slot.Key" @ref="_buttons[slot.Key]" tabindex="@(IsSelected(slot.Key) ? 0 : -1)" aria-label="@slot.Key" aria-selected="@(IsSelected(slot.Key) ? "true" : "false")" @onclick="() => SelectSlot(slot.Key)">@GetTabLabel(slot.Key)</button>
+                        }
+                        @if (UnidentifiedRecipes.Count > 0)
+                        {
+                            <button type="button" role="tab" @ref="_buttons[string.Empty]" tabindex="@(_showUnassigned ? 0 : -1)" aria-selected="@(_showUnassigned ? "true" : "false")" @onclick="SelectUnassigned">@Text["Prism.History.Unassigned"]</button>
+                        }
+                    </nav>
+                }
+                @if (!_showUnassigned && GetSelectedStatistics() is RunStatisticsPayload statistics)
+                {
+                    <h3 class="prism-file-name">@_selection.SelectedSaveSlot</h3>
+                    <div class="tracker-base-archive-counts" role="group" aria-label="@Text["Archive.SaveSlots.Title"]">
+                        <div><strong>@statistics.AttemptsStarted</strong><small>@Text["Lookup.Statistics.Started"]</small></div>
+                        <div class="tracker-base-archive-lost"><strong>@statistics.AttemptsLost</strong><small>@Text["Lookup.Statistics.Lost"]</small></div>
+                        <div class="tracker-base-archive-won"><strong>@statistics.AttemptsWon</strong><small>@Text["Lookup.Statistics.Won"]</small></div>
+                        <div class="tracker-base-archive-abandoned"><strong>@statistics.AttemptsAbandoned</strong><small>@Text["Lookup.Statistics.Abandoned"]</small></div>
+                    </div>
+                }
+            }
+            <div hidden="@_showUnassigned">
+                <h3>@Text["Redesign.Archive.ArchivedRuns"] <small>(@SelectedRecipes.Count)</small></h3>
+                <ArchiveRunList Recipes="SelectedRecipes" Page="CurrentPage" GameRoot="@GameRoot" RunSelected="RunSelected" />
+            </div>
+            @if (_slots.Count > 0 && UnidentifiedRecipes.Count > 0)
+            {
+                <div hidden="@(!_showUnassigned)">
+                    <h3>@Text["Archive.Navigation.UnknownFile"]</h3>
+                    <ArchiveRunList Recipes="UnidentifiedRecipes" Page="_unassigned" GameRoot="@GameRoot" RunSelected="RunSelected" />
+                </div>
+            }
+        </section>
+    </div>
+}

@@ -1,0 +1,95 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+@using Ironmon.Tracker.Collection
+
+@if (Shortcuts)
+{
+    @if (_entries.Count != 0)
+    {
+        <section class="prism-archive-shortcuts">
+            <h3>@Text["Prism.History.Team"]</h3>
+            @foreach (RunPokemonHistoryEntry entry in _entries.DistinctBy(item => item.SpeciesId))
+            {
+                <button type="button" @key="entry.SpeciesId" class="tracker-base-button" @onclick="() => OpenPokemonAsync(entry.SpeciesId)">
+                    <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@entry.SpritePath" Label="@entry.Name" Size="40" FitVisibleBounds="true" />
+                    @entry.Name <UiIcon Kind="UiIconKind.ArrowUpRight" />
+                </button>
+            }
+        </section>
+    }
+}
+else if (Compact)
+{
+    <span class="archive-last-pokemon" aria-busy="@(_loading ? "true" : "false")">
+        @foreach (RunPokemonHistoryEntry entry in _entries)
+        {
+            <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@entry.SpritePath" Label="@entry.Name" Size="32" FitVisibleBounds="true" />
+            <span class="archive-last-pokemon-identity"><strong>@entry.Name</strong><small title="@Text["Archive.PokemonHistory.PeakLevel"]">@Text["Archive.PokemonHistory.Level", entry.HighestLevel]</small></span>
+        }
+        @if (_entries.Count == 0)
+        {
+            <small class="archive-last-pokemon-note">@Text[_loading ? "Archive.PokemonHistory.CompactLoading" : _failed ? "Archive.PokemonHistory.CompactUnavailable" : "Archive.PokemonHistory.CompactEmpty"]</small>
+        }
+    </span>
+}
+else
+{
+    <section id="archive-pokemon-history" class="tracker-base-archive-surface archive-pokemon-history" aria-label="@Text["Archive.PokemonHistory.Title"]" aria-busy="@(_loading ? "true" : "false")">
+        <div class="tracker-base-archive-section-heading">
+            <h3>@Text["Archive.PokemonHistory.Title"]</h3>
+            @if (HasMultipleLanes)
+            {
+                <div class="prism-lane-choices" role="group" aria-label="@Text["Archive.PokemonHistory.Title"]">
+                    @foreach (var last in LastPokemonByLane)
+                    {
+                        <button type="button" aria-pressed="@(IsSelectedLane(last.RunnerLane) ? "true" : "false")" @onclick="() => SelectLane(last.RunnerLane)">
+                            <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@last.SpritePath" Label="@last.Name" Size="24" FitVisibleBounds="true" />
+                            @Text["Prism.History.Slot", (last.RunnerLane ?? 0) + 1]
+                        </button>
+                    }
+                </div>
+            }
+            else
+            {
+                <small>@Text["Archive.PokemonHistory.NewestFirst"]</small>
+            }
+        </div>
+        @if (_loading && _entries.Count == 0)
+        {
+            <p class="archive-pokemon-history-note" role="status">@Text["Archive.PokemonHistory.Loading"]</p>
+        }
+        else if (_failed)
+        {
+            <p class="archive-pokemon-history-note" role="alert">@Text["Archive.PokemonHistory.Unavailable"] <button type="button" @onclick="ReloadAsync">@Text["Archive.PokemonHistory.Retry"]</button></p>
+        }
+        else if (_entries.Count == 0)
+        {
+            <p class="archive-pokemon-history-note">@Text["Archive.PokemonHistory.Empty"]</p>
+        }
+        else
+        {
+            @foreach (var lane in GetHistoryPages())
+            {
+                <div class="prism-history-lane" hidden="@(!IsSelectedLane(lane.Key))">
+                    @if (lane.Key is int index)
+                    {
+                        <h4>@Text["Archive.PokemonHistory.Member", index + 1]</h4>
+                    }
+                    <ol class="archive-pokemon-history-list" reversed>
+                        @foreach (RunPokemonHistoryEntry entry in lane.VisibleEntries)
+                        {
+                            <li @key="entry.Order" aria-current="@(_selectedStage == entry.Order ? "step" : null)">
+                                <button type="button" class="archive-pokemon-history-entry @(entry.Order == lane.LastOrder ? "archive-pokemon-history-last" : null)" aria-label="@Text["Archive.PokemonHistory.Open", entry.Name, entry.HighestLevel]" @onclick="() => OpenStageAsync(entry)">
+                                    <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@entry.SpritePath" Label="@entry.Name" Size="40" FitVisibleBounds="true" />
+                                    <span class="archive-pokemon-history-identity"><small>@(entry.Order == lane.LastOrder ? Text["Archive.PokemonHistory.Last"].Value + " · " : string.Empty)@TransitionLabel(entry.Transition)</small><strong>@entry.Name</strong></span>
+                                    <span class="archive-pokemon-history-level" title="@Text["Archive.PokemonHistory.PeakLevel"]">@Text["Archive.PokemonHistory.Level", entry.HighestLevel]</span>
+                                    <UiIcon Kind="UiIconKind.ArrowUpRight" />
+                                </button>
+                            </li>
+                        }
+                    </ol>
+                    <PageNavigator State="lane.Page" Total="lane.Count" Label="@Text["Archive.PokemonHistory.Title"]" Previous="lane.Page.Previous" Next="() => lane.Page.Next(lane.Count)" />
+                </div>
+            }
+        }
+    </section>
+}

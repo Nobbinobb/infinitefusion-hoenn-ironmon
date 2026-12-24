@@ -1,0 +1,201 @@
+<Window x:Class="Ironmon.Updater.UpdaterWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:copy="clr-namespace:Ironmon.Updater.Core;assembly=Ironmon.Updater.Core"
+        Title="{x:Static copy:UpdaterText.UpdaterWindowIronmonUpdate}"
+        Width="510" Height="285" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="#F6F7FF"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        Loaded="HandleLoaded" Closing="HandleClosing" Closed="HandleClosed">
+    <Window.Resources>
+        <Geometry x:Key="RestoreIcon">M3,3 V9 H9 M3,9 A9,9 0 1 1 4,17 M12,7 V13 L16,15</Geometry>
+        <Geometry x:Key="AttentionIcon">M10,4 L2,18 Q1,21 4,21 H20 Q23,21 22,18 L14,4 Q12,1 10,4 M12,9 V14 M12,17 H12.01</Geometry>
+        <Geometry x:Key="CompleteIcon">M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 M8,12 L11,15 L16,9</Geometry>
+        <LinearGradientBrush x:Key="ProgressFill" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#59C8BD" Offset="0" />
+            <GradientStop Color="#91FFE0" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PrimaryFill" StartPoint="0,0.2" EndPoint="1,0.8">
+            <GradientStop Color="#255654" Offset="0" />
+            <GradientStop Color="#204354" Offset="1" />
+        </LinearGradientBrush>
+        <ControlTemplate x:Key="StageBar" TargetType="ProgressBar">
+            <Grid x:Name="PART_Track">
+                <Border Background="#3A4969" CornerRadius="4" />
+                <Border x:Name="PART_Indicator" Background="{StaticResource ProgressFill}" CornerRadius="4" HorizontalAlignment="Left" />
+                <Border x:Name="Pulse" Background="{StaticResource ProgressFill}" CornerRadius="4" Width="140" HorizontalAlignment="Left" Visibility="Collapsed">
+                    <Border.RenderTransform>
+                        <TranslateTransform />
+                    </Border.RenderTransform>
+                </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsIndeterminate" Value="True">
+                    <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Pulse" Property="Visibility" Value="Visible" />
+                </Trigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
+                        <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <MultiDataTrigger.EnterActions>
+                        <BeginStoryboard Name="Glide">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Pulse" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                 From="0" To="326" Duration="0:0:1.65" AutoReverse="True" RepeatBehavior="Forever" AccelerationRatio="0.35" DecelerationRatio="0.35" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </MultiDataTrigger.EnterActions>
+                    <MultiDataTrigger.ExitActions>
+                        <RemoveStoryboard BeginStoryboardName="Glide" />
+                    </MultiDataTrigger.ExitActions>
+                </MultiDataTrigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Background" Value="#283453" />
+            <Setter Property="Foreground" Value="#F6F7FF" />
+            <Setter Property="BorderBrush" Value="#51648E" />
+            <Setter Property="Padding" Value="17,8" />
+            <Setter Property="MinHeight" Value="39" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Edge" CornerRadius="11" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+                            <Grid>
+                                <Border x:Name="Tint" CornerRadius="10" />
+                                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tint" Property="Background" Value="#22FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Tint" Property="Background" Value="#24000000" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Edge" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.48" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryAction" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Background" Value="{StaticResource PrimaryFill}" />
+            <Setter Property="Foreground" Value="#B4FFF3" />
+            <Setter Property="BorderBrush" Value="#49B6A8" />
+        </Style>
+        <DataTemplate x:Key="RetryLabel">
+            <StackPanel Orientation="Horizontal">
+                <Viewbox Width="18" Height="18" Margin="0,0,8,0">
+                    <Path Width="24" Height="24" Stroke="#B4FFF3" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource RestoreIcon}" />
+                </Viewbox>
+                <TextBlock Text="{Binding}" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border BorderBrush="#53628A" BorderThickness="1" CornerRadius="13">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#151932" Offset="0" />
+                <GradientStop Color="#0C1022" Offset="1" />
+            </LinearGradientBrush>
+        </Border.Background>
+        <Border CornerRadius="12">
+            <Border.Background>
+                <RadialGradientBrush GradientOrigin="-0.07,0.07" Center="-0.07,0.07" RadiusX="0.88" RadiusY="0.76">
+                    <GradientStop Color="#373F68" Offset="0" />
+                    <GradientStop Color="#00373F68" Offset="1" />
+                </RadialGradientBrush>
+            </Border.Background>
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Height="37" Background="#141A32" BorderBrush="#0FFFFFFF" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
+                    <DockPanel>
+                        <Button x:Name="_close" x:FieldModifier="private" DockPanel.Dock="Right" Width="46" Click="HandleClose"
+                                AutomationProperties.Name="{x:Static copy:UpdaterText.UpdaterWindowClose}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="CloseSurface" Background="Transparent" CornerRadius="0,12,0,0">
+                                        <Path Data="M0,0 L10,10 M0,10 L10,0" Stroke="#EEF3FF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="CloseSurface" Property="Background" Value="#AE2948" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="CloseSurface" Property="Background" Value="#AE2948" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.48" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <StackPanel Orientation="Horizontal" Background="Transparent" MouseLeftButtonDown="HandleTitleMouseDown">
+                            <Grid Width="19" Height="19" Margin="15,0,10,0">
+                                <Ellipse Stroke="#BCA6FF" StrokeThickness="2" Fill="#171526" />
+                                <Rectangle Fill="#BCA6FF" Height="2" />
+                                <Ellipse Width="8" Height="8" Stroke="#F7F5FF" StrokeThickness="1.6" Fill="#171526" />
+                            </Grid>
+                            <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#E3E7FB" FontWeight="Medium" FontSize="13" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Grid Margin="21,16,21,18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Border Width="61" Height="61" CornerRadius="16" Background="#151425" BorderBrush="#716993" BorderThickness="1" Margin="0,0,16,0">
+                            <Viewbox Width="32" Height="32">
+                                <Path x:Name="_symbol" x:FieldModifier="private" Width="24" Height="24" Stroke="#CBBAFF" StrokeThickness="1.8"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource RestoreIcon}" />
+                            </Viewbox>
+                        </Border>
+                        <ScrollViewer MaxHeight="99" VerticalAlignment="Center" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel>
+                                <TextBlock x:Name="_heading" x:FieldModifier="private" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="21" FontWeight="Bold"
+                                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock x:Name="_status" x:FieldModifier="private" Foreground="#D1D9EE" Margin="0,5,0,0" FontSize="13.5"
+                                           LineHeight="19.5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <StackPanel x:Name="_work" x:FieldModifier="private" Grid.Row="1" Margin="0,14,0,0">
+                        <DockPanel>
+                            <TextBlock x:Name="_percent" x:FieldModifier="private" DockPanel.Dock="Right" Foreground="#8BF4D9" FontWeight="Bold" />
+                            <TextBlock x:Name="_readout" x:FieldModifier="private" FontSize="12" Foreground="#B3C1E0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <ProgressBar x:Name="_progress" x:FieldModifier="private" Height="7" Margin="0,11,0,0" Template="{StaticResource StageBar}"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=_heading}" AutomationProperties.HelpText="{Binding Text, ElementName=_readout}" />
+                    </StackPanel>
+                    <Border x:Name="_details" x:FieldModifier="private" Grid.Row="1" Margin="0,10,0,8" VerticalAlignment="Top" CornerRadius="10" Background="#10172F" Visibility="Collapsed">
+                        <TextBox x:Name="_error" x:FieldModifier="private" Margin="11,6" FontFamily="Consolas" FontSize="13" Foreground="#DFE7FF"
+                                 IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" AutomationProperties.LabeledBy="{Binding ElementName=_heading}" />
+                    </Border>
+                    <Border Grid.Row="2" BorderBrush="#394769" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                        <DockPanel>
+                            <Button x:Name="_action" x:FieldModifier="private" DockPanel.Dock="Right" Style="{StaticResource ActionButton}"
+                                    Click="HandleAction" Content="{x:Static copy:UpdaterText.UpdaterWindowCancel}" />
+                            <TextBlock x:Name="_footer" x:FieldModifier="private" Foreground="#B3C1E0" FontSize="13" TextWrapping="Wrap" Margin="0,0,9,0" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </Border>
+</Window>

@@ -36,6 +36,14 @@ internal static class DebugTargetIds
     internal const int DisplayPositionOffset = 1;
 
     /// <summary>
+    /// Creates the stable selector value for an owned member.
+    /// </summary>
+    /// <param name="member">The runner represented by the row.</param>
+    /// <returns>The player identifier qualified by member when present.</returns>
+    internal static string CreatePlayer(PlayerPokemonSnapshot member)
+        => member.MemberId is null ? Player : $"{Player}{Separator}{member.MemberId}";
+
+    /// <summary>
     /// Creates the stable selector value for one enemy battler position.
     /// </summary>
     /// <param name="position">The protocol enemy position.</param>

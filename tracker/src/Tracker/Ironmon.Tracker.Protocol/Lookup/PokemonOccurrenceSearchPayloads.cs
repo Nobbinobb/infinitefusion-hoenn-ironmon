@@ -44,16 +44,21 @@ public sealed class WildOccurrenceSearchRequestPayload
 public sealed class WildOccurrenceSearchResponsePayload
 {
     /// <summary>
-    /// Gets or initializes whether location preparation is still running and this page must be requested again.
-    /// </summary>
-    public bool Pending { get; init; }
-
-    /// <summary>
     /// Initializes an empty wild-occurrence response for protocol serialization.
     /// </summary>
     public WildOccurrenceSearchResponsePayload()
     {
     }
+
+    /// <summary>
+    /// Gets the distinct area count across every page, or null on older game versions.
+    /// </summary>
+    public int? AreaTotal { get; init; }
+
+    /// <summary>
+    /// Gets or initializes whether location preparation is still running and this page must be requested again.
+    /// </summary>
+    public bool Pending { get; init; }
 
     /// <summary>
     /// Gets or initializes the wild occurrences on this page.
@@ -72,15 +77,16 @@ public sealed class WildOccurrenceSearchResponsePayload
 public sealed class TrainerOccurrenceSearchRequestPayload
 {
     /// <summary>
-    /// Gets or initializes an optional connection-scoped authored trainer location index.
-    /// </summary>
-    public TrainerLocationIndexAssignmentPayload? TrainerLocationIndex { get; init; }
-    /// <summary>
     /// Initializes an empty trainer-occurrence request for protocol serialization.
     /// </summary>
     public TrainerOccurrenceSearchRequestPayload()
     {
     }
+
+    /// <summary>
+    /// Gets or initializes an optional connection-scoped authored trainer location index.
+    /// </summary>
+    public TrainerLocationIndexAssignmentPayload? TrainerLocationIndex { get; init; }
 
     /// <summary>
     /// Gets or initializes the generated species identifier.
@@ -109,20 +115,21 @@ public sealed class TrainerOccurrenceSearchRequestPayload
 public sealed class TrainerOccurrenceSearchResponsePayload
 {
     /// <summary>
-    /// Gets or initializes the location-index identity accepted by the game, or null when the original lookup was used.
-    /// </summary>
-    public string? TrainerLocationIndexContextToken { get; init; }
-    /// <summary>
-    /// Gets or initializes whether the overview deferred this list to its occurrence request.
-    /// </summary>
-    public bool Pending { get; init; }
-
-    /// <summary>
     /// Initializes an empty trainer-occurrence response for protocol serialization.
     /// </summary>
     public TrainerOccurrenceSearchResponsePayload()
     {
     }
+
+    /// <summary>
+    /// Gets or initializes the location-index identity accepted by the game, or null when the original lookup was used.
+    /// </summary>
+    public string? TrainerLocationIndexContextToken { get; init; }
+
+    /// <summary>
+    /// Gets or initializes whether the overview deferred this list to its occurrence request.
+    /// </summary>
+    public bool Pending { get; init; }
 
     /// <summary>
     /// Gets or initializes the trainer occurrences on this page.

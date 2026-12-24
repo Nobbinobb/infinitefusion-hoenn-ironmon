@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ec-watermark" viewBox="0 0 200 300" fill="none">
+        <defs>
+          <linearGradient id="ec-rim" x1=".26" y1=".04" x2=".72" y2=".98">
+            <stop stop-color="#ffdcfc"/><stop offset=".43" stop-color="#c4bfff"/><stop offset=".76" stop-color="#8ec0fa"/><stop offset="1" stop-color="#a7eaff"/>
+          </linearGradient>
+          <linearGradient id="ec-shell" x1=".05" y1=".05" x2=".45" y2=".94">
+            <stop stop-color="#dfd5ff" stop-opacity=".46"/><stop offset=".63" stop-color="#a8acff" stop-opacity=".07"/><stop offset="1" stop-color="#80c2ff" stop-opacity=".24"/>
+          </linearGradient>
+          <path id="ec-glint" d="M0-9Q.6-.8 7 0Q.6.7 0 9Q-.6.7-7 0Q-.6-.8 0-9Z"/>
+        </defs>
+        <g transform="translate(100 150) rotate(-23)">
+          <circle r="77" stroke="url(#ec-rim)" stroke-opacity=".14"/>
+          <circle r="69" stroke="url(#ec-rim)" stroke-width="2" stroke-opacity=".27" stroke-dasharray="1 7.0285"/>
+          <circle r="55" fill="#212950" fill-opacity=".66"/>
+          <g fill="url(#ec-shell)" stroke="url(#ec-rim)" stroke-opacity=".65" stroke-width="1.25">
+            <path fill-rule="evenodd" d="M-55-4a55.15 55.15 0 0 1 110 0H19a19.42 19.42 0 0 0-38 0Z M-55 4a55.15 55.15 0 0 0 110 0H19a19.42 19.42 0 0 1-38 0Z"/>
+            <circle r="13"/>
+          </g>
+          <path d="M-42-25Q-31-45-10-47" stroke="#fbe1ff" stroke-width="1.5" stroke-linecap="round" opacity=".36"/>
+        </g>
+        <g fill="url(#ec-rim)">
+          <use href="#ec-glint" transform="translate(48 93) scale(.8)"/>
+          <use href="#ec-glint" transform="translate(146 118) scale(1.05)"/>
+          <use href="#ec-glint" transform="translate(88 226) scale(.66)"/>
+          <use href="#ec-glint" transform="translate(117 47) scale(.46)"/>
+          <use href="#ec-glint" transform="translate(33 190) scale(.48)"/>
+        </g>
+        <g fill="#e1eaff" opacity=".7">
+          <circle cx="23" cy="68" r=".8"/><circle cx="33" cy="86" r="1.4"/><circle cx="82" cy="37" r=".9"/>
+          <circle cx="139" cy="79" r="1"/><circle cx="163" cy="63" r=".7"/><circle cx="154" cy="110" r="1.1"/>
+          <circle cx="21" cy="201" r=".9"/><circle cx="78" cy="242" r="1.2"/><circle cx="139" cy="258" r=".7"/>
+          <circle cx="176" cy="191" r=".8"/><circle cx="31" cy="265" r="1"/><circle cx="66" cy="230" r=".8"/>
+        </g>
+      </svg>

@@ -176,6 +176,7 @@ module Ironmon
       "species_name" => source.name,
       "sprite_path" => tracker_lookup_sprite_path(source),
       "base_stat_total" => branch[:source_bst],
+      "types" => source.types.map(&:to_s),
       "stage_level" => tracker_evolution_graph_level(source),
       "component_side" => (branch[:component_side] || :normal).to_s,
       "effective_methods" => branch[:effective_methods].map do |method|
@@ -274,6 +275,7 @@ module Ironmon
       "species_name" => tracker_species_display_name(target),
       "sprite_path" => tracker_lookup_sprite_path(target),
       "base_stat_total" => branch[:target_bst],
+      "types" => target.types.map(&:to_s),
       "stage_level" => tracker_evolution_graph_level(target),
       "component_side" => (branch[:component_side] || :normal).to_s,
       "effective_methods" => branch[:effective_methods].map do |method|

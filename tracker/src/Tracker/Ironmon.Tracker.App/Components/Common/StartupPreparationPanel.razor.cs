@@ -42,6 +42,12 @@ public partial class StartupPreparationPanel : IDisposable
     private ElementReference _dialog;
 
     /// <summary>
+    /// Gets or sets whether to show progress over the Continue action.
+    /// </summary>
+    [Parameter]
+    public bool Inline { get; set; }
+
+    /// <summary>
     /// Gets or initializes startup preparation observations from the connected game.
     /// </summary>
     [Inject]
@@ -77,6 +83,16 @@ public partial class StartupPreparationPanel : IDisposable
         _resultIndexPhase or _preparedPhase or _completePhase => _finishingKey,
         _ => _fallbackKey
     }];
+
+    /// <summary>
+    /// Removes the preparation subscription without keeping any background timer or polling task.
+    /// </summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        ConnectionState.StartupPreparation.Changed -= HandlePreparationChanged;
+        GC.SuppressFinalize(this);
+    }
 
     /// <summary>
     /// Observes preparation independently of the currently selected tracker page.
@@ -136,15 +152,5 @@ public partial class StartupPreparationPanel : IDisposable
             _snapshot = ConnectionState.StartupPreparation.Snapshot;
             StateHasChanged();
         });
-    }
-
-    /// <summary>
-    /// Removes the preparation subscription without keeping any background timer or polling task.
-    /// </summary>
-    public void Dispose()
-    {
-        _disposed = true;
-        ConnectionState.StartupPreparation.Changed -= HandlePreparationChanged;
-        GC.SuppressFinalize(this);
     }
 }

@@ -54,6 +54,26 @@ public sealed class EnemyPokemonSnapshot
     public int Level { get; init; }
 
     /// <summary>
+    /// Gets or initializes the public whole percentage, absent in older snapshots.
+    /// </summary>
+    public int? HpPercent { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the public bar fill in ninety-four steps.
+    /// </summary>
+    public int? HpSteps { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the visible major condition when reported.
+    /// </summary>
+    public string? Status { get; init; }
+
+    /// <summary>
+    /// Gets or initializes whether this battler is visibly confused.
+    /// </summary>
+    public bool Confused { get; init; }
+
+    /// <summary>
     /// Gets or initializes the visible type identifiers.
     /// </summary>
     public IReadOnlyList<string> Types { get; init; } = [];

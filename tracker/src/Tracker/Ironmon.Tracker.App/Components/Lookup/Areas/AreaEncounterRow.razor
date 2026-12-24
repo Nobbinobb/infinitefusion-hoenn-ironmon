@@ -1,0 +1,97 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+@if (Encounter is not null || Fusion is not null)
+{
+    <article class="tracker-base-lookup-entry @(Encounter is null ? "tracker-base-lookup-fusion" : null)" data-lookup-anchor="@EntryId" data-expanded="@(_expandedSpeciesId is not null ? "true" : "false")" data-state="@(Odds?.Banned == true || Odds?.BaseBanned == true ? "banned" : Odds?.Boosted == true ? "boosted" : null)">
+        @if (Encounter is not null)
+        {
+            @if (Encounter.DetailsRevealed)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Encounter.SpritePath" Label="@Identity" Size="49" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+            }
+            else
+            {
+                <span class="tracker-base-lookup-mystery" aria-hidden="true">?</span>
+            }
+            <div class="tracker-base-lookup-copy">
+                <small>@(Compact ? $"{Encounter.EncounterType} #{Encounter.Slot}" : Text["Lookup.Areas.Slot", Encounter.Slot])</small>
+                @if (Species is { } species)
+                {
+                    <EncounterSpeciesActions Member="species" Expanded="@(_expandedSpeciesId == species.SpeciesId)" Research="Research" Toggled="ToggleSpecies" PokemonSelected="PokemonSelected" />
+                }
+                else
+                {
+                    <strong>@(Encounter.DetailsRevealed ? Identity : Text["Lookup.Areas.UnknownPokemon"])</strong>
+                }
+                <p>@LevelRange(Encounter.MinimumLevel, Encounter.MaximumLevel)@(Encounter.DetailsRevealed && Encounter.IndependentFusion ? $" · {Text["Lookup.Areas.IndependentFusion"]}" : null)</p>
+            </div>
+            <div class="tracker-base-lookup-chance"><b>@Text["Lookup.Areas.Probability", Odds?.Chance ?? Encounter.ProbabilityPercent]</b><small>@Text[Odds?.Banned == true ? "Encounter.Banned" : Odds?.Boosted == true ? "Encounter.Boosted" : Encounter.Encountered ? "Encounter.Seen" : "Encounter.Unseen"]</small></div>
+        }
+        else if (Fusion is not null)
+        {
+            @if (Fusion.DetailsRevealed)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Fusion.SpritePath" Label="@(Fusion.SpeciesName ?? Fusion.SpeciesId ?? string.Empty)" Size="49" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+            }
+            else
+            {
+                <span class="tracker-base-lookup-mystery" aria-hidden="true">?</span>
+            }
+            <div class="tracker-base-lookup-copy">
+                <div class="tracker-base-lookup-fusion-title">
+                    @if (Species is { } species)
+                    {
+                        <EncounterSpeciesActions Member="species" Expanded="@(_expandedSpeciesId == species.SpeciesId)" Research="Research" Toggled="ToggleSpecies" PokemonSelected="PokemonSelected" />
+                    }
+                    else
+                    {
+                        <strong>@Text["Lookup.Areas.UnknownPokemon"]</strong>
+                    }
+                    <small>@(Fusion.Encountered ? Text["Lookup.Areas.EncounteredDerivedFusion"] : Text["Lookup.Areas.DerivedFusion"])</small>
+                </div>
+                @if (Compact)
+                {
+                    <p>@Fusion.FirstEncounterType #@Fusion.FirstSlot → @(Fusion.SecondEncounterType == Fusion.FirstEncounterType ? null : Fusion.SecondEncounterType)#@Fusion.SecondSlot</p>
+                    <p>@LevelRange(Fusion.MinimumLevel, Fusion.MaximumLevel)</p>
+                }
+                else
+                {
+                    <p>@Text["Lookup.Areas.FusionSources", Fusion.FirstEncounterType, Fusion.FirstSlot, Fusion.SecondEncounterType, Fusion.SecondSlot]</p>
+                    <p>@LevelRange(Fusion.MinimumLevel, Fusion.MaximumLevel) · @Origin</p>
+                    <p class="tracker-base-lookup-roll">@Text["Lookup.Areas.FusionRoll", Fusion.FusionChancePercent]</p>
+                }
+            </div>
+            @if (Odds?.Partner is double partnerShare)
+            {
+                <span class="encounter-partner-share">@Text["Lookup.Areas.Probability", partnerShare]</span>
+                <div class="tracker-base-lookup-chance"><b>@Text["Lookup.Areas.Probability", Odds.Chance]</b><small>@Text[Odds.BaseBanned ? "Encounter.Base" : Odds.Banned ? "Encounter.Banned" : Odds.Boosted ? "Encounter.Boosted" : Fusion.Encountered ? "Encounter.Seen" : "Encounter.Possible"]</small></div>
+            }
+        }
+        @if (State is not null && Odds is not null && Changed.HasDelegate)
+        {
+            <EncounterActions State="State" Odds="Odds" Busy="@Busy" Name="@(Species?.Name ?? EntryId)" Changed="ChangeRowAsync" />
+        }
+        @if (CatchPartner is { } partner && (Encounter?.DetailsRevealed ?? Fusion?.DetailsRevealed) == true)
+        {
+            <div class="lookup-catch-partner">
+                <span>@Text["Lookup.Areas.PartnerOnCatch"]</span>
+                @if (partner.SpritePath is not null)
+                {
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Label="@partner.SpeciesName" Size="26" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                }
+                @if (Companion is { } companion)
+                {
+                    <EncounterSpeciesActions Member="companion" Expanded="@(_expandedSpeciesId == companion.SpeciesId)" Research="Research" Toggled="ToggleSpecies" PokemonSelected="PokemonSelected" />
+                }
+                else
+                {
+                    <strong>@partner.SpeciesName</strong>
+                }
+            </div>
+        }
+        @if (SelectedMember is { } selected)
+        {
+            <EncounterBattleSet @key="selected.SpeciesId" Pokemon="selected" PokemonSelected="@PokemonSelected" />
+        }
+    </article>
+}

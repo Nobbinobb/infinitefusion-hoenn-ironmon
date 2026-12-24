@@ -103,7 +103,7 @@ public sealed class IronmonOnlyUpdate(ReleaseVerifier verifier, ReleaseDownloadS
             TransactionStorage.WriteDurable(evidencePath, authorizationBytes);
             var engine = new UpdateTransaction(authority, token => UpdateProcessIdentity.EnsureInstallationIdleAsync(root, UpdaterHandoff.TrackerRelativePath, token));
             await engine.PrepareAsync(description, extracted, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return new PreparedIronmonUpdate(root, description.TransactionId, helper.Version, helper.Content, target.IronmonVersion);
+            return new PreparedIronmonUpdate(root, description.TransactionId, helper.Version, helper.Content, target.IronmonVersion) { BackupVersion = authorization.Request.CurrentVersion };
         }
         finally
         {
@@ -308,7 +308,13 @@ public sealed record IronmonUpdateAuthorization(int SchemaVersion, IronmonUpdate
 /// <param name="HelperContent">The authenticated extracted helper identity.</param>
 /// <param name="Version">The selected target Ironmon version.</param>
 /// <param name="Elevation">The live administrator capability, or null for ordinary writable installations.</param>
-public sealed record PreparedIronmonUpdate(string InstallationRoot, Guid TransactionId, string HelperVersion, GameFileContent HelperContent, string Version, ProtectedUpdateTicket? Elevation = null);
+public sealed record PreparedIronmonUpdate(string InstallationRoot, Guid TransactionId, string HelperVersion, GameFileContent HelperContent, string Version, ProtectedUpdateTicket? Elevation = null)
+{
+    /// <summary>
+    /// Gets the original version from the recovery authorization, or null for a new update.
+    /// </summary>
+    public string? BackupVersion { get; init; }
+}
 
 /// <summary>
 /// Records the installed component version and authenticated content references without becoming an ownership authority.
@@ -327,16 +333,15 @@ public sealed record IronmonInstalledReceipt(int SchemaVersion, string Version, 
 /// <summary>
 /// Returns unresolved exact file conflicts to the later review UI without applying any program changes.
 /// </summary>
-public sealed class IronmonUpdateConflictException : IOException
+/// <remarks>
+/// Captures the plan that requires explicit replacement decisions.
+/// </remarks>
+/// <param name="plan">The unchanged unresolved plan.</param>
+public sealed class IronmonUpdateConflictException(FileUpdatePlan plan) : IOException(UpdaterText.IronmonOnlyUpdateSomeInstalledFilesNeedAnExplicitReplacementDecisionBefore)
 {
+
     /// <summary>
     /// Gets the immutable reviewed plan containing the conflicts.
     /// </summary>
-    public FileUpdatePlan Plan { get; }
-
-    /// <summary>
-    /// Captures the plan that requires explicit replacement decisions.
-    /// </summary>
-    /// <param name="plan">The unchanged unresolved plan.</param>
-    public IronmonUpdateConflictException(FileUpdatePlan plan) : base(UpdaterText.IronmonOnlyUpdateSomeInstalledFilesNeedAnExplicitReplacementDecisionBefore) => Plan = plan;
+    public FileUpdatePlan Plan { get; } = plan;
 }

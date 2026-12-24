@@ -1,0 +1,30 @@
+@if (ActiveImage is (var request, var selected))
+{
+    <ModalDialog Title="@selected.Label" Eyebrow="@Text["Redesign.Sprite"]" Closed="CloseDialog" Class="tracker-base-shared-sprite-viewer">
+        @if (request.Images.Count > 1)
+        {
+            <div class="tracker-base-sprite-tabs" role="group" aria-label="@Text["PokemonSprite.ChooseSprite"]">
+                @foreach (PokemonSpriteDialogImage image in request.Images)
+                {
+                    <button type="button" aria-pressed="@((image.Part == selected.Part).ToString().ToLowerInvariant())" title="@(image.Artist is null ? image.Label : Text["PokemonSprite.ArtistCredit", image.Artist].Value)" aria-controls="shared-sprite-image" aria-label="@Text["PokemonSprite.Enlarge", image.Label]" @onclick="() => SelectImage(image.Part)">
+                        <img src="@image.Source" alt="" />
+                        <small>@GetPartLabel(image.Part)</small>
+                        <strong>@image.Label</strong>
+                    </button>
+                }
+            </div>
+        }
+        <SceneFrame Types="@selected.Types" Class="sprite-stage" Switchable="true">
+            <div class="tracker-base-sprite-preview" id="shared-sprite-image"><img class="pokemon-sprite-image" style="@GetSizeStyle(request.Size)" src="@selected.Source" alt="@selected.Label" /></div>
+        </SceneFrame>
+        <p class="tracker-base-sprite-caption" aria-live="polite">
+            @if (request.Images.Count > 1) { @GetPartLabel(selected.Part) <span> · </span> }
+            <strong>@selected.Label</strong>
+            @if (selected.BaseStatTotal is > 0) { <span> · BST @selected.BaseStatTotal</span> }
+        </p>
+        @if (selected.Artist is { } artist)
+        {
+            <p class="tracker-base-sprite-caption" aria-live="polite">@Text["PokemonSprite.ArtistCredit", artist]</p>
+        }
+    </ModalDialog>
+}

@@ -1,0 +1,12 @@
+<div class="research-search">
+    <div class="research-search-field">
+        <UiIcon Kind="UiIconKind.Search" />
+        <input @ref="_input" type="search" placeholder="@Placeholder" aria-label="@Label" disabled="@Disabled"
+               @bind:get="Value" @bind:set="ValueChanged.InvokeAsync" @bind:event="oninput" @onkeydown="HandleKeyDown" @onkeydown:stopPropagation="true" />
+        @if (Value.Length > 0)
+        {
+            <button type="button" class="prism-clear-search" aria-label="@Text["Prism.Research.ClearSearch"]" title="@Text["Prism.Research.ClearSearch"]" disabled="@Disabled" @onclick="ClearAsync"><UiIcon Kind="UiIconKind.Close" /></button>
+        }
+    </div>
+    <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(Busy || Disabled)" @onclick="Search">@ActionLabel</button>
+</div>

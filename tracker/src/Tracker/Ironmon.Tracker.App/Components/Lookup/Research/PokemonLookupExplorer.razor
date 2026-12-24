@@ -1,0 +1,83 @@
+@using Ironmon.Tracker.App.Components.Lookup.Archive
+
+<div class="lookup-explorer @(ReturnRequested.HasDelegate || _showDetail && _lookup is not null ? "research-explorer" : string.Empty)">
+    @if (!ReturnRequested.HasDelegate && (!_showDetail || _lookup is null))
+    {
+        <SpeciesSearchField @bind-Value="_query" @bind-Value:after="ResetSearch" Busy="@_loading"
+                            Placeholder="@Text["Lookup.Search.SearchPokemonName"]" Label="@Text["Lookup.Search.PokemonName"]"
+                            ActionLabel="@Text["Lookup.Search.Search"]" Search="SearchAsync" />
+
+        @if (_error is not null)
+        {
+            <p class="lookup-error" role="alert">@_error</p>
+        }
+        else if (_loading)
+        {
+            <p class="lookup-message">@LoadingMessage</p>
+        }
+        else if (_searched && _matches.Count == 0 && _lookup is null)
+        {
+            <p class="lookup-message">@Text["Lookup.Search.NoMatchingPokemon"]</p>
+        }
+
+        @if (_matches.Count > 0)
+        {
+            <p class="research-search-caption">@Text[DebugMode ? "Redesign.Tools.SearchMatchCount" : "Redesign.Archive.SearchMatchCount", _matchTotal]</p>
+            <div class="research-search-legend">
+                <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" />@Text["Lookup.Obtainability.Obtainable"]</span>
+                <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Unobtainable" />@Text["Lookup.Obtainability.Unobtainable"]</span>
+                @if (_matches.Any(match => match.PartnerOnly))
+                {
+                    <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" PartnerOnly="true" />@Text["Lookup.Obtainability.PartnerOnly"]</span>
+                }
+                <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Calculating" />@Text["Lookup.Obtainability.Calculating"]</span>
+            </div>
+            <SpeciesResults Matches="_matches" Total="_matchTotal" FocusSpeciesId="@_resultSpeciesId" GameRoot="@GameRoot" Disabled="@_loading" Selected="NavigateToPokemonAsync" />
+
+            <PageNavigator State="_searchPagination" Total="_matchTotal" Label="@Text["Lookup.Search.PokemonSearchResultPages"]" Previous="PreviousSearchPageAsync" Next="NextSearchPageAsync" Disabled="_loading" />
+        }
+        @if (!_searched && !_loading && _error is null)
+        {
+            @if (StartContent is not null && string.IsNullOrWhiteSpace(_query))
+            {
+                @StartContent
+            }
+            else if (ShowTeamShortcuts && Recipe is not null && Recipe.CollectionAttemptIds.Count > 0 && string.IsNullOrWhiteSpace(_query))
+            {
+                <ArchivePokemonHistory Recipe="Recipe" Shortcuts="true" GameRoot="@GameRoot" PokemonSelected="NavigateToPokemonAsync" />
+            }
+            else
+            {
+                <div class="research-search-empty"><UiIcon Kind="UiIconKind.Search" /><h3>@Text["Redesign.Archive.SearchTitle"]</h3><p>@Text[DebugMode ? "Redesign.Tools.SearchDescription" : "Redesign.Archive.SearchDescription"]</p></div>
+            }
+        }
+
+    }
+    @if (ReturnRequested.HasDelegate || _lookup is not null && _showDetail)
+    {
+        <div class="research-breadcrumb">
+            <button type="button" disabled="@(_loading && !ReturnRequested.HasDelegate)" @onclick="ReturnAsync">← @(ReturnRequested.HasDelegate ? ReturnLabel : Text["Redesign.Research.Results"])</button>
+            @if (Recipe is not null)
+            {
+                <span>@Text["Redesign.Research.Seed", Recipe.Seed]</span>
+            }
+        </div>
+        @if (_error is not null)
+        {
+            <p class="lookup-error" role="alert">@_error</p>
+        }
+        @if (_loading)
+        {
+            <p class="research-loading" role="status">@LoadingMessage</p>
+        }
+
+    }
+    @if (_lookup is not null && _showDetail)
+    {
+        <nav class="lookup-history" aria-label="@Text["Lookup.Search.PokemonLookupHistory"]">
+            <button type="button" aria-label="@Text["Lookup.Search.Back"]" disabled="@(!_history.CanGoBack || _loading)" @onclick="GoBackAsync">&#8592;</button>
+            <button type="button" aria-label="@Text["Lookup.Search.Forward"]" disabled="@(!_history.CanGoForward || _loading)" @onclick="GoForwardAsync">&#8594;</button>
+        </nav>
+        <PokemonLookupCard Pokemon="@_lookup" Recipe="@Recipe" DebugMode="@DebugMode" GameRoot="@GameRoot" PokemonSelected="NavigateToPokemonAsync" />
+    }
+</div>

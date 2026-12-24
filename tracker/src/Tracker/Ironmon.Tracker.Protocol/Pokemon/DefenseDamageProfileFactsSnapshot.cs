@@ -82,6 +82,11 @@ public sealed class DefenseDamageRuleFactSnapshot
     public bool Conditional { get; init; }
 
     /// <summary>
+    /// Gets the optional game-selected hit condition for an inspectable comparison.
+    /// </summary>
+    public string? HitCondition { get; init; }
+
+    /// <summary>
     /// Gets or initializes affected type identifiers, with an empty list applying to every type.
     /// </summary>
     [JsonRequired]

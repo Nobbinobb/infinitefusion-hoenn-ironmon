@@ -1,4 +1,4 @@
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Archive;
 using Ironmon.Tracker.Collection;
 using Ironmon.Tracker.Protocol.Lookup;
 using Microsoft.AspNetCore.Components;

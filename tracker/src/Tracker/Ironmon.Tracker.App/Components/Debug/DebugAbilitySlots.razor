@@ -3,14 +3,14 @@
     <nav class="research-group-tabs" aria-label="@Text["Debug.Abilities.InspectedAbilitySlots"]">
         @foreach (DebugAbilitySlotGroup group in GetVisibleGroups())
         {
-            <button type="button" aria-pressed="@(SelectedGroup == group ? "true" : "false")" @onclick="() => _selectedGroup = group">@(group == DebugAbilitySlotGroup.FinalFusion ? Text["Redesign.Research.FinalFusion"] : GetGroupName(group))</button>
+            <button type="button" aria-pressed="@(SelectedGroup == group ? "true" : "false")" @onclick="() => SelectGroup(group)">@(group == DebugAbilitySlotGroup.FinalFusion ? Text["Redesign.Research.FinalFusion"] : GetGroupName(group))</button>
         }
     </nav>
 }
 @if (Slots.Count > 0)
 {
-    <ObsidianSection Title="@GetGroupName(SelectedGroup)" Icon="ObsidianIconKind.Layers" Class="research-abilities">
-        <HeadingContent><small>@Text["Debug.Abilities.SlotCount", GetSlots(SelectedGroup).Count]</small></HeadingContent>
+    <ContentSection Title="@GetGroupName(SelectedGroup)" Icon="UiIconKind.Layers" Class="research-abilities">
+        <HeadingContent><button class="tools-text-button" type="button" aria-expanded="@(_details ? "true" : "false")" @onclick="ToggleDetails">@Text["Prism.Research.SlotDetails"] <UiIcon Kind="@(_details ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" /></button></HeadingContent>
         <ChildContent>
             @foreach (DebugAbilitySlotSnapshot slot in GetSlots(SelectedGroup))
             {
@@ -21,7 +21,7 @@
                     {
                         <span class="research-active">@Text["Debug.Abilities.ActiveHeading"]</span>
                     }
-                    <dl>
+                    <dl hidden="@(!_details)">
                         @if (slot.OriginalAbilityName is not null)
                         {
                             <div><dt>@Text["Debug.Abilities.Original"]</dt><dd>@slot.OriginalAbilityName</dd></div>
@@ -37,10 +37,10 @@
                     </dl>
                     @if (slot.RestrictedSourceReplaced)
                     {
-                        <p class="research-note">@Text["Debug.Abilities.RestrictedAbilityReplaced"]</p>
+                        <p class="research-note" hidden="@(!_details)">@Text["Debug.Abilities.RestrictedAbilityReplaced"]</p>
                     }
                 </article>
             }
         </ChildContent>
-    </ObsidianSection>
+    </ContentSection>
 }

@@ -1,10 +1,10 @@
 <section class="achievements-page" aria-labelledby="achievement-title" aria-busy="@(_loading ? "true" : "false")" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true">
     <header class="achievement-heading">
         <button type="button" class="achievement-back" aria-label="@Text[AchievementText.Back]" title="@Text[AchievementText.Back]" @onclick="BackRequested">
-            <ObsidianIcon Kind="ObsidianIconKind.ArrowRight" />
+            <UiIcon Kind="UiIconKind.ArrowRight" />
         </button>
         <h1 id="achievement-title">@Text[AchievementText.Title]</h1>
-        <div class="achievement-count"><strong>@(_hasSnapshot ? _earned.Count.ToString(CultureInfo.CurrentCulture) : _unknownCount)</strong> / @_totalAchievements</div>
+        <div class="achievement-count"><UiIcon Kind="UiIconKind.Award" /><strong>@(_hasSnapshot ? _earned.Count.ToString(CultureInfo.CurrentCulture) : _unknownCount)</strong> / @_totalAchievements</div>
     </header>
     @if (_hasSnapshot)
     {
@@ -16,14 +16,14 @@
     {
         <div class="achievement-controls">
             <div class="achievement-search">
-                <span class="achievement-search-icon"><ObsidianIcon Kind="ObsidianIconKind.Search" /></span>
-                <input type="search" aria-label="@Text[AchievementText.Search]" placeholder="@Text[AchievementText.Search]" autocomplete="off" @bind="_query" @bind:event="oninput" @bind:after="UpdateVisibleAchievements" @onkeydown="HandleSearchKeyDown" />
+                <span class="achievement-search-icon"><UiIcon Kind="UiIconKind.Search" /></span>
+                <input type="search" aria-label="@Text[AchievementText.Search]" placeholder="@Text[AchievementText.Search]" autocomplete="off" @bind="_query" @bind:event="oninput" @bind:after="ResetResults" @onkeydown="HandleSearchKeyDown" />
                 @if (!string.IsNullOrEmpty(_query))
                 {
-                    <button type="button" class="achievement-clear" aria-label="@Text[AchievementText.ClearSearch]" @onclick="ClearSearch"><ObsidianIcon Kind="ObsidianIconKind.Close" /></button>
+                    <button type="button" class="achievement-clear" aria-label="@Text[AchievementText.ClearSearch]" @onclick="ClearSearch"><UiIcon Kind="UiIconKind.Close" /></button>
                 }
             </div>
-            <select class="achievement-sort" aria-label="@Text[AchievementText.Sort]" @bind="_sort" @bind:after="UpdateVisibleAchievements">
+            <select class="achievement-sort" aria-label="@Text[AchievementText.Sort]" @bind="_sort" @bind:after="ResetResults">
                 <option value="@_newestSort">@Text[AchievementText.Newest]</option>
                 <option value="@_oldestSort">@Text[AchievementText.Oldest]</option>
                 <option value="@_nameSort">@Text[AchievementText.Name]</option>
@@ -33,7 +33,7 @@
     @if (_loading)
     {
         <div class="achievement-skeleton" role="status" aria-label="@Text[AchievementText.Loading]">
-            @for (int index = 0; index < 5; index++)
+            @foreach (int index in Enumerable.Range(0, PageSize))
             {
                 <div class="achievement-skeleton-row" aria-hidden="true"><span></span><div><i></i><i></i></div></div>
             }
@@ -42,7 +42,7 @@
     else if (!_hasSnapshot && _unavailable)
     {
         <div class="achievement-empty" role="status">
-            <span class="achievement-state-icon"><ObsidianIcon Kind="ObsidianIconKind.Star" /></span>
+            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Star" /></span>
             <h2>@Text[AchievementText.Unavailable]</h2>
             <p>@Text[AchievementText.TryLater]</p>
             <button type="button" class="achievement-state-action" @onclick="RetryAsync">@Text[AchievementText.Retry]</button>
@@ -51,7 +51,7 @@
     else if (_earned.Count == 0)
     {
         <div class="achievement-empty" role="status">
-            <span class="achievement-state-icon"><ObsidianIcon Kind="ObsidianIconKind.Star" /></span>
+            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Star" /></span>
             <h2>@Text[AchievementText.EmptyTitle]</h2>
             <p>@Text[AchievementText.EmptyDescription]</p>
         </div>
@@ -59,7 +59,7 @@
     else if (_visible.Count == 0)
     {
         <div class="achievement-empty" role="status">
-            <span class="achievement-state-icon"><ObsidianIcon Kind="ObsidianIconKind.Search" /></span>
+            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Search" /></span>
             <h2>@Text[AchievementText.NoMatches]</h2>
             <p>@Text[AchievementText.SearchHint]</p>
             <button type="button" class="achievement-state-action" @onclick="ClearSearch">@Text[AchievementText.ClearSearch]</button>
@@ -69,7 +69,7 @@
     {
         <div class="achievement-scroll" tabindex="0" aria-label="@Text[AchievementText.List]">
             <ol class="achievement-list">
-                @foreach (var achievement in _visible)
+                @foreach (var achievement in PageAchievements)
                 {
                     <li class="achievement-row" @key="achievement.Id">
                         @if (_icons.TryGetValue(achievement.Id, out string? image))
@@ -78,6 +78,7 @@
                             {
                                 <button type="button" class="achievement-artwork-button" aria-label="@Text[AchievementText.ViewArtwork, achievement.Name]" title="@Text[AchievementText.ViewArtwork, achievement.Name]" @onclick="() => OpenArtwork(achievement)">
                                     <img class="achievement-earned-icon" src="@image" alt="" width="50" height="50" />
+                                    <UiIcon Kind="UiIconKind.Expand" />
                                 </button>
                             }
                             else
@@ -100,6 +101,17 @@
                 }
             </ol>
         </div>
+        @if (PageCount > 1)
+        {
+            <nav class="prism-achievement-pages" aria-label="@Text["Prism.Pages"]">
+                <button type="button" disabled="@(_page == 0)" aria-label="@Text["Lookup.Search.Previous"]" @onclick="() => SelectPage(_page - 1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+                @foreach (int index in PageNumbers)
+                {
+                    <button type="button" @key="index" aria-current="@(index == _page ? "page" : null)" @onclick="() => SelectPage(index)">@(index + 1)</button>
+                }
+                <button type="button" disabled="@(_page >= PageCount - 1)" aria-label="@Text["Lookup.Search.Next"]" @onclick="() => SelectPage(_page + 1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+            </nav>
+        }
     }
 </section>
 @if (_artworkAchievement is { } selected)

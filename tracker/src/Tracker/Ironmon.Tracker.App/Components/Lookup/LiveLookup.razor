@@ -1,30 +1,48 @@
-<section class="obsidian-lookup" role="tabpanel" aria-label="@Text["Lookup.Live.Title"]">
-    <header class="obsidian-settings-heading">
+@using Ironmon.Tracker.App.Components.Common.Sprites
+@using Ironmon.Tracker.App.Components.Lookup.Areas
+
+<section class="tracker-base-lookup" role="tabpanel" aria-label="@Text["Lookup.Live.Title"]">
+    <header class="tracker-base-settings-heading">
         <h2>@Text["Lookup.Live.Title"]</h2>
     </header>
     @if (!HasActiveRun())
     {
-        <div class="obsidian-lookup-state"><ObsidianIcon Kind="ObsidianIconKind.Circle" /><h3>@Text["Lookup.Live.NoActiveRun"]</h3><p>@Text["Lookup.Live.NoActiveRunDescription"]</p></div>
+        <div class="tracker-base-lookup-state"><UiIcon Kind="UiIconKind.Circle" /><h3>@Text["Lookup.Live.NoActiveRun"]</h3><p>@Text["Lookup.Live.NoActiveRunDescription"]</p>
+            @if (MainMenuRequested.HasDelegate)
+            {
+                <button class="tracker-base-button tracker-base-primary" type="button" @onclick="MainMenuRequested">@Text["Prism.Lookup.Menu"]</button>
+            }
+        </div>
     }
     else if (GetPreparationProgress().Status != TrackerObtainabilityProgressStatus.Complete)
     {
         <ActiveRunLookupPreparation @key="GetActiveRunId()" Progress="@GetPreparationProgress()" />
     }
-    else
+    else if (GetActiveRunId() is string activeRunId)
     {
-        string activeRunId = GetActiveRunId()!;
-        <nav class="obsidian-lookup-tabs" role="tablist" aria-label="@Text["Lookup.Live.Sections"]">
+        <nav class="tracker-base-lookup-tabs" role="tablist" aria-label="@Text["Lookup.Live.Sections"]">
             @foreach (LiveLookupSection section in _sections)
             {
                 <button type="button" role="tab" aria-selected="@(_selectedSection == section ? "true" : "false")" @onclick="() => SelectSection(section)">@GetSectionName(section)</button>
             }
         </nav>
-        <div class="obsidian-lookup-content">
+        <div class="tracker-base-lookup-content">
             @if (_selectedSection == LiveLookupSection.TypeCoverage)
             {
                 <TypeCoveragePanel Game="@_connection.Game" State="@_connection.CurrentState" Selection="@_coverageSelection">
                     @if (Roster is { Members.Count: > 1 } team)
                     {
+                        <div class="prism-runner-choice" role="group" aria-label="@Text["Lookup.Coverage.MovesFrom"]">
+                            <strong>@Text["Lookup.Coverage.MovesFrom"]</strong>
+                            @foreach (PlayerPokemonSnapshot member in team.Members)
+                            {
+                                <button type="button" class="tracker-base-button" aria-pressed="@(!UseBothRunners && (SelectedMemberId ?? team.Members[0].MemberId) == member.MemberId ? "true" : "false")" disabled="@(member.MemberId is null)" @onclick="() => SelectCoverageSourceAsync(member.MemberId)">
+                                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="36" Interactive="false" FitVisibleBounds="true" />
+                                    @RosterMemberLabel.Format(team, member, Text)
+                                </button>
+                            }
+                            <button type="button" class="tracker-base-button" aria-pressed="@(UseBothRunners ? "true" : "false")" @onclick="() => SelectCoverageSourceAsync(_bothRunners)">@Text["Lookup.Coverage.BothPokemon"]</button>
+                        </div>
                         <label class="coverage-runner-picker">
                             <span>@Text["Lookup.Coverage.MovesFrom"]</span>
                             <select value="@(UseBothRunners ? _bothRunners : SelectedMemberId ?? team.Members[0].MemberId)" @onchange="SelectCoverageMember">
@@ -38,10 +56,9 @@
                     }
                 </TypeCoveragePanel>
             }
-            else
-            {
-                <AreaLookupExplorer @key="@($"active-areas-{activeRunId}")" SourceKey="@($"active:{activeRunId}:{_connection.CurrentState?.OverworldEncounters}")" RunId="@activeRunId" GameRoot="@GameRoot" FixedCategory="@GetAreaCategory()" ShowCategoryTabs="false" />
-            }
+            <div class="prism-directory" hidden="@(_selectedSection == LiveLookupSection.TypeCoverage)">
+                <AreaLookupExplorer @key="@($"active-areas-{activeRunId}")" SourceKey="@($"active:{activeRunId}:{_connection.CurrentState?.OverworldEncounters}")" RunId="@activeRunId" GameRoot="@GameRoot" CurrentMapId="@_connection.CurrentState?.CurrentMapId" FixedCategory="@(_selectedSection == LiveLookupSection.TypeCoverage ? null : GetAreaCategory())" ShowCategoryTabs="false" />
+            </div>
         </div>
     }
 </section>

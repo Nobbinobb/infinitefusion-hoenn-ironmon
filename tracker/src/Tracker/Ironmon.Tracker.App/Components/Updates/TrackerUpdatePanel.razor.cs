@@ -24,6 +24,8 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     private bool _dialogTransition;
     private bool _versionsExpanded;
     private bool _releaseChoicesLoaded;
+    private TrackerUpdateReview? _filesReview;
+    private bool _notesExpanded;
 
     /// <summary>
     /// Gets the shared signed update workflow and observable review state.
@@ -54,53 +56,28 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     private string? MissingSelectedVersion => Session.SelectedReleaseVersion is { } version && !Session.ReleaseChoices.Any(choice => choice.Version == version) ? version : null;
 
     /// <summary>
-    /// Expands the optional release choices and loads their signed availability only on first use.
+    /// Restores background focusability when the dialog host leaves the renderer.
     /// </summary>
-    /// <returns>The completed first catalog request, when the section is opening.</returns>
-    private async Task ToggleReleaseChoicesAsync()
+    /// <returns>The asynchronous focus cleanup.</returns>
+    public async ValueTask DisposeAsync()
     {
-        if (Session.IsBusy)
-            return;
-
-        _versionsExpanded = !_versionsExpanded;
-        if (_versionsExpanded && !_releaseChoicesLoaded)
-            await RefreshReleaseChoicesAsync();
+        _disposed = true;
+        Session.Changed -= HandleChanged;
+        Navigation.Capture = null;
+        Navigation.OpenUpdates = null;
+        Navigation.IsUpdateOpen = false;
+        if (_dialogHandle is { } handle)
+        {
+            _dialogHandle = null;
+            try
+            {
+                await JavaScript.InvokeVoidAsync(DetachDialog, handle);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
-
-    /// <summary>
-    /// Refreshes the eligible update targets while retaining the user's explicit selection.
-    /// </summary>
-    /// <returns>The completed signed release catalog request.</returns>
-    private async Task RefreshReleaseChoicesAsync()
-    {
-        if (Session.IsBusy)
-            return;
-
-        _releaseChoicesLoaded = true;
-        await Session.LoadReleaseChoicesAsync();
-    }
-
-    /// <summary>
-    /// Changes the persistent test-update opt-in and invalidates previously enumerated version choices.
-    /// </summary>
-    /// <param name="args">The native checkbox's selected state.</param>
-    /// <returns>The authenticated check and review for the chosen release channel.</returns>
-    private async Task ChangeTestReleasesAsync(ChangeEventArgs args)
-    {
-        if (Session.IsBusy)
-            return;
-
-        _releaseChoicesLoaded = false;
-        await Session.SetIncludeTestReleasesAsync(args.Value is true);
-    }
-
-    /// <summary>
-    /// Persists the channel used to launch the standalone updater.
-    /// </summary>
-    /// <param name="args">The updater checkbox's selected state.</param>
-    /// <returns>The completed preference change.</returns>
-    private Task ChangeTestUpdaterReleasesAsync(ChangeEventArgs args)
-        => Session.SetIncludeTestUpdaterReleasesAsync(args.Value is true);
 
     /// <summary>
     /// Subscribes to progress without delaying the first normal tracker render.
@@ -156,6 +133,126 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     }
 
     /// <summary>
+    /// Displays the full release notes over the update review.
+    /// </summary>
+    private void ExpandNotes()
+        => _notesExpanded = true;
+
+    /// <summary>
+    /// Returns to the current review without changing the selected release.
+    /// </summary>
+    private void CollapseNotes()
+        => _notesExpanded = false;
+
+    /// <summary>
+    /// Starts fresh per-file selection bound to this exact captured review.
+    /// </summary>
+    private void OpenFiles()
+    {
+        if (Session.IsBusy || Session.Review is not { } review)
+            return;
+
+        _filesReview = review;
+        foreach (var entry in review.Plan.Entries.Where(entry => Session.IsApproved(entry.Path)))
+            Session.Approve(entry.Path, false);
+    }
+
+    /// <summary>
+    /// Closes a file review without committing any selection.
+    /// </summary>
+    private void CancelFiles()
+        => _filesReview = null;
+
+    /// <summary>
+    /// Discards an obstructed review before checking the installation again.
+    /// </summary>
+    /// <returns>The completion of the new update check.</returns>
+    private Task CheckFilesAsync()
+    {
+        CancelFiles();
+        return Session.CheckAsync();
+    }
+
+    /// <summary>
+    /// Transfers explicit approvals only while the same review is still current.
+    /// </summary>
+    /// <param name="review">The review whose replaceable paths were individually selected.</param>
+    private void ApproveFiles(TrackerUpdateReview review)
+    {
+        if (Session.IsBusy || !ReferenceEquals(_filesReview, review) || !ReferenceEquals(Session.Review, review))
+            return;
+
+        CancelFiles();
+        foreach (var entry in review.Plan.Entries.Where(entry => entry.Action == Ironmon.Updater.Core.FilePlanAction.Conflict))
+            Session.Approve(entry.Path, true);
+    }
+
+    /// <summary>
+    /// Expands the optional release choices and loads their signed availability only on first use.
+    /// </summary>
+    /// <returns>The completed first catalog request, when the section is opening.</returns>
+    private async Task ToggleReleaseChoicesAsync()
+    {
+        if (Session.IsBusy)
+            return;
+
+        _versionsExpanded = !_versionsExpanded;
+        if (_versionsExpanded && !_releaseChoicesLoaded)
+            await RefreshReleaseChoicesAsync();
+    }
+
+    /// <summary>
+    /// Refreshes the eligible update targets while retaining the user's explicit selection.
+    /// </summary>
+    /// <returns>The completed signed release catalog request.</returns>
+    private async Task RefreshReleaseChoicesAsync()
+    {
+        if (Session.IsBusy)
+            return;
+
+        _releaseChoicesLoaded = true;
+        await Session.LoadReleaseChoicesAsync();
+    }
+
+    /// <summary>
+    /// Forwards the test release toggle to the release channel handler.
+    /// </summary>
+    /// <param name="enabled">Whether to include test releases.</param>
+    /// <returns>Completion of the release channel change.</returns>
+    private Task ToggleTestReleasesAsync(bool enabled)
+        => ChangeTestReleasesAsync(new() { Value = enabled });
+
+    /// <summary>
+    /// Forwards the test updater toggle to the updater channel handler.
+    /// </summary>
+    /// <param name="enabled">Whether to include test updater releases.</param>
+    /// <returns>Completion of the updater channel change.</returns>
+    private Task ToggleTestUpdaterReleasesAsync(bool enabled)
+        => ChangeTestUpdaterReleasesAsync(new() { Value = enabled });
+
+    /// <summary>
+    /// Changes the persistent test-update opt-in and invalidates previously enumerated version choices.
+    /// </summary>
+    /// <param name="args">The native checkbox's selected state.</param>
+    /// <returns>The authenticated check and review for the chosen release channel.</returns>
+    private async Task ChangeTestReleasesAsync(ChangeEventArgs args)
+    {
+        if (Session.IsBusy)
+            return;
+
+        _releaseChoicesLoaded = false;
+        await Session.SetIncludeTestReleasesAsync(args.Value is true);
+    }
+
+    /// <summary>
+    /// Persists the channel used to launch the standalone updater.
+    /// </summary>
+    /// <param name="args">The updater checkbox's selected state.</param>
+    /// <returns>The completed preference change.</returns>
+    private Task ChangeTestUpdaterReleasesAsync(ChangeEventArgs args)
+        => Session.SetIncludeTestUpdaterReleasesAsync(args.Value is true);
+
+    /// <summary>
     /// Returns to the origin with Escape, or requests safe cancellation while work is still running.
     /// </summary>
     /// <param name="args">The focused dialog keyboard event.</param>
@@ -185,7 +282,16 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     {
         Navigation.IsUpdateOpen = DialogVisible;
         if (!_disposed)
-            _ = InvokeAsync(StateHasChanged);
+            _ = InvokeAsync(() =>
+            {
+                if (!DialogVisible || Session.IsBusy || !ReferenceEquals(Session.Review, _filesReview))
+                    _filesReview = null;
+
+                if (!DialogVisible || Session.IsBusy)
+                    _notesExpanded = false;
+
+                StateHasChanged();
+            });
     }
 
     /// <summary>
@@ -216,28 +322,4 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     /// <returns>The localized number of mebibytes.</returns>
     private static string Megabytes(long bytes)
         => (bytes / (1024d * 1024d)).ToString(NumberFormat, CultureInfo.CurrentCulture);
-
-    /// <summary>
-    /// Restores background focusability when the dialog host leaves the renderer.
-    /// </summary>
-    /// <returns>The asynchronous focus cleanup.</returns>
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        Session.Changed -= HandleChanged;
-        Navigation.Capture = null;
-        Navigation.OpenUpdates = null;
-        Navigation.IsUpdateOpen = false;
-        if (_dialogHandle is { } handle)
-        {
-            _dialogHandle = null;
-            try
-            {
-                await JavaScript.InvokeVoidAsync(DetachDialog, handle);
-            }
-            catch (JSDisconnectedException)
-            {
-            }
-        }
-    }
 }

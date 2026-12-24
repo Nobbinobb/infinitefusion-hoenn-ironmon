@@ -1,50 +1,41 @@
 @if (Compact)
 {
-    <div class="obsidian-archive-export">
-        <button type="button" class="obsidian-button obsidian-settings-primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync"><ObsidianIcon Kind="ObsidianIconKind.Upload" />@(_busy ? Text["Redesign.Seeds.Working"] : Text["Seeds.Export.Create"])</button>
+    <div class="tracker-base-archive-export">
+        <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync"><UiIcon Kind="UiIconKind.Upload" />@(_busy ? Text["Redesign.Seeds.Working"] : Text["Prism.Seed.Exported"])</button>
         @if (!_dialogOpen && !string.IsNullOrWhiteSpace(_message) && !_succeeded)
         {
-            <p class="obsidian-sharing-message error" role="status">@_message</p>
+            <p class="prism-seed-message error" role="status">@_message</p>
         }
     </div>
 }
 else
 {
-    <ObsidianSection Title="@Title" Icon="ObsidianIconKind.Upload">
-        <p class="obsidian-settings-description">@Description</p>
-        <div class="obsidian-settings-actions">
-            <button type="button" class="obsidian-settings-button obsidian-settings-primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync">@(_busy ? Text["Redesign.Seeds.Working"] : Text["Seeds.Export.Create"])<ObsidianIcon Kind="ObsidianIconKind.ArrowUpRight" /></button>
+    <ContentSection Title="@Title" Icon="UiIconKind.Upload">
+        <p>@Description</p>
+        <div class="prism-seed-actions">
+            <button type="button" class="primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync"><UiIcon Kind="UiIconKind.Sprout" />@(_busy ? Text["Redesign.Seeds.Working"] : Text["Seeds.Export.Create"])</button>
         </div>
-        <p class="obsidian-sharing-note">@Text["Redesign.Seeds.ChallengeNote"]</p>
+        <p class="prism-seed-note"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.Seed.Shared"]</p>
         @if (!_dialogOpen && !string.IsNullOrWhiteSpace(_message) && !_succeeded)
         {
-            <p class="obsidian-sharing-message error" role="status">@_message</p>
+            <p class="prism-seed-message error" role="status">@_message</p>
         }
-    </ObsidianSection>
+    </ContentSection>
 }
 @if (_dialogOpen)
 {
-    <div class="obsidian-sharing-dialog">
-        <ObsidianDialog Title="@Text["Redesign.Seeds.ShareRun"]" Eyebrow="@Text["Redesign.Seeds.TokenReady"]" Closed="CloseDialog">
-            <p>@Text["Redesign.Seeds.ShareDescription"]</p>
-            @if (_runFormat == RunManagementProtocol.ExperimentalDoubles)
-            {
-                <p>@Text["Common.RunFormat.ExperimentalDoubles"]</p>
-            }
-            <textarea class="obsidian-seed-token" readonly rows="4" aria-label="@Text["Seeds.Export.TokenLabel"]">@_token</textarea>
-            <div class="obsidian-settings-actions">
-                <button type="button" class="obsidian-settings-button obsidian-settings-primary" disabled="@(Disabled || _busy)" @onclick="CopyAsync"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@(_copied ? Text["Seeds.Export.Copied"] : Text["Seeds.Export.Copy"])</button>
-                <button type="button" class="obsidian-settings-button" disabled="@(Disabled || _busy)" @onclick="SaveAsync"><ObsidianIcon Kind="ObsidianIconKind.FileDown" />@Text["Seeds.Export.Save"]</button>
-            </div>
-            @if (_copied)
-            {
-                <p class="obsidian-sharing-message success" role="status">@Text["Seeds.Messages.Copied"]</p>
-            }
-            @if (!string.IsNullOrWhiteSpace(_message))
-            {
-                <p class="obsidian-sharing-message @(_succeeded ? "success" : "error")" role="status">@_message</p>
-            }
-            <p class="obsidian-sharing-note">@Text["Redesign.Seeds.ChallengeNote"]</p>
-        </ObsidianDialog>
-    </div>
+    <ModalDialog Class="prism-seed-dialog" Title="@Text["Redesign.Seeds.ShareRun"]" Closed="CloseDialog" Busy="@_busy">
+        <div class="prism-seed-summary"><strong><UiIcon Kind="UiIconKind.Sprout" />@_sourceName</strong><span>@(_runFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</span></div>
+        <p>@Text["Redesign.Seeds.ShareDescription"]</p>
+        <textarea class="tracker-base-seed-token" readonly rows="4" spellcheck="false" aria-label="@Text["Seeds.Export.TokenLabel"]">@_token</textarea>
+        <div class="prism-seed-actions pair">
+            <button type="button" class="primary" disabled="@_busy" @onclick="CopyAsync"><UiIcon Kind="UiIconKind.Copy" />@(_copied ? Text["Seeds.Export.Copied"] : Text["Seeds.Export.Copy"])</button>
+            <button type="button" disabled="@_busy" @onclick="SaveAsync"><UiIcon Kind="UiIconKind.FileDown" />@Text["Seeds.Export.Save"]</button>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <p class="prism-seed-message @(_succeeded ? "success" : "error")" role="status">@_message</p>
+        }
+        <p class="prism-seed-note"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.Seed.Shared"]</p>
+    </ModalDialog>
 }

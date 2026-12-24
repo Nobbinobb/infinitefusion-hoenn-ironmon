@@ -1,0 +1,12 @@
+<details class="research-generator" aria-label="@Heading">
+    <summary><UiIcon Kind="UiIconKind.Layers" /><span>@Heading</span><UiIcon Kind="UiIconKind.ChevronRight" /></summary>
+    <dl class="debug-data-grid">
+        @foreach (GeneratorDiagnosticEntrySnapshot entry in Diagnostics.Entries)
+        {
+            <div class="@(IsWide(entry) ? "wide" : string.Empty)">
+                <dt>@FormatLabel(entry.Key)</dt>
+                <dd>@entry.Value</dd>
+            </div>
+        }
+    </dl>
+</details>

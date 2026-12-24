@@ -36,4 +36,14 @@ public sealed class EvolutionSnapshot
     /// Gets or initializes the localized compact requirement text.
     /// </summary>
     public required string Requirement { get; init; }
+
+    /// <summary>
+    /// Gets whether the original runner meets every checked requirement, or null for an unverified method.
+    /// </summary>
+    public bool? Ready { get; init; }
+
+    /// <summary>
+    /// Gets whether a usable evolution item is carried, or null for methods without a bag item.
+    /// </summary>
+    public bool? ItemInBag { get; init; }
 }

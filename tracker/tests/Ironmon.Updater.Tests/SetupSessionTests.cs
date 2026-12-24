@@ -111,9 +111,11 @@ public sealed class SetupSessionTests
             session.Cancel();
             await install.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.False(session.CoreInstalled);
+            Assert.True(session.WasCancelled);
             Assert.Null(session.Error);
             Assert.Null(UpdateTransaction.ReadActiveId(fixture.Release.Root));
             await session.ReviewAsync(fixture.Release.Root, null, true);
+            Assert.False(session.WasCancelled);
             Assert.True(session.CanInstall, session.Error);
         }
         finally
@@ -411,6 +413,32 @@ public sealed class SetupSessionTests
     }
 
     /// <summary>
+    /// Shows the channel of the chosen version without fetching metadata when the selection changes.
+    /// </summary>
+    /// <returns>Completion after the local catalog and selection checks.</returns>
+    [Fact]
+    public async Task ExplicitSelectionShowsOnlyTheChosenTestRelease()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        using var versions = await SetupReleaseCatalogFixture.CreateAsync(fixture.Release);
+        versions.HistoricalReleaseIsTest = true;
+        using var sprites = new CustomSpriteSheetInstaller();
+        using var session = Create(fixture, sprites, new Platform(), versions);
+        await session.LoadReleaseChoicesAsync();
+        Assert.Null(session.Error);
+        Assert.False(session.IsTestRelease);
+        versions.Requests.Clear();
+        session.SelectReleaseVersion(SignedReleaseFixture.VersionB);
+        Assert.True(session.IsTestRelease);
+        session.SelectReleaseVersion(SignedReleaseFixture.VersionC);
+        Assert.False(session.IsTestRelease);
+        session.SelectReleaseVersion(SignedReleaseFixture.VersionB);
+        session.SelectReleaseVersion(null);
+        Assert.False(session.IsTestRelease);
+        Assert.Empty(versions.Requests);
+    }
+
+    /// <summary>
     /// Checks the selected release's exact runtime before changing the installation or installing WebView2.
     /// </summary>
     [Fact]
@@ -460,6 +488,34 @@ public sealed class SetupSessionTests
     }
 
     /// <summary>
+    /// Reads the current channel from each verified tracker target without a catalog or latest-release request.
+    /// </summary>
+    /// <returns>Completion after reviewing the same signed target before and after its promotion.</returns>
+    [Fact]
+    public async Task StandaloneReviewReadsTheCurrentChannelFromTheExactTag()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        PrepareGame(fixture);
+        var root = fixture.Release.Root;
+        var target = new StandaloneUpdateTarget(root, SignedReleaseFixture.VersionB, TransactionStorage.Hash(fixture.Release.Evidence.Manifest));
+        using var versions = await SetupReleaseCatalogFixture.CreateAsync(fixture.Release);
+        versions.HistoricalReleaseIsTest = true;
+        using var sprites = new CustomSpriteSheetInstaller();
+        using var session = Create(fixture, sprites, new Platform(), versions);
+        session.BindUpdateTarget(target);
+        Assert.False(session.IsTestRelease);
+        await session.ReviewAsync(root, null, true);
+        Assert.Null(session.Error);
+        Assert.True(session.IsTestRelease);
+        Assert.Single(versions.Requests, uri => uri.AbsoluteUri == ReleaseProtocol.ReleaseTagUrl + target.Version);
+        versions.HistoricalReleaseIsTest = false;
+        await session.ReviewAsync(root, null, true);
+        Assert.Null(session.Error);
+        Assert.False(session.IsTestRelease);
+        Assert.DoesNotContain(versions.Requests, uri => uri.AbsoluteUri == ReleaseProtocol.ReleaseListUrl || uri.AbsoluteUri == ReleaseProtocol.LatestReleaseUrl);
+    }
+
+    /// <summary>
     /// Rejects a mutable release replacement before reviewing the standalone tracker's pinned selection.
     /// </summary>
     [Fact]
@@ -468,6 +524,7 @@ public sealed class SetupSessionTests
         using var fixture = new TrackerUpdateTestFixture();
         PrepareGame(fixture);
         using var versions = await SetupReleaseCatalogFixture.CreateAsync(fixture.Release);
+        versions.HistoricalReleaseIsTest = true;
         using var sprites = new CustomSpriteSheetInstaller();
         using var session = Create(fixture, sprites, new Platform(), versions);
         var root = fixture.Release.Root;
@@ -479,6 +536,7 @@ public sealed class SetupSessionTests
 
         await session.ReviewAsync(root, null, true);
         Assert.Equal(UpdaterText.SetupVersionsReleaseChanged, session.Error);
+        Assert.False(session.IsTestRelease);
         Assert.Null(session.Review);
         Assert.Equal(before, await InstallationFileSnapshot.ReadAsync(root));
     }

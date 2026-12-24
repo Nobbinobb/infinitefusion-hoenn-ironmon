@@ -1,0 +1,26 @@
+@using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<div class="research-search-list @(Total <= 7 ? "prism-wide-results" : null)" aria-label="@Text["Lookup.Search.PokemonSearchResults"]">
+    @foreach (PokemonSearchMatch match in Matches)
+    {
+        <button @key="match.SpeciesId" @ref="_buttons[match.SpeciesId]" type="button" class="research-search-match" disabled="@Disabled" @onclick="() => Selected.InvokeAsync(match)">
+            <PokemonSprite FitVisibleBounds="true" Interactive="false" GameRoot="@GameRoot" SpritePath="@_sprites.GetValueOrDefault(match.SpeciesId)" Label="@match.SpeciesName" Size="40" />
+            <span class="prism-match-label"><strong>@match.SpeciesName</strong><small>@match.SpeciesId</small></span>
+            @if (Total <= 7 && match.Types.Count != 0)
+            {
+                <span class="research-types">
+                    @foreach (string type in match.Types)
+                    {
+                        <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
+                    }
+                </span>
+            }
+            <PokemonObtainabilityMark Status="@match.ObtainabilityStatus" PartnerOnly="@match.PartnerOnly" />
+            @if (!MaterialPicker)
+            {
+                <UiIcon Kind="UiIconKind.ArrowUpRight" />
+            }
+        </button>
+    }
+</div>

@@ -13,6 +13,11 @@ public sealed class PokemonSearchMatch
     }
 
     /// <summary>
+    /// Gets visible type identifiers when supplied by the game.
+    /// </summary>
+    public IReadOnlyList<string> Types { get; init; } = [];
+
+    /// <summary>
     /// Gets or initializes the stable species and form identifier.
     /// </summary>
     public required string SpeciesId { get; init; }

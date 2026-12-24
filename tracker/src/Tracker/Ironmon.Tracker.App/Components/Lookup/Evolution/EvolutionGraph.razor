@@ -1,0 +1,167 @@
+@using Ironmon.Tracker.App.Components.Common.Moves
+
+<section class="evolution-graph" aria-label="@Text["Lookup.Graph.EvolutionGraph"]">
+    <div class="evolution-graph-viewport" tabindex="0" role="group" aria-label="@Text["Lookup.Graph.EvolutionGraph"]" @ref="_viewport">
+        <div class="evolution-graph-canvas" style="@CanvasStyle">
+            @foreach ((int Level, double Top, double Height) band in _levelBands)
+            {
+                <div @key="band.Level" class="evolution-graph-level-band" style="@GetLevelBandStyle(band.Top, band.Height)">
+                    <span class="evolution-graph-level-label">@Text["Lookup.Graph.Level", band.Level]</span>
+                </div>
+            }
+
+            @if (CompactRows)
+            {
+                @foreach (var range in GetCompactRanges())
+                {
+                    <button @key="range.Key"
+                            type="button"
+                            class="evolution-graph-range-selector @(IsRangeActive(range.Key.Level, range.Key.PageIndex) ? "active" : null) @(IsFocusRange(range.Key.Level, range.Key.PageIndex) ? "focused" : null) @(range.PortalCount > 0 ? "connected" : null) @(!IsRangeReachable(range.Key.Level, range.Key.PageIndex) ? "unavailable" : null)"
+                            style="@GetRangeStyle(range.Value.X, range.Value.Y)"
+                            title="@GetRangeTitle(range.Key.Level, range.Key.PageIndex)"
+                            aria-label="@GetRangeTitle(range.Key.Level, range.Key.PageIndex)"
+                            aria-pressed="@(IsRangeActive(range.Key.Level, range.Key.PageIndex) ? "true" : "false")"
+                            @onclick="() => SelectRangeAsync(range.Key.Level, range.Key.PageIndex)">
+                        <span>@GetRangeLabel(range.Key.Level, range.Key.PageIndex)</span>
+                        @if (range.PortalCount > 0)
+                        {
+                            <small title="@Text["Lookup.Graph.HiddenConnections", range.PortalCount]">@range.PortalCount</small>
+                        }
+                    </button>
+                }
+            }
+            else
+            {
+                @foreach ((int Level, int PageIndex, double X, double Y) range in _expandedRangeLabels)
+                {
+                    <div @key="range" class="evolution-graph-range-label @(!IsRangeReachable(range.Level, range.PageIndex) ? "unavailable" : null)" style="@GetRangeStyle(range.X, range.Y)" title="@GetRangeTitle(range.Level, range.PageIndex)">@GetRangeLabel(range.Level, range.PageIndex)</div>
+                }
+            }
+
+            <svg class="evolution-graph-lines" width="@_canvasWidth" height="@_canvasHeight" viewBox="@SvgViewBox" aria-hidden="true">
+                <defs>
+                    <marker id="@_activeArrowMarkerId" class="active" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+                        <path d="M 0 0 L 8 4 L 0 8 z" />
+                    </marker>
+                    <marker id="@_unavailableArrowMarkerId" class="unavailable" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+                        <path d="M 0 0 L 8 4 L 0 8 z" />
+                    </marker>
+                    <marker id="@_faintArrowMarkerId" class="faint" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+                        <path d="M 0 0 L 8 4 L 0 8 z" />
+                    </marker>
+                </defs>
+
+                <g class="evolution-graph-paths">
+                    @foreach (var connection in GetVisibleConnections())
+                    {
+                        <path @key="connection.Edge.Key" class="@GetConnectionClass(connection.Active, connection.Available)" d="@GetPath(connection.Edge)" marker-end="@GetArrowMarkerReference(connection.Active, connection.Available)" />
+                    }
+                    @foreach ((string Key, string VisibleSpeciesId, int HiddenLevel, int HiddenPageIndex, bool HiddenIsSource, int Count, bool Active, bool Available) connection in _portalConnections)
+                    {
+                        <path @key="connection.Key" class="portal @GetConnectionClass(connection.Active, connection.Available)" d="@GetPortalPath(connection)" marker-end="@GetArrowMarkerReference(connection.Active, connection.Available)" />
+                    }
+                </g>
+            </svg>
+
+            <div class="evolution-graph-edge-labels">
+                @foreach (var branch in VisibleRouteLabels)
+                {
+                    <button @key="branch.Key" type="button" class="evolution-graph-edge-label @(branch.All(edge => UnavailableEdgeKeys?.Contains(edge.Key) == true) ? "unavailable" : null)" style="@GetLabelStyle(branch.Key)" title="@string.Join(Environment.NewLine, branch.SelectMany(edge => edge.EffectiveMethods))" @onclick="OpenRoutes">
+                        @if (branch.Count() > 1)
+                        {
+                            <span>@Text["Lookup.Graph.RouteCount", branch.Count()]</span>
+                        }
+                        else if (branch.FirstOrDefault() is { } edge)
+                        {
+                            @if (edge.ComponentSide != EvolutionCandidateSide.Normal)
+                            {
+                                <small data-side="@edge.ComponentSide" aria-label="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]" title="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]">@(edge.ComponentSide == EvolutionCandidateSide.Head ? "H" : "B")</small>
+                            }
+                            @foreach (string method in edge.EffectiveMethods)
+                            {
+                                <span>@method</span>
+                            }
+                        }
+                    </button>
+                }
+            </div>
+
+            @foreach (EvolutionTargetSnapshot node in _visibleNodes)
+            {
+                <div @key="node.SpeciesId" class="evolution-graph-node @(IsFocused(node.SpeciesId) ? "current" : null) @(IsRelated(node.SpeciesId) ? "related" : null) @(!IsReachable(node.SpeciesId) ? "unavailable" : null)" style="@GetNodeStyle(node.SpeciesId)">
+                    <EvolutionTargetButton Target="@node"
+                                           GameRoot="@GameRoot"
+                                           Selected="@Selected"
+                                           Focused="@(BranchSelectionEnabled ? Focused : default(EventCallback<string>))"
+                                           IsFocused="@IsFocused(node.SpeciesId)" />
+                </div>
+            }
+        </div>
+
+        <div class="evolution-graph-controls">
+            <button type="button" title="@Text["Prism.Graph.Fit"]" aria-label="@Text["Prism.Graph.Fit"]" @onclick="FitGraphAsync"><UiIcon Kind="UiIconKind.Expand" /></button>
+            <button type="button" title="@Text["Lookup.Graph.ZoomOut"]" aria-label="@Text["Lookup.Graph.ZoomOut"]" @onclick="ZoomOutAsync"><UiIcon Kind="UiIconKind.Minus" /></button>
+            <button class="evolution-graph-zoom" type="button" title="@Text["Lookup.Graph.ResetView"]" aria-label="@Text["Lookup.Graph.ResetView"]" @onclick="ResetViewAsync"><UiIcon Kind="UiIconKind.Crosshair" /><span data-graph-zoom></span></button>
+            <button type="button" title="@Text["Lookup.Graph.ZoomIn"]" aria-label="@Text["Lookup.Graph.ZoomIn"]" @onclick="ZoomInAsync"><UiIcon Kind="UiIconKind.Plus" /></button>
+        </div>
+    </div>
+    <div class="graph-selection">
+        <div class="prism-graph-focus">
+            <strong>@FocusedNode.SpeciesName</strong>
+            <div class="research-types">
+                @foreach (string type in FocusedNode.Types)
+                {
+                    <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
+                }
+            </div>
+        </div>
+        <button class="graph-focused-routes" type="button" @onclick="OpenRoutes">
+            <span>@Text["Redesign.Graph.Routes"]</span>
+            <strong>@Edges.Count(IsActive)</strong>
+            <UiIcon Kind="UiIconKind.ChevronRight" />
+        </button>
+        @if (FocusedNode.CombatPartner is { } partner)
+        {
+            <PokemonRelationButton Relation="@partner" IsCombatPartner="true" PartnerLabel="@(FocusedNode.PartnerOnly ? Text["Lookup.Graph.AcquirePartner"].Value : null)"
+                                   GameRoot="@GameRoot" Disabled="@(!PartnerSelected.HasDelegate)" Selected="@(_ => PartnerSelected.InvokeAsync(partner))" />
+        }
+    </div>
+</section>
+@if (_routesOpen)
+{
+    <ModalDialog Eyebrow="@Text["Redesign.Graph.Routes"]" Title="@FocusedNode.SpeciesName" Closed="CloseRoutes">
+        <div class="graph-routes">
+            @foreach (bool incoming in new[] { true, false })
+            {
+                @if (GetFocusedRoutes(incoming) is { Count: > 0 } routes)
+                {
+                    <p class="graph-route-heading">@Text[incoming ? "Redesign.Graph.Incoming" : "Redesign.Graph.Outgoing"]</p>
+                    @foreach (EvolutionGraphEdge edge in routes)
+                    {
+                        <div class="graph-route" @key="edge.Key">
+                            <EvolutionTargetButton Target="@GetRouteTarget(edge, incoming)" GameRoot="@GameRoot" Selected="SelectRouteAsync" />
+                            <div class="graph-route-methods">
+                                @if (edge.ComponentSide != EvolutionCandidateSide.Normal)
+                                {
+                                    <small data-side="@edge.ComponentSide" aria-label="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]" title="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]">@(edge.ComponentSide == EvolutionCandidateSide.Head ? "H" : "B")</small>
+                                }
+                                @foreach (string method in edge.EffectiveMethods)
+                                {
+                                    <span>@method</span>
+                                }
+                                @if (UnavailableEdgeKeys?.Contains(edge.Key) == true)
+                                {
+                                    <small class="graph-unavailable">@Text["Prism.Graph.Unavailable"]</small>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            }
+            @if (!Edges.Any(IsActive))
+            {
+                <p>@Text["Redesign.Graph.NoRoutes"]</p>
+            }
+        </div>
+    </ModalDialog>
+}

@@ -142,7 +142,7 @@ public sealed class CombinedUpdate(ReleaseVerifier verifier, ReleaseDownloadStor
             await CombinedGitVerification.PreserveAsync(description, game.Metadata, cancellationToken).ConfigureAwait(false);
             var engine = new UpdateTransaction(authority, token => UpdateProcessIdentity.EnsureInstallationIdleAsync(root, UpdaterHandoff.TrackerRelativePath, token));
             await engine.PrepareOwnedAsync(description, extracted, game.Metadata, cancellationToken).ConfigureAwait(false);
-            return new PreparedIronmonUpdate(root, description.TransactionId, helper.Version, helper.Content, manifest.IronmonVersion);
+            return new PreparedIronmonUpdate(root, description.TransactionId, helper.Version, helper.Content, manifest.IronmonVersion) { BackupVersion = authorization.Request.CurrentVersion };
         }
         finally
         {

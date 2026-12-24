@@ -1,0 +1,210 @@
+.prism .detail-panel.prism-inventory {
+    --bag-wash:linear-gradient(110deg,#324a78,#343d6a);
+    --bag-edge:inset 0 0 0 1.5px #9fbaff,inset 0 3px 6px #badcff15;
+    --bag-sub:#c0cdef;
+    display:flex;
+    flex-direction:column;
+    width:min(438px,100%);
+    max-height:calc(100dvh - 38px);
+    padding:18px;
+    gap:14px;
+    background:radial-gradient(ellipse at 2% -10%,#39497973,transparent 58%),linear-gradient(145deg,#222c52,#151c38 90%);
+    color:#f4f6ff;
+    border-color:#46547f;
+}
+.prism-inventory > * { flex:none; }
+.prism .prism-inventory .detail-panel-header { padding:0 0 0 2px; margin:0; }
+.prism .prism-inventory .card-kicker { color:#c1cefa; margin:0 0 4px; font-size:11px; line-height:15px; font-weight:800; letter-spacing:1px; }
+.prism .prism-inventory h2 { font-size:24px; font-weight:800; }
+.prism .prism-inventory .detail-close { width:44px; height:44px; background:#101932; border-radius:12px; }
+.prism .prism-inventory :is(.bag-tabs,.bag-list) button {
+    border:0;
+    background:transparent;
+    color:inherit;
+    padding:0;
+    min-width:0;
+    font:inherit;
+    text-align:left;
+}
+.prism-inventory button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
+.prism-inventory .bag-tabs {
+    display:grid;
+    grid-template-columns:1fr 1.04fr 1fr 1.38fr .94fr;
+    gap:2px;
+    padding:4px;
+    background:#0f1631;
+    border-radius:14px;
+    box-shadow:inset 0 0 0 1px #95afee2b;
+}
+.prism .prism-inventory .bag-tabs button {
+    display:grid;
+    min-height:56px;
+    align-content:center;
+    justify-items:center;
+    gap:3px;
+    text-align:center;
+    border-radius:10px;
+    color:var(--bag-sub);
+}
+.prism-inventory .bag-tabs span { display:flex; align-items:center; gap:5px; font-weight:700; font-size:16px; }
+.prism-inventory .bag-tabs b { font-size:12px; line-height:16px; font-weight:600; }
+.prism .prism-inventory .bag-tabs [aria-pressed=true] {
+    color:white;
+    background:linear-gradient(125deg,#435f93,#56568d);
+    box-shadow:inset 0 0 0 1px #bed2ff94,inset 0 2px 6px #cbd6ff24,0 2px 5px #04092470;
+}
+.prism-inventory .bag-recipient { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.prism-inventory .bag-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }
+.prism-inventory .bag-heading strong { font-size:15px; line-height:20px; white-space:nowrap; }
+.prism-inventory .bag-heading > span { color:var(--bag-sub); font:inherit; font-weight:600; font-size:13px; text-align:right; }
+.prism .prism-inventory .bag-party { margin:0; gap:8px; }
+.prism .bag-party .tracker-base-roster-entry {
+    min-height:78px;
+    padding:8px;
+    gap:4px;
+    background:#121a36;
+    border:0;
+    color:inherit;
+    border-radius:13px;
+    box-shadow:inset 0 0 0 1px #95acec4a;
+}
+.prism .bag-party .tracker-base-roster-entry:has([aria-pressed=true]),
+.prism .prism-inventory .bag-stack[aria-pressed=true] { background:var(--bag-wash); box-shadow:var(--bag-edge); }
+.bag-party .pokemon-sprite-host { pointer-events:none; }
+.prism .bag-party .tracker-base-enemy-option { min-width:0; grid-template-columns:minmax(0,1fr); gap:4px; padding:0 3px; }
+.prism .bag-party .bag-name { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
+.prism .bag-party .bag-name strong { font-size:16px; font-weight:700; line-height:20px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.prism .bag-party .condition-badge { font-size:10px; padding:1px 3px; line-height:13px; }
+.prism .bag-party .bag-hp small { color:#e1e9ff; font-size:12px; font-weight:600; line-height:16px; white-space:normal; }
+.prism .bag-party .bag-hp em { color:#86ffe2; font-style:normal; font-weight:700; }
+.prism .bag-party .tracker-base-hp-caption { display:none; }
+.prism .bag-party .tracker-base-hp-track { margin-top:4px; height:6px; }
+.prism .bag-party .tracker-base-hp-track > span { border-radius:0; }
+.prism .bag-party .tracker-base-hp-track::after {
+    content:"";
+    width:var(--recovery);
+    background:repeating-linear-gradient(120deg,#91f9db 0 3px,#60d7b6 3px 6px);
+}
+.prism-inventory .bag-list {
+    flex:0 1 auto;
+    min-height:68px;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    scrollbar-color:#7185b8 #0f1631;
+    border-radius:14px;
+    background:#101733;
+    box-shadow:inset 0 0 0 1px #95acec3b;
+    user-select:none;
+}
+.prism .prism-inventory .bag-list .bag-stack {
+    display:grid;
+    position:relative;
+    grid-template-columns:52px minmax(0,1fr) auto 20px;
+    align-items:center;
+    min-height:74px;
+    width:100%;
+    padding:11px 14px 11px 10px;
+    gap:10px;
+    border-radius:13px;
+}
+.prism .prism-inventory .bag-list:has(.bag-picks) .bag-stack { min-height:64px; padding-block:6px; }
+.prism-inventory .bag-stack[aria-pressed=false] + .bag-stack[aria-pressed=false]::before {
+    content:"";
+    position:absolute;
+    inset:0 13px auto;
+    height:1px;
+    background:#273454;
+}
+.prism-inventory .bag-tile {
+    display:grid;
+    place-items:center;
+    width:52px;
+    height:52px;
+    border-radius:10px;
+    background:linear-gradient(145deg,#273359,#1a2344);
+    box-shadow:inset 0 0 0 1px #a0bbff29;
+    pointer-events:none;
+}
+.prism .prism-inventory .pokemon-sprite { background:transparent; padding:0; border:0; box-shadow:none; border-radius:0; }
+.prism .prism-inventory .pokemon-sprite-image { image-rendering:pixelated; }
+.prism-inventory .bag-copy { display:grid; min-width:0; gap:4px; overflow-wrap:anywhere; }
+.prism-inventory .bag-copy > span:first-child { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; }
+.prism-inventory .bag-copy strong { font-size:16px; font-weight:700; line-height:20px; }
+.prism-inventory .bag-copy b { font-size:14px; color:#c2d0fc; }
+.prism-inventory .bag-copy > span:last-child { color:var(--bag-sub); font-size:13px; line-height:18px; text-wrap:pretty; }
+.prism-inventory [aria-pressed=true] .bag-copy > span:last-child { color:#e1e8ff; }
+.prism-inventory .bag-gain { color:#71f9ce; font-size:14px; white-space:nowrap; }
+.prism-inventory .bag-hint { color:#b3bde0; font-size:12px; }
+.prism-inventory .bag-check { width:20px; height:20px; display:grid; place-items:center; border-radius:5px; box-shadow:inset 0 0 0 1.5px #7584b988; }
+.prism-inventory [aria-pressed=true] .bag-check { background:#b6d6ff; color:#152348; box-shadow:none; }
+.prism-inventory [aria-pressed=false] .bag-check svg { visibility:hidden; }
+.prism-inventory .bag-check svg { width:16px; height:16px; stroke-width:2.4; }
+.prism-inventory .bag-picks { display:grid; gap:4px; padding:10px; border-radius:13px; background:#28375b; }
+.prism-inventory .bag-picks > strong { font-size:12px; color:#d9e3ff; padding:0 4px 3px; }
+.prism .prism-inventory .bag-list .bag-picks button {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    min-height:44px;
+    padding:4px 10px;
+    gap:7px;
+    border-radius:9px;
+    background:#182241;
+}
+.prism .prism-inventory .bag-list .bag-picks button[aria-pressed=true] { background:#425c8e; box-shadow:inset 0 0 0 1.5px #b5ceff; }
+.prism-inventory .bag-picks .move-type { display:flex; color:var(--type-ink); gap:7px; align-items:center; }
+.prism-inventory .bag-picks .category-icon { width:26px; height:26px; padding:3px; border-radius:8px; background:color-mix(in srgb,var(--move-type) 18%,#252e4d); border:1px solid color-mix(in srgb,var(--move-type) 42%,#45516d); }
+.prism-inventory .bag-picks b { margin-right:auto; font-size:15px; }
+.prism-inventory .bag-picks small { font-size:13px; white-space:nowrap; }
+.prism-inventory .bag-picks button:disabled { opacity:.63; }
+.prism .prism-inventory .bag-notice { display:flex; gap:9px; align-items:center; margin:0; padding:10px 12px; border-radius:10px; background:#3c3242; color:#ffdc9b; font-size:13px; line-height:18px; font-weight:550; }
+.prism-inventory .bag-notice svg { flex:none; }
+.prism .prism-inventory .dialog-actions { margin:0; padding:0; border:0; }
+.prism .prism-inventory .bag-confirm { display:flex; align-items:center; justify-content:center; width:100%; min-height:52px; border-radius:13px; font-size:16px; gap:12px; }
+.prism .prism-inventory .bag-confirm:disabled { opacity:1; color:#afbddb; background:#252e4a; border-color:#384565; box-shadow:none; }
+.prism .prism-inventory button:enabled:hover { filter:brightness(1.13); }
+@media (max-width:440px), (max-height:675px) {
+    .prism .detail-panel.prism-inventory { padding:12px; gap:9px; }
+    .prism .prism-inventory .bag-tabs button { min-height:50px; }
+    .prism-inventory .bag-tabs b { font-size:11px; }
+    .prism .bag-party .tracker-base-roster-entry { min-height:63px; padding:5px; }
+    .prism .prism-inventory .bag-list .bag-stack { padding:7px; gap:7px; min-height:66px; }
+    .prism-inventory .bag-copy strong { font-size:15px; }
+    .prism-inventory .bag-copy > span:last-child { font-size:12px; line-height:16px; }
+    .prism-inventory .bag-gain { font-size:12px; }
+}
+@media (max-width:395px) {
+    .prism .prism-inventory .bag-party { grid-auto-flow:row; gap:4px; }
+    .prism .prism-inventory .bag-stack .bag-hint { max-width:42px; }
+}
+.prism .prism-card .tracker-base-identity-actions .evolution-summary:disabled { opacity:1; cursor:default; }
+.prism .prism-card .evolution-summary strong { color:white; }
+.prism .prism-card .evolution-summary em { color:#bfceea; font-style:normal; font-weight:600; }
+.prism .prism-card .evolution-summary .requirement-ready,
+.prism .requirement-list .requirement-ready,
+.prism .requirement-list .requirement-ready > span { color:#70f5ae; }
+.prism .detail-panel.prism-requirements { width:min(398px,100%); display:block; padding:19px 19px 0; }
+.prism .prism-requirements .detail-panel-header { margin:0 0 16px; }
+.prism .prism-requirements .detail-close { width:44px; height:44px; }
+.prism .prism-requirements .card-kicker { color:#b6c8ef; letter-spacing:1px; font-size:11px; line-height:15px; font-weight:800; margin:0 0 4px; }
+.prism .prism-requirements .detail-panel-header h2 { font-size:24px; font-weight:800; }
+.prism .requirement-list { list-style:none; padding:0; margin:0; }
+.prism .requirement-list li {
+    display:grid;
+    grid-template-columns:32px minmax(0,1fr) auto;
+    align-items:center;
+    gap:10px;
+    min-height:50px;
+    padding:6px 0;
+    border-top:1px solid #7283ae55;
+    font-weight:650;
+    font-size:16px;
+    color:white;
+}
+.prism .requirement-list .bag-art { border:0; background:transparent; padding:0; box-shadow:none; cursor:default; }
+.prism .requirement-list img { image-rendering:pixelated; }
+.prism .requirement-list li > svg { justify-self:center; width:20px; height:20px; }
+.prism .requirement-list li > span:last-child { display:flex; align-items:center; gap:6px; color:#b6c3e6; font-size:13px; white-space:nowrap; }
+.prism .requirement-list li.requirement-ready > span:last-child { color:inherit; }
+.prism .requirement-list li > span svg { width:16px; height:16px; stroke-width:2.5; }

@@ -18,6 +18,12 @@ public partial class StarterSelection
     private bool _accepted;
 
     /// <summary>
+    /// Gets the starter and its localized display name while a choice awaits confirmation.
+    /// </summary>
+    private (StarterChoiceSnapshot Choice, string Name)? PendingConfirmation
+        => _pending is { } choice ? (choice, StarterChoiceCard.GetDisplayName(choice, Text)) : null;
+
+    /// <summary>
     /// Gets the connected-game request client.
     /// </summary>
     [Inject]

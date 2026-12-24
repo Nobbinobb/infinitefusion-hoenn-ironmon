@@ -114,6 +114,18 @@ module Ironmon
       move, pokemon, definition, native_move, user, target, battler, enemy,
       sensitive
     )
+    if !enemy && battler && @tracker_battle && experimental_doubles? &&
+       (native_move.is_a?(PokeBattle_Move_09A) || native_move.is_a?(PokeBattle_Move_09B))
+      visible = {}
+      @tracker_battle.battlers.each do |candidate|
+        next if !candidate || candidate == battler || candidate.fainted?
+        next unless @tracker_battle.pbOwnedByPlayer?(candidate.index) ||
+          (@tracker_enemy_pokemon_ids && tracker_visible_enemy?(candidate))
+        value = tracker_weight_move_power_presentation(move, native_move, battler, candidate, false)
+        visible[candidate.index.to_s] = value["display"]
+      end
+      presentation["target_power"] = visible
+    end
     presentation["type"] = type.to_s if type
     return presentation
   rescue Exception => e

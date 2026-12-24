@@ -19,11 +19,21 @@ module Ironmon
     "XDEFENSE", "XSPATK", "XSPECIAL", "XSPDEF", "XSPEED"
   ]
 
+  def self.tracker_run_rules(rules)
+    result = { "wild_policy" => rules.wild_policy.to_s,
+      "starter_policy" => rules.starter_policy.to_s,
+      "trainer_policy" => rules.trainer_policy.to_s,
+      "unfusion_setting" => rules.unfusion_setting.to_s }
+    result["run_format"] = Configuration::DOUBLES_FORMAT if rules.doubles?
+    return result
+  end
+
   def self.tracker_current_state
     roster = tracker_player_roster if experimental_doubles?
     payload = {
       "ironmon_active" => active?,
       "badges" => tracker_badge_snapshot,
+      "current_map_id" => $game_map && $game_map.map_id,
       "overworld_encounters" => !!($PokemonSystem &&
         $PokemonSystem.overworld_encounters),
       "run_id" => ensure_tracker_run_id,
@@ -46,6 +56,7 @@ module Ironmon
       "active_run_preparation_ready" =>
         tracker_active_run_preparation_ready?
     }
+    payload["rules"] = tracker_run_rules(configuration) if payload["ironmon_active"]
     payload["roster"] = roster if roster
     sets = tracker_adaptive_machine_sets
     payload["adaptive_machine_sets"] = sets if sets
@@ -248,7 +259,7 @@ module Ironmon
       "level_up_moves" => tracker_player_level_up_moves(pokemon),
       "learnset_progress" => tracker_learnset_progress(pokemon),
       "evolutions" => tracker_evolutions(pokemon),
-      "healing" => tracker_healing_snapshot(pokemon.totalhp)
+      "healing" => tracker_healing_snapshot(pokemon.totalhp, pokemon, battler)
     }
   end
 
@@ -271,6 +282,19 @@ module Ironmon
       @tracker_enemy_pokemon_ids[battler.index] == tracker_enemy_id(battler.pokemon)
   end
 
+  # Resolve the game bar independently of the rounded label. Preserve the
+  # endpoints and color bands without transferring either HP count.
+  def self.tracker_visible_health(battler)
+    return {} unless battler && battler.respond_to?(:totalhp) && battler.respond_to?(:hp)
+    maximum = battler.totalhp
+    current = battler.hp
+    return {} unless maximum && maximum > 0 && current && current.between?(0, maximum)
+    ratio = current.to_f / maximum
+    floor = ratio > 0.5 ? 51 : (ratio > 0.25 ? 26 : 1)
+    percent = current == 0 ? 0 : (current == maximum ? 100 : (ratio * 100).round.clamp(floor, 99))
+    return { "hp_percent" => percent, "hp_steps" => current == 0 ? 0 : [(94 * ratio).round, 1].max }
+  end
+
   def self.tracker_enemy_snapshot(battler)
     pokemon = battler.pokemon
     species = pokemon.species_data
@@ -283,6 +307,8 @@ module Ironmon
       "fusion" => pokemon.isFusion? || pokemon.isTripleFusion?,
       "sprite_path" => tracker_sprite_path(pokemon),
       "level" => battler.level,
+      "status" => battler.status.to_s,
+      "confused" => tracker_player_confused?(battler),
       "types" => tracker_active_types(pokemon, battler),
       "defensive_overview" => tracker_defense_snapshot(pokemon, battler, true),
       "base_stat_total" => pokemon.baseStats.values.inject(0) { |sum, value| sum + value },
@@ -290,6 +316,7 @@ module Ironmon
       "last_move" => tracker_enemy_last_move(battler),
       "last_ability" => @tracker_enemy_abilities[battler.index]
     }
+    snapshot.merge!(tracker_visible_health(battler))
     if catch_assistance_battle?(@tracker_battle)
       snapshot["catch_chance_percent"] = poke_ball_catch_chance_percent(
         pokemon, battler, @tracker_battle.caughtOffGuard
@@ -668,13 +695,13 @@ module Ironmon
     # Labels and method definitions can change without replacing the generators.
     methods = cached[:methods]
     evolutions = methods.map do |method|
-      tracker_evolution_snapshot(method[:method], method[:parameter])
+      tracker_evolution_snapshot(method[:method], method[:parameter], pokemon)
     end
     evolutions.sort_by! { |evolution| evolution["requirement"] }
     return evolutions
   end
 
-  def self.tracker_evolution_snapshot(method, parameter)
+  def self.tracker_evolution_snapshot(method, parameter, pokemon = nil)
     evolution = GameData::Evolution.get(method)
     method_name = method.to_s.gsub(/([a-z])([A-Z])/, '\\1 \\2')
     result = {
@@ -687,16 +714,35 @@ module Ironmon
       result["item_id"] = item.id.to_s
       result["item_name"] = item.name.dup
       result["requirement"] = item.name.dup
+      result["requirement"] += " (#{method_name})" if pokemon && method != :Item
     elsif evolution.parameter == Integer && evolution.minimum_level == 0
       condition = method_name.sub(/^Level\s*/, "")
       result["kind"] = "level"
       result["level"] = parameter
       result["requirement"] = condition.empty? ? "Level #{parameter}" : "Level #{parameter} (#{condition})"
     end
+    result.merge!(tracker_evolution_readiness(pokemon, method, parameter, evolution)) if pokemon
     return result
   end
 
-  def self.tracker_healing_snapshot(maximum_hp)
+  # Only the audited native predicates are safe to run for a display refresh.
+  # Never enter the branch chooser or invoke an after-evolution hook.
+  def self.tracker_evolution_readiness(pokemon, method, parameter, evolution)
+    return {} unless EvolutionCatalog::PRESERVED_METHODS.include?(method)
+    return {} if method == :Shedinja
+    return {} if method == :LevelDarkness && !$game_map
+    blocked = generated_evolution_blocked?(pokemon)
+    if evolution.use_item_proc && evolution.parameter == :Item
+      return {} unless $PokemonBag
+      carried = $PokemonBag.pbQuantity(parameter) > 0
+      ready = carried && !blocked && evolution_method_eligible?(pokemon, method, parameter, :use_item, parameter)
+      return { "item_in_bag" => carried, "ready" => ready }
+    end
+    return {} unless evolution.level_up_proc
+    return { "ready" => !blocked && evolution_method_eligible?(pokemon, method, parameter, :level_up) }
+  end
+
+  def self.tracker_healing_snapshot(maximum_hp, pokemon = nil, battler = nil)
     cache = tracker_inventory_display_cache(maximum_hp)
     item_count = 0
     potential_hp = 0
@@ -709,12 +755,16 @@ module Ironmon
       end
     end
     percentage = maximum_hp > 0 ? (potential_hp * 100.0 / maximum_hp).round(1) : 0.0
-    return {
+    command_open = pokemon && tracker_item_command_open?
+    snapshot = {
       "item_count" => item_count,
       "potential_hp" => potential_hp,
       "percentage" => percentage,
-      "items" => tracker_inventory_display_items(cache)
+      "items" => tracker_inventory_display_items(cache, pokemon, battler, command_open)
     }
+    snapshot["command_open"] = command_open if pokemon
+    snapshot["command_id"] = @tracker_battle_command["command_id"] if command_open
+    return snapshot
   end
 
   def self.tracker_battle_items(maximum_hp)
@@ -723,7 +773,7 @@ module Ironmon
     )
   end
 
-  def self.tracker_inventory_display_items(cache)
+  def self.tracker_inventory_display_items(cache, pokemon = nil, battler = nil, command_open = false)
     return [] if !cache
     items = []
     doubles = experimental_doubles?
@@ -740,6 +790,13 @@ module Ironmon
         "requires_move" => template["requires_move"]
       }
       item["requires_opponent"] = true if doubles && [4, 9].include?(row[4])
+      if pokemon
+        item["poke_ball"] = true if row[2].is_poke_ball?
+        item.merge!(tracker_battle_item_advice(row[2], pokemon, battler)) if command_open
+        if row[7] > 0 && pokemon.able? && !item["unavailable"]
+          item["recovery_hp"] = [row[7], pokemon.totalhp - pokemon.hp].min
+        end
+      end
       items << item
     end
     return items

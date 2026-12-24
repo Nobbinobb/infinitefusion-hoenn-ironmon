@@ -129,6 +129,7 @@ module Ironmon
       choice = { "index" => index, "revealed" => revealed }
       if revealed
         choice["species_id"] = tracker_species_id(pokemon)
+        choice["types"] = tracker_active_types(pokemon)
         choice["species_name"] = pokemon.species_data.name
         choice["sprite_path"] = tracker_sprite_path(
           pokemon, selection[:sprites][index]
@@ -175,6 +176,7 @@ module Ironmon
           "species_id" => "#{species.id}:#{species.form}",
           "species_name" => tracker_species_display_name(species) || species.name,
           "sprite_path" => tracker_resolved_sprite_path(sprite) || tracker_starter_icon_path(species),
+          "types" => species.types.map(&:to_s),
           "base_stat_total" => species.base_stats.values.sum
         }
       }

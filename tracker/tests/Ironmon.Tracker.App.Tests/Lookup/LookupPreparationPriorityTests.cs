@@ -1,4 +1,6 @@
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.Connection.Areas;
 using Ironmon.Tracker.Connection.Diagnostics;
 using Ironmon.Tracker.Connection.Knowledge;
@@ -177,6 +179,7 @@ public sealed partial class LookupPreparationPriorityTests
         services.AddLogging();
         services.AddSingleton<IComponentActivator>(activator);
         services.AddSingleton(connection.Requests);
+        services.AddSingleton(new PokemonSpriteDialogService());
         services.AddSingleton<IJSRuntime, Settings.SettingsJsRuntime>();
         services.AddSingleton<IStringLocalizer<TrackerResources>, PriorityLocalizer>();
         TrackerKnowledgeOptions storage = new(Path.Combine(Path.GetTempPath(), _runId, Guid.NewGuid().ToString()));
@@ -309,13 +312,23 @@ public sealed partial class LookupPreparationPriorityTests
     /// <param name="deferAutomaticPreparation">Whether the recipe requests lookup preparation only on demand.</param>
     /// <param name="openingContext">The optional legacy opening-rival record.</param>
     /// <returns>The test-owned completed run.</returns>
-    private static CompletedRunRecipePayload CreateRecipe(bool deferAutomaticPreparation = false, OpeningRivalContextPayload? openingContext = null) => new()
+    private static CompletedRunRecipePayload CreateRecipe(bool deferAutomaticPreparation = false, OpeningRivalContextPayload? openingContext = null)
     {
-        RunId = _runId, Result = _runId, GenerationProfileId = _profile, GameVersion = _version, IronmonVersion = _version,
-        DeferAutomaticPreparation = deferAutomaticPreparation, OpeningRivalContext = openingContext,
-        Configuration = new() { SchemaVersion = 1, WildPolicy = _policy, TrainerPolicy = _policy, UnfusionSetting = _policy },
-        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profile }, AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profile }, PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _profile }
-    };
+        return new()
+        {
+            RunId = _runId,
+            Result = _runId,
+            GenerationProfileId = _profile,
+            GameVersion = _version,
+            IronmonVersion = _version,
+            DeferAutomaticPreparation = deferAutomaticPreparation,
+            OpeningRivalContext = openingContext,
+            Configuration = new() { SchemaVersion = 1, WildPolicy = _policy, TrainerPolicy = _policy, UnfusionSetting = _policy },
+            SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profile },
+            AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profile },
+            PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _profile }
+        };
+    }
 
     /// <summary>
     /// Creates one selected species whose exact status still needs a response.
@@ -352,13 +365,6 @@ public sealed partial class LookupPreparationPriorityTests
         internal TrackerRequestClient Requests { get; }
 
         /// <summary>
-        /// Completes a poll while leaving its requested status unresolved for the next visibility check.
-        /// </summary>
-        /// <param name="message">The captured request to complete.</param>
-        internal void Complete(TrackerMessage message)
-            => Assert.True(_session.TryComplete(TrackerMessageFactory.CreateResponse(message.RequestId!, new PokemonObtainabilityResponsePayload { Phase = _phase, Target = new() { Status = PokemonObtainabilityStatus.Calculating } }, _runId)));
-
-        /// <summary>
         /// Releases only test-owned request and stream resources.
         /// </summary>
         public void Dispose()
@@ -366,6 +372,13 @@ public sealed partial class LookupPreparationPriorityTests
             _session.Dispose();
             Stream.Dispose();
         }
+
+        /// <summary>
+        /// Completes a poll while leaving its requested status unresolved for the next visibility check.
+        /// </summary>
+        /// <param name="message">The captured request to complete.</param>
+        internal void Complete(TrackerMessage message)
+            => Assert.True(_session.TryComplete(TrackerMessageFactory.CreateResponse(message.RequestId!, new PokemonObtainabilityResponsePayload { Phase = _phase, Target = new() { Status = PokemonObtainabilityStatus.Calculating } }, _runId)));
     }
 
     /// <summary>

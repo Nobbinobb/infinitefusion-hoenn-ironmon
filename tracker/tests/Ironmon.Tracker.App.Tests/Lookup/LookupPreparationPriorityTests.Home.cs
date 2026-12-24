@@ -115,6 +115,9 @@ public sealed partial class LookupPreparationPriorityTests
                 return Home;
             }
 
+            if (componentType.IsGenericType && componentType.GetGenericTypeDefinition() == typeof(CascadingValue<>))
+                return (IComponent)Activator.CreateInstance(componentType)!;
+
             return componentType == typeof(ArchiveView) ? new ArchiveView() : new SuppressedHomeChild();
         }
     }

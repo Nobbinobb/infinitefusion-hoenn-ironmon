@@ -1,4 +1,4 @@
 @if (_client?.Snapshot is { Open: true } session)
 {
-    <WardrobeDialog Snapshot="session" Connected="_client.Connected" />
+    <WardrobeDialog @key="session.WardrobeId" Snapshot="session" Connected="_client.Connected" />
 }

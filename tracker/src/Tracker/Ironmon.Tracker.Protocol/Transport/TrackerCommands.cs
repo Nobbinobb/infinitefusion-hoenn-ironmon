@@ -66,6 +66,11 @@ public static class TrackerCommands
     public const string AreaLookupDetail = "area_lookup_detail";
 
     /// <summary>
+    /// Gets the live command for inspecting or updating the run's encounter choices.
+    /// </summary>
+    public const string EncounterControls = "encounter_controls";
+
+    /// <summary>
     /// Gets the permission-free active-run calculation command, without diagnostic result queries.
     /// </summary>
     public const string PrepareRunLookup = "prepare_run_lookup";

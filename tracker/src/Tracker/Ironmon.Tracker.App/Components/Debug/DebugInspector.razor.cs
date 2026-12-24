@@ -8,13 +8,7 @@ namespace Ironmon.Tracker.App.Components.Debug;
 /// </summary>
 public partial class DebugInspector : IDisposable
 {
-    /// <summary>
-    /// Gets or sets whether this inspector supplies its own heading when hosted independently.
-    /// </summary>
-    [Parameter]
-    public bool ShowHeading { get; set; } = true;
-
-    private DebugInspectorPage _selectedPage = DebugInspectorPage.Pokemon;
+    private DebugInspectorPage _selectedPage = DebugInspectorPage.Lookup;
     private PokemonInformationPage _selectedPokemonPage = PokemonInformationPage.Overview;
     private DebugPokemonInspectorSnapshot? _pokemon;
     private PokemonLookupSnapshot? _lookup;
@@ -29,7 +23,45 @@ public partial class DebugInspector : IDisposable
     private bool _refreshPending;
     private CancellationTokenSource? _inspectionCancellation;
     private PlayerPokemonSnapshot? _observedPlayer;
+    private long _accessRevision;
+    private TrackerConnectionSnapshot? _observedConnection;
+    private string? _developmentMemberId;
+
     private IReadOnlyList<EnemyPokemonSnapshot> _observedEnemies = [];
+
+    /// <summary>
+    /// Gets or sets whether this inspector supplies its own heading when hosted independently.
+    /// </summary>
+    [Parameter]
+    public bool ShowHeading { get; set; } = true;
+
+    /// <summary>
+    /// Gets the selected Development runner while its saved roster identity exists.
+    /// </summary>
+    private string? DevelopmentMemberId
+        => Roster?.Members.Any(member => member.MemberId == _developmentMemberId) == true ? _developmentMemberId : Player?.MemberId;
+
+    /// <summary>
+    /// Gets or sets the complete player roster for inspecting and replacing individual members.
+    /// </summary>
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
+    /// Gets the player selected in Tools independently of the active runner in Player.
+    /// </summary>
+    private PlayerPokemonSnapshot? InspectedPlayer
+        => _selectedTarget == DebugTargetIds.Player ? Player : Roster?.Members.FirstOrDefault(member => DebugTargetIds.CreatePlayer(member) == _selectedTarget);
+
+    /// <summary>
+    /// Gets whether a general species search is available, independently of live target inspection.
+    /// </summary>
+    private bool CanSearch => TrackerDiagnosticCapabilityRules.CanUseActivePokemonLookup(Connection);
+
+    /// <summary>
+    /// Gets whether a battle currently prevents direct development changes.
+    /// </summary>
+    private bool InBattle => Enemies.Count > 0 || ConnectionState.Snapshot.CurrentState is { Battle: not null } or { BattleId: not null };
 
     /// <summary>
     /// Gets or initializes the active game request client.
@@ -74,12 +106,66 @@ public partial class DebugInspector : IDisposable
     public string? GameRoot { get; set; }
 
     /// <summary>
+    /// Gets whether current-Pokemon inspection has both availability and information access.
+    /// </summary>
+    private bool CanShowCurrentPokemon
+        => TrackerDiagnosticCapabilityRules.HasAnyPokemonInformation(Connection)
+            && (Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentPlayer)
+                || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentEnemies));
+
+    /// <summary>
+    /// Gets whether player inspection is currently authorized.
+    /// </summary>
+    private bool CanInspectPlayer => Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentPlayer);
+
+    /// <summary>
+    /// Gets whether enemy inspection is currently authorized.
+    /// </summary>
+    private bool CanInspectEnemies => Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentEnemies);
+
+    /// <summary>
+    /// Gets whether at least one primary diagnostic page is authorized.
+    /// </summary>
+    private bool HasAnyPage => _visiblePages.Count > 0;
+
+    /// <summary>
+    /// Gets the live source represented by the selected target.
+    /// </summary>
+    private DebugPokemonTarget SelectedDebugTarget
+        => _selectedTarget.StartsWith(DebugTargetIds.Enemy, StringComparison.Ordinal) ? DebugPokemonTarget.Enemy : DebugPokemonTarget.Player;
+
+    /// <summary>
+    /// Gets the selected enemy battler position when the live source is an enemy.
+    /// </summary>
+    private int? SelectedDebugEnemyPosition
+    {
+        get
+        {
+            string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
+            return parts[0] == DebugTargetIds.Enemy && parts.Length == DebugTargetIds.EnemySegmentCount && int.TryParse(parts[1], out int position) ? position : null;
+        }
+    }
+
+    /// <summary>
+    /// Cancels an inspection request when the debug view is removed.
+    /// </summary>
+    public void Dispose()
+    {
+        UpdateNavigation?.Unregister(UpdateNavigationKey);
+        AccessService.Changed -= HandleAuthorizationChanged;
+        ConnectionState.Changed -= HandleAuthorizationChanged;
+        _inspectionCancellation?.Cancel();
+        _inspectionCancellation?.Dispose();
+    }
+
+    /// <summary>
     /// Subscribes to capability and connection changes affecting visible diagnostic pages.
     /// </summary>
     protected override void OnInitialized()
     {
         _selectedPokemonPage = GetFirstAuthorizedPokemonPage();
         RefreshVisiblePages();
+        _observedConnection = ConnectionState.Snapshot;
         AccessService.Changed += HandleAuthorizationChanged;
         ConnectionState.Changed += HandleAuthorizationChanged;
     }
@@ -97,14 +183,14 @@ public partial class DebugInspector : IDisposable
         {
             _selectedTarget = GetFirstAvailableTarget();
             _targetInitialized = true;
-            _observedPlayer = Player;
+            _observedPlayer = InspectedPlayer;
             _observedEnemies = Enemies;
             return;
         }
 
         bool targetChanged = EnsureSelectedTargetAvailable();
         bool selectedChanged = targetChanged || SelectedSnapshotChanged();
-        _observedPlayer = Player;
+        _observedPlayer = InspectedPlayer;
         _observedEnemies = Enemies;
         if (!selectedChanged)
             return;
@@ -112,8 +198,9 @@ public partial class DebugInspector : IDisposable
         if (_selectedPage != DebugInspectorPage.Pokemon)
             return;
 
-        if (!IsSelectedTargetAvailable())
+        if (targetChanged || !IsSelectedTargetAvailable())
         {
+            _selectedPage = DebugInspectorPage.Lookup;
             _inspectionCancellation?.Cancel();
             _refreshPending = false;
             _pokemon = null;
@@ -133,6 +220,29 @@ public partial class DebugInspector : IDisposable
     }
 
     /// <summary>
+    /// Loads the initial combined inspector snapshot after the component first renders.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the first completed render.</param>
+    /// <returns>A task representing the initial request.</returns>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        if (_selectedPage == DebugInspectorPage.Diagnostics && !_loading && _diagnostics is null)
+            await LoadDiagnosticsAsync();
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// Selects the team member used by the development controls.
+    /// </summary>
+    /// <param name="id">The roster member identifier, or null for the active runner.</param>
+    private void SelectDevelopmentMember(string? id)
+        => _developmentMemberId = id;
+
+    /// <summary>
     /// Moves inspection to an available live target when the selected target disappears.
     /// </summary>
     /// <returns><see langword="true"/> when a replacement target was selected.</returns>
@@ -141,7 +251,7 @@ public partial class DebugInspector : IDisposable
         string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
         if (parts[0] == DebugTargetIds.Player)
         {
-            if (Player is not null && Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentPlayer))
+            if (InspectedPlayer is not null && CanInspectPlayer)
                 return false;
 
             _selectedTarget = GetFirstAvailableTarget();
@@ -183,7 +293,7 @@ public partial class DebugInspector : IDisposable
     {
         string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
         if (parts[0] == DebugTargetIds.Player)
-            return !ReferenceEquals(Player, _observedPlayer);
+            return !ReferenceEquals(InspectedPlayer, _observedPlayer);
 
         if (parts[0] != DebugTargetIds.Enemy || parts.Length != DebugTargetIds.EnemySegmentCount || !int.TryParse(parts[1], out int position))
             return false;
@@ -194,29 +304,22 @@ public partial class DebugInspector : IDisposable
     }
 
     /// <summary>
-    /// Loads the initial combined inspector snapshot after the component first renders.
-    /// </summary>
-    /// <param name="firstRender">Whether this is the first completed render.</param>
-    /// <returns>A task representing the initial request.</returns>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-            return;
-
-        if (IsSelectedTargetAvailable())
-            await InspectSelectedAsync();
-
-        await InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
     /// Stores and immediately inspects the newly selected debug target.
     /// </summary>
     /// <param name="selectedTarget">The stable selected target value.</param>
     /// <returns>A task representing the inspection and lookup requests.</returns>
     private async Task SelectTarget(string selectedTarget)
     {
+        if (_loading || !CanShowCurrentPokemon)
+            return;
+
         _selectedTarget = selectedTarget;
+        if (!IsSelectedTargetAvailable())
+            return;
+
+        _selectedPage = DebugInspectorPage.Pokemon;
+        _observedPlayer = InspectedPlayer;
+        _selectedPokemonPage = GetFirstAuthorizedPokemonPage();
         await InspectSelectedAsync();
     }
 
@@ -227,8 +330,16 @@ public partial class DebugInspector : IDisposable
     /// <returns>A task representing any required request.</returns>
     private async Task SelectPageAsync(DebugInspectorPage page)
     {
-        if (!_visiblePages.Contains(page))
+        if (!CanShowPage(page))
             return;
+
+        if (page != DebugInspectorPage.Pokemon)
+        {
+            _inspectionCancellation?.Cancel();
+            _refreshPending = false;
+            _lookup = null;
+            _pokemon = null;
+        }
 
         _selectedPage = page;
         _error = null;
@@ -253,6 +364,9 @@ public partial class DebugInspector : IDisposable
     /// <returns>A task representing the page selection.</returns>
     private Task OpenLookupAsync(string speciesId)
     {
+        if (!CanSearch)
+            return Task.CompletedTask;
+
         _requestedLookupSpeciesId = speciesId;
         return SelectPageAsync(DebugInspectorPage.Lookup);
     }
@@ -284,6 +398,9 @@ public partial class DebugInspector : IDisposable
         try
         {
             DebugPokemonInspectorSnapshot pokemon = await Connection.InspectPokemonAsync(CreateInspectionRequest(), cancellation.Token);
+            if (cancellation.IsCancellationRequested || !IsSelectedTargetAvailable() || !CanShowCurrentPokemon)
+                return;
+
             _pokemon = pokemon;
             if (refreshLookup)
                 _lookup = pokemon.Lookup ?? throw new TrackerProtocolException("The live Pokemon inspector response is missing its authorized lookup section.");
@@ -343,11 +460,14 @@ public partial class DebugInspector : IDisposable
     /// <returns>A task representing the request.</returns>
     private async Task LoadDiagnosticsAsync()
     {
+        long revision = _accessRevision;
         _loading = true;
         _error = null;
         try
         {
-            _diagnostics = await Connection.GetDebugRunDiagnosticsAsync();
+            DebugRunDiagnosticsSnapshot result = await Connection.GetDebugRunDiagnosticsAsync();
+            if (_accessRevision == revision && CanShowPage(DebugInspectorPage.Diagnostics))
+                _diagnostics = result;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or TimeoutException or TrackerProtocolException)
         {
@@ -369,7 +489,7 @@ public partial class DebugInspector : IDisposable
         string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
         return parts[0] switch
         {
-            DebugTargetIds.Player => new DebugPokemonInspectionRequestPayload { Target = DebugPokemonTarget.Player, MemberId = Player?.MemberId, Section = (PokemonLookupSection)(int)_selectedPokemonPage },
+            DebugTargetIds.Player => new DebugPokemonInspectionRequestPayload { Target = DebugPokemonTarget.Player, MemberId = InspectedPlayer?.MemberId, Section = (PokemonLookupSection)(int)_selectedPokemonPage },
             DebugTargetIds.Enemy => new DebugPokemonInspectionRequestPayload { Target = DebugPokemonTarget.Enemy, EnemyPosition = int.Parse(parts[1]), Section = (PokemonLookupSection)(int)_selectedPokemonPage },
             _ => throw new InvalidOperationException(Text["Debug.Inspector.InspectionTargetUnavailable"])
         };
@@ -383,7 +503,7 @@ public partial class DebugInspector : IDisposable
     {
         string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
         if (parts[0] == DebugTargetIds.Player)
-            return Player is not null && Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentPlayer);
+            return InspectedPlayer is not null && CanInspectPlayer;
 
         return parts[0] == DebugTargetIds.Enemy
             && Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentEnemies)
@@ -402,36 +522,13 @@ public partial class DebugInspector : IDisposable
         return page switch
         {
             DebugInspectorPage.Pokemon => CanShowCurrentPokemon,
-            DebugInspectorPage.Lookup => TrackerDiagnosticCapabilityRules.CanUseActivePokemonLookup(Connection),
+            DebugInspectorPage.Lookup => CanSearch || CanShowCurrentPokemon,
             DebugInspectorPage.Diagnostics => TrackerDiagnosticCapabilityRules.HasAnyRunDiagnostics(Connection),
             DebugInspectorPage.Protocol => TrackerDiagnosticCapabilityRules.HasAnyTrackerDiagnostics(AccessService.Snapshot),
             DebugInspectorPage.Development => HasAnyDevelopmentControl(),
             _ => false
         };
     }
-
-    /// <summary>
-    /// Gets whether current-Pokemon inspection has both availability and information access.
-    /// </summary>
-    private bool CanShowCurrentPokemon
-        => TrackerDiagnosticCapabilityRules.HasAnyPokemonInformation(Connection)
-            && (Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentPlayer)
-                || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentEnemies));
-
-    /// <summary>
-    /// Gets whether player inspection is currently authorized.
-    /// </summary>
-    private bool CanInspectPlayer => Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentPlayer);
-
-    /// <summary>
-    /// Gets whether enemy inspection is currently authorized.
-    /// </summary>
-    private bool CanInspectEnemies => Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentEnemies);
-
-    /// <summary>
-    /// Gets whether at least one primary diagnostic page is authorized.
-    /// </summary>
-    private bool HasAnyPage => _visiblePages.Count > 0;
 
     /// <summary>
     /// Gets whether at least one gameplay-changing development control is authorized.
@@ -464,24 +561,6 @@ public partial class DebugInspector : IDisposable
     }
 
     /// <summary>
-    /// Gets the live source represented by the selected target.
-    /// </summary>
-    private DebugPokemonTarget SelectedDebugTarget
-        => _selectedTarget.StartsWith(DebugTargetIds.Enemy, StringComparison.Ordinal) ? DebugPokemonTarget.Enemy : DebugPokemonTarget.Player;
-
-    /// <summary>
-    /// Gets the selected enemy battler position when the live source is an enemy.
-    /// </summary>
-    private int? SelectedDebugEnemyPosition
-    {
-        get
-        {
-            string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
-            return parts[0] == DebugTargetIds.Enemy && parts.Length == DebugTargetIds.EnemySegmentCount && int.TryParse(parts[1], out int position) ? position : null;
-        }
-    }
-
-    /// <summary>
     /// Gets the first authorized Pokemon information page in stable UI order.
     /// </summary>
     /// <returns>The first authorized page, or Overview when no page is available.</returns>
@@ -493,7 +572,7 @@ public partial class DebugInspector : IDisposable
     /// </summary>
     private void RefreshVisiblePages()
     {
-        _visiblePages = [.. Enum.GetValues<DebugInspectorPage>().Where(CanShowPage)];
+        _visiblePages = [.. Enum.GetValues<DebugInspectorPage>().Where(page => page != DebugInspectorPage.Pokemon && CanShowPage(page))];
         if (_visiblePages.Contains(_selectedPage))
             return;
 
@@ -507,6 +586,18 @@ public partial class DebugInspector : IDisposable
     /// <param name="args">The empty change arguments.</param>
     private void HandleAuthorizationChanged(object? sender, EventArgs args)
     {
+        TrackerConnectionSnapshot current = ConnectionState.Snapshot;
+        TrackerConnectionSnapshot? previous = _observedConnection;
+        _observedConnection = current;
+        if (ReferenceEquals(sender, ConnectionState) && previous is not null && previous.Status == current.Status &&
+            ReferenceEquals(previous.Game, current.Game) && previous.CurrentState?.RunId == current.CurrentState?.RunId &&
+            previous.CurrentState?.IronmonActive == current.CurrentState?.IronmonActive &&
+            previous.CurrentState?.BattleId == current.CurrentState?.BattleId)
+        {
+            return;
+        }
+
+        _accessRevision++;
         _inspectionCancellation?.Cancel();
         _pokemon = null;
         _lookup = null;
@@ -517,18 +608,6 @@ public partial class DebugInspector : IDisposable
         EnsureSelectedTargetAvailable();
         RefreshVisiblePages();
         _ = InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
-    /// Cancels an inspection request when the debug view is removed.
-    /// </summary>
-    public void Dispose()
-    {
-        UpdateNavigation?.Unregister(UpdateNavigationKey);
-        AccessService.Changed -= HandleAuthorizationChanged;
-        ConnectionState.Changed -= HandleAuthorizationChanged;
-        _inspectionCancellation?.Cancel();
-        _inspectionCancellation?.Dispose();
     }
 
 }

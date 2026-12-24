@@ -8,8 +8,12 @@ require "zlib"
 module Ironmon
   TRACKER_FEATURE_NAMES = %w[
     achievement_popups repel_counter speed_indicator battle_quick_items
-    quick_run favorite_clause enforce_bst_limit
+    quick_run favorite_clause enforce_bst_limit encounter_ban
+    encounter_controls encounter_time encounter_weather encounter_boost
+    encounter_same encounter_mixed
   ].freeze
+  TRACKER_OPT_IN_FEATURES = %w[encounter_controls encounter_time encounter_weather
+                                encounter_boost encounter_same encounter_mixed].freeze
 
   def self.feature_enabled?(name)
     connection = tracker_connection
@@ -271,7 +275,12 @@ module Ironmon
     end
 
     def feature_enabled?(name)
-      return !@features || @features[name] != false
+      return @features[name] if @features && @features.key?(name)
+      return !TRACKER_OPT_IN_FEATURES.include?(name)
+    end
+
+    def encounter_permissions
+      return @encounter_permissions || []
     end
 
     def feature_settings
@@ -283,8 +292,13 @@ module Ironmon
     def apply_feature_settings(settings)
       return if !settings.is_a?(Hash)
       @features = TRACKER_FEATURE_NAMES.each_with_object({}) do |name, result|
-        result[name] = settings[name] != false
+        result[name] = TRACKER_OPT_IN_FEATURES.include?(name) ?
+          settings[name] == true : settings[name] != false
       end
+      @encounter_permissions = EncounterControls::PERMISSIONS.select do |permission|
+        @features["encounter_controls"] && @features["encounter_#{permission}"]
+      end
+      Ironmon.restrict_encounter_controls if equal?(Ironmon.tracker_connection)
     end
 
     def favorite_species_ids

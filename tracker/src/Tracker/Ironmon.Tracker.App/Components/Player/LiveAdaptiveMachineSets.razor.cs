@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace Ironmon.Tracker.App.Components.Player;
 
@@ -7,7 +8,23 @@ namespace Ironmon.Tracker.App.Components.Player;
 /// </summary>
 public partial class LiveAdaptiveMachineSets
 {
+    private const string _rewardKind = "reward";
     private int _setIndex;
+
+    /// <summary>
+    /// Gets whether the active menu is granting a Woods reward.
+    /// </summary>
+    private bool IsReward => Snapshot.Choice?.Kind == _rewardKind;
+
+    /// <summary>
+    /// Gets whether the game supplied replacement moves for comparison.
+    /// </summary>
+    private bool HasReplacement => Snapshot.Choice is { OfferedMoves.Count: > 0 };
+
+    /// <summary>
+    /// Gets the letter identifying the selected set.
+    /// </summary>
+    private char SetLetter => (char)('A' + _setIndex);
 
     /// <summary>
     /// Gets or sets the live Doubles set state.
@@ -55,4 +72,12 @@ public partial class LiveAdaptiveMachineSets
         _setIndex = index;
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Returns to Player while preserving the game-owned menu.
+    /// </summary>
+    /// <param name="args">The pressed key.</param>
+    /// <returns>Completion of any back navigation.</returns>
+    private Task HandleKeyDown(KeyboardEventArgs args)
+        => args.Key == "Escape" ? Back.InvokeAsync() : Task.CompletedTask;
 }

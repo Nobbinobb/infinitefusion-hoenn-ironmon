@@ -266,18 +266,31 @@ whose game data has a nonzero battle-use type. Each entry contains `id`, `name`,
 `description`, `quantity`, `category`, and `requires_move`. Category is one of
 `healing`, `pp_restore`, `status`, `combat_stat`, or `other`.
 
+The current inventory includes `command_open` and, while interruptible, the
+game-issued `command_id`. Each runner's snapshot carries independent advice.
+Optional stack fields are `recovery_hp` (effective gain capped at missing HP),
+`unavailable` (reason code), `poke_ball`, `requires_opponent`, `move_indices`
+(eligible original party move slots) and `target_positions` (eligible visible
+opponents). Native handlers evaluate the advice without registering an item.
+The tracker preserves the displayed quantities and HP until new game snapshots.
+
 The tracker selects an item with `use_battle_item`:
 
 ```json
 {
   "item_id": "MAXETHER",
+  "command_id": "17",
   "move_index": 2,
-  "target_position": 1
+  "move_id": "GRASSKNOT"
 }
 ```
 
-`move_index` is required only for PP items. `target_position` identifies the
-selected opponent for opponent-targeted items and is otherwise ignored. The
+`move_index` and `move_id` identify a single original party move for Ether-style
+items. Elixir-style items apply to all moves. In Doubles, `actor_id` identifies
+the runner spending the turn and `recipient_id` identifies a party target.
+`target_position` identifies the selected opponent for opponent-targeted items.
+Doubles requires the matching `enemy_id`. The current tracker echoes the
+command ID in both formats so the game can reject a stale choice. The
 response contains `accepted` and a user-facing `message`. Acceptance means the
 game queued the native item choice. It is available from the main command menu,
 Fight move selection, native Bag item list and item-action prompt, and Pokémon
@@ -498,7 +511,11 @@ Pokemon's current maximum HP. `percentage` is
 
 `enemy_sent_out` is emitted for trainer send-outs and for wild opponents once
 they become active. `enemy_state_changed` uses the same payload when legally
-visible identity data changes.
+visible identity data changes. Public `hp_percent` is rounded within its 0,
+1–25, 26–50, 51–99 or 100 band. The independent `hp_steps` bar uses 0–94
+steps, with a minimum of one for a surviving opponent. Both can be absent.
+The game supplies the visible `status` and `confused` flag. Exact opponent HP
+counts remain private. Defense uses the same public percentage for full HP.
 
 ```json
 {
@@ -522,9 +539,9 @@ visible identity data changes.
 }
 ```
 
-The live payload deliberately omits HP, calculated stats, ability, held item,
-nature, and undiscovered moves. The tracker supports multiple positions but
-the first UI displays the lowest active opposing position.
+The live payload deliberately omits exact HP, calculated stats, hidden abilities,
+held item, nature, and undiscovered moves. The tracker orders opponents by
+screen position and keys selection by their battle-stable ID.
 
 ## Fusion marker
 
@@ -675,8 +692,11 @@ Player snapshots additionally carry:
 - `nature_adjustments` for the five nature-adjustable stats;
 - `learnset_progress` with `learned_moves`, `maximum_moves`, and nullable
   `next_move_level`;
-- consistently ordered `evolutions` containing only compact level, item, or
-  other requirement data without the destination species; and
+- consistently ordered `evolutions` containing compact level, item, or other
+  requirements without the destination species. Optional `ready` records the
+  game’s complete method check on the original runner. Absence means unverified.
+  Optional `item_in_bag` is supplied only for usable evolution items. The
+  Player view orders verified choices locally without changing native priority.
 - move `category` and localized `description` fields.
 
 The learned-move count intersects the Pokémon's recorded learned-move history
@@ -879,11 +899,13 @@ the tracker reuses those paths offline when older ownership records have no
 captured image. Available recorded sprite paths take precedence over this
 species-artwork fallback.
 
-`pokemon_search` accepts a non-empty text query, zero-based `offset`, a `limit`
+`pokemon_search` accepts a text query, zero-based `offset`, a `limit`
 from 1 through 50, an optional `normal_only` restriction, and a completed-run
-recipe. The request envelope and recipe must carry the same run ID. A
-successful response contains the requested page of localized names and stable
-species/form IDs plus the complete match count:
+recipe. A blank query is valid only with `normal_only: true`, which allows
+the fusion picker to browse every eligible normal species. The request
+envelope and recipe must carry the same run ID. The response includes the
+localized names, stable species/form IDs and full count. Short pages can
+include `types` when overview access is available. For example,
 
 ```json
 {
@@ -900,6 +922,9 @@ loaded the earlier Part 6 protocol; it is not a user-facing filter and does not
 limit the returned learnset. The response includes:
 
 - localized identity and a game-relative sprite path;
+- optional `overview.facts` with `category`, `height` in decimeters, `weight`
+  in hectograms, `catch_rate`, `growth_rate` and `egg_groups` for authorized
+  overviews;
 - types, all six original and generated base stats, their differences, both
   BST values, and whether that run enabled base-stat randomization;
 - every generated normal and hidden ability slot;
@@ -933,8 +958,8 @@ of `complete`, `available`, or `unknown`, and `next_offset` unless complete.
 `available` proves that another result is already known; `unknown` permits a
 later page without forcing an exhaustive scan before returning the current
 page. Evolution-section payloads include `current_stage_level`, and every
-generated target or predecessor includes `stage_level` plus a
-`component_side` of `normal`, `head`, or `body`. These stable values let the
+generated target or predecessor includes `stage_level`, optional `types`
+for the graph and a `component_side` of `normal`, `head`, or `body`. These stable values let the
 tracker progressively assemble bounded neighborhoods without deriving rows
 from response order. The local expansion-depth preference applies independently
 to the original node and every later branch selection. Already completed nodes
@@ -948,7 +973,12 @@ Graph row presentation is also tracker-local. Nodes within each stable
 `stage_level` are ordered by generated BST and divided according to the local
 nodes-per-row preference. A compact view may represent a connection to a
 currently hidden BST range through a local range portal; this does not alter or
-aggregate the directed relationships received from the game.
+aggregate the directed relationships received from the game. Authorized
+graphs request a shared obtainability check of the loaded species and edge
+keys, including in All evolutions. The tracker marks a classified connection
+unavailable only when its key is missing from the completed response's
+`obtainable_evolution_edge_keys`. The two endpoints can both be obtainable
+through other routes.
 
 The machine list identifies the TM or TR item that teaches each compatible
 move. The tutor list includes only moves supported by a currently available
@@ -962,8 +992,9 @@ source species. Their displayed percentage is conditional on the separate
 wild-fusion event triggering because that trigger rate is not part of the
 completed-run recipe.
 
-Occurrence lookup reconstructs mappings from the selected recipe and its pinned
-generation profile. It does not depend on the currently loaded save's source
+Wild occurrence pages include `area_total` for the distinct route names across
+the entire result set. Occurrence lookup reconstructs mappings from the
+selected recipe and its pinned generation profile. It does not depend on the currently loaded save's source
 maps, so an archived run remains queryable while another compatible run is
 active.
 
@@ -1044,7 +1075,11 @@ discovery filtering remains in force. Completed-run reconstruction is
 unchanged.
 
 Encounter area detail is game-paged. `area_lookup_detail` carries a zero-based
-`offset` and a `limit` from 1 through 50; the tracker uses pages of 10. The game
+`offset` and a `limit` from 1 through 50. The tracker requests up to seven rows
+per page. The environment index includes `slot_count`, the offset of its first
+fusion. Slots and fusions use independent page positions. A missing count keeps
+the combined page for older peers. The current state includes optional
+`current_map_id` for pinning the player's live area. The game
 returns only that encounter slice together with echoed `offset` and `limit` and
 the route-wide `total_count`. Species generation, fusion resolution, sprite
 lookup, serialization, and transport therefore apply only to the requested
@@ -1287,6 +1322,39 @@ Suppressed earned notices use the existing achievement acknowledgement, retainin
 unlocks without creating a later notification backlog. These local preferences
 are not added to saved run rules or seed recipes.
 
+### Live encounter controls
+
+The same feature object carries `encounter_controls`, `encounter_ban`,
+`encounter_boost`, `encounter_time`, `encounter_weather`, `encounter_same`
+and `encounter_mixed`. Only `encounter_ban` defaults to true. The master
+gates the other six permissions. Withdrawing any permission clears its effect.
+The tracker stores preferences. The game stores sightings and choices per run.
+
+The uncached `encounter_controls` request requires the active envelope run ID,
+`area_id` and `entries` containing at most 50 exact public keys. An inspection
+omits `action`. Edits include the last confirmed `revision` and one action.
+
+| Action | Additional field | Effect |
+|---|---|---|
+| `ban`, `boost` | `entry_id` | Toggle or replace the action on a seen first species or exact ordered partner. |
+| `reset` | None | Clear edits in the complete groups represented by the submitted keys. |
+| `time`, `weather` | `condition` | Apply a named lowercase condition or release it with `auto`. |
+| `same`, `mixed` | `rate` | Set an absolute standard fusion percentage. Same accepts 10, 20, 30, 40, 50. Mixed accepts 5, 10, 20, 30, 40. |
+
+The response carries `revision`, effective `permissions`, optional `time` and
+`weather`, the `same` and `mixed` rates, and `rows` keyed by public entry ID.
+The `sunshine_paused` flag reports a held sunny forecast during evening or
+night. A condition change may return `condition_offset`, the first matching
+slot in the selected environment after time and weather fallbacks. Ordinary
+page reads omit that offset so the user can continue browsing other tables.
+Each row has `draw` and `chance` percentages and flags `can_edit`,
+`protected_slot`, `banned`, `boosted`, `base_banned` and `modified`. Standard
+pairs also include the `partner` share and effective `same` and `mixed`
+percentages after fallback. The response has no species identity. The game
+rejects stale changes and archive recipes, validates full tables and checks
+game-recorded sightings independently of diagnostic access and tracker discovery
+keys. Standard derived battles record only their ordered pair.
+
 ## Game-owned wardrobe sessions
 
 Both handshakes negotiate `wardrobe_protocol_version: 1`. The tracker has no
@@ -1354,3 +1422,9 @@ The tracker sends no reward channel to older games and keeps pending rewards.
 Reward IDs disclose only achievements already earned; locked metadata remains
 protected. The point rate comes from game policy, never from an event-supplied
 currency amount. Active wardrobe snapshots refresh after successful credits.
+
+## Tracker display metadata
+
+The optional `rules` on current state mirrors the active save's run rules. Applications without this field can still render the file, attempt and badges. A starter partner can supply its own visible `types`. The two entries in sprite component metadata may include `types` and the species' original `base_stat_total`. Those fields belong to the displayed component.
+
+Each public damage rule fact can supply `hit_condition` for `contact`, `grounded` or `named`. The last case uses the supplied move names and category. Unrecognized or missing conditions retain the earlier conditional bounds. Publicly visible move-power previews can include `target_power`, indexed by native field position. Highlighting one opponent changes the compact reading while the detailed comparison retains the other eligible targets.

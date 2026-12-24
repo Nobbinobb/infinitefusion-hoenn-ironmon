@@ -1,0 +1,135 @@
+.prism .encounter-master { grid-template-columns:minmax(0,1fr) auto auto }
+.prism .encounter-configure,.encounter-all {
+    border:0;background:none;color:#95f0dc;font-weight:650;font-size:13px;
+    display:inline-flex;align-items:center;gap:4px;padding:5px 8px;
+}
+.encounter-configure svg,.encounter-all svg { width:14px;height:14px }
+.prism .detail-panel.encounter-config,.prism .detail-panel.encounter-roll {
+    width:min(448px,100%);max-height:calc(100dvh - 32px);overflow:auto;
+    padding:17px;border-radius:20px;border:1px solid #576d99;
+    background:linear-gradient(130deg,#232f51,#161d39);
+}
+.prism .encounter-config .prism-setting-row {
+    min-height:46px;padding:5px 0;border:0;border-top:1px solid #8495cf38;
+    border-radius:0;background:transparent;
+}
+.prism .encounter-config :is(label,.tracker-base-setting-label) { font-size:15px }
+.prism .encounter-config .encounter-enable label { color:#91f0dc;font-weight:750 }
+.prism .encounter-config footer { display:flex;justify-content:end;margin-top:8px;padding-top:12px;border-top:1px solid #8092ca38 }
+.encounter-config footer button { display:flex;align-items:center;gap:8px }
+.encounter-config footer svg { width:16px }
+.encounter-roll table { width:100%;margin-top:12px;font-size:13px;text-align:right;border-collapse:collapse }
+.encounter-roll :is(td,th) { padding:7px 4px;border-bottom:1px solid #6378a555 }
+.encounter-roll th:first-child { text-align:left }
+.encounter-roll thead { color:#aabde4 }
+.encounter-roll p { font-size:14px;line-height:1.45;color:#d1dcf4 }
+
+.prism .tracker-base-lookup-area-body:has(.encounter-environments) { padding:0;border:0 }
+.encounter-environments,.encounter-strip,.encounter-picks,.encounter-lists,.encounter-actions {
+    display:flex;align-items:center;gap:4px;min-width:0;
+}
+.encounter-strip { justify-content:center;min-height:32px }
+.encounter-strip button,.encounter-picks button,.encounter-environments button,.encounter-grid-head button,.encounter-actions button {
+    display:inline-flex;align-items:center;justify-content:center;gap:3px;
+    border:1px solid transparent;color:#dae6ff;border-radius:8px;font-size:12px;
+    font-weight:650;line-height:1.15;background:none;padding:3px 4px;min-height:30px;
+}
+.encounter-strip button:hover,.encounter-grid-head button:not(:disabled):hover,.encounter-picks button:hover { background:#b9daff12 }
+.encounter-strip .locked,.encounter-strip [aria-expanded=true] { color:#8bf4d9 }
+.encounter-strip .paused,.encounter-picks button.paused { color:#ffdc9b }
+.encounter-strip button>span,.encounter-rates b { display:flex;align-items:center;gap:4px }
+.encounter-picks svg { width:16px;height:16px;flex-shrink:0 }
+.encounter-picks:not(.encounter-rates) button { flex-direction:column;min-height:40px }
+.encounter-strip .encounter-icon { background:#1f2949;border:var(--prism-line);width:32px;height:32px }
+.encounter-strip button:disabled,.encounter-actions button:disabled { opacity:.58 }
+.encounter-strip svg,.encounter-environments svg,.encounter-grid-head svg,.encounter-actions svg,.encounter-grid .tracker-base-lookup-party-link svg { width:16px;height:16px }
+.encounter-picks { background:#101733ce;gap:2px;padding:3px 4px;border-inline:var(--prism-line) }
+.encounter-strip + .encounter-picks { margin-top:4px;border-radius:12px 12px 0 0;border-top:var(--prism-line) }
+.encounter-picks:last-child { border-radius:0 0 12px 12px;border-bottom:var(--prism-line) }
+.encounter-picks:only-of-type { border-radius:12px }
+.encounter-picks button { padding:3px 2px;font-size:11px;flex:auto;min-width:0;min-height:34px }
+.encounter-picks button[aria-pressed=true],.encounter-environments button[aria-pressed=true] {
+    color:#9af7e7;background:#335a6eaa;border-color:#76dfcc;
+}
+.encounter-rates b { width:110px;padding-inline-start:6px;color:#eff3ff;font-size:13px }
+.encounter-rates button { flex:1;flex-direction:column;font-size:13px;gap:2px }
+.encounter-rates small { font-size:10px;color:#afbddb }
+.encounter-environments { margin:7px 0;gap:6px;flex-wrap:wrap }
+.encounter-environments button { flex:auto;min-height:38px;border:var(--prism-line);background:#1b2445;font-size:13px }
+.encounter-environments:has(button:nth-child(5)) svg { display:none }
+.encounter-environments button[aria-pressed=true] { box-shadow:inset 0 0 0 1px #8bf4d94c }
+.encounter-grid {
+    --partner-space:0px;--boost-space:0px;--ban-space:0px;--chance-space:68px;
+    --numbers:var(--partner-space) var(--chance-space) var(--boost-space) var(--ban-space) 27px;
+    overflow:hidden;border:var(--prism-line);border-radius:14px;
+    background:linear-gradient(125deg,#1d2748fa,#151d39eb);font-variant-numeric:tabular-nums;
+}
+.encounter-grid.weighted { --partner-space:54px }
+.encounter-grid.has-boost { --boost-space:39px }
+.encounter-grid.has-ban { --ban-space:39px }
+.encounter-grid:has(.tracker-base-lookup-fusion):not(.weighted) { --chance-space:0px }
+.encounter-grid-head {
+    display:flex;min-height:39px;align-items:center;justify-content:end;background:#293558;
+    color:#c0cef1;font-size:11px;font-weight:650;text-align:center;padding:3px;
+}
+.encounter-grid-head>span { width:68px }
+.encounter-grid-head .encounter-info,.encounter-grid-head>span:last-child { width:27px }
+.encounter-grid.has-ban .encounter-grid-head>span:nth-last-child(2),
+.encounter-grid.has-boost:not(.has-ban) .encounter-grid-head>span:nth-last-child(2),
+.encounter-grid.has-boost.has-ban .encounter-grid-head>span:nth-last-child(3) { width:39px }
+.encounter-grid.weighted .encounter-grid-head>span:nth-child(2) { width:54px }
+.encounter-grid-head .encounter-lists { flex:1;justify-content:start;padding:1px;gap:0 }
+.encounter-lists button { padding-inline:8px;white-space:nowrap;opacity:1 }
+.encounter-lists button[aria-pressed=true] { color:#d5fcf6;background:#265261;border-color:#79d7c6 }
+.encounter-lists .encounter-list-fusions[aria-pressed=true] { background:#514678;color:white;border-color:#bfadff }
+.prism .encounter-grid .tracker-base-lookup-entry {
+    position:relative;display:grid;grid-template-columns:42px minmax(0,1fr) var(--numbers);
+    gap:0;align-items:center;min-height:55px;padding:3px;
+    border:0;border-top:1px solid #6f80b044;border-radius:0;background:none;
+}
+.encounter-grid .tracker-base-lookup-entry[data-state=banned] { background:#d86d8220 }
+.encounter-grid .tracker-base-lookup-entry[data-state=boosted] { background:#67e7d013 }
+.encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-copy { display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap;min-width:0 }
+.encounter-grid .tracker-base-lookup-copy>.encounter-species-actions,.encounter-grid .tracker-base-lookup-copy>strong,.encounter-grid .tracker-base-lookup-fusion-title {
+    flex-basis:100%;order:-1;min-width:0
+}
+.encounter-grid .encounter-species-toggle { padding:0;min-width:0;max-width:100%;display:flex;justify-content:start;gap:2px;align-items:center }
+.encounter-grid .encounter-species-toggle svg { width:13px;height:13px;flex-shrink:0 }
+.encounter-grid .tracker-base-lookup-copy strong { font-size:14px;line-height:1.2;color:#f4f6ff;font-weight:700;overflow-wrap:anywhere }
+.encounter-grid .tracker-base-lookup-copy>.tracker-base-lookup-fusion-title { flex-wrap:nowrap }
+.encounter-grid.weighted .tracker-base-lookup-fusion-title>small { display:none }
+.encounter-grid .tracker-base-lookup-copy :is(p,small) { font-size:11px;line-height:1.15;color:#c0cceb;margin:0 }
+.encounter-grid .tracker-base-lookup-entry :is(.tracker-base-lookup-sprite,.tracker-base-lookup-mystery) { width:40px;height:40px;max-width:40px;max-height:40px;justify-self:center }
+.encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-mystery { border-radius:50%;background:#151c34;color:#b8c5e0;width:27px;height:27px;display:grid;place-items:center }
+.encounter-grid .tracker-base-lookup-copy .tracker-base-lookup-party-link { position:absolute;right:2px;top:8px;width:28px;height:36px;color:#cfdbff;padding:3px }
+.encounter-grid .encounter-partner-share { grid-column:3;color:#d6e5ff;font-size:12px;text-align:center }
+.encounter-grid .tracker-base-lookup-chance { grid-column:4;text-align:center;display:grid;font-size:12px;line-height:1.15 }
+.encounter-grid .tracker-base-lookup-chance b { color:#e4ebff;font-size:14px;margin:0;font-weight:700 }
+.encounter-grid .tracker-base-lookup-fusion .tracker-base-lookup-chance b { color:#c9b5ff }
+.encounter-grid [data-state=banned] .tracker-base-lookup-chance b { color:#ffa1aa }
+.encounter-grid [data-state=boosted] .tracker-base-lookup-chance b { color:#8bf4d9 }
+.encounter-grid .encounter-actions { grid-column:5/7;display:flex;gap:0;justify-content:space-around }
+.encounter-actions>* { width:34px;height:34px }
+.encounter-actions .encounter-boost { background:#73e8cd22;color:#91efdb;border-color:#73e8cd60 }
+.encounter-actions .encounter-ban { background:#f78c9820;color:#ffabb2;border-color:#f78c9855 }
+.encounter-actions .encounter-ban[aria-pressed=true] { background:#ffabb2;color:#211832 }
+.encounter-actions .encounter-boost[aria-pressed=true] { background:#80efd5;color:#121933 }
+.encounter-actions .encounter-ban:disabled { color:#b0c1e3;background:#27314d;border-color:#53628d }
+.encounter-grid .lookup-catch-partner { grid-column:2/-1;margin:0;font-size:11px;min-height:22px;gap:4px }
+.encounter-grid .lookup-catch-partner .tracker-base-lookup-party-link { height:22px;padding:0 4px }
+.encounter-grid .lookup-catch-partner .tracker-base-lookup-sprite { width:23px;height:23px;max-height:23px }
+.encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-battle-set { grid-column:1/-1;margin:8px 4px }
+.prism .encounter-grid:has([data-expanded=true]) .tracker-base-lookup-entry[data-expanded=false] { display:none }
+.encounter-grid .encounter-all { margin:6px;min-height:34px }
+@media (max-width:419px) {
+    .encounter-grid { --chance-space:55px }
+    .encounter-grid.has-ban { --ban-space:32px }
+    .encounter-grid.has-boost { --boost-space:32px }
+    .encounter-grid.weighted { --partner-space:45px }
+    .encounter-actions>* { width:29px;height:32px }
+    .encounter-grid-head { flex-wrap:wrap }
+    .encounter-grid-head .encounter-lists { flex-basis:100% }
+    .encounter-grid-head>span { width:55px }
+    .encounter-environments button { font-size:11px;padding-inline:3px }
+    .encounter-strip,.encounter-picks { flex-wrap:wrap }
+}

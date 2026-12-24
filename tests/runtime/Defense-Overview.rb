@@ -83,10 +83,12 @@ module IronmonDefenseOverviewTests
     battle.field.weather = :Sun
     assert(profile(overview(player), :FIRE)["physical_max"] == 1.5, "weather stacks with Thick Fat and typing")
     battle.field.weather = :None
-    unknown_hp = profile(overview(enemy, true, :MULTISCALE), :NORMAL)
-    assert(unknown_hp["physical_min"] == 0.5 && unknown_hp["physical_max"] == 1, "concealed full-HP condition produces a range")
+    enemy.hp = enemy.totalhp - 1
+    chipped = profile(overview(enemy, true, :MULTISCALE), :NORMAL)
+    assert(chipped["physical_min"] == 1 && chipped["physical_max"] == 1, "public chip damage disables revealed Multiscale")
     enemy.hp = enemy.totalhp
-    assert(profile(overview(enemy, true, :MULTISCALE), :NORMAL) == unknown_hp, "changing concealed HP does not narrow the range")
+    full = profile(overview(enemy, true, :MULTISCALE), :NORMAL)
+    assert(full["physical_min"] == 0.5 && full["physical_max"] == 0.5, "public full HP enables revealed Multiscale")
     player.ability = :DARKAURA
     enemy.ability = :DARKAURA
     Ironmon.instance_variable_set(:@tracker_enemy_abilities, { 1 => { "id" => "DARKAURA" } })
@@ -281,7 +283,7 @@ module IronmonDefenseOverviewTests
     known = overview(enemy, true, :LEVITATE)
     assert(multiplier(known, :GROUND) == 0, "individually revealed ability applies")
     assert(known["ability_name"] == GameData::Ability.get(:LEVITATE).name, "known ability is named")
-    assert(rule(overview(enemy, true, :MULTISCALE), :ability_MULTISCALE)["active"].nil?, "hidden full HP remains conditional")
+    assert(rule(overview(enemy, true, :MULTISCALE), :ability_MULTISCALE)["active"] == false, "visible damage disables revealed Multiscale")
     assert(rule(overview(enemy, true, :MARVELSCALE), :ability_MARVELSCALE)["active"].nil?, "hidden status remains conditional")
     assert(rule(overview(enemy, true), :item_AIRBALLOON).nil?, "hidden item not named")
     battle.field.weather = :Sun

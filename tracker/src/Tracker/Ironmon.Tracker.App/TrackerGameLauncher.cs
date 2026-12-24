@@ -50,6 +50,16 @@ public sealed class TrackerGameLauncher
     }
 
     /// <summary>
+    /// Notifies the shell when native startup needs the disconnected menu.
+    /// </summary>
+    internal event Action? LaunchFailed;
+
+    /// <summary>
+    /// Gets whether the native host reported a launch failure before the web interface mounted.
+    /// </summary>
+    internal bool Failed { get; private set; }
+
+    /// <summary>
     /// Performs at most one startup attempt without blocking the tracker window or retrying on reconnect.
     /// </summary>
     /// <param name="cancellationToken">Cancels startup when the tracker closes.</param>
@@ -59,6 +69,58 @@ public sealed class TrackerGameLauncher
         lock (_gate)
             return _startup ??= Task.Run(() => LaunchAsync(cancellationToken));
     }
+
+    /// <summary>
+    /// Makes repair settings reachable while the game remains disconnected.
+    /// </summary>
+    internal void ReportFailure()
+    {
+        Failed = true;
+        LaunchFailed?.Invoke();
+    }
+
+    /// <summary>
+    /// Detects both normal and performance game executables belonging to this exact installation.
+    /// </summary>
+    /// <param name="root">The selected game installation.</param>
+    /// <returns>True when its game is already running.</returns>
+    internal static bool IsGameRunning(string root)
+    {
+        foreach (string executable in GameInstallationLocator.SupportedExecutables)
+        {
+            string expected = Path.GetFullPath(Path.Combine(root, executable));
+            Process[] processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
+            try
+            {
+                foreach (Process process in processes)
+                {
+                    try
+                    {
+                        if (!process.HasExited && UpdateProcessIdentity.Capture(process).ExecutablePath.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                    catch (InvalidOperationException) when (process.HasExited)
+                    {
+                    }
+                }
+            }
+            finally
+            {
+                foreach (Process process in processes)
+                    process.Dispose();
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Creates the installed game launch configuration with its own directory as the working directory.
+    /// </summary>
+    /// <param name="root">The verified game installation.</param>
+    /// <returns>The fixed game launch configuration without shell commands or arguments.</returns>
+    internal static ProcessStartInfo CreateStartInfo(string root)
+        => new(Path.Combine(root, GameExecutable)) { WorkingDirectory = root, UseShellExecute = true };
 
     /// <summary>
     /// Starts the installed game and rechecks for a game opened during installation verification.
@@ -102,41 +164,6 @@ public sealed class TrackerGameLauncher
         => GameInstallationLocator.FindFromTracker(Environment.ProcessPath ?? throw new IOException("The tracker executable path is unavailable."));
 
     /// <summary>
-    /// Detects both normal and performance game executables belonging to this exact installation.
-    /// </summary>
-    /// <param name="root">The selected game installation.</param>
-    /// <returns>True when its game is already running.</returns>
-    internal static bool IsGameRunning(string root)
-    {
-        foreach (string executable in GameInstallationLocator.SupportedExecutables)
-        {
-            string expected = Path.GetFullPath(Path.Combine(root, executable));
-            Process[] processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
-            try
-            {
-                foreach (Process process in processes)
-                {
-                    try
-                    {
-                        if (!process.HasExited && UpdateProcessIdentity.Capture(process).ExecutablePath.Equals(expected, StringComparison.OrdinalIgnoreCase))
-                            return true;
-                    }
-                    catch (InvalidOperationException) when (process.HasExited)
-                    {
-                    }
-                }
-            }
-            finally
-            {
-                foreach (Process process in processes)
-                    process.Dispose();
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     /// Serializes concurrent tracker launches for one installation before checking and starting its game.
     /// </summary>
     /// <param name="root">The verified installation directory.</param>
@@ -173,12 +200,4 @@ public sealed class TrackerGameLauncher
                 mutex.ReleaseMutex();
         }
     }
-
-    /// <summary>
-    /// Creates the installed game launch configuration with its own directory as the working directory.
-    /// </summary>
-    /// <param name="root">The verified game installation.</param>
-    /// <returns>The fixed game launch configuration without shell commands or arguments.</returns>
-    internal static ProcessStartInfo CreateStartInfo(string root)
-        => new(Path.Combine(root, GameExecutable)) { WorkingDirectory = root, UseShellExecute = true };
 }

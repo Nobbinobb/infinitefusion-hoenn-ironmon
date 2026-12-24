@@ -14,6 +14,12 @@ public partial class DiagnosticCapabilityList
     public IReadOnlyList<string> Capabilities { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the number of names remaining in the shared permission preview.
+    /// </summary>
+    [Parameter]
+    public int Limit { get; set; } = int.MaxValue;
+
+    /// <summary>
     /// Gets or sets whether the capabilities are implied by broader direct grants.
     /// </summary>
     [Parameter]

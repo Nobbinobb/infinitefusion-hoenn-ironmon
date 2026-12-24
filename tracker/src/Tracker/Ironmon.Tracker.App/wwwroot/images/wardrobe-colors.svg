@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" stroke-linecap="round" stroke-linejoin="round">
+    <defs><linearGradient id="ink" x1="25%" x2="65%" y2="100%"><stop stop-color="#fff6d8"/><stop offset=".52" stop-color="#ffdc9b"/><stop offset="1" stop-color="#d5874c"/></linearGradient></defs>
+    <path fill-rule="evenodd" d="M5 30C-2 18 11 3 23 4c9 0 16 7 14 15-2 7-10 2-13 6-2 4 6 9-3 11Q10 38 5 30ZM14 26a3.2 3.2 0 1 0 6.4 0 3.2 3.2 0 1 0-6.4 0Z" fill="url(#ink)" stroke="#fff1c1" stroke-width="1.5"/>
+    <circle cx="9.5" cy="21" r="3.4" fill="#ff5864"/>
+    <circle cx="15" cy="13" r="3.4" fill="#298eed"/>
+    <circle cx="24" cy="10" r="3.4" fill="#28bf95"/>
+    <circle cx="31" cy="16.5" r="3.4" fill="#9651dc"/>
+    <path d="m8 20 .8-.7m5-7 .8-.7m8.1-2.2.9-.5m6.2 7.1.8-.6" stroke="#fff" stroke-width="1.4" opacity=".8"/></svg>

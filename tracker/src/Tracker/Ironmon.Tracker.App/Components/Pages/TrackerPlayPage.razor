@@ -1,155 +1,154 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+
 @implements IDisposable
 @inject TrackerRequestClient Requests
 @inject TrackerConnectionState ConnectionState
 
-<section class="obsidian-settings ironmon-play" aria-label="Ironmon runs" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true">
-    <header class="obsidian-settings-heading">
-        <h2>@(_creating ? "New Ironmon run" : "Ironmon runs")</h2>
-        @if (CanManageRuns && !_creating)
-        {
-            <button class="obsidian-settings-button obsidian-settings-primary" type="button" disabled="@_busy" @onclick="BeginNew"><ObsidianIcon Kind="ObsidianIconKind.Shuffle" />New run</button>
-        }
-    </header>
+<section class="ironmon-play" aria-label="@Text["Prism.Main"]" @onkeydown="HandlePlayKey" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true">
     @if (!CanManageRuns)
     {
-        <ObsidianSection Title="@(ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected ? "Game in progress" : "Connect the game")" Icon="ObsidianIconKind.Plug">
-            <p class="run-empty">@(ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected ? "Return to the game's title screen or main menu to start or continue an Ironmon run." : "Connect the game to the tracker to start or continue an Ironmon run.")</p>
-        </ObsidianSection>
+        <div class="play-heading"><h2>@Text["Prism.Main"]</h2></div>
+        <div class="play-empty">
+            <UiIcon Kind="UiIconKind.Plug" />
+            <h2>@Text[ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected ? "App.Shell.GameConnected" : "App.Shell.WaitingForGame"]</h2>
+            @if (_snapshot is not null) { <p>@Text["Prism.Title"]</p> }
+            <button type="button" class="prism-button" @onclick="BackRequested">@Text["Prism.Back"]</button>
+        </div>
     }
     else if (!_creating)
     {
-        <ObsidianSection Title="Saved runs" Icon="ObsidianIconKind.FolderOpen">
-            @if (!_snapshot!.Slots.Any(slot => slot.Ironmon && slot.Loadable))
-            {
-                <p class="run-empty">No Ironmon saves yet. Start a new run to get going.</p>
-            }
-            @foreach (GameSaveSlotPayload slot in _snapshot!.Slots.Where(slot => slot.Ironmon && slot.Loadable))
-            {
-                <article class="run-save-row">
-                    <div class="run-save-copy">
-                        <div class="run-save-heading"><strong>@slot.Slot</strong>@if (slot.AttemptNumber is not null) { <span>Attempt @slot.AttemptNumber</span> }</div>
-                        <p class="run-save-trainer">@slot.Trainer</p>
-                    </div>
-                    <button class="obsidian-settings-button" type="button" disabled="@_busy" @onclick="() => ContinueAsync(slot)">Continue<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button>
-                    @if (slot.Rules is not null)
-                    {
-                        <details class="run-saved-rules">
-                            <summary><span class="run-save-meta">@slot.Location · @slot.Badges badges</span><span class="run-rules-toggle">Run rules</span></summary>
-                            <dl class="run-rule-summary">
-                                <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(slot.Rules.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
-                                <div><dt>Wild Pokémon</dt><dd>@PolicyLabel(slot.Rules.WildPolicy)</dd></div>
-                                <div><dt>Trainer Pokémon</dt><dd>@PolicyLabel(slot.Rules.TrainerPolicy)</dd></div>
-                                <div><dt>Starter Pokémon</dt><dd>@PolicyLabel(slot.Rules.StarterPolicy)</dd></div>
-                                <div><dt>Unfusion</dt><dd>@UnfusionLabel(slot.Rules.UnfusionSetting)</dd></div>
-                            </dl>
-                        </details>
-                    }
-                    else
-                    {
-                        <p class="run-save-meta">@slot.Location · @slot.Badges badges</p>
-                    }
-                </article>
-            }
-        </ObsidianSection>
-    }
-    else
-    {
-        <ol class="run-steps" aria-label="New run steps">
-            <li class="@StepClass(1)" aria-current="@(_step == 1 ? StepAriaCurrent : null)"><span>1</span>Save</li>
-            <li class="@StepClass(2)" aria-current="@(_step == 2 ? StepAriaCurrent : null)"><span>2</span>Rules</li>
-            <li class="@StepClass(3)" aria-current="@(_step == 3 ? StepAriaCurrent : null)"><span>3</span>Review</li>
-        </ol>
-        @if (_step == 1)
+        @if (CurrentSave is { } save)
         {
-            <ObsidianSection Title="Choose a save file" Icon="ObsidianIconKind.FolderOpen">
-                <div class="run-slot-grid">
-                    @foreach (GameSaveSlotPayload slot in _snapshot!.Slots.Where(slot => slot.Manual))
-                    {
-                        <button type="button" class="@SlotClass(slot)" disabled="@_busy" aria-pressed="@(slot.Slot == _selected?.Slot)" @onclick="() => SelectSlot(slot)">
-                            <strong>@slot.Slot</strong><span>@(slot.Occupied ? slot.Ironmon ? "Ironmon run" : "Normal game" : "Empty")</span>
-                            @if (slot.Slot == _selected?.Slot) { <ObsidianIcon Kind="ObsidianIconKind.Check" /> }
-                        </button>
-                    }
-                </div>
-                @if (_selected?.Occupied == true)
-                {
-                    <aside class="run-save-warning" role="note">
-                        <strong>@_selected.Slot will be replaced</strong>
-                        <span>@_selected.Trainer · @_selected.Location</span>
-                        <p>You'll confirm the replacement when you start.</p>
-                    </aside>
-                }
-            </ObsidianSection>
-        }
-        else if (_step == 2)
-        {
-            <ObsidianSection Title="Run rules" Icon="ObsidianIconKind.Shuffle">
-                <div class="obsidian-setting-row">
-                    <ObsidianSettingLabel Label="Profile" ControlId="run-profile" Description="Profiles are reusable templates. Editing a profile leaves existing runs unchanged." />
-                    <select id="run-profile" value="@_profileIndex" @onchange="SelectProfile">@for (int i = 0; i < _profiles.Count; i++) { <option value="@i">@_profiles[i].Name</option> }</select>
-                </div>
-                <div class="obsidian-setting-row">
-                    <ObsidianSettingLabel Label="@Text["Common.RunFormat.Label"]" ControlId="run-format" Description="@Text["Common.RunFormat.Description"]" />
-                    <select id="run-format" @bind="_format"><option value="">@Text["Common.RunFormat.Singles"]</option><option value="@RunManagementProtocol.ExperimentalDoubles" disabled="@(ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)">@Text["Common.RunFormat.ExperimentalDoubles"]</option></select>
-                </div>
-                <div class="obsidian-setting-row">
-                    <ObsidianSettingLabel Label="Wild Pokémon" ControlId="run-wild" Description="Choose whether wild encounters contain normal Pokémon, custom fusions, or both." />
-                    <select id="run-wild" @bind="_wild"><option value="@RunManagementProtocol.MixedPolicy">Mixed</option><option value="@RunManagementProtocol.FusionPolicy">Custom fusions only</option><option value="@RunManagementProtocol.NormalPolicy">Normal only</option></select>
-                </div>
-                <div class="obsidian-setting-row">
-                    <ObsidianSettingLabel Label="Trainer Pokémon" ControlId="run-trainer" Description="Choose whether trainer teams contain normal Pokémon, custom fusions, or both." />
-                    <select id="run-trainer" @bind="_trainer"><option value="@RunManagementProtocol.MixedPolicy">Mixed</option><option value="@RunManagementProtocol.FusionPolicy">Custom fusions only</option><option value="@RunManagementProtocol.NormalPolicy">Normal only</option></select>
-                </div>
-                <div class="obsidian-setting-row">
-                    <ObsidianSettingLabel Label="Starter Pokémon" ControlId="run-starter" Description="Choose the three starter offers. The rival takes the original counter slot, then follows Trainer rules after your first victory." />
-                    <select id="run-starter" @bind="_starter"><option value="@RunManagementProtocol.MixedPolicy">Mixed</option><option value="@RunManagementProtocol.FusionPolicy">Custom fusions only</option><option value="@RunManagementProtocol.NormalPolicy">Normal only</option></select>
-                </div>
-                <div class="obsidian-setting-row">
-                    <ObsidianSettingLabel Label="Unfusion" ControlId="run-unfusion" Description="Keep a randomly selected component when unfusing, or choose which component to keep." />
-                    <select id="run-unfusion" @bind="_unfusion"><option value="@RunManagementProtocol.RandomUnfusion">Random component</option><option value="@RunManagementProtocol.ChooseUnfusion">Player choice</option></select>
-                </div>
-                <div class="run-profile-editor">
-                    <label for="run-profile-name">Save these rules as a profile</label>
-                    <div class="run-profile-save"><input id="run-profile-name" maxlength="40" @bind="_profileName" placeholder="Profile name" /><button class="obsidian-settings-button" type="button" @onclick="SaveProfile">Save profile</button></div>
-                </div>
-            </ObsidianSection>
+            <div class="play-heading file-arrows">
+                <button type="button" disabled="@(_busy || Saves.Count < 2)" aria-label="@Text["Prism.Previous"]" @onclick="() => StepSave(-1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+                <strong aria-live="polite"><UiIcon Kind="UiIconKind.FolderOpen" />@save.Slot</strong>
+                <button type="button" disabled="@(_busy || Saves.Count < 2)" aria-label="@Text["Prism.Next"]" @onclick="() => StepSave(1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+            </div>
+            <SaveCard Slot="@save" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Latest="@(save.ModifiedSeconds is not null && save == Latest)" @bind-ShowRules="_showRules" />
+            <button type="button" class="prism-button primary continue-run" disabled="@_busy" @onclick="() => ContinueAsync(save)">
+                @if (_busy) { @Text["Prism.Opening"] }
+                else { <span aria-hidden="true">▶</span>@Text["Prism.Continue"] }
+            </button>
         }
         else
         {
-            <ObsidianSection Title="Ready to start" Icon="ObsidianIconKind.CheckCircle">
-                <div class="run-review-save"><strong>@_selected?.Slot</strong><span>@(_selected?.Occupied == true ? "Replace existing save" : "New save")</span></div>
-                @if (_selected?.Occupied == true) { <p class="run-review-owner">@_selected.Trainer · @_selected.Location</p> }
-                <dl class="run-rule-summary">
-                    <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(_format == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
-                    <div><dt>Wild Pokémon</dt><dd>@PolicyLabel(_wild)</dd></div>
-                    <div><dt>Trainer Pokémon</dt><dd>@PolicyLabel(_trainer)</dd></div>
-                    <div><dt>Starter Pokémon</dt><dd>@PolicyLabel(_starter)</dd></div>
-                    <div><dt>Unfusion</dt><dd>@UnfusionLabel(_unfusion)</dd></div>
-                </dl>
-            </ObsidianSection>
+            <div class="play-heading"><h2>@Text["Prism.Main"]</h2></div>
+            <SceneFrame Scene="grassland" Class="play-empty no-saves">
+                <h2>@Text["Prism.NoSaves"]</h2>
+                <p>@Text["Prism.NoSavesHint"]</p>
+                @foreach (var unavailable in Manual.Where(slot => slot.Occupied && !slot.Loadable))
+                {
+                    <p>@unavailable.Slot · @Text["Prism.Unavailable"]</p>
+                }
+            </SceneFrame>
+        }
+        <button class="prism-button" type="button" disabled="@_busy" @onclick="BeginNew"><UiIcon Kind="UiIconKind.Plus" />@Text["Prism.New"]</button>
+    }
+    else
+    {
+        <div class="wizard-title">
+            <button type="button" class="prism-button" aria-label="@Text["Prism.Back"]" disabled="@_busy" @onclick="Back"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+            <h2>@Text["Prism.New"]</h2>
+            @if (_step == 1) { <ArtworkSwitch /> }
+            else if (_step == 2) { <strong>@_selected?.Slot</strong> }
+        </div>
+        <ol class="run-steps" aria-label="@Text["Prism.New"]">
+            @foreach (int index in Enumerable.Range(1, 3))
+            {
+                <li class="@StepClass(index)" aria-current="@(_step == index ? StepAriaCurrent : null)">
+                    <button type="button" disabled="@(_busy || index >= _step)" @onclick="() => SelectStep(index)"><span>@(index < _step ? "✓" : index.ToString())</span>@Text[index == 1 ? "Prism.SaveFile" : index == 2 ? "Prism.RuleStep" : "Prism.Review"]</button>
+                </li>
+            }
+        </ol>
+        @if (_step == 1)
+        {
+            <SaveSlotPicker Slots="@Manual.ToArray()" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Selected="@_selected" Busy="@_busy" SelectedChanged="SelectSlot" />
+        }
+        else if (_step == 2)
+        {
+            <h2>@Text["Prism.Rules"]</h2>
+            <div class="draft-rules">
+                <label class="wizard-label" for="run-profile">@Text["Prism.Profile"]</label>
+                <div class="run-profile-save">
+                    <select id="run-profile" value="@_profileIndex" @onchange="SelectProfile">@for (int i = 0; i < _profiles.Count; i++) { <option value="@i">@_profiles[i].Name</option> }</select>
+                    <button type="button" class="prism-button" @onclick="OpenProfile"><UiIcon Kind="UiIconKind.Plus" />@Text["Prism.SaveAs"]</button>
+                </div>
+                <div class="wizard-label"><SettingLabel Label="@Text["Common.RunFormat.Label"]" Description="@Text["Common.RunFormat.Description"]" /></div>
+                <ChoiceBar Label="@Text["Prism.Format"]" Choices="Formats" @bind-Value="_format" />
+                <div class="wizard-label">@Text["Prism.SpeciesRules"]</div>
+                <div class="prism-rules">
+                    <div><h3 title="@Text["Prism.Wild"]"><UiIcon Kind="UiIconKind.Sprout" />@Text["Prism.WildShort"]</h3>
+                    <ChoiceBar Label="@Text["Prism.Wild"]" Choices="Policies" @bind-Value="_wild" /></div>
+                    <div><h3 title="@Text["Prism.Trainer"]"><UiIcon Kind="UiIconKind.Swords" />@Text["Prism.TrainerShort"]</h3>
+                    <ChoiceBar Label="@Text["Prism.Trainer"]" Choices="Policies" @bind-Value="_trainer" /></div>
+                    <div><h3 title="@Text["Prism.Starter"]"><UiIcon Kind="UiIconKind.Sparkles" />@Text["Prism.StarterShort"]</h3>
+                    <ChoiceBar Label="@Text["Prism.Starter"]" Choices="Policies" @bind-Value="_starter" /></div>
+                    <div><h3><UiIcon Kind="UiIconKind.Branch" />@Text["Prism.Unfusion"]</h3>
+                    <ChoiceBar Label="@Text["Prism.Unfusion"]" Choices="Unfusion" @bind-Value="_unfusion" /></div>
+                </div>
+            </div>
+        }
+        else if (_selected is { } reviewed)
+        {
+            <h2>@Text["Prism.ReviewHeading"]</h2>
+            <SceneFrame Class="review-save" Types="reviewed.LeadTypes" Scene="@(reviewed.Occupied ? null : "grassland")" Switchable="false">
+                <div><strong>@reviewed.Slot</strong><span>@(reviewed.Occupied ? $"{reviewed.Trainer} · {reviewed.Location}" : Text["Prism.EmptyFile"].Value)</span></div>
+                <button type="button" class="prism-button" disabled="@_busy" @onclick="() => SelectStep(1)">@Text["Prism.Edit"]</button>
+            </SceneFrame>
+            <div class="review-rules">
+                <header><h3>@Text["Prism.Rules"]</h3><button type="button" disabled="@_busy" @onclick="() => SelectStep(2)">@Text["Prism.Edit"]</button></header>
+                <RunRules Rules="Rules()" />
+            </div>
+        }
+        @if (_step != 2)
+        {
+            <aside class="slot-advice @(_selected?.Occupied != false ? "warning" : null)" role="note">
+                <UiIcon Kind="@(_selected?.Occupied != false ? UiIconKind.Info : UiIconKind.ShieldCheck)" />
+                <div>
+                    @if (_selected is null) { <strong>@Text["Prism.AllOccupied"]</strong><span>@Text["Prism.SelectOccupied"]</span> }
+                    else if (_selected.Occupied) { <strong>@Text["Prism.Replace", _selected.Slot]</strong><span>@_selected.Trainer · @Text["Prism.ConfirmLater"]</span> }
+                    else { <strong>@Text["Prism.NewFile", _selected.Slot]</strong><span>@Text["Prism.KeepExisting"]</span> }
+                </div>
+            </aside>
         }
         <footer class="run-wizard-actions">
-            <button class="obsidian-settings-button" type="button" disabled="@_busy" @onclick="Back">@(_step == 1 ? "Cancel" : "Back")</button>
             @if (_step < 3)
             {
-                <button class="obsidian-settings-button obsidian-settings-primary" type="button" disabled="@(_selected is null || _busy)" @onclick="Next">Next<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button>
+                <button class="prism-button primary" type="button" disabled="@(_selected is null || _busy)" @onclick="Next">@Text[_step == 1 ? "Prism.SetRules" : "Prism.ReviewRun"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             }
             else
             {
-                <button class="obsidian-settings-button obsidian-settings-primary" type="button" disabled="@_busy" @onclick="RequestStart">@(_busy ? "Starting…" : "Start Ironmon run")</button>
+                <button class="prism-button primary" type="button" disabled="@(_selected is null || _busy)" @onclick="RequestStart">@Text["Prism.StartRun"]</button>
             }
         </footer>
     }
-    @if (_status is not null) { <p class="obsidian-settings-status" role="status">@_status</p> }
+    @if (_status is not null) { <p class="tracker-base-settings-status" role="status">@_status</p> }
 </section>
 @if (_confirm && _selected is not null)
 {
-    <ObsidianDialog Title="@($"Replace {_selected.Slot}?")" Eyebrow="New Ironmon run" Class="run-overwrite-dialog" Closed="CancelConfirm">
-        <div class="obsidian-settings-dialog">
-            <div class="run-overwrite-save"><strong>@_selected.Trainer</strong><span>@_selected.Location · @_selected.Badges badges</span><span>@(_selected.Ironmon ? "Ironmon run" : "Normal game")</span></div>
-            <p>This save will be replaced by your new Ironmon run.</p>
-            <p class="obsidian-settings-note">The game's normal save backup is retained.</p>
-            <div class="run-wizard-actions"><button class="obsidian-settings-button" type="button" disabled="@_busy" @onclick="CancelConfirm">Keep save</button><button class="obsidian-settings-button run-replace-button" type="button" disabled="@_busy" @onclick="() => StartAsync(true)">Replace and start</button></div>
-        </div>
-    </ObsidianDialog>
+    <ModalDialog Title="@Text["Prism.Replace", _selected.Slot]" Eyebrow="@Text["Prism.New"]" Class="run-overwrite-dialog" Busy="@_busy" Closed="CancelConfirm">
+        <ChildContent>
+            <div class="run-overwrite-save"><strong>@_selected.Trainer</strong><span>@_selected.Location · @_selected.Badges / 8</span></div>
+            <p>@Text["Prism.ReplaceHint"]</p>
+            @if (_status is not null) { <p role="alert">@_status</p> }
+        </ChildContent>
+        <Footer>
+            <button class="prism-button" type="button" disabled="@_busy" @onclick="CancelConfirm">@Text["Prism.Keep"]</button>
+            <button class="prism-button run-replace-button" type="button" disabled="@_busy" @onclick="() => StartAsync(true)">@Text["Prism.ReplaceAction"]</button>
+        </Footer>
+    </ModalDialog>
+}
+@if (_profileOpen)
+{
+    <ModalDialog Title="@Text["Prism.SaveAs"]" Closed="CancelProfile">
+        <ChildContent>
+            <label for="run-profile-name">@Text["Prism.Name"]</label>
+            <input id="run-profile-name" maxlength="40" @bind="_profileName" @bind:event="oninput" />
+            @if (_status is not null) { <p role="alert">@_status</p> }
+        </ChildContent>
+        <Footer>
+            <button class="prism-button" type="button" @onclick="CancelProfile">@Text["Prism.Cancel"]</button>
+            <button class="prism-button primary" type="button" disabled="@(string.IsNullOrWhiteSpace(_profileName) || (!Updating && _profiles.Count >= 32))" @onclick="SaveProfile">@Text[Updating ? "Prism.UpdateProfile" : "Prism.SaveProfile"]</button>
+        </Footer>
+    </ModalDialog>
 }

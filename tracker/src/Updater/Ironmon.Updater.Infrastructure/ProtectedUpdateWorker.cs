@@ -41,6 +41,15 @@ internal sealed class ProtectedUpdateWorker(ReleaseVerifier verifier, ReleaseDow
     internal PreparedIronmonUpdate? Prepared { get; private set; }
 
     /// <summary>
+    /// Releases directory identity locks after the administrator session ends.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var handle in _handles)
+            handle.Dispose();
+    }
+
+    /// <summary>
     /// Authenticates every component and rechecks the pre-UAC directory identity before any installation writes.
     /// </summary>
     /// <param name="message">The initial exact selection.</param>
@@ -109,7 +118,7 @@ internal sealed class ProtectedUpdateWorker(ReleaseVerifier verifier, ReleaseDow
             await Engine(root).ValidateRecoveryAsync(root, message.TransactionId, cancellationToken).ConfigureAwait(false);
             ProtectState(root);
             _recover = true;
-            Prepared = new PreparedIronmonUpdate(root, message.TransactionId, helper.Version, helper.Content, manifest.IronmonVersion);
+            Prepared = new PreparedIronmonUpdate(root, message.TransactionId, helper.Version, helper.Content, manifest.IronmonVersion) { BackupVersion = authorization.Request.CurrentVersion };
         }
         else
         {
@@ -237,14 +246,5 @@ internal sealed class ProtectedUpdateWorker(ReleaseVerifier verifier, ReleaseDow
         _protectState(root);
         var state = PlainPaths.Child(root, InstallationLease.StateDirectory);
         _handles.AddRange(WindowsUpdateAccess.LockAncestors(Path.Combine(state, UpdaterHandoff.HelperFileName)));
-    }
-
-    /// <summary>
-    /// Releases directory identity locks after the administrator session ends.
-    /// </summary>
-    public void Dispose()
-    {
-        foreach (var handle in _handles)
-            handle.Dispose();
     }
 }

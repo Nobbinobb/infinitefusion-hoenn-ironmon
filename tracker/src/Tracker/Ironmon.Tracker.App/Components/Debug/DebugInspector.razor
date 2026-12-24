@@ -1,20 +1,17 @@
-<section class="obsidian obsidian-tools debug-view" role="tabpanel" aria-label="@Text["Debug.Inspector.AuthorizedDebugInspector"]">
+@using Ironmon.Tracker.App.Components.Lookup.Research
+
+<section class="tracker-base tracker-base-tools debug-view" role="tabpanel" aria-label="@Text["Debug.Inspector.AuthorizedDebugInspector"]">
     @if (ShowHeading)
     {
         <header class="debug-heading">
             <div>
                 <h2>@Text["Debug.Inspector.IronmonInspector"]</h2>
             </div>
-            <span class="debug-authorized"><ObsidianIcon Kind="ObsidianIconKind.ShieldCheck" />@Text["Debug.Inspector.Authorized"]</span>
+            <span class="debug-authorized"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Debug.Inspector.Authorized"]</span>
         </header>
     }
 
-    <DebugInspectorTabs Pages="@_visiblePages" SelectedPage="@_selectedPage" SelectedPageChanged="SelectPageAsync" />
-
-    @if (HasAnyPage && (_selectedPage is DebugInspectorPage.Development or DebugInspectorPage.Lookup || (_selectedPage == DebugInspectorPage.Pokemon && _selectedTarget == DebugTargetIds.Player && CanInspectPlayer)))
-    {
-        @MemberSelector
-    }
+    <DebugInspectorTabs Pages="@_visiblePages" SelectedPage="@(_selectedPage == DebugInspectorPage.Pokemon ? DebugInspectorPage.Lookup : _selectedPage)" SelectedPageChanged="SelectPageAsync" />
 
     @if (!HasAnyPage)
     {
@@ -25,21 +22,37 @@
     }
     else if (_selectedPage == DebugInspectorPage.Pokemon)
     {
-        <SectionContent SectionName="diagnostic-target-navigation">
-            <DebugInspectionTargetSelector Player="@Player"
-                                           Enemies="@Enemies"
-                                           PlayerAvailable="@CanInspectPlayer"
-                                           EnemiesAvailable="@CanInspectEnemies"
-                                           SelectedTarget="@_selectedTarget"
-                                           Loading="@_loading"
-                                           SelectedTargetChanged="SelectTarget" />
-        </SectionContent>
+        <nav class="research-breadcrumb">
+            <button type="button" @onclick="() => SelectPageAsync(DebugInspectorPage.Lookup)"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Debug.Inspector.Lookup"]</button>
+        </nav>
+    }
+    else if (_selectedPage == DebugInspectorPage.Development)
+    {
+        @if (MemberSelector is not null)
+        {
+            @MemberSelector
+        }
+        else
+        {
+            <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@DevelopmentMemberId" SelectedMemberIdChanged="SelectDevelopmentMember" />
+        }
     }
 
     @if (HasAnyPage && _selectedPage == DebugInspectorPage.Lookup)
     {
         <CascadingValue Name="SelectedDebugMember" Value="@Player?.MemberId">
-            <DebugActiveRunLookup GameRoot="@GameRoot" InitialSpeciesId="@_requestedLookupSpeciesId" />
+            <CascadingValue Name="DebugRoster" Value="@Roster">
+                <CascadingValue Name="DebugPlayer" Value="@Player">
+                    <CascadingValue Name="DebugBattle" Value="@InBattle">
+                        <DebugActiveRunLookup @key="_accessRevision" GameRoot="@GameRoot" InitialSpeciesId="@_requestedLookupSpeciesId" CanSearch="@CanSearch">
+                            @if (CanShowCurrentPokemon)
+                            {
+                                <DebugInspectionTargetSelector Player="@Player" Roster="@Roster" GameRoot="@GameRoot" Enemies="@Enemies" PlayerAvailable="@CanInspectPlayer" EnemiesAvailable="@CanInspectEnemies" SelectedTarget="@_selectedTarget" Loading="@_loading" SelectedTargetChanged="SelectTarget" />
+                            }
+                        </DebugActiveRunLookup>
+                    </CascadingValue>
+                </CascadingValue>
+            </CascadingValue>
         </CascadingValue>
     }
     else if (HasAnyPage && _selectedPage == DebugInspectorPage.Protocol)
@@ -48,11 +61,12 @@
     }
     else if (HasAnyPage && _selectedPage == DebugInspectorPage.Development)
     {
-        <DebugDevelopmentControls @key="Player?.MemberId" MemberId="@Player?.MemberId" />
+        <DebugDevelopmentControls @key="(DevelopmentMemberId, InBattle)" MemberId="@DevelopmentMemberId" InBattle="InBattle" />
     }
     else if (HasAnyPage && _error is not null)
     {
         <p class="lookup-error" role="alert">@_error</p>
+        <button type="button" class="tracker-base-button" disabled="@_loading" @onclick="() => SelectPageAsync(_selectedPage)">@Text["Lookup.Graph.Retry"]</button>
     }
     else if (HasAnyPage && _loading && !_backgroundRefresh)
     {

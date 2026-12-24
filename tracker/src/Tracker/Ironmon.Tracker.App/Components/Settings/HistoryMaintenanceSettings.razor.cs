@@ -12,6 +12,7 @@ namespace Ironmon.Tracker.App.Components.Settings;
 /// </summary>
 public partial class HistoryMaintenanceSettings : IDisposable
 {
+    private const string _connectionChanged = "Prism.Archive.ConnectionChanged";
     private const string _megabyteFormat = "0.000";
     private string? _status;
     private HistoryMaintenanceResult? _review;
@@ -24,16 +25,19 @@ public partial class HistoryMaintenanceSettings : IDisposable
     /// </summary>
     [Inject]
     private GameplayCollectionStore Collection { get; set; } = null!;
+
     /// <summary>
     /// Gets or initializes the run archive owning recipe-file synchronization.
     /// </summary>
     [Inject]
     private CompletedRunArchive Runs { get; set; } = null!;
+
     /// <summary>
     /// Gets or initializes native archive pickers.
     /// </summary>
     [Inject]
     private IHistoryArchivePicker Picker { get; set; } = null!;
+
     /// <summary>
     /// Gets or initializes live connection status.
     /// </summary>
@@ -44,6 +48,15 @@ public partial class HistoryMaintenanceSettings : IDisposable
     /// Gets whether maintenance is available after the game disconnects, including a failed connection.
     /// </summary>
     private bool CanMaintain => Connection.Snapshot.Status is TrackerConnectionStatus.Stopped or TrackerConnectionStatus.Waiting or TrackerConnectionStatus.Error;
+
+    /// <summary>
+    /// Releases connection events when leaving settings.
+    /// </summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        Connection.Changed -= ConnectionChanged;
+    }
 
     /// <summary>
     /// Subscribes to connection changes while this panel is visible.
@@ -105,10 +118,10 @@ public partial class HistoryMaintenanceSettings : IDisposable
         try
         {
             _review = await Collection.InspectHistoryAsync();
-            if (!CanMaintain || !ReferenceEquals(connection, Connection.Snapshot))
+            if (_disposed || !CanMaintain || !ReferenceEquals(connection, Connection.Snapshot))
             {
                 CancelReview();
-                _status = "The game connection changed while measuring. Close the game and review the export again.";
+                _status = Text[_connectionChanged];
                 return;
             }
 
@@ -152,10 +165,11 @@ public partial class HistoryMaintenanceSettings : IDisposable
     /// <returns>The verified maintenance operation and refreshed archive list.</returns>
     private async Task ExecuteAsync()
     {
-        if (_busy || !CanMaintain || (_review is null && !_importing))
+        if (_busy || !CanMaintain || (_review is not { EligibleBytes: > 0 } && !_importing))
             return;
 
         bool importing = _importing;
+        TrackerConnectionSnapshot connection = Connection.Snapshot;
         _busy = true;
         try
         {
@@ -163,8 +177,12 @@ public partial class HistoryMaintenanceSettings : IDisposable
             if (path is null)
                 return;
 
-            if (!CanMaintain)
-                throw new InvalidOperationException("The game connected while choosing a file. Close it before continuing.");
+            if (_disposed || !CanMaintain || !ReferenceEquals(connection, Connection.Snapshot) || (importing ? !_importing : _review is null))
+            {
+                CancelReview();
+                _status = Text[_connectionChanged];
+                return;
+            }
 
             _status = importing ? "Verifying and restoring history…" : "Compressing and verifying the archive before removing history…";
             StateHasChanged();
@@ -179,7 +197,7 @@ public partial class HistoryMaintenanceSettings : IDisposable
         {
             _status = "The archive could not be verified for this tracker profile. It may be damaged or belong to another profile. No history was imported.";
         }
-        catch (Exception error) when (error is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception error) when (error is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or System.Text.Json.JsonException or System.Runtime.InteropServices.COMException)
         {
             _status = error.Message;
         }
@@ -187,14 +205,5 @@ public partial class HistoryMaintenanceSettings : IDisposable
         {
             _busy = false;
         }
-    }
-
-    /// <summary>
-    /// Releases connection events when leaving settings.
-    /// </summary>
-    public void Dispose()
-    {
-        _disposed = true;
-        Connection.Changed -= ConnectionChanged;
     }
 }

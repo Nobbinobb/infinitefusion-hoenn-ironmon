@@ -8,33 +8,43 @@
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="tracker-update.css" />
     <link rel="stylesheet" href="tracker.css" />
-    <link rel="stylesheet" href="obsidian.css" />
-    <link rel="stylesheet" href="obsidian-lookup.css" />
-    <link rel="stylesheet" href="obsidian-archive.css" />
-    <link rel="stylesheet" href="obsidian-research.css" />
-    <link rel="stylesheet" href="obsidian-tools.css" />
-    <link rel="stylesheet" href="obsidian-graph.css" />
-    <link rel="stylesheet" href="obsidian-starter.css" />
-    <link rel="stylesheet" href="obsidian-navigation.css" />
-    <link rel="stylesheet" href="obsidian-play.css" />
-    <link rel="stylesheet" href="obsidian-achievements.css" />
-    <link rel="stylesheet" href="obsidian-wardrobe.css" />
-    <link rel="stylesheet" href="obsidian-startup.css" />
+    <link rel="stylesheet" href="tracker-base.css" />
+    <link rel="stylesheet" href="tracker-base-lookup.css" />
+    <link rel="stylesheet" href="tracker-base-archive.css" />
+    <link rel="stylesheet" href="tracker-base-research.css" />
+    <link rel="stylesheet" href="tracker-base-tools.css" />
+    <link rel="stylesheet" href="tracker-base-graph.css" />
+    <link rel="stylesheet" href="tracker-base-starter.css" />
+    <link rel="stylesheet" href="tracker-base-navigation.css" />
+    <link rel="stylesheet" href="tracker-base-play.css" />
+    <link rel="stylesheet" href="tracker-base-achievements.css" />
+    <link rel="stylesheet" href="tracker-base-wardrobe.css" />
+    <link rel="stylesheet" href="tracker-base-startup.css" />
     <link rel="stylesheet" href="tracker-controls.css" />
     <link rel="stylesheet" href="toggle-speed.css" />
     <script src="toggle-speed.js"></script>
     <script src="tracker-dialog.js"></script>
     <script src="tracker-update-navigation.js"></script>
     <link rel="stylesheet" href="tracker-components.styles.css" />
+    <link rel="stylesheet" href="prism.css" />
+    <link rel="stylesheet" href="prism-battle.css" />
+    <link rel="stylesheet" href="prism-play.css" />
+    <link rel="stylesheet" href="prism-items.css" />
+    <link rel="stylesheet" href="prism-lookup.css" />
+    <link rel="stylesheet" href="prism-settings.css" />
+    <link rel="stylesheet" href="prism-encounters.css" />
     <link rel="icon" href="data:," />
 </head>
 <body>
     <div id="app"></div>
-    <div id="blazor-error-ui" data-nosnippet>
-        The tracker encountered an interface error.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">&#10005;</span>
+    <div id="blazor-error-ui" data-nosnippet role="alert">
+        <div class="interface-failure">
+            <strong>Interface error</strong>
+            <a href="." class="reload">Reload</a>
+            <button type="button" class="dismiss" aria-label="Dismiss">×</button>
+        </div>
     </div>
+    <script src="prism-lake.js"></script>
     <script src="tracker-ui.js"></script>
     <script src="evolution-graph.js"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>

@@ -1,65 +1,103 @@
-<ObsidianDialog Title="@Text["Player.Items.Title"]" Eyebrow="@Text["Player.Items.Inventory"]" CloseLabel="@Text["Player.Items.Close"]" Class="battle-item-panel" Closed="Close">
-    <nav class="battle-item-tabs" aria-label="@Text["Player.Items.Categories"]" role="tablist">
-        @foreach (BattleItemCategory category in _categories)
-        {
-            <button class="@GetCategoryClass(category)" type="button" role="tab" aria-selected="@(_selectedCategory == category ? "true" : "false")" @onclick="() => SelectCategory(category)">
-                <span>@GetCategoryName(category)</span>
-                <strong>@GetItemCount(category)</strong>
-            </button>
-        }
-    </nav>
+@using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
 
-    @if (Roster?.Members.FirstOrDefault(member => member.MemberId == Roster.ActorId) is PlayerPokemonSnapshot actor
-        && Roster.Members.FirstOrDefault(member => member.MemberId == RecipientId) is PlayerPokemonSnapshot recipient)
-    {
-        <p class="battle-item-notice">@Text["Player.Roster.ItemAction", RosterMemberLabel.Format(Roster, actor, Text), RosterMemberLabel.Format(Roster, recipient, Text)]</p>
-    }
-    @if (!InBattle)
-    {
-        <p class="battle-item-notice">@Text["Player.Items.BattleOnly"]</p>
-    }
-    @if (_status is not null)
-    {
-        <p class="battle-item-notice" role="status">@_status</p>
-    }
+<ModalDialog Title="@Text["Player.Items.Title"]" Eyebrow="@Text["Player.Items.Inventory"]" CloseLabel="@Text["Player.Items.Close"]" Class="prism-inventory" Busy="_busy" Closed="Close">
+    <ChildContent>
+        <nav class="bag-tabs" aria-label="@Text["Player.Items.Categories"]">
+            @foreach (BattleItemCategory category in _categories)
+            {
+                <button @ref="_tabs[(int)category]" type="button" disabled="@_busy" aria-pressed="@Pressed(_category == category)" @onclick="() => SelectCategory(category)" @onkeydown="e => NavigateTabs(e, category)">
+                    <span><img src="icons/bag/@(category).svg" alt="" width="24" height="24" />@GetItemCount(category)</span>
+                    <b>@GetCategoryName(category)</b>
+                </button>
+            }
+        </nav>
 
-    <div class="battle-item-list">
-        @if (GetSelectedItems().Count == 0)
+        <div class="bag-recipient">
+            <div class="bag-heading">
+                <strong>@Text[IsThrow ? "Player.Items.ThrowAt" : !InBattle ? "Player.Items.Viewing" : "Player.Items.UseOn"]</strong>
+                <span>@TurnLabel</span>
+            </div>
+            @if (!IsThrow)
+            {
+                <BattleSlotSelector TSlot="PlayerPokemonSnapshot" Slots="Members" Class="bag-party" Label="@Text["Player.Roster.Choose"]" SlotKey="MemberKey" Selection="@MemberKey(Recipient)" Selected="SelectRecipient">
+                    <Portrait Context="member">
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="48" Interactive="false" FitVisibleBounds="true" />
+                    </Portrait>
+                    <Content Context="member">
+                        <span class="bag-name"><strong title="@MemberName(member)">@MemberName(member)</strong><ConditionBadges Status="@member.Status" Confused="member.Confused" /></span>
+                        <span class="bag-hp" style="@PreviewStyle(member)">
+                            <small>@member.CurrentHp @if (ProjectedHp(member) is int projected) { <em>→ @projected</em> } / @member.MaximumHp @Text["Player.Roster.Hp"]</small>
+                            <HealthBar Reading="" Label="@Text["Player.Items.Health", member.CurrentHp, member.MaximumHp]" Percent="@(100d * member.CurrentHp / Math.Max(1, member.MaximumHp))" />
+                        </span>
+                    </Content>
+                </BattleSlotSelector>
+            }
+        </div>
+
+        @if (Notice is string notice)
         {
-            <p class="empty-state">@Text["Player.Items.EmptyCategory"]</p>
+            <p class="bag-notice" role="status"><UiIcon Kind="UiIconKind.Info" />@notice</p>
         }
-        @foreach (BattleItemSnapshot item in GetSelectedItems())
-        {
-            <article class="battle-item-entry">
-                <div class="battle-item-copy">
-                    <h3>@item.Name <span>×@item.Quantity</span></h3>
-                    <p>@item.Description</p>
+        <div @key="_category" class="bag-list">
+            @if (!Items.Any())
+            {
+                <p class="empty-state">@Text["Player.Items.EmptyCategory"]</p>
+            }
+            @foreach (BattleItemSnapshot item in Items)
+            {
+                <button @key="item.Id" type="button" class="bag-stack" disabled="@_busy" aria-pressed="@Pressed(_itemId == item.Id)" @onclick="e => PickItem(item, e)">
+                    <span class="bag-tile">
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@ItemArtwork.SpritePath(item.Id)" Label="@item.Name" Size="48" FitVisibleBounds="true" Interactive="false" CssClass="bag-art" />
+                    </span>
+                    <span class="bag-copy">
+                        <span><strong>@item.Name</strong> <b>×@item.Quantity</b></span>
+                        <span>@item.Description</span>
+                    </span>
+                    @if (CanAct && item.Unavailable is not null)
+                    {
+                        <b class="bag-hint">@Reason(item)</b>
+                    }
+                    else if (CanAct && item.RecoveryHp > 0)
+                    {
+                        <b class="bag-gain">@Text["Player.Items.Restore", item.RecoveryHp]</b>
+                    }
+                    else { <span></span> }
+                    <span class="bag-check" aria-hidden="true"><UiIcon Kind="UiIconKind.Check" /></span>
+                </button>
+            }
+            @if (SelectedItem is { RequiresMove: true } ether)
+            {
+                <div class="bag-picks" role="group" aria-label="@Text["Player.Items.ChooseMove"]">
+                    <strong>@Text[Recipient.Transformed ? "Player.Items.PickOriginal" : "Player.Items.PickMove", ether.Name]</strong>
+                    @foreach ((int index, PlayerMoveSnapshot move) in PartyMoves.Index())
+                    {
+                        <button @key="(index, move.Id)" type="button" disabled="@(_busy || !CanRestore(ether, index, move))" aria-pressed="@Pressed(SelectedMove == move)" @onclick="e => PickMove(index, move, e)">
+                            <span class="@MovePresentation.GetMoveTypeClass(move.Type)"><MoveCategoryIcon Category="@move.Category" /><b>@move.Name</b></span>
+                            <small>@Text["Player.Items.Pp", move.CurrentPp, move.TotalPp]</small>
+                        </button>
+                    }
                 </div>
-                @if (item.RequiresMove)
-                {
-                    <div class="battle-item-moves" aria-label="@Text["Player.Items.ChooseMove"]">
-                        @for (int moveIndex = 0; moveIndex < Moves.Count; moveIndex++)
-                        {
-                            int selectedMoveIndex = moveIndex;
-                            PlayerMoveSnapshot move = Moves[moveIndex];
-                            <button type="button" disabled="@(!CanUseItems)" @onclick="() => UseItem(item, selectedMoveIndex)">@move.Name <small>@move.CurrentPp/@move.TotalPp PP</small></button>
-                        }
-                    </div>
-                }
-                else if (Roster is not null && item.RequiresOpponent)
-                {
-                    <div class="battle-item-moves" aria-label="@Text["Player.Roster.ChooseOpponent"]">
-                        @foreach (EnemyPokemonSnapshot opponent in Enemies)
-                        {
-                            <button type="button" disabled="@(!CanUseItems)" @onclick="() => UseItem(item, null, opponent)">@Text["Player.Roster.UseOn", opponent.SpeciesName, (opponent.Position + 1) / 2]</button>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <button class="battle-item-use" type="button" disabled="@(!CanUseItems)" @onclick="() => UseItem(item, null)">@Text["Player.Items.Use"]</button>
-                }
-            </article>
-        }
-    </div>
-</ObsidianDialog>
+            }
+            else if (SelectedItem is { RequiresOpponent: true, Unavailable: null } ball && CanAct)
+            {
+                <div class="bag-picks" role="group" aria-label="@Text["Player.Roster.ChooseOpponent"]">
+                    <strong>@Text["Player.Items.PickOpponent", ball.Name]</strong>
+                    @foreach (EnemyPokemonSnapshot foe in Enemies.OrderByDescending(opponent => opponent.Position))
+                    {
+                        <button @key="foe.EnemyId" type="button" disabled="@(_busy || !CanTarget(ball, foe))" aria-pressed="@Pressed(SelectedOpponent == foe)" @onclick="e => PickOpponent(foe, e)">
+                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@foe.SpritePath" Label="@foe.SpeciesName" Size="40" Interactive="false" FitVisibleBounds="true" />
+                            <b>@foe.SpeciesName</b><small>@Text["Player.Items.Foe", (foe.Position + 1) / 2]</small>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="prism-button primary bag-confirm" disabled="@(BuildRequest() is null)" @onclick="UseItem">
+            <span>@ConfirmLabel</span>
+            @if (BuildRequest() is not null) { <UiIcon Kind="UiIconKind.ArrowRight" /> }
+        </button>
+    </Footer>
+</ModalDialog>

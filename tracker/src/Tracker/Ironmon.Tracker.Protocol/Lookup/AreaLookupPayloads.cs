@@ -52,16 +52,16 @@ public sealed class AreaLookupSummaryRequestPayload
 public sealed class AreaLookupSummaryResponsePayload
 {
     /// <summary>
-    /// Gets or initializes the active encounter mode used to count possibilities, or null for archives.
-    /// </summary>
-    public bool? OverworldEncounters { get; init; }
-
-    /// <summary>
     /// Initializes an empty area-summary response for protocol serialization.
     /// </summary>
     public AreaLookupSummaryResponsePayload()
     {
     }
+
+    /// <summary>
+    /// Gets or initializes the active encounter mode used to count possibilities, or null for archives.
+    /// </summary>
+    public bool? OverworldEncounters { get; init; }
 
     /// <summary>
     /// Gets or initializes the catalog schema version.
@@ -163,6 +163,13 @@ public sealed class AreaSummaryPayload
 public sealed class AreaLookupDetailRequestPayload
 {
     /// <summary>
+    /// Initializes an empty area-detail request for protocol serialization.
+    /// </summary>
+    public AreaLookupDetailRequestPayload()
+    {
+    }
+
+    /// <summary>
     /// Gets or initializes whether the tracker can assemble fusion rows from game-owned descriptors using an already prepared name context.
     /// </summary>
     public bool UseNativeFusionPageAssembly { get; init; }
@@ -186,13 +193,6 @@ public sealed class AreaLookupDetailRequestPayload
     /// Gets or initializes the native results for the previously requested, disclosed material pairs.
     /// </summary>
     public IReadOnlyList<AreaFusionResultPayload> FusionResults { get; init; } = [];
-
-    /// <summary>
-    /// Initializes an empty area-detail request for protocol serialization.
-    /// </summary>
-    public AreaLookupDetailRequestPayload()
-    {
-    }
 
     /// <summary>
     /// Gets or initializes the stable logical area identifier.
@@ -274,6 +274,13 @@ public sealed class AreaRecordedSpritePayload
 public sealed class AreaLookupDetailResponsePayload
 {
     /// <summary>
+    /// Initializes an empty area-detail response for protocol serialization.
+    /// </summary>
+    public AreaLookupDetailResponsePayload()
+    {
+    }
+
+    /// <summary>
     /// Gets or initializes the retained game-page token for descriptor assembly and engine sprite confirmation, or null when descriptor assembly is not used.
     /// </summary>
     public string? FusionPageToken { get; init; }
@@ -307,13 +314,6 @@ public sealed class AreaLookupDetailResponsePayload
     /// Gets or initializes whether encounter fusion preparation is still running and this page must be requested again.
     /// </summary>
     public bool Pending { get; init; }
-
-    /// <summary>
-    /// Initializes an empty area-detail response for protocol serialization.
-    /// </summary>
-    public AreaLookupDetailResponsePayload()
-    {
-    }
 
     /// <summary>
     /// Gets or initializes the stable logical area identifier.
@@ -851,6 +851,11 @@ public sealed class AreaEncounterEnvironmentPayload
     public AreaEncounterEnvironmentPayload()
     {
     }
+
+    /// <summary>
+    /// Gets the number of authored slots before the first fusion, or null for a combined legacy list.
+    /// </summary>
+    public int? SlotCount { get; init; }
 
     /// <summary>
     /// Gets or initializes the stable environment key.

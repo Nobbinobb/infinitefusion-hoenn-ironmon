@@ -143,7 +143,7 @@ public sealed class TrackerUpdatePreparation(ReleaseVerifier verifier, ReleaseDo
         var authorization = ReleaseJson.Parse<IronmonUpdateAuthorization>(TransactionStorage.ReadBytes(IronmonOnlyUpdate.AuthorizationPath(root, id.Value)), 64 * ReleaseJson.ManifestLimit);
         var manifest = _verifier.Verify(authorization.Target.Manifest, authorization.Target.Signatures);
         var helper = await RecoveryHelperPackage.StageAsync(root, manifest, _downloads, authorization.Request.Flavor, cancellationToken).ConfigureAwait(false);
-        return new PreparedIronmonUpdate(root, id.Value, helper.Version, helper.Content, manifest.IronmonVersion);
+        return new PreparedIronmonUpdate(root, id.Value, helper.Version, helper.Content, manifest.IronmonVersion) { BackupVersion = authorization.Request.CurrentVersion };
     }
 
     /// <summary>

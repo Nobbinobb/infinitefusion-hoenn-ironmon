@@ -47,6 +47,11 @@ internal sealed partial class PlayerFusionMappingCoordinator
     private ConcurrentDictionary<string, PlayerFusionWorkerContext> WorkerContexts => _catalogState.Value.Contexts;
 
     /// <summary>
+    /// Gets the number of mapping jobs currently retained for delivery.
+    /// </summary>
+    internal int CachedJobCount => _jobs.Count;
+
+    /// <summary>
     /// Validates the game's supplied pool and shares its recipe generator with subsequent tracker lookups.
     /// </summary>
     /// <param name="normalCount">Number of normal species encoded by the game.</param>
@@ -64,29 +69,6 @@ internal sealed partial class PlayerFusionMappingCoordinator
         PlayerFusionMappingWorkerCatalog runtimeCatalog = Catalog.WithRuntimeFusionPool(poolVersion, poolSize, poolFingerprint, membership, statFingerprint);
         return WorkerContexts.GetOrAdd(WorkerContextKey(poolFingerprint, statFingerprint), _ => new PlayerFusionWorkerContext(runtimeCatalog)).MappingWorker;
     }
-
-    /// <summary>
-    /// Loads both generated catalogs and publishes their complete historical worker contexts together.
-    /// </summary>
-    /// <returns>The shared catalog state used by all mapping requests.</returns>
-    private static WorkerCatalogState LoadCatalogState()
-    {
-        PlayerFusionMappingWorkerCatalog current = PlayerFusionMappingWorkerCatalog.Load();
-        ObtainabilitySourceCatalog sources = ObtainabilitySourceCatalog.Load();
-        ConcurrentDictionary<string, PlayerFusionWorkerContext> contexts = new(StringComparer.Ordinal);
-        foreach (string fingerprint in current.BaseStatSourceFingerprints.Values)
-        {
-            PlayerFusionMappingWorkerCatalog catalog = fingerprint == current.BaseStatSourceFingerprint ? current : current.WithBaseStatFingerprint(fingerprint);
-            contexts[WorkerContextKey(catalog.CustomFusionPoolFingerprint, catalog.BaseStatSourceFingerprint)] = new PlayerFusionWorkerContext(catalog);
-        }
-
-        return new WorkerCatalogState(current, sources, contexts);
-    }
-
-    /// <summary>
-    /// Gets the number of mapping jobs currently retained for delivery.
-    /// </summary>
-    internal int CachedJobCount => _jobs.Count;
 
     /// <summary>
     /// Prepares only the shared native pairing and maps one ordered pair without enumerating material or evolution indexes.
@@ -362,7 +344,7 @@ internal sealed partial class PlayerFusionMappingCoordinator
     {
         ArgumentNullException.ThrowIfNull(recipe);
         ArgumentException.ThrowIfNullOrWhiteSpace(speciesId);
-        if (!TryGetFusionComponentSide(side, out FusionComponentSide componentSide) || !TryParseFusionComponents(speciesId, out int bodyId, out int headId) || !Compatible(recipe))
+        if (recipe.EvolutionGenerator is null || !TryGetFusionComponentSide(side, out FusionComponentSide componentSide) || !TryParseFusionComponents(speciesId, out int bodyId, out int headId) || !Compatible(recipe))
             return null;
 
         EvolutionAssignmentKey key = EvolutionAssignmentKey.From(recipe);
@@ -489,6 +471,71 @@ internal sealed partial class PlayerFusionMappingCoordinator
 
         FusionEvolutionAssignmentIndex index = await GetEvolutionAssignmentIndex(key).WaitAsync(cancellationToken).ConfigureAwait(false);
         return CreatePredecessorPayloads(index, targetId);
+    }
+
+    /// <summary>
+    /// Merges compact source-free fusion witnesses into the same numeric species order as the expanded game payload.
+    /// </summary>
+    /// <param name="ordinary">The remaining expanded rows in the proof list.</param>
+    /// <param name="packed">Pairs of little-endian species and path/partner words, or null for fully expanded input.</param>
+    /// <param name="normalCount">The normal species count of the run's catalog.</param>
+    /// <param name="allowPartnerOnly">Whether the list can contain ownership obtained only from a combat partner.</param>
+    /// <returns>The proof list for seeding stable worker proof order.</returns>
+    internal static IReadOnlyList<PlayerFusionProofSpeciesPayload> ExpandSimpleFusionProofs(IReadOnlyList<PlayerFusionProofSpeciesPayload> ordinary, byte[]? packed, int normalCount, bool allowPartnerOnly)
+    {
+        if (packed is null || packed.Length == 0)
+            return ordinary;
+
+        const int RecordBytes = 2 * sizeof(uint);
+        int count = packed.Length / RecordBytes;
+        int maxFusion = checked(normalCount * (normalCount + 1));
+        if (packed.Length % RecordBytes != 0 || count > maxFusion - normalCount)
+            throw new InvalidDataException("The packed fusion proof list has an invalid length.");
+
+        List<PlayerFusionProofSpeciesPayload> combined = [with(checked(ordinary.Count + count)), .. ordinary];
+        for (int offset = 0; offset < packed.Length; offset += RecordBytes)
+        {
+            uint species = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(offset));
+            uint metadata = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(offset + sizeof(uint)));
+            int pathLength = (int)(metadata >> 1);
+            bool partnerOnly = (metadata & 1) != 0;
+            if (species <= normalCount || species > maxFusion || pathLength == 0 || (partnerOnly && !allowPartnerOnly))
+                throw new InvalidDataException("A packed fusion proof contains an invalid species, path length, or partner flag.");
+
+            combined.Add(new PlayerFusionProofSpeciesPayload
+            {
+                SpeciesId = (int)species,
+                Plans = [new PlayerFusionProofPlanPayload { PathLength = pathLength }],
+                PartnerOnly = partnerOnly
+            });
+        }
+
+        combined.Sort((left, right) => left.SpeciesId.CompareTo(right.SpeciesId));
+        for (int index = 1; index < combined.Count; index++)
+        {
+            if (combined[index - 1].SpeciesId == combined[index].SpeciesId)
+                throw new InvalidDataException("The fusion proof list contains duplicate species.");
+        }
+
+        return combined;
+    }
+
+    /// <summary>
+    /// Loads both generated catalogs and publishes their complete historical worker contexts together.
+    /// </summary>
+    /// <returns>The shared catalog state used by all mapping requests.</returns>
+    private static WorkerCatalogState LoadCatalogState()
+    {
+        PlayerFusionMappingWorkerCatalog current = PlayerFusionMappingWorkerCatalog.Load();
+        ObtainabilitySourceCatalog sources = ObtainabilitySourceCatalog.Load();
+        ConcurrentDictionary<string, PlayerFusionWorkerContext> contexts = new(StringComparer.Ordinal);
+        foreach (string fingerprint in current.BaseStatSourceFingerprints.Values)
+        {
+            PlayerFusionMappingWorkerCatalog catalog = fingerprint == current.BaseStatSourceFingerprint ? current : current.WithBaseStatFingerprint(fingerprint);
+            contexts[WorkerContextKey(catalog.CustomFusionPoolFingerprint, catalog.BaseStatSourceFingerprint)] = new PlayerFusionWorkerContext(catalog);
+        }
+
+        return new WorkerCatalogState(current, sources, contexts);
     }
 
     /// <summary>
@@ -1163,54 +1210,6 @@ internal sealed partial class PlayerFusionMappingCoordinator
     }
 
     /// <summary>
-    /// Merges compact source-free fusion witnesses into the same numeric species order as the expanded game payload.
-    /// </summary>
-    /// <param name="ordinary">The remaining expanded rows in the proof list.</param>
-    /// <param name="packed">Pairs of little-endian species and path/partner words, or null for fully expanded input.</param>
-    /// <param name="normalCount">The normal species count of the run's catalog.</param>
-    /// <param name="allowPartnerOnly">Whether the list can contain ownership obtained only from a combat partner.</param>
-    /// <returns>The proof list for seeding stable worker proof order.</returns>
-    internal static IReadOnlyList<PlayerFusionProofSpeciesPayload> ExpandSimpleFusionProofs(IReadOnlyList<PlayerFusionProofSpeciesPayload> ordinary, byte[]? packed, int normalCount, bool allowPartnerOnly)
-    {
-        if (packed is null || packed.Length == 0)
-            return ordinary;
-
-        const int RecordBytes = 2 * sizeof(uint);
-        int count = packed.Length / RecordBytes;
-        int maxFusion = checked(normalCount * (normalCount + 1));
-        if (packed.Length % RecordBytes != 0 || count > maxFusion - normalCount)
-            throw new InvalidDataException("The packed fusion proof list has an invalid length.");
-
-        List<PlayerFusionProofSpeciesPayload> combined = new(checked(ordinary.Count + count));
-        combined.AddRange(ordinary);
-        for (int offset = 0; offset < packed.Length; offset += RecordBytes)
-        {
-            uint species = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(offset));
-            uint metadata = BinaryPrimitives.ReadUInt32LittleEndian(packed.AsSpan(offset + sizeof(uint)));
-            int pathLength = (int)(metadata >> 1);
-            bool partnerOnly = (metadata & 1) != 0;
-            if (species <= normalCount || species > maxFusion || pathLength == 0 || (partnerOnly && !allowPartnerOnly))
-                throw new InvalidDataException("A packed fusion proof contains an invalid species, path length, or partner flag.");
-
-            combined.Add(new PlayerFusionProofSpeciesPayload
-            {
-                SpeciesId = (int)species,
-                Plans = [new PlayerFusionProofPlanPayload { PathLength = pathLength }],
-                PartnerOnly = partnerOnly
-            });
-        }
-
-        combined.Sort((left, right) => left.SpeciesId.CompareTo(right.SpeciesId));
-        for (int index = 1; index < combined.Count; index++)
-        {
-            if (combined[index - 1].SpeciesId == combined[index].SpeciesId)
-                throw new InvalidDataException("The fusion proof list contains duplicate species.");
-        }
-
-        return combined;
-    }
-
-    /// <summary>
     /// Converts the game-owned seed proofs into tracker-owned feasibility states.
     /// </summary>
     /// <param name="baseProofs">The normal and caught-fusion proof payloads.</param>
@@ -1619,6 +1618,17 @@ internal sealed partial class PlayerFusionMappingCoordinator
 internal sealed class PlayerFusionWorkerContext
 {
     /// <summary>
+    /// Initializes a worker context from one validated pool-specific catalog.
+    /// </summary>
+    /// <param name="catalog">The validated catalog shared by both native workers.</param>
+    internal PlayerFusionWorkerContext(PlayerFusionMappingWorkerCatalog catalog)
+    {
+        Catalog = catalog;
+        MappingWorker = new PlayerFusionMappingWorker(catalog);
+        EvolutionWorker = new FusionEvolutionAssignmentWorker(catalog, MappingWorker);
+    }
+
+    /// <summary>
     /// Gets the validated catalog for this worker context.
     /// </summary>
     internal PlayerFusionMappingWorkerCatalog Catalog { get; }
@@ -1632,17 +1642,6 @@ internal sealed class PlayerFusionWorkerContext
     /// Gets the native fusion-evolution assignment worker for this pool.
     /// </summary>
     internal FusionEvolutionAssignmentWorker EvolutionWorker { get; }
-
-    /// <summary>
-    /// Initializes a worker context from one validated pool-specific catalog.
-    /// </summary>
-    /// <param name="catalog">The validated catalog shared by both native workers.</param>
-    internal PlayerFusionWorkerContext(PlayerFusionMappingWorkerCatalog catalog)
-    {
-        Catalog = catalog;
-        MappingWorker = new PlayerFusionMappingWorker(catalog);
-        EvolutionWorker = new FusionEvolutionAssignmentWorker(catalog, MappingWorker);
-    }
 }
 
 /// <summary>

@@ -1,0 +1,51 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<h2>@Text[_empty.Length == 0 ? "Prism.PickReplacement" : "Prism.PickFile"]</h2>
+@if (_empty.Length > 0)
+{
+    <SceneFrame Class="empty-files" Scene="grassland" Switchable="false">
+        <h3><UiIcon Kind="UiIconKind.FolderOpen" />@Text["Prism.EmptyFiles"]</h3>
+        <div class="slot-letters" data-count="@_empty.Length">
+            @foreach (var slot in _empty)
+            {
+                <button @key="slot.Slot" type="button" disabled="@Busy" aria-label="@slot.Slot" aria-pressed="@(Selected?.Slot == slot.Slot ? "true" : "false")" @onclick="() => SelectedChanged.InvokeAsync(slot)">@Letter(slot)</button>
+            }
+        </div>
+    </SceneFrame>
+}
+@if (_saved.Length > 0)
+{
+    <div class="saved-heading">
+        <h3 class="wizard-label">@Text["Prism.SavedRuns"]</h3>
+        @if (PageCount > 1)
+        {
+            @foreach (var index in Enumerable.Range(0, PageCount))
+            {
+                <button type="button" class="prism-button" disabled="@Busy" aria-pressed="@(CurrentPage == index ? "true" : "false")" @onclick="() => SelectPage(index)">@PageLabel(index)</button>
+            }
+        }
+    </div>
+    <div class="saved-rows">
+        @foreach (var slot in VisibleSaves)
+        {
+            <SceneFrame @key="slot.Slot" Class="saved-slot" Types="@slot.LeadTypes" Switchable="false">
+                <button type="button" disabled="@(Busy || !slot.Loadable)" aria-pressed="@(Selected?.Slot == slot.Slot ? "true" : "false")" @onclick="() => SelectedChanged.InvokeAsync(slot)">
+                    <span class="slot-description">
+                        <span><strong>@slot.Slot</strong> @if (slot.AttemptNumber is int run) { @Text["Prism.Run", run] }</span>
+                        <span>@(!slot.Loadable ? Text["Prism.Unavailable"].Value : $"{slot.Trainer} · {slot.Location}")</span>
+                        @if (slot.Loadable)
+                        {
+                            <small><UiIcon Kind="UiIconKind.Award" /> @slot.Badges / 8
+                            @if (slot.PlaySeconds is long seconds) { <UiIcon Kind="UiIconKind.Clock" /> @SaveCard.FormatPlayTime(seconds) }</small>
+                        }
+                    </span>
+                    @if (!string.IsNullOrEmpty(slot.LeadSpritePath))
+                    {
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@slot.LeadSpritePath" Label="@(slot.LeadName ?? slot.Slot)" FitVisibleBounds="true" Interactive="false" Size="76" />
+                    }
+                    <UiIcon Kind="@(slot.Slot == Selected?.Slot ? UiIconKind.CheckCircle : UiIconKind.Circle)" />
+                </button>
+            </SceneFrame>
+        }
+    </div>
+}

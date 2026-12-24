@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
+using Ironmon.Tracker.App.Files;
 
 namespace Ironmon.Tracker.App.Components.Seeds;
 
@@ -16,6 +16,41 @@ public partial class SeededRunPage : IDisposable
     private bool _operationSucceeded;
     private bool _exportBusy;
     private bool _busy;
+    private bool _rejected;
+    private string? _reviewRunId;
+    private string? _reviewWarning;
+    private const string _source = "Prism.Seed.Source";
+    private const string _abandon = "Prism.Seed.Abandon";
+    private const string _noStatistics = "Prism.Seed.AbandonUnknown";
+    private const string _fallback = "Prism.Seed.Attempt";
+    private const string _run = "Prism.Run";
+
+    /// <summary>
+    /// Gets or sets the action that returns to the preceding view.
+    /// </summary>
+    [Parameter]
+    public EventCallback BackRequested { get; set; }
+
+    /// <summary>
+    /// Gets the current run label, using save and attempt data when the game provides them.
+    /// </summary>
+    private string SourceName => _connection.CurrentState?.AttemptStatistics switch
+    {
+        { SaveSlot: { Length: > 0 } slot } stats => Text[_source, slot, stats.AttemptNumber],
+        { } stats => Text[_run, stats.AttemptNumber],
+        null => Text[_fallback]
+    };
+
+    /// <summary>
+    /// Gets the connected format, with the live roster as a fallback for older game builds.
+    /// </summary>
+    private bool Doubles => _connection.CurrentState?.Rules is { } rules
+        ? rules.RunFormat == RunManagementProtocol.ExperimentalDoubles : _connection.CurrentState?.Roster is not null;
+
+    /// <summary>
+    /// Gets whether the run named during review is still connected and eligible for replacement.
+    /// </summary>
+    private bool SameAttempt => CanUseActiveRun && _reviewRunId == _connection.CurrentState?.RunId && _reviewRunId == ConnectionState.Snapshot.CurrentState?.RunId;
 
     /// <summary>
     /// Gets or initializes the seeded-run token codec.
@@ -36,16 +71,6 @@ public partial class SeededRunPage : IDisposable
     private TrackerConnectionState ConnectionState { get; set; } = null!;
 
     /// <summary>
-    /// Subscribes to connection and import-lifecycle changes.
-    /// </summary>
-    protected override void OnInitialized()
-    {
-        _connection = ConnectionState.Snapshot;
-        ConnectionState.Changed += HandleConnectionChanged;
-        Requests.SeededRunImportStatusChanged += HandleImportStatusChanged;
-    }
-
-    /// <summary>
     /// Gets whether an active game run is available for explicit seed sharing.
     /// </summary>
     private bool CanUseActiveRun => _connection.Status == TrackerConnectionStatus.Connected
@@ -58,16 +83,45 @@ public partial class SeededRunPage : IDisposable
     private bool OperationLocked => _busy || _exportBusy || _activeImportTokenId is not null;
 
     /// <summary>
+    /// Removes lifecycle subscriptions when the page closes.
+    /// </summary>
+    public void Dispose()
+    {
+        ConnectionState.Changed -= HandleConnectionChanged;
+        Requests.SeededRunImportStatusChanged -= HandleImportStatusChanged;
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Subscribes to connection and import-lifecycle changes.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        _connection = ConnectionState.Snapshot;
+        ConnectionState.Changed += HandleConnectionChanged;
+        Requests.SeededRunImportStatusChanged += HandleImportStatusChanged;
+    }
+
+    /// <summary>
     /// Requests the active recipe and creates a new share token only after the export action.
     /// </summary>
+    /// <returns>The recipe for the same connected run that requested the export.</returns>
     private async Task<RunReproductionRecipePayload> ExportRecipeAsync()
-        => await Requests.ExportSeededRunAsync();
+    {
+        string? runId = _connection.CurrentState?.RunId;
+        RunReproductionRecipePayload recipe = await Requests.ExportSeededRunAsync();
+        if (!CanUseActiveRun || ConnectionState.Snapshot.CurrentState?.RunId != runId)
+            throw new InvalidOperationException("The selected run is no longer active.");
+
+        return recipe;
+    }
 
     /// <summary>
     /// Serializes active-run export actions with destructive import actions.
     /// </summary>
     /// <param name="busy">Whether the export panel owns an operation.</param>
-    private void HandleExportBusyChanged(bool busy) => _exportBusy = busy;
+    private void HandleExportBusyChanged(bool busy)
+        => _exportBusy = busy;
 
     /// <summary>
     /// Updates the pasted token and clears any prior confirmation.
@@ -83,23 +137,32 @@ public partial class SeededRunPage : IDisposable
     /// <summary>
     /// Loads a bounded seeded-run token file without validating or importing it yet.
     /// </summary>
-    /// <param name="args">The selected browser file.</param>
-    private async Task LoadImportFileAsync(InputFileChangeEventArgs args)
+    /// <returns>The completion of the picker and bounded read.</returns>
+    private async Task LoadImportFileAsync()
     {
         if (OperationLocked)
             return;
 
         _busy = true;
-        ClearOperationMessage();
-        _validatedToken = null;
         try
         {
-            await using Stream stream = args.File.OpenReadStream(SeedTokenConstants.MaximumTokenLength);
-            using StreamReader reader = new(stream);
-            _importToken = await reader.ReadToEndAsync();
+            string? token = await TrackerFilePicker.LoadSeedTokenAsync();
+            if (token is null)
+                return;
+
+            _importToken = token;
+            _validatedToken = null;
+            _operationSucceeded = true;
+            _operationMessage = Text["Prism.Seed.Loaded"];
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException)
+        catch (InvalidDataException)
         {
+            _operationSucceeded = false;
+            _operationMessage = Text["Prism.File.Oversize"];
+        }
+        catch (Exception exception) when (TrackerFilePicker.IsReadFailure(exception))
+        {
+            _operationSucceeded = false;
             _operationMessage = Text["Seeds.Errors.LoadFailed"];
         }
         finally
@@ -111,6 +174,7 @@ public partial class SeededRunPage : IDisposable
     /// <summary>
     /// Validates a pasted or loaded token locally before exposing the destructive action.
     /// </summary>
+    /// <returns>The completion of local validation and review preparation.</returns>
     private async Task ValidateImportAsync()
     {
         if (OperationLocked || !CanUseActiveRun || string.IsNullOrWhiteSpace(_importToken))
@@ -118,6 +182,10 @@ public partial class SeededRunPage : IDisposable
 
         BeginOperation();
         _validatedToken = null;
+        _rejected = false;
+        _reviewRunId = _connection.CurrentState?.RunId;
+        _reviewWarning = _connection.CurrentState?.AttemptStatistics is { SaveSlot: { Length: > 0 } slot } stats
+            ? Text[_abandon, stats.AttemptNumber, slot] : Text[_noStatistics];
         try
         {
             SeedTokenValidationResult result = await Codec.ValidateAsync(_importToken.Trim());
@@ -139,10 +207,11 @@ public partial class SeededRunPage : IDisposable
     /// <summary>
     /// Sends the normalized token inputs after explicit destructive confirmation.
     /// </summary>
+    /// <returns>The completion of the initial game request, before any queued work finishes.</returns>
     private async Task ConfirmImportAsync()
     {
         SeedTokenData? token = _validatedToken;
-        if (token is null || OperationLocked || !CanUseActiveRun)
+        if (token is null || OperationLocked || !SameAttempt || _rejected)
             return;
 
         BeginOperation();
@@ -160,14 +229,21 @@ public partial class SeededRunPage : IDisposable
                 CompatibilityFingerprint = token.CompatibilityFingerprint
             });
 
+            if (_activeImportTokenId != token.TokenId)
+                return;
+
             ApplyImportStatus(status);
-            if (status.Status != SeededRunImportStatus.Rejected)
+            if (!_rejected)
                 _validatedToken = null;
         }
         catch (Exception exception) when (IsConnectionFailure(exception))
         {
+            if (_activeImportTokenId != token.TokenId)
+                return;
+
             _activeImportTokenId = null;
-            _operationMessage = Text["Seeds.Errors.ImportFailed"];
+            _operationMessage = exception is InvalidOperationException ? Text["Seeds.Errors.ImportFailed"] : Text["Seeds.Status.ConnectionLost"];
+            _rejected = true;
         }
         finally
         {
@@ -180,9 +256,12 @@ public partial class SeededRunPage : IDisposable
     /// </summary>
     private void CloseImportDialog()
     {
+        if (OperationLocked)
+            return;
+
         _validatedToken = null;
-        if (!OperationLocked)
-            ClearOperationMessage();
+        _reviewRunId = null;
+        ClearOperationMessage();
     }
 
     /// <summary>
@@ -192,15 +271,20 @@ public partial class SeededRunPage : IDisposable
     /// <param name="args">The empty event arguments.</param>
     private void HandleConnectionChanged(object? sender, EventArgs args)
     {
-        _connection = ConnectionState.Snapshot;
-        if (_connection.Status != TrackerConnectionStatus.Connected && _activeImportTokenId is not null)
+        TrackerConnectionSnapshot current = ConnectionState.Snapshot;
+        _ = InvokeAsync(() =>
         {
-            _activeImportTokenId = null;
-            _operationSucceeded = false;
-            _operationMessage = Text["Seeds.Status.ConnectionLost"];
-        }
+            _connection = current;
+            if (_connection.Status != TrackerConnectionStatus.Connected && _activeImportTokenId is not null)
+            {
+                _activeImportTokenId = null;
+                _validatedToken = null;
+                _operationSucceeded = false;
+                _operationMessage = Text["Seeds.Status.ConnectionLost"];
+            }
 
-        _ = InvokeAsync(StateHasChanged);
+            StateHasChanged();
+        });
     }
 
     /// <summary>
@@ -209,11 +293,11 @@ public partial class SeededRunPage : IDisposable
     /// <param name="status">The import status payload.</param>
     private void HandleImportStatusChanged(SeededRunImportStatusPayload status)
     {
-        if (!string.Equals(_activeImportTokenId, status.TokenId, StringComparison.Ordinal))
-            return;
-
         _ = InvokeAsync(() =>
         {
+            if (_activeImportTokenId != status.TokenId)
+                return;
+
             ApplyImportStatus(status);
             StateHasChanged();
         });
@@ -225,13 +309,17 @@ public partial class SeededRunPage : IDisposable
     /// <param name="status">The received lifecycle status.</param>
     private void ApplyImportStatus(SeededRunImportStatusPayload status)
     {
+        _rejected = status.Status is SeededRunImportStatus.Rejected or SeededRunImportStatus.Failed;
+        if (status.Status == SeededRunImportStatus.Started)
+            _validatedToken = null;
+
         _operationSucceeded = status.Status is SeededRunImportStatus.Accepted or SeededRunImportStatus.Queued or SeededRunImportStatus.Started;
         _operationMessage = status.Status switch
         {
             SeededRunImportStatus.Accepted => Text["Seeds.Status.Accepted"],
             SeededRunImportStatus.Queued => Text["Seeds.Status.Queued"],
             SeededRunImportStatus.Started => Text["Seeds.Status.Started"],
-            SeededRunImportStatus.Rejected => Text["Seeds.Status.Rejected", status.Message],
+            SeededRunImportStatus.Rejected => Text["Prism.Seed.Rejected", status.Message],
             SeededRunImportStatus.Failed => Text["Seeds.Status.Failed", status.Message],
             _ => status.Message
         };
@@ -245,14 +333,17 @@ public partial class SeededRunPage : IDisposable
     /// </summary>
     /// <param name="status">The local validation outcome.</param>
     /// <returns>The bounded localized failure.</returns>
-    private string GetValidationMessage(SeedTokenValidationStatus status) => status switch
+    private string GetValidationMessage(SeedTokenValidationStatus status)
     {
-        SeedTokenValidationStatus.UnsupportedAlgorithm or SeedTokenValidationStatus.UnsupportedType => Text["Seeds.Errors.Unsupported"],
-        SeedTokenValidationStatus.UnknownKey => Text["Seeds.Errors.UnknownKey"],
-        SeedTokenValidationStatus.InvalidSignature => Text["Seeds.Errors.InvalidSignature"],
-        SeedTokenValidationStatus.InvalidClaims => Text["Seeds.Errors.InvalidClaims"],
-        _ => Text["Seeds.Errors.Malformed"]
-    };
+        return status switch
+        {
+            SeedTokenValidationStatus.UnsupportedAlgorithm or SeedTokenValidationStatus.UnsupportedType => Text["Seeds.Errors.Unsupported"],
+            SeedTokenValidationStatus.UnknownKey => Text["Seeds.Errors.UnknownKey"],
+            SeedTokenValidationStatus.InvalidSignature => Text["Seeds.Errors.InvalidSignature"],
+            SeedTokenValidationStatus.InvalidClaims => Text["Seeds.Errors.InvalidClaims"],
+            _ => Text["Seeds.Errors.Malformed"]
+        };
+    }
 
     /// <summary>
     /// Gets whether an exception represents a recoverable game-connection failure.
@@ -278,15 +369,5 @@ public partial class SeededRunPage : IDisposable
     {
         _operationMessage = null;
         _operationSucceeded = false;
-    }
-
-    /// <summary>
-    /// Removes lifecycle subscriptions when the page closes.
-    /// </summary>
-    public void Dispose()
-    {
-        ConnectionState.Changed -= HandleConnectionChanged;
-        Requests.SeededRunImportStatusChanged -= HandleImportStatusChanged;
-        GC.SuppressFinalize(this);
     }
 }

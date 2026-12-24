@@ -1,5 +1,5 @@
+using Ironmon.Tracker.App.Components.Common.Moves;
 using Microsoft.AspNetCore.Components;
-using System.Globalization;
 
 namespace Ironmon.Tracker.App.Components.Player;
 
@@ -8,7 +8,10 @@ namespace Ironmon.Tracker.App.Components.Player;
 /// </summary>
 public partial class PlayerMoveList
 {
-    private readonly int[] _moveSlots = [1, 2, 3, 4];
+    private const string _nextMoveKey = "Prism.MoveProgressNext";
+    private const string _completeKey = "Prism.MoveProgressComplete";
+    private const string _progressKey = "Prism.MoveProgress";
+
     private PlayerMoveSnapshot? _selectedMove;
 
     /// <summary>
@@ -36,6 +39,12 @@ public partial class PlayerMoveList
     public IReadOnlyList<MoveMatchupTarget> Targets { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the complete target comparison for a move independent of the cursor.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<MoveMatchupTarget>? DetailTargets { get; set; }
+
+    /// <summary>
     /// Gets or sets the game root used to resolve target portraits.
     /// </summary>
     [Parameter]
@@ -53,12 +62,13 @@ public partial class PlayerMoveList
     /// <returns>The learned, maximum, and next-level display.</returns>
     private string FormatLearnsetProgress()
     {
-        if (Player is null)
-            return "--/-- (--)";
+        if (Player?.LearnsetProgress is not { MaximumMoves: > 0 } progress)
+            return string.Empty;
 
-        LearnsetProgressSnapshot progress = Player.LearnsetProgress;
-        string nextLevel = progress.NextMoveLevel?.ToString(CultureInfo.InvariantCulture) ?? "—";
-        return $"{progress.LearnedMoves}/{progress.MaximumMoves} ({nextLevel})";
+        if (progress.NextMoveLevel is int level)
+            return Text[_nextMoveKey, progress.LearnedMoves, progress.MaximumMoves, level];
+
+        return Text[progress.LearnedMoves >= progress.MaximumMoves ? _completeKey : _progressKey, progress.LearnedMoves, progress.MaximumMoves];
     }
 
     /// <summary>

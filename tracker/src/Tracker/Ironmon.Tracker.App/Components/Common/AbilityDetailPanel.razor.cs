@@ -19,17 +19,4 @@ public partial class AbilityDetailPanel
     [Parameter]
     public EventCallback Closed { get; set; }
 
-    /// <summary>
-    /// Closes the ability-information panel.
-    /// </summary>
-    /// <returns>A task representing callback delivery.</returns>
-    private Task Close()
-        => Closed.InvokeAsync();
-
-    /// <summary>
-    /// Gets a non-empty ability description.
-    /// </summary>
-    /// <returns>The localized description or fallback.</returns>
-    private string GetDescription()
-        => string.IsNullOrWhiteSpace(Ability.Description) ? Text["Common.Ability.NoDescriptionAvailable"] : Ability.Description;
 }

@@ -1,12 +1,16 @@
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Moves;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Debug;
 using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Areas;
+using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.App.Tests.Settings;
 using Ironmon.Tracker.Connection.Access;
 using Ironmon.Tracker.Connection.Knowledge;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Connection;
 using Ironmon.Tracker.Protocol.Debug;
+using Ironmon.Tracker.Protocol.Live;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Protocol.Pokemon;
 using Ironmon.Tracker.Protocol.Transport;
@@ -73,6 +77,36 @@ public sealed partial class PokemonResearchTests
     private const BindingFlags _instanceMembers = BindingFlags.Instance | BindingFlags.NonPublic;
 
     /// <summary>
+    /// Preserves the full result layout and type badges on short final pages.
+    /// </summary>
+    /// <param name="total">The full match count including any earlier pages.</param>
+    /// <param name="singleColumn">Whether a single column and type badges should be visible.</param>
+    /// <returns>Completion after rendering the shared results.</returns>
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(16, false)]
+    public async Task ResultLayoutDependsOnTheFullSearch(int total, bool singleColumn)
+    {
+        Dictionary<string, object?> parameters = new()
+        {
+            [nameof(SpeciesResults.Total)] = total,
+            [nameof(SpeciesResults.Matches)] = new PokemonSearchMatch[]
+            {
+                new() { SpeciesName = _speciesName, SpeciesId = _speciesId, Types = [_electricType] },
+                new() { SpeciesName = _partnerName, SpeciesId = _partnerId, Types = [_fightingType] }
+            }
+        };
+        await RenderAsync<SpeciesResults>(parameters, false, (_, html) =>
+        {
+            Assert.Equal(singleColumn, html().Contains("prism-wide-results", StringComparison.Ordinal));
+            Assert.Equal(singleColumn, html().Contains(_electricType, StringComparison.Ordinal));
+            Assert.Contains(_speciesName, html());
+            Assert.Contains(_partnerName, html());
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
     /// Keeps trainer return navigation separate from the normal explorer's retained search results.
     /// </summary>
     /// <param name="fromTrainer">Whether the containing trainer view supplies the return destination.</param>
@@ -106,7 +140,7 @@ public sealed partial class PokemonResearchTests
             string breadcrumb = html().Split("research-breadcrumb", StringSplitOptions.None)[1].Split("</div>", StringSplitOptions.None)[0];
             Assert.Contains(fromTrainer ? _returnToTrainer : _returnToResults, breadcrumb);
             Assert.DoesNotContain(fromTrainer ? _returnToResults : _returnToTrainer, breadcrumb);
-            Assert.DoesNotContain("obsidian-button", breadcrumb);
+            Assert.DoesNotContain("tracker-base-button", breadcrumb);
 
             await InvokeAsync(component, _return);
             Assert.Equal(fromTrainer ? 1 : 0, returns);
@@ -188,23 +222,6 @@ public sealed partial class PokemonResearchTests
     }
 
     /// <summary>
-    /// Creates the overview for one member of a reciprocal pair.
-    /// </summary>
-    /// <param name="speciesId">The selected species identifier.</param>
-    /// <param name="name">The selected species name.</param>
-    /// <param name="partnerId">The partner species identifier.</param>
-    /// <param name="partnerName">The partner species name.</param>
-    /// <returns>The selected species and its navigable combat partner.</returns>
-    private static PokemonLookupSnapshot PartnerOverview(string speciesId, string name, string partnerId, string partnerName)
-    {
-        return new()
-        {
-            Identity = new() { SpeciesId = speciesId, SpeciesName = name },
-            Overview = new() { CombatPartner = new() { SpeciesId = partnerId, SpeciesName = partnerName, Label = _partnerLabel } }
-        };
-    }
-
-    /// <summary>
     /// Verifies inline trainer results survive active lookup and only deferred lists make another request.
     /// </summary>
     /// <param name="pending">Whether the overview requires a separate trainer request.</param>
@@ -238,7 +255,15 @@ public sealed partial class PokemonResearchTests
             object? error = typeof(PokemonLookupSupplementalData).GetField(_trainerErrorField, _instanceMembers)!.GetValue(component);
             Assert.Equal(pending, error is not null);
             if (!pending)
+            {
+                Assert.DoesNotContain(_trainerName, html());
+                Assert.Contains("prism-occurrence-link", html());
+                const string showTrainers = "_showTrainers";
+                const string render = "StateHasChanged";
+                typeof(PokemonLookupSupplementalData).GetField(showTrainers, _instanceMembers)!.SetValue(component, true);
+                typeof(ComponentBase).GetMethod(render, _instanceMembers)!.Invoke(component, null);
                 Assert.Contains(_trainerName, html());
+            }
 
             return Task.CompletedTask;
         });
@@ -317,7 +342,7 @@ public sealed partial class PokemonResearchTests
     {
         AreaEncounterEntryPayload encounter = new() { EntryId = "slot", EncounterType = "Land", SpeciesName = "Pikachu", DetailsRevealed = revealed };
         PokemonRelationSnapshot partner = new() { SpeciesName = "Eevee", SpeciesId = "EEVEE:0", Label = "Combat partner" };
-        await RenderAsync<ObsidianLookupEncounter>(new() { [nameof(ObsidianLookupEncounter.Encounter)] = encounter, [nameof(ObsidianLookupEncounter.CatchPartner)] = authorized ? partner : null }, false, (_, html) =>
+        await RenderAsync<AreaEncounterRow>(new() { [nameof(AreaEncounterRow.Encounter)] = encounter, [nameof(AreaEncounterRow.CatchPartner)] = authorized ? partner : null }, false, (_, html) =>
         {
             Assert.Equal(revealed && authorized, html().Contains("Partner on catch", StringComparison.Ordinal));
             Assert.Equal(revealed && authorized, html().Contains(partner.SpeciesName, StringComparison.Ordinal));
@@ -406,7 +431,7 @@ public sealed partial class PokemonResearchTests
             await component.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(MoveAccessTabs.Access)] = new MoveAccessSnapshot { Learnset = [moves[0]] } }));
             Assert.Equal(1, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
             Assert.Contains("Move 01", html());
-            Assert.DoesNotContain("obsidian-pager", html());
+            Assert.DoesNotContain("tracker-base-pager", html());
         });
     }
 
@@ -434,6 +459,19 @@ public sealed partial class PokemonResearchTests
             [nameof(PokemonLookupCard.DebugMode)] = active
         }, authorized, async (card, html) =>
         {
+            Assert.DoesNotContain("research-swap", html());
+            card.DebugPlayer = new PlayerPokemonSnapshot
+            {
+                PokemonId = _partnerId,
+                SpeciesId = _partnerId,
+                Nickname = _partnerName,
+                SpeciesName = _partnerName,
+                Ability = _originalId,
+                Gender = string.Empty,
+                Status = string.Empty,
+                Healing = new()
+            };
+            await InvokeAsync(card, _cancelSwap);
             Assert.Equal(active && authorized, html().Contains("research-swap", StringComparison.Ordinal));
             Assert.DoesNotContain("role=\"dialog\"", html());
             if (!active || !authorized)
@@ -442,7 +480,7 @@ public sealed partial class PokemonResearchTests
             await InvokeAsync(card, _requestSwap, DebugDevelopmentAction.SwapPokemon);
             Assert.Contains("role=\"dialog\"", html());
             Assert.Contains(_speciesName, html());
-            Assert.Contains("obsidian-dialog-scope", html());
+            Assert.Contains("tracker-base-dialog-scope", html());
             await InvokeAsync(card, _cancelSwap);
             Assert.DoesNotContain("role=\"dialog\"", html());
             await InvokeAsync(card, _requestSwap, DebugDevelopmentAction.SwapPokemon);
@@ -494,6 +532,23 @@ public sealed partial class PokemonResearchTests
     {
         DebugAbilitySlotSnapshot slot = System.Text.Json.JsonSerializer.Deserialize<DebugAbilitySlotSnapshot>(_descriptionJson, TrackerJson.Options)!;
         Assert.Equal(_description, slot.AbilityDescription);
+    }
+
+    /// <summary>
+    /// Creates the overview for one member of a reciprocal pair.
+    /// </summary>
+    /// <param name="speciesId">The selected species identifier.</param>
+    /// <param name="name">The selected species name.</param>
+    /// <param name="partnerId">The partner species identifier.</param>
+    /// <param name="partnerName">The partner species name.</param>
+    /// <returns>The selected species and its navigable combat partner.</returns>
+    private static PokemonLookupSnapshot PartnerOverview(string speciesId, string name, string partnerId, string partnerName)
+    {
+        return new()
+        {
+            Identity = new() { SpeciesId = speciesId, SpeciesName = name },
+            Overview = new() { CombatPartner = new() { SpeciesId = partnerId, SpeciesName = partnerName, Label = _partnerLabel } }
+        };
     }
 
     /// <summary>
@@ -618,6 +673,7 @@ public sealed partial class PokemonResearchTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent resources should be included.</param>
         /// <returns>An empty resource sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

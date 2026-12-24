@@ -9,6 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResourceInput Include="..\..\..\..\resources\fusion\material_categories\*.json" LogicalName="Ironmon.Tracker.Connection.Resources.FusionMaterialCategories.%(Filename).json" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <ProjectReference Include="..\Ironmon.Tracker.Collection\Ironmon.Tracker.Collection.csproj" />
     <ProjectReference Include="../../Shared/Ironmon.SpriteLibrary/Ironmon.SpriteLibrary.csproj" />
     <ProjectReference Include="..\..\Shared\Ironmon.Tracker.Access\Ironmon.Tracker.Access.csproj" />

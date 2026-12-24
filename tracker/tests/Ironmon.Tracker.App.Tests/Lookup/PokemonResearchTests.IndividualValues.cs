@@ -1,5 +1,5 @@
-using Ironmon.Tracker.App.Components.Common;
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Common.Stats;
+using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.Collection;
 using Ironmon.Tracker.Protocol.Debug;
 using Ironmon.Tracker.Protocol.Lookup;

@@ -1,3 +1,4 @@
+using Ironmon.Tracker.App.Components.Common.Moves;
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
 
@@ -8,7 +9,6 @@ namespace Ironmon.Tracker.App.Components.Enemy;
 /// </summary>
 public partial class EnemyMoveList
 {
-    private readonly int[] _moveSlots = [1, 2, 3, 4];
     private ObservedMoveSnapshot? _selectedMove;
 
     /// <summary>
@@ -52,6 +52,17 @@ public partial class EnemyMoveList
     /// </summary>
     [Parameter]
     public string? GameRoot { get; set; }
+
+    /// <summary>
+    /// Gets the common source for the known move count and displayed rows.
+    /// </summary>
+    private IReadOnlyList<ObservedMoveSnapshot> VisibleMoves { get; set; } = [];
+
+    /// <summary>
+    /// Refreshes the observed moves after a selection, battle or knowledge update.
+    /// </summary>
+    protected override void OnParametersSet()
+        => VisibleMoves = GetMoves();
 
     /// <summary>
     /// Gets remembered moves applicable to the selected enemy's visible level.

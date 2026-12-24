@@ -7,6 +7,8 @@ namespace Ironmon.Tracker.App.Components.Starter;
 /// </summary>
 public partial class StarterChoiceCard
 {
+    private const string _pairNames = "Starter.Selection.PairNames";
+
     /// <summary>
     /// Gets or sets the legally visible starter information.
     /// </summary>
@@ -48,4 +50,16 @@ public partial class StarterChoiceCard
     /// </summary>
     [Parameter]
     public EventCallback Selected { get; set; }
+
+    /// <summary>
+    /// Formats a starter or pair consistently on the selection card and its confirmation.
+    /// </summary>
+    /// <param name="choice">The revealed starter slot.</param>
+    /// <param name="text">The active tracker localizer.</param>
+    /// <returns>The localized pair of names or the single species name, if available.</returns>
+    internal static string GetDisplayName(StarterChoiceSnapshot choice, IStringLocalizer text)
+    {
+        string name = choice.SpeciesName ?? string.Empty;
+        return choice.Partner is { } partner ? text[_pairNames, name, partner.SpeciesName].Value : name;
+    }
 }

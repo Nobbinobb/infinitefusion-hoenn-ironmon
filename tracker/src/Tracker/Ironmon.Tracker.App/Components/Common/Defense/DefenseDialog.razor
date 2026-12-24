@@ -1,0 +1,104 @@
+@using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<ModalDialog Title="@Text["Defense.Title"]" Class="prism-defense" Closed="Closed">
+    <HeadingContent>
+        <div class="defense-title">
+            @if (!string.IsNullOrEmpty(SpritePath))
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Label="@Name" Size="46" FitVisibleBounds="true" />
+            }
+            <div><h2>@Text["Defense.Title"]</h2><small>@Name @Health</small></div>
+            <div class="choice-bar" role="group" aria-label="@Text["Prism.DamageUnit"]">
+                <button type="button" aria-pressed="@(!Units.Percentage ? "true" : "false")" @onclick="() => SetPercentage(false)">×</button>
+                <button type="button" aria-pressed="@(Units.Percentage ? "true" : "false")" @onclick="() => SetPercentage(true)">%</button>
+            </div>
+            @if (HasDetails)
+            {
+                <button type="button" class="prism-info" aria-label="@Text["Prism.Applied"]" @onclick="() => SetDetailsOpen(true)">ⓘ</button>
+            }
+        </div>
+    </HeadingContent>
+    <ChildContent>
+        @if (Defense is null || Defense.DamageProfilesUnavailable || _rows.Length == 0)
+        {
+            <p class="detail-description">@Text["Defense.Unavailable"]</p>
+        }
+        else
+        {
+            @if (Defense.LimitedInformation) { <p class="defense-help">@Text["Defense.KnownOnly"]</p> }
+            @if (Defense.TypeMatchups.Any(DefenseDamageRow.HasContact))
+            {
+                <label class="defense-contact"><input type="checkbox" @bind="_contact" @bind:after="UpdateRows" /> @Text["Prism.Contact"]</label>
+            }
+            <table class="defense-hits">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text["Prism.Incoming"]</th>
+                        @if (_split)
+                        {
+                            <th scope="col"><MoveCategoryIcon Category="MoveCategory.Physical" /> @Text["Common.Move.Physical"]</th>
+                            <th scope="col"><MoveCategoryIcon Category="MoveCategory.Special" /> @Text["Common.Move.Special"]</th>
+                        }
+                        else
+                        {
+                            <th scope="col">@Text["Prism.Damage"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        <tr>
+                            <th scope="row">
+                                <span class="@MovePresentation.GetTypeColorClass(row.Type.Type)">@row.Type.Name</span>
+                                @if (row.Condition is not null) { <small>@Text[row.Condition]</small> }
+                                @if (row.Moves is not null) { <small>@row.Moves</small> }
+                            </th>
+                            @foreach (var cell in GetCells(row))
+                            {
+                                <td>
+                                    @if (cell is { } hit)
+                                    {
+                                        <button type="button" class="@hit.CssClass" title="@hit.Explanation" aria-label="@hit.Explanation" @onclick="() => SetCalculation(hit.Explanation)"><strong>@hit.Value</strong></button>
+                                    }
+                                    else { <span>—</span> }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        @if (Defense is not null)
+        {
+            <DefenseEffectList Heading="@Text["Defense.Protection"]" Effects="Defense.Protections" />
+            <DefenseEffectList Heading="@Text["Defense.Recovery"]" Effects="Defense.Recovery" Recovery="true" />
+        }
+    </ChildContent>
+</ModalDialog>
+@if (_calculation is not null)
+{
+    <ModalDialog Title="@Text["Prism.Calculation"]" Eyebrow="@Name" Closed="() => SetCalculation(null)">
+        <p class="defense-calculation">@_calculation</p>
+    </ModalDialog>
+}
+@if (_info && Defense is not null)
+{
+    <ModalDialog Title="@Text["Prism.Applied"]" Eyebrow="@Name" Closed="() => SetDetailsOpen(false)">
+        @foreach (var effect in Defense.AllTypeEffects)
+        {
+            <p class="defense-calculation">@effect.Label @DefenseMatchupPresentation.Format(effect.Factor, effect.Factor)</p>
+        }
+        @foreach (var effect in Defense.Modifiers)
+        {
+            <section class="defense-calculation">
+                <strong>@(string.IsNullOrEmpty(effect.Source) ? effect.Id.Replace('_', ' ') : effect.Source)</strong>
+                @if (effect.Active == false) { <em> @Text["Prism.Inactive"]</em> }
+                @if (effect.Active is null) { <em> @Text["Defense.Conditional"]</em> }
+                @if (!string.IsNullOrEmpty(effect.Description)) { <p>@effect.Description</p> }
+            </section>
+        }
+        @if (Defense.AbilitySuppressed) { <p>@Defense.AbilityName · @Text["Prism.Inactive"]</p> }
+    </ModalDialog>
+}

@@ -1,0 +1,22 @@
+@using Ironmon.Tracker.App.Components.Common.Moves
+
+@typeparam TMove where TMove : class
+<div class="move-list" aria-label="@Label">
+    <MoveTableHeading Title="@Text["Prism.Moves"]" Targets="@Targets" GameRoot="@GameRoot" HighlightedPosition="@HighlightedPosition">
+        @if (!string.IsNullOrEmpty(Progress)) { <span>@Progress</span> }
+    </MoveTableHeading>
+    @for (int index = 0; index < 4; index++)
+    {
+        if (Rows.ElementAtOrDefault(index) is { } move)
+        {
+            @Row(move)
+        }
+        else
+        {
+            <div @key="index" class="move-placeholder unknown tracker-base-unknown-move">
+                <span><i>@(Unknown ? "?" : (index + 1).ToString())</i>@if (Unknown) { @Text["Enemy.Moves.UnknownMove"] }</span>
+                <span>—</span><span>—</span><span>—</span>
+            </div>
+        }
+    }
+</div>

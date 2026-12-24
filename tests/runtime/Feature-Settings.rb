@@ -12,7 +12,10 @@ module IronmonFeatureSettingsRuntimeTests
   end
 
   def self.test_transport(connection, messages)
-    assert(Ironmon::TRACKER_FEATURE_NAMES.all? { |name| connection.feature_enabled?(name) }, "all feature switches default on")
+    assert(Ironmon::TRACKER_FEATURE_NAMES.all? { |name| connection.feature_enabled?(name) == !Ironmon::TRACKER_OPT_IN_FEATURES.include?(name) }, "only opt-in features default off")
+    assert(connection.encounter_permissions.empty?, "encounter controls default off")
+    update(connection, { "encounter_controls" => true })
+    assert(connection.encounter_permissions == ["ban"], "only bans are initially available")
     assert(connection.auto_select_starter?, "automatic starter selection defaults on")
     disabled = Ironmon::TRACKER_FEATURE_NAMES.each_with_object({}) { |name, result| result[name] = false }
     update(connection, disabled)

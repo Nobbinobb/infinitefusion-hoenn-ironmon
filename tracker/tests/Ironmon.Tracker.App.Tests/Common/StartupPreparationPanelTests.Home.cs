@@ -1,4 +1,8 @@
 using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Battle;
+using Ironmon.Tracker.App.Components.Common.Moves;
+using Ironmon.Tracker.App.Components.Common.Sprites;
+using Ironmon.Tracker.App.Components.Common.Stats;
 using Ironmon.Tracker.App.Components.Navigation;
 using Ironmon.Tracker.App.Components.Pages;
 using Ironmon.Tracker.App.Controls;
@@ -236,8 +240,8 @@ public sealed partial class StartupPreparationPanelTests
 
         if (withEnemies)
         {
-            runs.UpdateEnemy(new EnemyPokemonSnapshot { EnemyId = _firstEnemyId, Position = 1, SpeciesId = _enemySpeciesId, SpeciesName = "First opponent" }, true);
-            runs.UpdateEnemy(new EnemyPokemonSnapshot { EnemyId = _secondEnemyId, Position = 3, SpeciesId = _enemySpeciesId, SpeciesName = "Second opponent" }, true);
+            runs.UpdateEnemy(new EnemyPokemonSnapshot { EnemyId = _firstEnemyId, Position = 1, SpeciesId = _enemySpeciesId, SpeciesName = "First opponent", Level = 14 }, true);
+            runs.UpdateEnemy(new EnemyPokemonSnapshot { EnemyId = _secondEnemyId, Position = 3, SpeciesId = _enemySpeciesId, SpeciesName = "Second opponent", Level = 14 }, true);
         }
 
         CompletedRunArchive archive = new(storage);
@@ -254,6 +258,7 @@ public sealed partial class StartupPreparationPanelTests
         services.AddSingleton(state);
         services.AddSingleton(runs);
         services.AddSingleton(knowledge);
+        services.AddSingleton<PokemonSpriteDialogService>();
         services.AddSingleton(archive);
         services.AddSingleton(options);
         services.AddSingleton(connection);
@@ -264,6 +269,9 @@ public sealed partial class StartupPreparationPanelTests
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var shell = await renderer.RenderComponentAsync<Home>(ParameterView.Empty);
+            if (!withEnemies && roster is null)
+                Navigate(activator.Home!, _selectView, TrackerView.Player);
+
             check(state, activator, shell.ToHtmlString);
         });
     }
@@ -334,8 +342,32 @@ public sealed partial class StartupPreparationPanelTests
                 return Panel;
             }
 
-            if (componentType == typeof(ObsidianIcon))
-                return new ObsidianIcon();
+            if (componentType.IsGenericType && componentType.GetGenericTypeDefinition() == typeof(CascadingValue<>))
+                return (IComponent)Activator.CreateInstance(componentType)!;
+
+            if (RenderCards
+                && (componentType.Namespace == typeof(BattleCard).Namespace
+                    || componentType == typeof(BattleStatRow)
+                    || componentType == typeof(BattleStatSection)
+                    || componentType == typeof(BattleStatStageChips)
+                    || componentType == typeof(GenderIcon)
+                    || componentType == typeof(Components.Player.EvolutionRequirements)
+                    || componentType == typeof(Components.Player.PlayerMoveList)
+                    || componentType == typeof(Components.Enemy.EnemyMoveList)
+                    || componentType == typeof(Components.Enemy.EnemyStatNotes)
+                    || componentType == typeof(GymBadgeProgress)
+                    || componentType == typeof(PokemonSprite)
+                    || componentType == typeof(SceneFrame)
+                    || componentType == typeof(ArtworkSwitch)
+                    || componentType == typeof(MoveCategoryIcon)
+                    || componentType == typeof(MoveMatchupValues)
+                    || componentType == typeof(Components.Starter.StarterChoiceCard)))
+            {
+                return (IComponent)Activator.CreateInstance(componentType)!;
+            }
+
+            if (componentType == typeof(UiIcon))
+                return new UiIcon();
 
             if (RenderCards && (componentType == typeof(Components.Player.PlayerCard) || componentType == typeof(Components.Enemy.EnemyCard) || componentType == typeof(Components.Player.PlayerRosterSelector) || componentType == typeof(Components.Starter.StarterSelection)))
                 return (IComponent)Activator.CreateInstance(componentType)!;
@@ -346,7 +378,7 @@ public sealed partial class StartupPreparationPanelTests
             if (RenderCards && componentType == typeof(MoveRow))
                 return MachineMoveRow = (MoveRow)Activator.CreateInstance(componentType)!;
 
-            if (RenderCards && (componentType == typeof(Components.Player.LiveAdaptiveMachineSets) || componentType == typeof(AdaptiveMachineMoveList) || componentType == typeof(MoveTableHeading) || componentType == typeof(MoveDetailPanel) || componentType == typeof(ObsidianDialog) || componentType == typeof(ObsidianDialogScope)))
+            if (RenderCards && (componentType == typeof(Components.Player.LiveAdaptiveMachineSets) || componentType == typeof(AdaptiveMachineMoveList) || componentType == typeof(MoveTableHeading) || componentType == typeof(MoveDetailPanel) || componentType == typeof(ModalDialog) || componentType == typeof(DialogFocusScope)))
                 return (IComponent)Activator.CreateInstance(componentType)!;
 
             SuppressedChild child = new();
@@ -381,7 +413,8 @@ public sealed partial class StartupPreparationPanelTests
         /// </summary>
         /// <param name="parameters">The original view inputs.</param>
         /// <returns>A completed presentation task.</returns>
-        public Task SetParametersAsync(ParameterView parameters) => Task.CompletedTask;
+        public Task SetParametersAsync(ParameterView parameters)
+            => Task.CompletedTask;
 
         /// <summary>
         /// Records an actual page unmount without accessing any external resource.

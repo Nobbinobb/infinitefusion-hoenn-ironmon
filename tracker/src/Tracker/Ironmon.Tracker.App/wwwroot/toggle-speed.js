@@ -4,7 +4,7 @@ window.ironmonToggleSpeed = {
   const abort=new AbortController();
   const copy=value=>JSON.parse(JSON.stringify(value));
   const label=lane=>lane==='battle'?labels.battle:labels.overworld;
-  let sequence=0,touch=null,suppressClick=false,wireFrame,scrollFrame;
+  let sequence=0,touch=null,pickedSpeed=null,suppressClick=false,wireFrame,scrollFrame;
   const freshId=()=>`speed-${Date.now().toString(36)}-${sequence++}`;
   const state={config:copy(initial),saved:copy(initial),history:[copy(initial)],cursor:0,armed:null,current:initial.lanes.overworld[0].nodes[0].id,memory:Object.create(null),error:''};
 
@@ -82,14 +82,14 @@ window.ironmonToggleSpeed = {
   function changed(preservePreview=false) {
     normalize(state.config);
     if(!preservePreview) {state.current=state.config.lanes.overworld[0].nodes[0].id;state.memory=Object.create(null);}
-    recordChange();state.armed=null;state.error='';
+    recordChange();pickedSpeed=null;state.armed=null;state.error='';
     render();
   }
   function travelHistory(direction) {
     const index=state.cursor+direction;
     if(index<0||index>=state.history.length) return;
     state.cursor=index;state.config=copy(state.history[index]);state.current=state.config.lanes.overworld[0].nodes[0].id;
-    state.memory=Object.create(null);state.armed=null;state.error='';render();
+    state.memory=Object.create(null);pickedSpeed=null;state.armed=null;state.error='';render();
   }
   let saving=false;
   async function save() {
@@ -174,24 +174,44 @@ window.ironmonToggleSpeed = {
     changed();
   }
   function gap(lane,before='') {
-    return `<div class="sl-gap ${before?'':'sl-tail'}" data-drop="gap" data-lane="${lane}" data-before="${before}" aria-hidden="true"></div>`;
+    if(!before) return `<button type="button" class="sl-gap sl-tail" data-drop="gap" data-lane="${lane}" data-append="${lane}" aria-label="${labels.append} ${label(lane)}">+</button>`;
+    return `<div class="sl-gap" data-drop="gap" data-lane="${lane}" data-before="${before}" aria-hidden="true"></div>`;
   }
   function token(node,lane,missing=false) {
-    const linked=state.config.links.some(link=>link[lane]===node.id);
-    return `<button type="button" class="sl-token sl-node ${node.value===1?'sl-fixed':''}" data-node="${node.id}" data-linked="${linked}" data-missing="${missing}" data-current="${state.current===node.id}" data-armed="${state.armed===node.id}" ${node.value===1?'disabled aria-label="Fixed normal speed, 1 times"':`draggable="false" data-drop="merge" aria-label="${label(lane)} ${node.value} times. Click to connect or drag to arrange."`}>${node.value}×</button>`;
+    const pair=state.config.links.findIndex(link=>link[lane]===node.id);
+    const linked=pair>=0;
+    return `<button type="button" class="sl-token sl-node ${node.value===1?'sl-fixed':''}" data-node="${node.id}" data-linked="${linked}" data-pair="${pair%2}" data-missing="${missing}" data-current="${state.current===node.id}" data-armed="${state.armed===node.id}" ${node.value===1?'disabled aria-label="Fixed normal speed, 1 times"':`draggable="false" data-drop="merge" aria-label="${label(lane)} ${node.value} times. Click to connect or drag to arrange."`}>${node.value}×</button>`;
   }
   function render() {
     const active=root.contains(document.activeElement)?document.activeElement:null;
-    const focus=active?.dataset.action?`[data-action="${active.dataset.action}"]`:active?.dataset.node?`button[data-node="${active.dataset.node}"]`:active?.dataset.palette?`[data-palette="${active.dataset.palette}"]`:null;
+    const focus=active?.dataset.action?`[data-action="${active.dataset.action}"]`:active?.dataset.node?`button[data-node="${active.dataset.node}"]`:active?.dataset.palette?`[data-palette="${active.dataset.palette}"]`:active?.dataset.append?`[data-append="${active.dataset.append}"]`:null;
     const missing=missingConnections(state.config),missingIds=new Set(missing.map(item=>item.group.id));
-    root.querySelector('.sl-palette').innerHTML=Array.from({length:9},(_,i)=>i+2).map(value=>`<button type="button" class="sl-token" draggable="false" data-palette="${value}" aria-label="Add ${value} times">${value}×</button>`).join('');
+    root.querySelector('.sl-palette').innerHTML=Array.from({length:9},(_,i)=>i+2).map(value=>`<button type="button" class="sl-token" draggable="false" data-palette="${value}" aria-pressed="${pickedSpeed===value}" aria-label="Add ${value} times">${value}×</button>`).join('');
     root.querySelector('.sl-lanes').innerHTML=['overworld','battle'].map(lane=>{
       const groups=state.config.lanes[lane];
-      return `<div class="sl-lane"><div class="sl-lane-name">${label(lane)}</div><div class="sl-track" data-drop="gap" data-lane="${lane}">${groups.map((group,gi)=>`${gi?gap(lane,group.id):''}<div class="sl-group ${group.nodes.length>1?'sl-bundle':''}" data-group="${group.id}" data-missing="${missingIds.has(group.id)}" role="group" aria-label="${missingIds.has(group.id)?'Missing connection. ':''}${group.nodes.length>1?'Group: ':''}${group.nodes.map(node=>node.value+' times').join(', ')}">${group.nodes.map((node,ni)=>`${ni?`<div class="sl-inner-gap" data-drop="inside" data-node="${node.id}" aria-hidden="true"></div>`:''}${token(node,lane,group.nodes.length===1&&missingIds.has(group.id))}`).join('')}</div>`).join('')}${gap(lane)}</div></div>`;
+      root.querySelector(`[data-count="${lane}"]`).textContent=`${flattened(state.config,lane).length} ${labels.steps}`;
+      return `<div class="sl-lane" role="group" aria-label="${label(lane)}"><div class="sl-track" data-drop="gap" data-lane="${lane}">${groups.map((group,gi)=>`${gi?gap(lane,group.id):''}<div class="sl-group ${group.nodes.length>1?'sl-bundle':''}" data-group="${group.id}" data-missing="${missingIds.has(group.id)}" role="group" aria-label="${missingIds.has(group.id)?'Missing connection. ':''}${group.nodes.length>1?'Group: ':''}${group.nodes.map(node=>node.value+' times').join(', ')}">${group.nodes.map((node,ni)=>`${ni?`<div class="sl-inner-gap" data-drop="inside" data-node="${node.id}" aria-hidden="true"></div>`:''}${token(node,lane,group.nodes.length===1&&missingIds.has(group.id))}`).join('')}</div>`).join('')}${gap(lane)}</div></div>`;
     }).join('');
     const current=locate(state.config,state.current),next=destination(state.config,state.memory,state.current),target=next.id?locate(state.config,next.id):null;
-    root.querySelector('.sl-preview').innerHTML=`<div class="sl-preview-state" aria-live="polite"><small>${labels.preview}</small><strong>${label(current.lane)} · ${current.node.value}×</strong></div><div class="sl-preview-actions"><button type="button" class="sl-primary" data-action="toggle">${labels.pressKey}</button><button type="button" class="cursor-interaction" data-action="transition" ${target?'':'disabled'}>${current.lane==='overworld'?labels.enterBattle:labels.returnOverworld}${target?' · '+target.node.value+'×':''}</button></div>`;
-    root.querySelector('.sl-edit-actions').innerHTML=`<div class="sl-history"><button type="button" class="cursor-interaction" data-action="undo" ${state.cursor===0?'disabled':''}>${labels.undo}</button><button type="button" class="cursor-interaction" data-action="redo" ${state.cursor===state.history.length-1?'disabled':''}>${labels.redo}</button></div><div class="sl-save-area"><span class="sl-draft-status" data-invalid="${missing.length>0}" role="status">${dirty()?labels.unsaved:labels.saved}${missing.length?' · '+missing.length+' missing connection'+(missing.length===1?'':'s'):''}</span><button type="button" class="sl-primary" data-action="save" ${saving?'disabled':''}>${saving?labels.saving:labels.save}</button></div>`;
+    const other=current.lane==='overworld'?'battle':'overworld';
+    root.querySelector('.sl-preview').innerHTML=`
+      <div class="sl-preview-state" aria-live="polite">
+        <span>${label(current.lane)}<strong>${current.node.value}×</strong></span>
+        <b aria-hidden="true">→</b>
+        <span>${label(other)}<strong>${target?target.node.value+'×':'–'}</strong></span>
+      </div>
+      <div class="sl-preview-actions">
+        <button type="button" class="sl-primary" data-action="toggle">${labels.pressKey}</button>
+        <button type="button" data-action="transition" ${target?'':'disabled'}>${current.lane==='overworld'?labels.enterBattle:labels.returnOverworld}</button>
+      </div>`;
+    root.querySelector('.sl-history').innerHTML=`
+      <button type="button" data-action="undo" ${state.cursor===0?'disabled':''}>↶ ${labels.undo}</button>
+      <button type="button" data-action="redo" ${state.cursor===state.history.length-1?'disabled':''}>↷ ${labels.redo}</button>`;
+    root.querySelector('.sl-edit-actions').innerHTML=`
+      <div class="sl-save-area">
+        <span class="sl-draft-status" data-invalid="${missing.length>0}" role="status">${missing.length?labels.missingLinks+' · '+missing.length:dirty()?labels.unsaved:'✓ '+labels.saved}</span>
+        <button type="button" class="sl-primary" data-action="save" ${saving||!dirty()||missing.length?'disabled':''}>${saving?labels.saving:labels.save}</button>
+      </div>`;
     const error=root.querySelector('.sl-error');error.hidden=!state.error;error.textContent=state.error;
     if(focus) root.querySelector(focus)?.focus({preventScroll:true});
     cancelAnimationFrame(wireFrame);wireFrame=requestAnimationFrame(drawWires);
@@ -207,7 +227,7 @@ window.ironmonToggleSpeed = {
       return `${fixed?'':`<path class="sl-wire-hit" data-wire="${id}" d="${d}"></path>`}<path class="sl-wire ${fixed?'sl-wire-fixed':''}" d="${d}"></path>${fixed?'':`<circle class="sl-wire-dot" cx="${x1}" cy="${y1}" r="2.5"></circle><circle class="sl-wire-dot" cx="${x2}" cy="${y2}" r="2.5"></circle>`}`;
     }
     const ow=state.config.lanes.overworld[0].nodes[0].id,bt=state.config.lanes.battle[0].nodes[0].id;
-    svg.innerHTML='<title>Explicit entry connections; returns remember the previous group member</title>'+path(ow,bt,'normal',true)+state.config.links.map(link=>path(link.overworld,link.battle,link.id)).join('');
+    svg.innerHTML='<title>Explicit entry connections; returns remember the previous group member</title>'+path(ow,bt,'normal',true)+state.config.links.map((link,index)=>`<g data-pair="${index%2}">${path(link.overworld,link.battle,link.id)}</g>`).join('');
   }
   function dropTarget(element) {
     const target=element?.closest('[data-drop]');
@@ -217,7 +237,8 @@ window.ironmonToggleSpeed = {
   function clearDrop() {root.querySelectorAll('[data-drop-active]').forEach(node=>node.removeAttribute('data-drop-active'));}
   function scrollDrag() {
     if(!touch?.active) return;
-    const panel=root.closest('.detail-panel')||document.scrollingElement,bounds=root.closest('.detail-panel')?.getBoundingClientRect()||{top:0,bottom:innerHeight};
+    const panel=root.closest('.prism-settings-content,.detail-panel')||document.scrollingElement;
+    const bounds=panel.getBoundingClientRect();
     if(bounds) {
       const edge=40,y=touch.pointerY;
       const step=y<bounds.top+edge?-Math.min(18,(bounds.top+edge-y)/2):y>bounds.bottom-edge?Math.min(18,(y-bounds.bottom+edge)/2):0;
@@ -238,7 +259,16 @@ window.ironmonToggleSpeed = {
       const wire=event.target.closest('[data-wire]');
       if(wire) {state.config.links=state.config.links.filter(link=>link.id!==wire.dataset.wire);changed();return;}
       const button=event.target.closest('button');if(!button||button.disabled) return;
-      if(button.dataset.palette) {state.armed=null;render();return;}
+      if(button.dataset.palette) {
+        const value=Number(button.dataset.palette);
+        pickedSpeed=pickedSpeed===value?null:value;
+        state.armed=null;state.error='';render();return;
+      }
+      if(button.dataset.append||pickedSpeed&&button.dataset.node) {
+        if(pickedSpeed) applyDrop({value:pickedSpeed},dropTarget(button));
+        else {state.error=labels.chooseFirst;render();}
+        return;
+      }
       if(button.dataset.node) {
         const chosen=locate(state.config,button.dataset.node),previous=state.armed?locate(state.config,state.armed):null;
         if(previous&&previous.lane!==chosen.lane) {connect(previous.node.id,chosen.node.id);return;}
@@ -259,7 +289,15 @@ window.ironmonToggleSpeed = {
       }
     },{signal:abort.signal});
     root.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&state.armed) {event.preventDefault();event.stopPropagation();state.armed=null;render();}
+      if(event.key==='Escape'&&(state.armed||pickedSpeed)) {
+        event.preventDefault();event.stopPropagation();state.armed=null;pickedSpeed=null;render();
+      }
+      if((event.key==='Delete'||event.key==='Backspace')&&event.target.matches('button[data-node]:enabled')) {
+        event.preventDefault();
+        const lane=locate(state.config,event.target.dataset.node).lane;
+        applyDrop({node:event.target.dataset.node},{kind:'remove'});
+        root.querySelector(`[data-append="${lane}"]`)?.focus({preventScroll:true});
+      }
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z') {event.preventDefault();travelHistory(event.shiftKey?1:-1);}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y') {event.preventDefault();travelHistory(1);}
     },{signal:abort.signal});

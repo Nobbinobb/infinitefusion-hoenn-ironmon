@@ -1,14 +1,7 @@
-<div class="move-list" aria-label="@Text["Enemy.Moves.DiscoveredEnemyMoves"]">
-    <MoveTableHeading Title="@Text["Enemy.Moves.DiscoveredMovesHeading"]" Targets="@Targets" GameRoot="@GameRoot" />
-    @foreach (int slot in _moveSlots)
-    {
-        ObservedMoveSnapshot? move = GetMoves().ElementAtOrDefault(slot - 1);
-        @if (move is null)
-        {
-            <div class="move-placeholder unknown obsidian-unknown-move"><span>@Text["Enemy.Moves.UnknownMove"]</span><span>--</span><span>--</span><span>--</span></div>
-        }
-        else
-        {
+@using Ironmon.Tracker.App.Components.Common.Moves
+
+<BattleMoveList TMove="ObservedMoveSnapshot" Label="@Text["Enemy.Moves.DiscoveredEnemyMoves"]" Rows="VisibleMoves" Progress="@(Enemy is null ? null : Text["Prism.MovesKnown", VisibleMoves.Count].Value)" Unknown="@(Enemy is not null)" GameRoot="@GameRoot" Targets="@Targets">
+    <Row Context="move">
             <MoveRow Name="@move.Name"
                      Targets="@Targets"
                      Type="@move.Type"
@@ -24,14 +17,13 @@
                      AccuracyStage="@(Enemy?.StatStages.Accuracy ?? 0)"
                      TargetEvasionStage="@PlayerEvasionStage"
                      Selected="() => SelectMove(move)" />
-        }
-    }
-</div>
+    </Row>
+</BattleMoveList>
 
 @if (_selectedMove is not null)
 {
 
-    <MoveDetailPanel Name="@_selectedMove.Name"
+    <MoveDetailPanel Name="@_selectedMove.Name" CurrentPp="@_selectedMove.PpAfterUse" TotalPp="@_selectedMove.TotalPp"
                      Stab="@MovePresentation.HasStab(_selectedMove.Type, _selectedMove.Category, Enemy?.Types)"
                      Type="@_selectedMove.Type"
                      Targets="@Targets"

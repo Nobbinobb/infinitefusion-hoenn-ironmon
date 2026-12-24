@@ -1,0 +1,23 @@
+<article class="tracker-base-lookup-item">
+    <div class="prism-pickup-rewards">
+    @if (Item.DetailsRevealed && Item.Items.Count > 0)
+    {
+        @foreach (AreaItemIdentityPayload identity in Item.Items)
+        {
+            <div class="tracker-base-lookup-item-identity">
+                <span class="tracker-base-lookup-item-icon @(Item.Collected ? "collected" : null)" title="@Text[ItemCategoryPresentation.GetLabelKey(identity.Category)]"><UiIcon Kind="@ItemCategoryPresentation.GetIcon(identity.Category)" /></span>
+                <div><strong>@identity.ItemName</strong><p>@Text[ItemCategoryPresentation.GetLabelKey(identity.Category)]</p></div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="tracker-base-lookup-item-identity">
+            <span class="tracker-base-lookup-item-icon"><UiIcon Kind="UiIconKind.Question" /></span>
+            <div><strong>@Text["Lookup.Areas.UnknownItem"]</strong></div>
+        </div>
+    }
+    </div>
+    <span aria-label="@Text[Item.Hidden ? "Lookup.Areas.HiddenItem" : "Lookup.Areas.GroundItem"]">@Text[Item.Hidden ? "Prism.Lookup.Hidden" : "Prism.Lookup.Ground"]</span>
+    <CompletionStatus Complete="Item.Collected" Label="@(Item.Collected ? Text["Lookup.Areas.Collected"] : Text["Lookup.Areas.NotCollected"])" />
+</article>

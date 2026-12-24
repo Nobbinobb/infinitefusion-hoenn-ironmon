@@ -1,10 +1,12 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
 <article class="starter-choice-card @(RandomPick ? "starter-choice-random" : null)">
-    <div class="starter-choice-members">
+    <SceneFrame Types="@(Choice.Revealed ? Choice.Types : [])" Switchable="false" Class="starter-choice-members">
         <div class="starter-choice-identity">
-            <span class="starter-slot">@Text["Starter.Selection.Slot", Choice.Index + 1]</span>
+            <span class="starter-slot" aria-label="@Text["Starter.Selection.Slot", Choice.Index + 1]">@(Choice.Index + 1)</span>
             @if (Choice.Revealed)
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Choice.SpritePath" Label="@(Choice.SpeciesName ?? string.Empty)" Size="48" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Choice.SpritePath" Types="@Choice.Types" BaseStatTotal="@Choice.BaseStatTotal" Label="@(Choice.SpeciesName ?? string.Empty)" Size="108" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
                 <div><h3>@Choice.SpeciesName</h3><span class="starter-bst">BST <strong>@Choice.BaseStatTotal</strong></span></div>
             }
             else
@@ -15,26 +17,24 @@
         @if (Choice.Revealed && Choice.Partner is { } partner)
         {
             <div class="starter-choice-identity starter-partner">
-                <span class="starter-slot">@Text["Starter.Selection.Partner"]</span>
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Label="@partner.SpeciesName" Size="48" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Types="@partner.Types" BaseStatTotal="@partner.BaseStatTotal" Label="@partner.SpeciesName" Size="108" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
                 <div><h3>@partner.SpeciesName</h3><span class="starter-bst">BST <strong>@partner.BaseStatTotal</strong></span></div>
             </div>
         }
-    </div>
+    </SceneFrame>
     <footer>
         @if (!Choice.Revealed) { <span>@Text["Starter.Selection.OpenBall"]</span> }
         else
         {
-            @if (RandomPick) { <span class="starter-random-mark"><ObsidianIcon Kind="ObsidianIconKind.Dice" />@Text["Starter.Selection.RandomPick"]</span> }
-            @if (Choice.Favorite) { <span class="starter-favorite-mark"><ObsidianIcon Kind="ObsidianIconKind.Star" />@Text["Starter.Selection.Favorite"]</span> }
-            @if (Ceiling is not null && !Choice.BstEligible) { <span class="starter-over-ceiling"><ObsidianIcon Kind="ObsidianIconKind.Close" />@Text["Starter.Selection.Ineligible"]</span> }
-            else if (AutoSelect && !RandomPick && !Choice.Favorite) { <span><ObsidianIcon Kind="ObsidianIconKind.Lock" />@Text["Starter.Selection.Restricted"]</span> }
-            else if (Ceiling is not null) { <span class="starter-eligible"><ObsidianIcon Kind="ObsidianIconKind.Check" />@Text["Starter.Selection.Eligible"]</span> }
+            @if (RandomPick) { <span class="starter-random-mark"><UiIcon Kind="UiIconKind.Dice" />@Text["Starter.Selection.RandomPick"]</span> }
+            @if (Choice.Favorite) { <span class="starter-favorite-mark"><UiIcon Kind="UiIconKind.Star" />@Text["Starter.Selection.Favorite"]</span> }
+            @if (Ceiling is not null && !Choice.BstEligible) { <span class="starter-over-ceiling"><UiIcon Kind="UiIconKind.Close" />@Text["Starter.Selection.Ineligible"]</span> }
+            else if (AutoSelect && !RandomPick && !Choice.Favorite) { <span><UiIcon Kind="UiIconKind.Lock" />@Text["Starter.Selection.Restricted"]</span> }
+            else if (Ceiling is not null) { <span class="starter-eligible"><UiIcon Kind="UiIconKind.Check" />@Text["Starter.Selection.Eligible"]</span> }
         }
         @if (CanSelect)
         {
-            var name = Choice.Partner is { } mate ? Text["Starter.Selection.PairNames", Choice.SpeciesName ?? string.Empty, mate.SpeciesName].Value : Choice.SpeciesName ?? string.Empty;
-            <button type="button" class="starter-select-action" aria-label="@Text["Starter.Selection.ChooseNamed", name]" @onclick="Selected">@Text["Starter.Selection.Choose"]<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button>
+            <button type="button" class="starter-select-action" aria-label="@Text["Starter.Selection.ChooseNamed", GetDisplayName(Choice, Text)]" @onclick="Selected">@Text["Starter.Selection.Choose"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
         }
     </footer>
 </article>

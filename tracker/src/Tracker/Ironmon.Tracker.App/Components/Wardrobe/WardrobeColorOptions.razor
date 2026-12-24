@@ -1,0 +1,12 @@
+<div class="ow-swatches ow-base-colors">
+    @if (ShowLabel)
+    {
+        <strong>@Label</strong>
+    }
+    @foreach (int choice in Choices)
+    {
+        <button type="button" disabled="@Disabled" aria-pressed="@(Value == choice ? "true" : "false")" aria-label="@($"{Label} {choice}")" @onclick="() => Changed.InvokeAsync(choice)">
+            <span class="ow-dot" style="@ColorStyle(choice)"></span>
+        </button>
+    }
+</div>

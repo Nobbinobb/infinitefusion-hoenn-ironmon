@@ -35,7 +35,8 @@
                 }
             });
             observer.observe(dialog, { childList: true, subtree: true });
-            (controls()[0] || dialog).focus({ preventScroll: true });
+            const initial = controls().find(element => element.hasAttribute('data-initial-focus'));
+            (initial || controls()[0] || dialog).focus({ preventScroll: true });
             const handle = ++sequence;
             dialogs.set(handle, { root, keydown, previous, isolated, observer });
             return handle;

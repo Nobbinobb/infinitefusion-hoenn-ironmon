@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
+using Ironmon.Tracker.App.Files;
 using System.Globalization;
 
 namespace Ironmon.Tracker.App.Components.Access;
@@ -19,6 +19,15 @@ public partial class DiagnosticAccessPage : IDisposable
     private bool _operationSucceeded;
     private bool _busy;
     private bool _identifiersOpen;
+    private const int ShowAllThreshold = 6;
+    private const int PreviewCount = 5;
+    private bool _expanded;
+    private bool _focusActivate;
+    private ElementReference _activate;
+
+    private int PermissionCount => DirectCapabilities.Count + IncludedCapabilities.Count;
+
+    private int VisibleCount => PermissionCount <= ShowAllThreshold || _expanded ? PermissionCount : PreviewCount;
 
     /// <summary>
     /// Gets or sets whether this page supplies its own heading when hosted independently.
@@ -33,15 +42,6 @@ public partial class DiagnosticAccessPage : IDisposable
     private DiagnosticAccessService AccessService { get; set; } = null!;
 
     /// <summary>
-    /// Subscribes to effective-access changes.
-    /// </summary>
-    protected override void OnInitialized()
-    {
-        _snapshot = AccessService.Snapshot;
-        AccessService.Changed += HandleAccessChanged;
-    }
-
-    /// <summary>
     /// Gets capabilities included by a broader direct grant.
     /// </summary>
     private IReadOnlyList<string> IncludedCapabilities
@@ -54,6 +54,45 @@ public partial class DiagnosticAccessPage : IDisposable
         => _snapshot.State == DiagnosticAccessState.DeveloperOverride ? _snapshot.EffectiveCapabilities : _snapshot.Grant?.DirectCapabilities ?? [];
 
     /// <summary>
+    /// Removes the lifecycle subscription when the page closes.
+    /// </summary>
+    public void Dispose()
+    {
+        AccessService.Changed -= HandleAccessChanged;
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Subscribes to effective-access changes.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        _snapshot = AccessService.Snapshot;
+        AccessService.Changed += HandleAccessChanged;
+    }
+
+    /// <summary>
+    /// Offers activation only after the new draft has rendered and the action is enabled.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the initial render.</param>
+    /// <returns>The completion of the keyboard focus change.</returns>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusActivate)
+            return;
+
+        _focusActivate = false;
+        if (_snapshot.State == DiagnosticAccessState.None)
+            await _activate.FocusAsync();
+    }
+
+    /// <summary>
+    /// Expands or collapses the entire permission list.
+    /// </summary>
+    private void TogglePermissions()
+        => _expanded = !_expanded;
+
+    /// <summary>
     /// Toggles inline signed-token identifiers.
     /// </summary>
     private void ToggleIdentifiers()
@@ -63,12 +102,15 @@ public partial class DiagnosticAccessPage : IDisposable
     /// Gets the heading for active, expired, invalid, or local developer access.
     /// </summary>
     /// <returns>The localized current-access heading.</returns>
-    private string GetCurrentTitle() => _snapshot.State switch
+    private string GetCurrentTitle()
     {
-        DiagnosticAccessState.DeveloperOverride => Text["Access.Grants.Developer"],
-        DiagnosticAccessState.Active => Text["Redesign.Access.Current"],
-        _ => Text["Redesign.Access.Stored"]
-    };
+        return _snapshot.State switch
+        {
+            DiagnosticAccessState.DeveloperOverride => Text["Access.Grants.Developer"],
+            DiagnosticAccessState.Active => Text["Redesign.Access.Current"],
+            _ => Text["Redesign.Access.Stored"]
+        };
+    }
 
     /// <summary>
     /// Updates the pasted compact token.
@@ -83,25 +125,32 @@ public partial class DiagnosticAccessPage : IDisposable
     /// <summary>
     /// Loads a compact token from the selected access file without activating it yet.
     /// </summary>
-    /// <param name="args">The selected browser file.</param>
     /// <returns>A task representing bounded file loading.</returns>
-    private async Task ImportTokenFileAsync(InputFileChangeEventArgs args)
+    private async Task ImportTokenFileAsync()
     {
         if (_busy || AccessService.Snapshot.State != DiagnosticAccessState.None)
             return;
 
         _busy = true;
-        ClearOperationMessage();
         try
         {
-            await using Stream stream = args.File.OpenReadStream(DiagnosticAccessTokenConstants.MaximumTokenLength);
-            using StreamReader reader = new(stream);
-            string token = await reader.ReadToEndAsync();
-            if (AccessService.Snapshot.State == DiagnosticAccessState.None)
-                _token = token;
+            string? token = await TrackerFilePicker.LoadAccessTokenAsync();
+            if (token is null || AccessService.Snapshot.State != DiagnosticAccessState.None)
+                return;
+
+            _token = token;
+            _focusActivate = !string.IsNullOrWhiteSpace(_token);
+            _operationSucceeded = true;
+            _operationMessage = Text["Prism.Access.Loaded"];
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException)
+        catch (InvalidDataException)
         {
+            _operationSucceeded = false;
+            _operationMessage = Text["Prism.File.Oversize"];
+        }
+        catch (Exception exception) when (TrackerFilePicker.IsReadFailure(exception))
+        {
+            _operationSucceeded = false;
             _operationMessage = Text["Access.Errors.ImportFailed"];
         }
         finally
@@ -182,6 +231,7 @@ public partial class DiagnosticAccessPage : IDisposable
         {
             _snapshot = AccessService.Snapshot;
             _identifiersOpen = false;
+            _expanded = false;
             _token = string.Empty;
             StateHasChanged();
         });
@@ -191,40 +241,49 @@ public partial class DiagnosticAccessPage : IDisposable
     /// Gets the localized lifecycle state heading.
     /// </summary>
     /// <returns>The concise state heading.</returns>
-    private string GetStateHeading() => _snapshot.State switch
+    private string GetStateHeading()
     {
-        DiagnosticAccessState.Active when _snapshot.IsLifetime => Text["Access.State.Lifetime"],
-        DiagnosticAccessState.Active => Text["Access.State.Active"],
-        DiagnosticAccessState.Expired => Text["Access.State.Expired"],
-        DiagnosticAccessState.Invalid => Text["Access.State.Invalid"],
-        DiagnosticAccessState.DeveloperOverride => Text["Access.State.Developer"],
-        _ => Text["Access.State.None"]
-    };
+        return _snapshot.State switch
+        {
+            DiagnosticAccessState.Active when _snapshot.IsLifetime => Text["Access.State.Lifetime"],
+            DiagnosticAccessState.Active => Text["Access.State.Active"],
+            DiagnosticAccessState.Expired => Text["Access.State.Expired"],
+            DiagnosticAccessState.Invalid => Text["Access.State.Invalid"],
+            DiagnosticAccessState.DeveloperOverride => Text["Access.State.Developer"],
+            _ => Text["Access.State.None"]
+        };
+    }
 
     /// <summary>
     /// Gets the localized lifecycle state description.
     /// </summary>
     /// <returns>The state explanation.</returns>
-    private string GetStateDescription() => _snapshot.State switch
+    private string GetStateDescription()
     {
-        DiagnosticAccessState.Active when _snapshot.IsLifetime => Text["Access.State.LifetimeDescription"],
-        DiagnosticAccessState.Active => Text["Access.State.ActiveDescription"],
-        DiagnosticAccessState.Expired => Text["Access.State.ExpiredDescription"],
-        DiagnosticAccessState.Invalid => Text["Access.State.InvalidDescription"],
-        DiagnosticAccessState.DeveloperOverride => Text["Access.State.DeveloperDescription"],
-        _ => Text["Access.State.NoneDescription"]
-    };
+        return _snapshot.State switch
+        {
+            DiagnosticAccessState.Active when _snapshot.IsLifetime => Text["Access.State.LifetimeDescription"],
+            DiagnosticAccessState.Active => Text["Access.State.ActiveDescription"],
+            DiagnosticAccessState.Expired => Text["Access.State.ExpiredDescription"],
+            DiagnosticAccessState.Invalid => Text["Access.State.InvalidDescription"],
+            DiagnosticAccessState.DeveloperOverride => Text["Access.State.DeveloperDescription"],
+            _ => Text["Access.State.NoneDescription"]
+        };
+    }
 
     /// <summary>
     /// Gets the lifecycle state CSS class.
     /// </summary>
     /// <returns>The state modifier class.</returns>
-    private string GetStateClass() => _snapshot.State switch
+    private string GetStateClass()
     {
-        DiagnosticAccessState.Active or DiagnosticAccessState.DeveloperOverride => _activeClass,
-        DiagnosticAccessState.Expired or DiagnosticAccessState.Invalid => _problemClass,
-        _ => _noneClass
-    };
+        return _snapshot.State switch
+        {
+            DiagnosticAccessState.Active or DiagnosticAccessState.DeveloperOverride => _activeClass,
+            DiagnosticAccessState.Expired or DiagnosticAccessState.Invalid => _problemClass,
+            _ => _noneClass
+        };
+    }
 
     /// <summary>
     /// Formats one signed expiration for local display.
@@ -239,15 +298,18 @@ public partial class DiagnosticAccessPage : IDisposable
     /// </summary>
     /// <param name="status">The failed validation outcome.</param>
     /// <returns>The bounded user-facing failure.</returns>
-    private string GetValidationMessage(DiagnosticAccessValidationStatus status) => status switch
+    private string GetValidationMessage(DiagnosticAccessValidationStatus status)
     {
-        DiagnosticAccessValidationStatus.Expired => Text["Access.Errors.Expired"],
-        DiagnosticAccessValidationStatus.UnknownKey => Text["Access.Errors.UnknownKey"],
-        DiagnosticAccessValidationStatus.UnsupportedAlgorithm or DiagnosticAccessValidationStatus.UnsupportedType => Text["Access.Errors.Unsupported"],
-        DiagnosticAccessValidationStatus.InvalidSignature => Text["Access.Errors.InvalidSignature"],
-        DiagnosticAccessValidationStatus.InvalidClaims => Text["Access.Errors.InvalidClaims"],
-        _ => Text["Access.Errors.Malformed"]
-    };
+        return status switch
+        {
+            DiagnosticAccessValidationStatus.Expired => Text["Access.Errors.Expired"],
+            DiagnosticAccessValidationStatus.UnknownKey => Text["Access.Errors.UnknownKey"],
+            DiagnosticAccessValidationStatus.UnsupportedAlgorithm or DiagnosticAccessValidationStatus.UnsupportedType => Text["Access.Errors.Unsupported"],
+            DiagnosticAccessValidationStatus.InvalidSignature => Text["Access.Errors.InvalidSignature"],
+            DiagnosticAccessValidationStatus.InvalidClaims => Text["Access.Errors.InvalidClaims"],
+            _ => Text["Access.Errors.Malformed"]
+        };
+    }
 
     /// <summary>
     /// Clears transient operation feedback.
@@ -256,14 +318,5 @@ public partial class DiagnosticAccessPage : IDisposable
     {
         _operationMessage = null;
         _operationSucceeded = false;
-    }
-
-    /// <summary>
-    /// Removes the lifecycle subscription when the page closes.
-    /// </summary>
-    public void Dispose()
-    {
-        AccessService.Changed -= HandleAccessChanged;
-        GC.SuppressFinalize(this);
     }
 }

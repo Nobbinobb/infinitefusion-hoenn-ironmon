@@ -1,0 +1,21 @@
+<details class="tracker-base-disclosure @Class" open="@InitiallyOpen">
+    <summary>
+        <span class="tracker-base-disclosure-chevron"><UiIcon Kind="UiIconKind.ChevronRight" /></span>
+        @if (Icon is UiIconKind icon)
+        {
+            <UiIcon Kind="icon" />
+        }
+        <span class="tracker-base-disclosure-heading">
+            @if (HeadingContent is not null)
+            {
+                @HeadingContent
+            }
+            else
+            {
+                @Title
+            }
+        </span>
+        @Actions
+    </summary>
+    <div class="tracker-base-disclosure-content">@ChildContent</div>
+</details>

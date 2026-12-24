@@ -1,4 +1,4 @@
-<dialog class="obsidian startup-preparation @(IsFailed ? "startup-preparation-failed" : null)" data-startup-preparation
+<dialog class="tracker-base startup-preparation @(Inline ? "inline-preparation" : null) @(IsFailed ? "startup-preparation-failed" : null)" data-startup-preparation
         @ref="_dialog" role="dialog" aria-modal="true" aria-labelledby="startup-preparation-title"
         aria-busy="@(IsVisible && !IsFailed ? "true" : "false")" tabindex="-1" @onkeydown:stopPropagation>
     @if (IsVisible)

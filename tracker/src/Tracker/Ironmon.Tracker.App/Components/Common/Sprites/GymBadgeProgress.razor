@@ -1,0 +1,21 @@
+<section class="tracker-base-badge-progress" aria-label="@GetProgressLabel()">
+    <div class="tracker-base-badge-heading"><span>@Text["Prism.Hoenn"]</span><strong>@GetCountText() <span>/ @_badgeCount</span></strong></div>
+    <div class="tracker-base-badge-row">
+        @for (int index = 0; index < _badgeCount; index++)
+        {
+            <div class="tracker-base-badge @GetStatusClass(index)" role="img" aria-label="@GetBadgeLabel(index)" title="@GetBadgeLabel(index)">
+                <span class="tracker-base-badge-art" aria-hidden="true">
+                    @if (_spriteSource is not null)
+                    {
+                        <img src="@_spriteSource" alt="" style="@GetSpritePosition(index)" />
+                    }
+                    else
+                    {
+                        <UiIcon Kind="UiIconKind.Award" />
+                    }
+                </span>
+                <span class="tracker-base-badge-status" aria-hidden="true">@GetStatusSymbol(index)</span>
+            </div>
+        }
+    </div>
+</section>

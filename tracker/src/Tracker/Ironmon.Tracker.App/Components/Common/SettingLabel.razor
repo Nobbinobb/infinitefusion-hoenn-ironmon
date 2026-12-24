@@ -1,0 +1,25 @@
+<span class="tracker-base-setting-label">
+    @if (ControlId is not null)
+    {
+        <label for="@ControlId">@Label</label>
+    }
+    else
+    {
+        <span>@Label</span>
+    }
+    @if (!string.IsNullOrWhiteSpace(Description))
+    {
+        <button class="tracker-base-help-button" type="button" aria-label="@Text[HelpLabelKey, Label]" aria-haspopup="dialog" @onclick="() => SetHelpOpen(true)"><span aria-hidden="true">?</span></button>
+    }
+</span>
+@if (_helpOpen && !string.IsNullOrWhiteSpace(Description))
+{
+    <ModalDialog Title="@Label" Class="prism-help-dialog" Closed="() => SetHelpOpen(false)">
+        @HelpContent
+        <p>@Description</p>
+        @if (ShowBindings.HasDelegate)
+        {
+            <button type="button" class="tracker-base-settings-button tracker-base-settings-primary" @onclick="ShowBindings">@Text["Prism.BattleBindings"]<UiIcon Kind="UiIconKind.ChevronRight" /></button>
+        }
+    </ModalDialog>
+}

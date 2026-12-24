@@ -1,11 +1,10 @@
 <article class="debug-protocol" aria-label="@Text["Debug.Protocol.TrackerProtocolDiagnostics"]">
-    <header class="tools-page-heading"><h3>@Text["Debug.Inspector.Protocol"]</h3></header>
     <div class="tools-protocol-actions">
-        <button type="button" class="obsidian-button" @onclick="Refresh"><ObsidianIcon Kind="ObsidianIconKind.Reset" />@Text["Debug.Protocol.Refresh"]</button>
+        <button type="button" class="tracker-base-button" @onclick="Refresh"><UiIcon Kind="UiIconKind.Reset" />@Text["Debug.Protocol.Refresh"]</button>
         @if (HasAnyDiagnosticGroup)
         {
-            <button type="button" class="obsidian-button" @onclick="CopyReportAsync"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@Text["Debug.Protocol.CopyReport"]</button>
-            <button type="button" class="obsidian-button" @onclick="ExportReportAsync"><ObsidianIcon Kind="ObsidianIconKind.Download" />@Text["Debug.Protocol.ExportReport"]</button>
+            <button type="button" class="tracker-base-button" @onclick="CopyReportAsync"><UiIcon Kind="UiIconKind.Copy" />@Text["Debug.Protocol.CopyReport"]</button>
+            <button type="button" class="tracker-base-button" @onclick="ExportReportAsync"><UiIcon Kind="UiIconKind.Download" />@Text["Debug.Protocol.ExportReport"]</button>
         }
     </div>
     @if (_status is not null)
@@ -21,21 +20,21 @@
         <section class="tools-panel tools-raw-sections">
             @if (HasRawState)
             {
-                <ObsidianDisclosure Title="@Text["Debug.Protocol.CurrentConnectionStateHeading"]" Icon="ObsidianIconKind.Plug">
-                    <Actions><button type="button" class="tools-text-button" @onclick="CopyConnectionAsync" @onclick:stopPropagation="true" @onclick:preventDefault="true"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@Text["Debug.Protocol.Copy"]</button></Actions>
+                <ExpandableSection Title="@Text["Debug.Protocol.CurrentConnectionStateHeading"]" Icon="UiIconKind.Plug">
+                    <Actions><button type="button" class="tools-text-button" @onclick="CopyConnectionAsync" @onclick:stopPropagation="true" @onclick:preventDefault="true"><UiIcon Kind="UiIconKind.Copy" />@Text["Debug.Protocol.Copy"]</button></Actions>
                     <ChildContent><pre class="tools-raw-value">@_connectionJson</pre></ChildContent>
-                </ObsidianDisclosure>
-                <ObsidianDisclosure Title="@Text["Debug.Protocol.CurrentTrackerStateHeading"]" Icon="ObsidianIconKind.Database">
-                    <Actions><button type="button" class="tools-text-button" @onclick="CopyRunStateAsync" @onclick:stopPropagation="true" @onclick:preventDefault="true"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@Text["Debug.Protocol.Copy"]</button></Actions>
+                </ExpandableSection>
+                <ExpandableSection Title="@Text["Debug.Protocol.CurrentTrackerStateHeading"]" Icon="UiIconKind.Database">
+                    <Actions><button type="button" class="tools-text-button" @onclick="CopyRunStateAsync" @onclick:stopPropagation="true" @onclick:preventDefault="true"><UiIcon Kind="UiIconKind.Copy" />@Text["Debug.Protocol.Copy"]</button></Actions>
                     <ChildContent><pre class="tools-raw-value">@_runStateJson</pre></ChildContent>
-                </ObsidianDisclosure>
+                </ExpandableSection>
             }
             @if (HasPersistedKnowledge)
             {
-                <ObsidianDisclosure Title="@Text["Debug.Protocol.PersistedKnowledgeHeading"]" Icon="ObsidianIconKind.Files">
-                    <Actions><button type="button" class="tools-text-button" @onclick="CopyKnowledgeAsync" @onclick:stopPropagation="true" @onclick:preventDefault="true"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@Text["Debug.Protocol.Copy"]</button></Actions>
+                <ExpandableSection Title="@Text["Debug.Protocol.PersistedKnowledgeHeading"]" Icon="UiIconKind.Files">
+                    <Actions><button type="button" class="tools-text-button" @onclick="CopyKnowledgeAsync" @onclick:stopPropagation="true" @onclick:preventDefault="true"><UiIcon Kind="UiIconKind.Copy" />@Text["Debug.Protocol.Copy"]</button></Actions>
                     <ChildContent><pre class="tools-raw-value">@_knowledgeJson</pre></ChildContent>
-                </ObsidianDisclosure>
+                </ExpandableSection>
             }
         </section>
     }
@@ -44,9 +43,48 @@
         <section class="tools-history" aria-label="@Text["Debug.Protocol.ConnectionAndProtocolHistory"]">
             <header class="tools-history-heading">
                 <h3>@Text["Debug.Protocol.ConnectionAndProtocolHistoryHeading"]</h3>
-                <button type="button" class="tools-text-button tools-danger" @onclick="ClearHistory"><ObsidianIcon Kind="ObsidianIconKind.Trash" />@Text["Debug.Protocol.ClearHistory"]</button>
+                <span class="tools-entry-count">@Text["Redesign.Tools.Retained", _entries.Count]</span>
+                <button type="button" class="tools-text-button tools-danger" disabled="@(_entries.Count == 0 && _lastProtocolError is null)" @onclick="RequestClear"><UiIcon Kind="UiIconKind.Trash" />@Text["Debug.Protocol.ClearHistory"]</button>
             </header>
-            <p class="tools-entry-count">@Text["Redesign.Tools.Retained", _entries.Count]</p>
+            <div class="prism-log-actions">
+                <button type="button" class="tracker-base-button" role="switch" aria-checked="@(HeartbeatBlocked ? "true" : "false")" @onclick="() => ChangeFilter(RunManagementProtocol.HeartbeatEvent, !HeartbeatBlocked)">@Text["Prism.Protocol.Heartbeat"]</button>
+                <button type="button" class="tracker-base-button" @onclick="OpenFilter">@Text["Prism.Protocol.Blacklist", Diagnostics.BlockedEvents.Count]</button>
+                <button type="button" class="tracker-base-button" aria-pressed="@(_paused ? "true" : "false")" @onclick="TogglePause">@Text[_paused ? "Prism.Protocol.Resume" : "Prism.Protocol.Pause"]</button>
+            </div>
+            @if (Diagnostics.BlacklistPersistenceFailed)
+            {
+                <p class="lookup-error" role="alert">@Text["Prism.Protocol.Persistence"]</p>
+            }
+            @if (_confirmClear)
+            {
+                <ModalDialog Title="@Text["Debug.Protocol.ClearHistory"]" Closed="CancelClear">
+                    <p>@Text["Prism.Protocol.Confirm"]</p>
+                    <div class="development-confirmation-actions">
+                        <button type="button" class="tracker-base-button" @onclick="CancelClear">@Text["Development.Cancel"]</button>
+                        <button type="button" class="tracker-base-button tools-danger" @onclick="ClearHistory">@Text["Debug.Protocol.ClearHistory"]</button>
+                    </div>
+                </ModalDialog>
+            }
+            @if (_editingFilter)
+            {
+                <ModalDialog Title="@Text["Prism.Protocol.Title"]" Closed="CloseFilter">
+                    <p>@Text["Prism.Protocol.Description"]</p>
+                    <form class="prism-add-filter" @onsubmit="() => ChangeFilter(_eventName, true)" @onsubmit:preventDefault>
+                        <input type="text" maxlength="96" placeholder="@Text["Prism.Protocol.Id"]" aria-label="@Text["Prism.Protocol.Id"]" @bind="_eventName" @bind:event="oninput" />
+                        <button class="tracker-base-button" type="submit">@Text["Prism.Protocol.Add"]</button>
+                    </form>
+                    @if (_status is not null)
+                    {
+                        <p role="status">@_status</p>
+                    }
+                    <div class="prism-event-list">
+                        @foreach (string name in Diagnostics.BlockedEvents)
+                        {
+                            <button @key="name" type="button" class="tracker-base-button" aria-label="@Text["Prism.Protocol.Unblock", name]" @onclick="() => ChangeFilter(name, false)">@name <UiIcon Kind="UiIconKind.Close" /></button>
+                        }
+                    </div>
+                </ModalDialog>
+            }
             <div class="tools-panel tools-history-entries">
                 @if (_entries.Count == 0)
                 {
@@ -54,14 +92,14 @@
                 }
                 @foreach (TrackerDiagnosticEntry entry in _entries.Reverse())
                 {
-                    <ObsidianDisclosure @key="entry">
+                    <ExpandableSection @key="entry">
                         <HeadingContent>
                             <strong class="tools-entry-name">@entry.Name</strong>
                             <span class="tools-entry-meta"><span class="tools-direction" data-direction="@entry.Direction">@GetDirectionText(entry.Direction)</span><span>·</span><time>@entry.Timestamp.ToLocalTime().ToString(_timeFormat, CultureInfo.InvariantCulture)</time></span>
                         </HeadingContent>
-                        <Actions><button type="button" class="tools-text-button" aria-label="@Text["Redesign.Tools.CopyEntry", entry.Name]" @onclick="() => CopyEntryAsync(entry)" @onclick:stopPropagation="true" @onclick:preventDefault="true"><ObsidianIcon Kind="ObsidianIconKind.Copy" /></button></Actions>
+                        <Actions><button type="button" class="tools-text-button" aria-label="@Text["Redesign.Tools.CopyEntry", entry.Name]" @onclick="() => CopyEntryAsync(entry)" @onclick:stopPropagation="true" @onclick:preventDefault="true"><UiIcon Kind="UiIconKind.Copy" /></button></Actions>
                         <ChildContent><pre class="tools-raw-value">@entry.RawValue</pre></ChildContent>
-                    </ObsidianDisclosure>
+                    </ExpandableSection>
                 }
             </div>
         </section>

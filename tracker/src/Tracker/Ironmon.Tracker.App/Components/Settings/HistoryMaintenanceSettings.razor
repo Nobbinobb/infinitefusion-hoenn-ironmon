@@ -1,33 +1,46 @@
-<ObsidianSection Title="History maintenance" Icon="ObsidianIconKind.FileDown" Description="Move history that no shipped achievement uses into a compressed, encrypted file. The tracker manages archive protection automatically. Achievement progress stays in the tracker.">
-    <p class="obsidian-settings-note">Close the game before exporting or importing. Shared identities, Pokémon configuration chains and live tracking checkpoints remain available so later gameplay can be tracked correctly.</p>
-    <p class="obsidian-settings-note">Exported history is unavailable in the tracker until imported. Future achievements may need that history. Keep the archive if you want to restore it; deleting the archive permanently discards the exported history.</p>
-    <p class="obsidian-settings-note">Archives can be imported into their original tracker profile, including after achievement updates.</p>
+<ContentSection Title="@Text["Prism.Archive"]" Icon="UiIconKind.Archive" Class="prism-maintenance">
+    <div class="prism-history-step"><UiIcon Kind="UiIconKind.Files" /><div><strong>@Text["Prism.Archive.Removed"]</strong><p>@Text["Prism.Archive.RemovedInfo"]</p></div></div>
+    <div class="prism-history-step"><UiIcon Kind="UiIconKind.ShieldCheck" /><div><strong>@Text["Prism.Archive.Kept"]</strong><p>@Text["Prism.Archive.KeptInfo"]</p></div></div>
+    <div class="prism-history-step"><UiIcon Kind="UiIconKind.Clock" /><div><strong>@Text["Prism.Archive.Restore"]</strong><p>@Text["Prism.Archive.RestoreInfo"]</p></div></div>
+    <div class="prism-history-warning"><UiIcon Kind="UiIconKind.Info" /><div><strong>@Text["Prism.Archive.Warning"]</strong><p>@Text["Prism.Archive.WarningInfo"]</p></div></div>
     @if (!CanMaintain)
     {
-        <p class="obsidian-settings-caution" role="status">Close the connected game to use history maintenance.</p>
+        <p class="tracker-base-settings-caution" role="status">@Text["Prism.Archive.Connected"]</p>
     }
-    <div class="obsidian-settings-actions">
-        <button type="button" class="obsidian-settings-button" disabled="@(_busy || !CanMaintain)" @onclick="ReviewAsync">Review export</button>
-        <button type="button" class="obsidian-settings-button" disabled="@(_busy || !CanMaintain)" @onclick="PrepareImport">Import history</button>
-    </div>
+    <p class="tracker-base-settings-status" role="status" aria-live="polite" aria-busy="@_busy.ToString().ToLowerInvariant()">@_status</p>
+    @if (_review is null && !_importing)
+    {
+        <div class="prism-history-actions">
+            <button type="button" disabled="@(_busy || !CanMaintain)" @onclick="ReviewAsync"><UiIcon Kind="UiIconKind.FileDown" /><span>@Text["Prism.Archive.Review"]<small>@Text["Prism.Archive.ReviewInfo"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+            <button type="button" disabled="@(_busy || !CanMaintain)" @onclick="PrepareImport"><UiIcon Kind="UiIconKind.Upload" /><span>@Text["Prism.Archive.Import"]<small>@Text["Prism.Archive.ImportInfo"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+        </div>
+    }
     @if (_review is not null || _importing)
     {
         <div class="history-maintenance-review">
+            <h4><UiIcon Kind="@(_importing ? UiIconKind.Upload : UiIconKind.FileDown)" />@Text[_importing ? "Prism.Archive.Import" : "Prism.Archive.Review"]</h4>
             @if (_review is not null)
             {
-                <p>Estimated disk space freed: <strong>@Megabytes(_review.EstimatedFreedBytes ?? 0) MB</strong>.</p>
-                <p>This conservative estimate includes keeping the archive on the same drive. Estimated archive size: @Megabytes(_review.ArchiveBytes) MB. Actual savings will be measured after export.</p>
-                <p>No achievement-related rows are included. Shared rows remain whole in the active profile.</p>
+                <div class="prism-archive-metrics">
+                    <div>@Text["Prism.Archive.Freed"]<strong>@Megabytes(_review.EstimatedFreedBytes ?? 0) MB</strong></div>
+                    <div>@Text["Prism.Archive.Size"]<strong>@Megabytes(_review.ArchiveBytes) MB</strong></div>
+                </div>
+                @if (_review.EligibleBytes > 0)
+                {
+                    <p>@Text["Prism.Archive.Estimate"]</p>
+                }
             }
             @if (_importing)
             {
-                <p>The tracker will verify the selected archive and restore its history into the original profile automatically.</p>
+                <p>@Text["Prism.Archive.Verification"]</p>
             }
-            <div class="obsidian-settings-actions">
-                <button type="button" class="obsidian-settings-button obsidian-settings-primary" disabled="@(_busy || !CanMaintain)" @onclick="ExecuteAsync">@(_importing ? "Choose archive and import" : "Choose location, export and remove")</button>
-                <button type="button" class="obsidian-settings-link" disabled="@_busy" @onclick="CancelReview">Cancel</button>
+            <div class="tracker-base-settings-actions">
+                <button type="button" class="tracker-base-settings-link" disabled="@_busy" @onclick="CancelReview">@Text[_review?.EligibleBytes == 0 ? "Prism.Back" : "Settings.Sprites.Cancel"]</button>
+                @if (_importing || _review?.EligibleBytes > 0)
+                {
+                    <button type="button" class="tracker-base-settings-button tracker-base-settings-primary" disabled="@(_busy || !CanMaintain)" @onclick="ExecuteAsync">@Text[_importing ? "Prism.Archive.ChooseImport" : "Prism.Archive.ChooseExport"]</button>
+                }
             </div>
         </div>
     }
-    <p class="obsidian-settings-status" role="status" aria-live="polite" aria-busy="@_busy.ToString().ToLowerInvariant()">@_status</p>
-</ObsidianSection>
+</ContentSection>

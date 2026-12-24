@@ -20,6 +20,27 @@ module IronmonTrackerJsonRuntimeTests
     raise "Null accessory was not decoded" if !decoded.has_key?("hat") || !decoded["hat"].nil?
     raise "Integral wardrobe dye was not normalized" if !decoded["dye"].is_a?(Integer) || decoded["dye"] != 137
     raise "JSON strings or primitive values changed" if decoded["name"] != "null : test" || decoded["values"] != [true, false, 1.5]
+    bar = Struct.new(:hp, :totalhp)
+    { 0 => [0, 0], 1 => [1, 1], 250 => [25, 24], 251 => [26, 24],
+      500 => [50, 47], 501 => [51, 47], 999 => [99, 94], 1000 => [100, 94] }.each do |hp, reading|
+      result = Ironmon.tracker_visible_health(bar.new(hp, 1000))
+      raise "Unexpected public health display" unless result == { "hp_percent" => reading[0], "hp_steps" => reading[1] }
+    end
+    raise "Invalid battle bar was displayed" unless Ironmon.tracker_visible_health(bar.new(0, 0)).empty?
+    recipe = { "run_id" => "lookup-json" }
+    permissions = { :overview => true, :obtainability => false, :wild => false, :trainer => false }
+    materials = Ironmon.tracker_pokemon_search_for_recipe(
+      { "query" => "", "normal_only" => true, "limit" => 7 }, recipe, permissions
+    )
+    raise "Empty material search is incomplete" unless materials["total"] == Ironmon.normal_species_pool.length
+    first = materials["matches"].first
+    raise "Material types missing" if first["types"].empty?
+    lookup = { "species_id" => first["species_id"], "section" => "overview" }
+    visible = Ironmon.tracker_pokemon_lookup_for_recipe(lookup, recipe, permissions)
+    hidden = Ironmon.tracker_pokemon_lookup_for_recipe(lookup, recipe, permissions.merge(:overview => false))
+    facts = visible["overview"]["facts"]
+    raise "Missing species facts" unless facts["height"] > 0 && facts["egg_groups"].is_a?(Array)
+    raise "Overview escaped its grant" if hidden["overview"].key?("facts")
     puts "Tracker JSON text regressions passed"
   end
 end

@@ -64,6 +64,26 @@ module Ironmon
     return Digest::SHA256.hexdigest(File.binread(path))
   end
 
+  def self.tracker_save_preview(data, player)
+    preview = {}
+    if data[:frame_count] && Graphics.frame_rate.to_i > 0
+      preview["play_seconds"] = data[:frame_count].to_i / Graphics.frame_rate.to_i
+    end
+    return preview unless player
+    preview["badge_flags"] = Array.new(TRACKER_GYM_BADGE_COUNT) { |index| !!player.badges[index] }
+    lead = player.party.first
+    if lead
+      preview["lead_name"] = lead.name.to_s
+      preview["lead_level"] = lead.level
+      preview["lead_types"] = tracker_active_types(lead)
+      preview["lead_sprite_path"] = tracker_sprite_path(lead)
+    end
+    return preview
+  rescue StandardError
+    # Optional art and legacy metadata must never change save eligibility.
+    return preview
+  end
+
   def self.game_management_snapshot
     snapshot = { "protocol_version" => GAME_MANAGEMENT_PROTOCOL,
       "state" => @main_menu_open ? @management_screen_state : "gameplay",
@@ -95,11 +115,9 @@ module Ironmon
             rules ||= Configuration.new
             entry["loadable"] &&= current_run_save?(data) && rules.is_a?(Configuration) && rules.current?
             if entry["loadable"]
-              entry["rules"] = { "wild_policy" => rules.wild_policy.to_s,
-                "starter_policy" => rules.starter_policy.to_s,
-                "trainer_policy" => rules.trainer_policy.to_s,
-                "unfusion_setting" => rules.unfusion_setting.to_s }
-              entry["rules"]["run_format"] = Configuration::DOUBLES_FORMAT if rules.doubles?
+              entry.merge!(tracker_save_preview(data, player))
+              entry["modified_seconds"] = signature[1].to_i if signature
+              entry["rules"] = tracker_run_rules(rules) if global.ironmon_configuration
             end
             ledger = global.ironmon_run_ledger
             attempt = ledger.is_a?(Hash) ? ledger["current_attempt"] : nil

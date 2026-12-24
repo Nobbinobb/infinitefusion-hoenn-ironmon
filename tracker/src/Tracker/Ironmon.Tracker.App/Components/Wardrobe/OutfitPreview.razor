@@ -1,0 +1,19 @@
+<SceneFrame Scene="wardrobe" Class="@(Zoomed ? "ow-preview zoomed" : "ow-preview")">
+    @if (Image is not null)
+    {
+        <img class="ow-avatar" data-pose="@Pose" src="@Image" alt="@Description" />
+    }
+    else
+    {
+        <div class="ow-avatar ow-image-placeholder" aria-hidden="true"></div>
+    }
+    <button type="button" class="ow-pose-prev" aria-label="@Text[WardrobeUi.Previous]" disabled="@Disabled" @onclick="() => StepAsync(-1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+    <button type="button" class="ow-pose-next" aria-label="@Text[WardrobeUi.Next]" disabled="@Disabled" @onclick="() => StepAsync(1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+    <select value="@Pose" aria-label="@Text["Prism.Pose"]" disabled="@Disabled" @onchange="args => PoseChanged.InvokeAsync(args.Value?.ToString() ?? WardrobeProtocol.Portrait)">
+        @foreach ((string mode, string label) in Poses)
+        {
+            <option value="@mode">@Text[label]</option>
+        }
+    </select>
+    <button type="button" class="ow-zoom" aria-pressed="@(Zoomed ? "true" : "false")" aria-label="@Text[Zoomed ? WardrobeUi.Restore : WardrobeUi.Expand]" title="@Text[Zoomed ? WardrobeUi.Restore : WardrobeUi.Expand]" @onclick="ZoomChanged"><UiIcon Kind="@(Zoomed ? UiIconKind.Shrink : UiIconKind.Expand)" /></button>
+</SceneFrame>

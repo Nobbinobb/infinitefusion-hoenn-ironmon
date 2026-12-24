@@ -1,4 +1,5 @@
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Moves;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Enemy;
 using Ironmon.Tracker.App.Components.Player;
 using Ironmon.Tracker.Connection.Knowledge;
@@ -50,15 +51,15 @@ public sealed class FusionSpriteComponentsTests
     private const string _status = "NONE";
     private const string _ability = "Cursed Body";
     private const string _dialogMarkup = "role=\"dialog\"";
-    private const string _componentsMarkup = "obsidian-fusion-components";
+    private const string _componentsMarkup = "tracker-base-fusion-components";
     private const string _selectMethod = "SelectImage";
     private const string _renderMethod = "StateHasChanged";
     private const string _resourceName = "Ironmon.Tracker.App.Resources.Localization.TrackerResources";
     private const string _culture = "en-US";
     private const string _outsidePath = "../outside.png";
     private const string _spriteOpenMethod = "OpenDialog";
-    private const string _speciesMarkup = "<p class=\"obsidian-species\">";
-    private const string _badgeMarkup = "obsidian-badge-art";
+    private const string _speciesMarkup = "<p class=\"tracker-base-species\">";
+    private const string _badgeMarkup = "tracker-base-badge-art";
     private const string _headAltMarkup = "alt=\"Gengar\"";
     private const string _bodyAltMarkup = "alt=\"Charizard\"";
     private const string _matchupRow = "<span class=\"matchup-values\">";
@@ -78,7 +79,7 @@ public sealed class FusionSpriteComponentsTests
         {
             string rendered = WebUtility.HtmlDecode(html());
             Assert.Contains(_nickname, rendered);
-            Assert.Contains(_headName + " / " + _bodyName, rendered);
+            Assert.Contains(_headName + " + " + _bodyName, rendered);
             Assert.Contains(_componentsMarkup, rendered);
             Assert.DoesNotContain(_speciesMarkup + _fusionName, rendered);
             Assert.Contains(_fusionName, rendered);
@@ -139,7 +140,8 @@ public sealed class FusionSpriteComponentsTests
             Assert.Equal(3, request.Images.Count);
             Assert.Equal(1, html().Split(_dialogMarkup).Length - 1);
             Assert.Contains(_headAltMarkup, html());
-            Assert.DoesNotContain(_alternateArtist, WebUtility.HtmlDecode(html()));
+            Assert.Contains($"title=\"Sprite by {_alternateArtist}\"", WebUtility.HtmlDecode(html()));
+            Assert.DoesNotContain($">Sprite by {_alternateArtist}</p>", WebUtility.HtmlDecode(html()));
             typeof(PokemonSpriteDialogHost).GetMethod(_selectMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(host.Component, [PokemonSpritePart.Body]);
             await host.InvokeRenderAsync();
             Assert.Same(request, service.Current);
@@ -147,7 +149,7 @@ public sealed class FusionSpriteComponentsTests
             Assert.Contains(_bodyAltMarkup, html());
             typeof(PokemonSpriteDialogHost).GetMethod(_selectMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(host.Component, [PokemonSpritePart.Fusion]);
             await host.InvokeRenderAsync();
-            Assert.Contains($"Sprite by {_alternateArtist}", WebUtility.HtmlDecode(html()));
+            Assert.Contains($">Sprite by {_alternateArtist}</p>", WebUtility.HtmlDecode(html()));
             Assert.DoesNotContain(_mainArtist, html());
             service.Close();
             await host.InvokeRenderAsync();
@@ -296,30 +298,6 @@ public sealed class FusionSpriteComponentsTests
     }
 
     /// <summary>
-    /// Verifies that the small fusion and ordinary portrait each open their own image and available components.
-    /// </summary>
-    /// <typeparam name="T">The rendered battle component.</typeparam>
-    /// <param name="activator">The component activator holding the rendered portraits.</param>
-    /// <param name="markup">The current component markup.</param>
-    /// <param name="dialog">The shared dialog receiving the click.</param>
-    /// <returns>A completed task after both portrait interactions.</returns>
-    private static Task CheckBattlePortraits<T>(CapturingActivator<T> activator, Func<string> markup, PokemonSpriteDialogService dialog) where T : IComponent
-    {
-        Assert.Contains("aria-haspopup=\"dialog\"", markup());
-        PokemonSprite[] portraits = [.. activator.Sprites.Where(sprite => sprite.Size == 32)];
-        Assert.Equal(2, portraits.Length);
-        foreach (PokemonSprite portrait in portraits)
-        {
-            Assert.True(portrait.Interactive);
-            typeof(PokemonSprite).GetMethod(_spriteOpenMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(portrait, null);
-            Assert.Equal(portrait.Label, dialog.Current!.Label);
-            Assert.Equal(portrait.SpritePath == _spritePath ? 3 : 1, dialog.Current.Images.Count);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
     /// Verifies visible matchups follow the battle screen before and during native target selection in Singles.
     /// </summary>
     /// <param name="opponents">The number of simultaneous wild opponents.</param>
@@ -388,11 +366,12 @@ public sealed class FusionSpriteComponentsTests
         knowledge.SelectRun(_recipeIdentity);
         knowledge.StartBattle(_pokemonId);
         knowledge.ObserveEnemyMove(_pokemonId, new EnemyMoveUsedPayload { EnemyId = enemy.EnemyId, SpeciesId = enemy.SpeciesId, Position = enemy.Position, EnemyLevel = enemy.Level, Move = move });
-        PlayerPokemonSnapshot Member(int position, string name, string type, int hp) => new()
-        {
-            PokemonId = name, SpeciesId = name, Nickname = name, SpeciesName = name, Gender = _gender, Status = _status, Ability = _ability, Healing = new(),
-            Position = position, Types = [type], CurrentHp = hp
-        };
+        PlayerPokemonSnapshot Member(int position, string name, string type, int hp)
+            => new()
+            {
+                PokemonId = name, SpeciesId = name, Nickname = name, SpeciesName = name, Gender = _gender, Status = _status, Ability = _ability, Healing = new(),
+                Position = position, Types = [type], CurrentHp = hp
+            };
         PlayerRosterSnapshot roster = new() { Members = [Member(4, "Right", "GROUND", 7), Member(2, "Middle", "WATER", 0), Member(0, "Left", "WATER", 5)] };
         await RenderAsync<EnemyCard>(fixture, new() { [nameof(EnemyCard.Enemies)] = new[] { enemy }, [nameof(EnemyCard.Roster)] = roster, [nameof(EnemyCard.BattleId)] = _pokemonId }, (_, html, _) =>
         {
@@ -441,6 +420,30 @@ public sealed class FusionSpriteComponentsTests
             Assert.EndsWith("Unknown", cells[2].Value.Trim());
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>
+    /// Verifies that the small fusion and ordinary portrait each open their own image and available components.
+    /// </summary>
+    /// <typeparam name="T">The rendered battle component.</typeparam>
+    /// <param name="activator">The component activator holding the rendered portraits.</param>
+    /// <param name="markup">The current component markup.</param>
+    /// <param name="dialog">The shared dialog receiving the click.</param>
+    /// <returns>A completed task after both portrait interactions.</returns>
+    private static Task CheckBattlePortraits<T>(CapturingActivator<T> activator, Func<string> markup, PokemonSpriteDialogService dialog) where T : IComponent
+    {
+        Assert.Contains("aria-haspopup=\"dialog\"", markup());
+        PokemonSprite[] portraits = [.. activator.Sprites.Where(sprite => sprite.Size is 32 or 44)];
+        Assert.Equal(2, portraits.Length);
+        foreach (PokemonSprite portrait in portraits)
+        {
+            Assert.True(portrait.Interactive);
+            typeof(PokemonSprite).GetMethod(_spriteOpenMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(portrait, null);
+            Assert.Equal(portrait.Label, dialog.Current!.Label);
+            Assert.Equal(portrait.SpritePath == _spritePath ? 3 : 1, dialog.Current.Images.Count);
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -502,16 +505,6 @@ public sealed class FusionSpriteComponentsTests
     private sealed class SpriteFixture : IDisposable
     {
         /// <summary>
-        /// Gets the isolated installation directory.
-        /// </summary>
-        public string Root { get; } = Path.Combine(Path.GetTempPath(), _fixtureFolder, Guid.NewGuid().ToString());
-
-        /// <summary>
-        /// Gets the cross-language metadata path.
-        /// </summary>
-        public string MetadataPath { get; }
-
-        /// <summary>
         /// Creates distinct image-source files and the game's component metadata schema in an isolated directory.
         /// </summary>
         public SpriteFixture()
@@ -524,6 +517,16 @@ public sealed class FusionSpriteComponentsTests
             MetadataPath = Path.Combine(Root, _metadataFolder, _metadataPrefix + digest + _metadataExtension);
             WriteMetadata(_headName, _bodyName, _bodyPath);
         }
+
+        /// <summary>
+        /// Gets the isolated installation directory.
+        /// </summary>
+        public string Root { get; } = Path.Combine(Path.GetTempPath(), _fixtureFolder, Guid.NewGuid().ToString());
+
+        /// <summary>
+        /// Gets the cross-language metadata path.
+        /// </summary>
+        public string MetadataPath { get; }
 
         /// <summary>
         /// Writes the JSON schema emitted by the bundled game.

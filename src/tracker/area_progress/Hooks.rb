@@ -176,9 +176,19 @@ module Ironmon
     return true
   end
 
-  def self.commit_area_encounter_sequence
-    entries = (@pending_area_encounter_entries || []) +
-      (@pending_area_encounter_fusions || [])
+  def self.commit_area_encounter_sequence(spawn = false)
+    slots = @pending_area_encounter_entries || []
+    pairs = @pending_area_encounter_fusions || []
+    pairs.each do |key|
+      pair = tracker_area_encounter_fusion_key(key)
+      next unless pair
+      %w[first second].each do |role|
+        slots.delete(["encounter", pair["map_id"], pair["#{role}_version"],
+                      pair["#{role}_type"], pair["#{role}_slot"]].join(":"))
+      end
+    end
+    entries = slots + pairs
+    record_encounter_sightings(entries) if !spawn && !entries.empty?
     record_encountered_area_slots(entries)
     clear_area_encounter_sequence
     return !entries.empty?

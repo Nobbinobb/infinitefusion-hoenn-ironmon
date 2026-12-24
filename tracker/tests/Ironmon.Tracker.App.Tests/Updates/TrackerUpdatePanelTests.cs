@@ -35,6 +35,12 @@ public sealed partial class TrackerUpdatePanelTests
         [Unsafe link](javascript:alert%281%29) <javascript:alert%281%29>
         ![Remote image](https://example.com/preview.png)
         """;
+    private const string OpenFiles = "OpenFiles";
+    private const string SelectFile = "SelectFile";
+    private const string ConfirmFiles = "ConfirmAsync";
+    private const string FilesPreview = "changed-files";
+    private const string UpdatePreview = "updates";
+    private const string CancelFiles = "CancelFiles";
     private const string KeyHandler = "HandleKeyDown";
     private const string EscapeKey = "Escape";
     private const string LocalModification = "my edited script";
@@ -154,30 +160,6 @@ public sealed partial class TrackerUpdatePanelTests
     }
 
     /// <summary>
-    /// Records the launch requested by the production tracker session without opening a process.
-    /// </summary>
-    private sealed class RecordedUpdater : IStandaloneUpdater
-    {
-        /// <summary>
-        /// Gets the exact target passed to the independent updater.
-        /// </summary>
-        internal StandaloneUpdateTarget? Target { get; private set; }
-
-        /// <summary>
-        /// Captures the requested launch.
-        /// </summary>
-        /// <param name="target">The selected installation and signed release fingerprint.</param>
-        /// <param name="cancellationToken">The prelaunch cancellation token.</param>
-        /// <returns>The completed fixture launch.</returns>
-        public Task LaunchAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Target = target;
-            return Task.CompletedTask;
-        }
-    }
-
-    /// <summary>
     /// Displays real exact file consent and switches to cancellable progress after the single Update action.
     /// </summary>
     [Fact]
@@ -186,12 +168,31 @@ public sealed partial class TrackerUpdatePanelTests
         using var fixture = new TrackerUpdateTestFixture { ArchiveGate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         await File.WriteAllTextAsync(Path.Combine(fixture.Release.Root, SignedReleaseFixture.Script), LocalModification);
         await fixture.Session.OpenAsync();
-        await RenderAsync(fixture, async (_, html) =>
+        var activator = new PanelActivator();
+        await RenderAsync(fixture, async (component, html) =>
         {
+            RunManagementViewTests.ExportPreview(UpdatePreview, html());
+            Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.Contains("Review changed files", html());
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(OpenFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
             Assert.Contains(SignedReleaseFixture.Script, html());
             Assert.Contains("type=\"checkbox\"", html());
+            RunManagementViewTests.ExportPreview(FilesPreview, html());
+            var selected = fixture.Session.Review!.Plan.Entries.Single(entry => entry.Path == SignedReleaseFixture.Script);
+            MethodInfo toggle = typeof(ChangedFilesReview).GetMethod(SelectFile, BindingFlags.Instance | BindingFlags.NonPublic)!;
+            MethodInfo confirm = typeof(ChangedFilesReview).GetMethod(ConfirmFiles, BindingFlags.Instance | BindingFlags.NonPublic)!;
+            await (Task)confirm.Invoke(activator.Files, null)!;
+            toggle.Invoke(activator.Files, [selected, true]);
             Assert.False(fixture.Session.CanUpdate);
-            fixture.Session.Approve(SignedReleaseFixture.Script, true);
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(CancelFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
+            Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.False(fixture.Session.CanUpdate);
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(OpenFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
+            await (Task)confirm.Invoke(activator.Files, null)!;
+            Assert.False(fixture.Session.CanUpdate);
+            toggle.Invoke(activator.Files, [selected, true]);
+            await (Task)confirm.Invoke(activator.Files, null)!;
+            Assert.DoesNotContain(SignedReleaseFixture.Script, html());
             Assert.True(fixture.Session.CanUpdate);
             var update = fixture.Session.UpdateAsync();
             await fixture.ArchiveStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -204,7 +205,7 @@ public sealed partial class TrackerUpdatePanelTests
             await update.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Contains("Cancelled.", html());
             Assert.Null(UpdateTransaction.ReadActiveId(fixture.Release.Root));
-        });
+        }, activator);
     }
 
     /// <summary>
@@ -522,11 +523,12 @@ public sealed partial class TrackerUpdatePanelTests
     /// </summary>
     /// <param name="fixture">The isolated signed workflow.</param>
     /// <param name="check">The interactions and rendered-state assertions.</param>
+    /// <param name="activator">The component capture used by file review interactions.</param>
     /// <returns>The complete renderer fixture.</returns>
-    private static async Task RenderAsync(TrackerUpdateTestFixture fixture, Func<TrackerUpdatePanel, Func<string>, Task> check)
+    private static async Task RenderAsync(TrackerUpdateTestFixture fixture, Func<TrackerUpdatePanel, Func<string>, Task> check, PanelActivator? activator = null)
     {
         var services = new ServiceCollection();
-        var activator = new PanelActivator();
+        activator ??= new PanelActivator();
         services.AddLogging();
         services.AddSingleton(fixture.Session);
         services.AddSingleton<TrackerUpdateNavigation>();
@@ -552,6 +554,30 @@ public sealed partial class TrackerUpdatePanelTests
         => (Task)typeof(TrackerUpdatePanel).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null)!;
 
     /// <summary>
+    /// Records the launch requested by the production tracker session without opening a process.
+    /// </summary>
+    private sealed class RecordedUpdater : IStandaloneUpdater
+    {
+        /// <summary>
+        /// Gets the exact target passed to the independent updater.
+        /// </summary>
+        internal StandaloneUpdateTarget? Target { get; private set; }
+
+        /// <summary>
+        /// Captures the requested launch.
+        /// </summary>
+        /// <param name="target">The selected installation and signed release fingerprint.</param>
+        /// <param name="cancellationToken">The prelaunch cancellation token.</param>
+        /// <returns>The completed fixture launch.</returns>
+        public Task LaunchAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Target = target;
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
     /// Captures the production component for keyboard interaction on the render dispatcher.
     /// </summary>
     private sealed class PanelActivator : IComponentActivator
@@ -560,6 +586,11 @@ public sealed partial class TrackerUpdatePanelTests
         /// Gets the mounted updater component.
         /// </summary>
         internal TrackerUpdatePanel? Component { get; private set; }
+
+        /// <summary>
+        /// Gets the most recently mounted changed-files dialog.
+        /// </summary>
+        internal ChangedFilesReview? Files { get; private set; }
 
         /// <summary>
         /// Creates the renderer-requested component and captures the update panel.
@@ -571,6 +602,9 @@ public sealed partial class TrackerUpdatePanelTests
             var component = (IComponent)Activator.CreateInstance(componentType)!;
             if (component is TrackerUpdatePanel panel)
                 Component = panel;
+
+            if (component is ChangedFilesReview review)
+                Files = review;
 
             return component;
         }

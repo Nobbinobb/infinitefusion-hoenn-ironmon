@@ -7,6 +7,17 @@ public static class TrackerStartupSettings
 {
     private const string AutomaticResetPreferenceKey = "automatic_reset";
 
+    private const string PaintedSceneryKey = "painted_scenery";
+
+    /// <summary>
+    /// Gets or sets whether to start the next tracker session with painted scenery.
+    /// </summary>
+    public static bool PaintedScenery
+    {
+        get => Preferences.Default.Get(PaintedSceneryKey, false);
+        set => Preferences.Default.Set(PaintedSceneryKey, value);
+    }
+
     /// <summary>
     /// Gets or sets whether the next tracker launch begins minimized.
     /// </summary>

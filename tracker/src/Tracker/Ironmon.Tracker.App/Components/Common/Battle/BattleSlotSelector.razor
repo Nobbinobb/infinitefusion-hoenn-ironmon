@@ -1,0 +1,13 @@
+@typeparam TSlot
+<nav class="tracker-base-enemy-selector @Class" aria-label="@Label">
+    @foreach (var (slot, id) in Entries)
+    {
+        <div @key="id" class="tracker-base-roster-entry">
+            @Portrait(slot)
+            <button type="button" class="tracker-base-enemy-option" disabled="@(string.IsNullOrEmpty(id) || !Selected.HasDelegate)" aria-pressed="@(id == Selection ? "true" : "false")" @onclick="() => Selected.InvokeAsync(id)">
+                @Content(slot)
+            </button>
+        </div>
+    }
+    @ChildContent
+</nav>

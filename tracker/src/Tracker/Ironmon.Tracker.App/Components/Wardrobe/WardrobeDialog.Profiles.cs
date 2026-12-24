@@ -1,5 +1,4 @@
 using Ironmon.Tracker.Protocol.Wardrobe;
-using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
 namespace Ironmon.Tracker.App.Components.Wardrobe;
@@ -9,7 +8,36 @@ namespace Ironmon.Tracker.App.Components.Wardrobe;
 /// </summary>
 public partial class WardrobeDialog
 {
+    private const string MissingPieceKey = "Prism.PieceMissing";
+    private const string LockedPieceKey = "Prism.PieceLocked";
     private const string _pieceSeparator = " · ";
+
+    /// <summary>
+    /// Gets the heading for the current saved-look action.
+    /// </summary>
+    private string ProfileFormTitle => _form switch
+    {
+        ProfileForm.New => WardrobeUi.SaveCurrent,
+        ProfileForm.Rename => WardrobeUi.Rename,
+        ProfileForm.Replace => WardrobeUi.ReplaceQuestion,
+        _ => WardrobeUi.DeleteQuestion
+    };
+
+    /// <summary>
+    /// Gets the commit action for the captured saved look.
+    /// </summary>
+    private string ProfileFormAction => _form switch
+    {
+        ProfileForm.New => WardrobeUi.SaveProfile,
+        ProfileForm.Rename => WardrobeUi.SaveName,
+        ProfileForm.Replace => WardrobeUi.ReplaceProfile,
+        _ => WardrobeUi.DeleteProfile
+    };
+
+    /// <summary>
+    /// Gets the saved outfit currently shown by the confirmation or naming form.
+    /// </summary>
+    private WardrobeOutfitProfilePayload? FormProfile => _state.OutfitProfiles.FirstOrDefault(profile => profile.Id == _formProfileId);
 
     /// <summary>
     /// Submits a saved-outfit name with the standard Enter key.
@@ -18,16 +46,6 @@ public partial class WardrobeDialog
     /// <returns>Completion after any requested profile operation.</returns>
     private Task ProfileNameKeyDown(KeyboardEventArgs args)
         => args.Key == TrackerKeyboardKeys.Enter ? CommitProfileAsync() : Task.CompletedTask;
-
-    /// <summary>
-    /// Gets the saved outfit currently shown by the confirmation or naming form.
-    /// </summary>
-    private WardrobeOutfitProfilePayload? FormProfile => _state.OutfitProfiles.FirstOrDefault(profile => profile.Id == _formProfileId);
-
-    /// <summary>
-    /// Gets the selected saved profile without loading it into the game draft.
-    /// </summary>
-    private WardrobeOutfitProfilePayload? ChosenProfile => _state.OutfitProfiles.FirstOrDefault(profile => profile.Id == _chosenProfile);
 
     /// <summary>
     /// Formats a saved-profile option, marking a modified loaded appearance without explanatory copy.
@@ -41,29 +59,33 @@ public partial class WardrobeDialog
     /// Describes the actual outfit and hairstyle saved in one profile.
     /// </summary>
     /// <param name="profile">The named saved outfit.</param>
-    /// <returns>The two authored piece names or an unavailable-item state.</returns>
+    /// <returns>The saved outfit, hair and accessory names or an unavailable-item state.</returns>
     private string ProfilePieces(WardrobeOutfitProfilePayload profile)
     {
         if (!profile.Available)
+        {
+            foreach (string key in AppearanceKeys(profile.Appearance))
+            {
+                if (Client.Catalog.FirstOrDefault(item => item.Key == key) is not { Available: true } item)
+                    return Text[MissingPieceKey];
+
+                if (!_owned.Contains(key))
+                    return Text[LockedPieceKey, item.Name];
+            }
+
             return Text[WardrobeUi.Unavailable];
+        }
 
         string hair = profile.Appearance.Hair.Contains('_') ? profile.Appearance.Hair[(profile.Appearance.Hair.IndexOf('_') + 1)..] : string.Empty;
-        return ItemName(WardrobeProtocol.Clothes, profile.Appearance.Clothes) + _pieceSeparator + ItemName(WardrobeProtocol.Hair, hair);
+        List<string> names = [ItemName(WardrobeProtocol.Clothes, profile.Appearance.Clothes), ItemName(WardrobeProtocol.Hair, hair)];
+        if (profile.Appearance.Hat is { Length: > 0 } hat)
+            names.Add(ItemName(WardrobeProtocol.Hat, hat));
+
+        if (profile.Appearance.Hat2 is { Length: > 0 } hat2)
+            names.Add(ItemName(WardrobeProtocol.Hat, hat2));
+
+        return string.Join(_pieceSeparator, names);
     }
-
-    /// <summary>
-    /// Selects a profile in the quick picker without changing the preview until Load is pressed.
-    /// </summary>
-    /// <param name="args">The selected saved-outfit identifier.</param>
-    private void ProfileSelectionChanged(ChangeEventArgs args)
-        => _chosenProfile = args.Value?.ToString();
-
-    /// <summary>
-    /// Loads the quick picker's available saved outfit into the game-owned draft.
-    /// </summary>
-    /// <returns>Completion after the native outfit is accepted.</returns>
-    private Task LoadChosenAsync()
-        => ChosenProfile is { Available: true } profile ? LoadProfileAsync(profile) : Task.CompletedTask;
 
     /// <summary>
     /// Loads a saved outfit while leaving the equipped character and skin tone unchanged.
@@ -71,7 +93,7 @@ public partial class WardrobeDialog
     /// <param name="profile">The available saved outfit.</param>
     /// <returns>Completion after the native profile validation and draft update.</returns>
     private Task LoadProfileAsync(WardrobeOutfitProfilePayload profile)
-        => MutateAsync(WardrobeAction.LoadProfile, profileId: profile.Id);
+        => profile.Available ? MutateAsync(WardrobeAction.LoadProfile, profileId: profile.Id) : Task.CompletedTask;
 
     /// <summary>
     /// Opens a local saved-outfit form with the current native appearance still visible.
@@ -81,14 +103,12 @@ public partial class WardrobeDialog
     private void OpenProfileForm(ProfileForm form, WardrobeOutfitProfilePayload? profile = null)
     {
         _category = WardrobeUi.ProfilesCategory;
-        _page = 0;
         _form = form;
         _formProfileId = profile?.Id;
         _formName = form == ProfileForm.Rename ? profile?.Name ?? string.Empty : string.Empty;
         _formError = null;
         _error = null;
         _confirmation = Confirmation.None;
-        QueueImages();
     }
 
     /// <summary>

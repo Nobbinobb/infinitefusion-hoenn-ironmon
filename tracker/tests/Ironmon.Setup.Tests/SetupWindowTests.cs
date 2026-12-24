@@ -7,7 +7,6 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.Windows.Automation;
 
@@ -18,7 +17,6 @@ namespace Ironmon.Setup.Tests;
 /// </summary>
 public sealed class SetupWindowTests
 {
-    private const string Artifacts = "rendered-setup";
     private const string PreviewGameVersion = "6.8.2";
     private const string PreviewIronmonVersion = "0.8.8";
     private const string LocationImage = "location.png";
@@ -61,6 +59,12 @@ public sealed class SetupWindowTests
     private const string RuntimeAvailableImage = "options-runtime-available.png";
     private const string RuntimeUnavailableImage = "options-runtime-unavailable.png";
     private const string SizeNumberFormat = "N1";
+    private const string _updateReviewImage = "update-review.png";
+    private const string _updateConsentImage = "update-consent.png";
+    private const string _previewImage = "destination.png";
+    private const string _updateChangesImage = "update-changes.png";
+    private const string _updateApprovedImage = "update-approved.png";
+    private const string _testBadgeName = "_testBadge";
 
     /// <summary>
     /// Disables the smaller package on a clean machine while keeping its help keyboard-accessible and the default usable.
@@ -126,6 +130,10 @@ public sealed class SetupWindowTests
         {
             var window = new SetupWindow(session);
             Descendants<TextBox>((DependencyObject)window.Content).Single().Text = workspace.Root;
+            PumpUntil(() => Descendants<TextBlock>((DependencyObject)window.Content).Any(text => text.Text == expected));
+            Assert.Null(session.Destination);
+            Assert.False(Directory.Exists(expected));
+            Capture(window, _previewImage);
             Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowContinue)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             PumpUntil(() => Buttons(window).Any(button => Equals(button.Content, UpdaterText.SetupWindowReviewInstallation)));
             Assert.Equal(expected, session.Destination?.Root);
@@ -339,7 +347,7 @@ public sealed class SetupWindowTests
             TextBlock[] details = [.. Descendants<TextBlock>((DependencyObject)window.Content)];
             TextBlock[] states = [.. details.Where(text => text.Text == (selected ? UpdaterText.SetupReviewSelected : UpdaterText.SetupReviewNotSelected))];
             Assert.Equal(3, states.Length);
-            Assert.All(states, text => Assert.Equal(selected ? Color.FromRgb(121, 202, 160) : Color.FromRgb(227, 155, 155), Assert.IsType<SolidColorBrush>(text.Foreground).Color));
+            Assert.All(states, text => Assert.Equal(selected ? Color.FromRgb(139, 244, 217) : Color.FromRgb(255, 157, 175), Assert.IsType<SolidColorBrush>(text.Foreground).Color));
             Assert.Contains(details, text => text.Inlines.OfType<System.Windows.Documents.Run>().Any(run => run.Text == UpdaterText.SetupReviewRequiredBadge));
             Assert.Contains(details, text => text.Text == UpdaterText.SetupReviewSaveReminder);
             Assert.Contains(details, text => text.Text == UpdaterText.SetupReviewEstimatedDownload);
@@ -404,6 +412,57 @@ public sealed class SetupWindowTests
             Assert.Contains(details, text => text.Text == UpdaterText.SetupReviewEstimatedDownload);
             Assert.Contains(UpdaterText.SetupReviewRequiredBadge, labels);
             Assert.Single(details, text => text.Text == UpdaterText.SetupReviewNotSelected);
+            Assert.Empty(Descendants<ComboBox>((DependencyObject)window.Content));
+            Assert.DoesNotContain(Buttons(window), button => Equals(button.Content, UpdaterText.SetupWindowBack));
+            Assert.False(Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowInstall)).IsEnabled);
+            Capture(window, _updateReviewImage);
+            var consent = Descendants<CheckBox>((DependencyObject)window.Content).Single();
+            consent.IsChecked = true;
+            consent.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            Assert.True(Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowInstall)).IsEnabled);
+            Assert.Equal(target.Version, session.SelectedReleaseVersion);
+            Capture(window, _updateConsentImage);
+            window.Close();
+        });
+    }
+
+    /// <summary>
+    /// Preserves the pinned test release and its file approval when returning to the update review.
+    /// </summary>
+    /// <returns>Completion after reviewing a signed update with one locally edited file.</returns>
+    [Fact]
+    public async Task PinnedTestReleaseKeepsApprovalAcrossConflictNavigation()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        fixture.Release.Write(GameExe, [77, 90, 0]);
+        fixture.Release.Write(GameIni, System.Text.Encoding.UTF8.GetBytes(Ini));
+        fixture.Release.Write(GitHead, System.Text.Encoding.UTF8.GetBytes(SignedReleaseFixture.Commit));
+        fixture.Release.Write(SignedReleaseFixture.Script, [88]);
+        var target = new StandaloneUpdateTarget(fixture.Release.Root, SignedReleaseFixture.VersionB, TransactionStorage.Hash(fixture.Release.Evidence.Manifest));
+        using var versions = await SetupReleaseCatalogFixture.CreateAsync(fixture.Release);
+        versions.HistoricalReleaseIsTest = true;
+        using var sprites = new CustomSpriteSheetInstaller();
+        using var session = CreateSession(fixture, sprites, versions, new Platform { WebViewAvailable = true });
+        session.BindUpdateTarget(target);
+        await session.ReviewAsync(target.InstallationRoot, null, true);
+        Assert.Null(session.Error);
+        Assert.True(session.IsTestRelease);
+        RunSta(() =>
+        {
+            var window = new SetupWindow(session);
+            Assert.Equal(UpdaterText.SetupWindowUpdater, window.Title);
+            Assert.Equal(Visibility.Visible, Assert.IsType<Border>(window.FindName(_testBadgeName)).Visibility);
+            Assert.False(Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowInstall)).IsEnabled);
+            Capture(window, _updateChangesImage);
+            Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowChangedFilesCount(1))).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var consent = Descendants<CheckBox>((DependencyObject)window.Content).Single();
+            consent.IsChecked = true;
+            consent.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowBack)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowInstall)).IsEnabled);
+            Assert.Equal(target.Version, session.SelectedReleaseVersion);
+            Assert.Empty(Descendants<ComboBox>((DependencyObject)window.Content));
+            Capture(window, _updateApprovedImage);
             window.Close();
         });
     }
@@ -593,16 +652,21 @@ public sealed class SetupWindowTests
     }
 
     /// <summary>
-    /// Captures the actual native layout at its minimum supported content size for visual review.
+    /// Verifies the minimum client area and captures the entire painted frame at its default size.
     /// </summary>
     /// <param name="window">The isolated Setup window.</param>
     /// <param name="name">The fixed artifact basename.</param>
     private static void Capture(SetupWindow window, string name)
     {
+        window.ApplyTemplate();
+        var frame = Assert.IsAssignableFrom<FrameworkElement>(VisualTreeHelper.GetChild(window, 0));
         var content = (FrameworkElement)window.Content;
-        content.Measure(new Size(664, 561));
-        content.Arrange(new Rect(0, 0, 664, 561));
-        content.UpdateLayout();
+        var minimum = new Size(window.MinWidth, window.MinHeight);
+        frame.Measure(minimum);
+        frame.Arrange(new Rect(minimum));
+        frame.UpdateLayout();
+        Assert.Equal(664, content.ActualWidth);
+        Assert.Equal(561, content.ActualHeight);
         Assert.Empty(Descendants<ScrollViewer>(content));
         var layout = Assert.IsType<DockPanel>(content);
         var body = Assert.IsType<StackPanel>(layout.Children[2]);
@@ -620,15 +684,14 @@ public sealed class SetupWindowTests
             Assert.True(bounds.Bottom <= 561 && bounds.Right <= 664, "Installer actions must fit inside the window.");
         }
 
-        var bitmap = new RenderTargetBitmap(664, 561, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(content);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        var directory = Path.Combine(AppContext.BaseDirectory, Artifacts);
-        Directory.CreateDirectory(directory);
-        using var output = File.Create(Path.Combine(directory, name));
-        encoder.Save(output);
-        Assert.True(content.ActualWidth <= 664);
+        WindowPreview.Save(content, name);
+        var size = new Size(window.Width, window.Height);
+        frame.Measure(size);
+        frame.Arrange(new Rect(size));
+        frame.UpdateLayout();
+        Assert.Equal(664, content.ActualWidth);
+        Assert.Equal(611, content.ActualHeight);
+        WindowPreview.Save(frame, name, fullWindow: true);
     }
 
     /// <summary>
@@ -668,9 +731,9 @@ public sealed class SetupWindowTests
         public bool TrackerRuntimeAvailable { get; set; } = true;
 
         /// <summary>
-        /// Gets the fixture's missing WebView prerequisite.
+        /// Gets whether the fixture already has the required WebView runtime.
         /// </summary>
-        public bool WebViewAvailable => false;
+        public bool WebViewAvailable { get; init; }
 
         /// <summary>
         /// Accepts the isolated native fixture platform.

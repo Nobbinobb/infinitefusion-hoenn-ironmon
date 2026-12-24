@@ -1,0 +1,42 @@
+@using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<section class="save-card" aria-label="@Slot.Slot">
+    <SceneFrame Types="Slot.LeadTypes" Class="save-landscape">
+        @if (ShowRules && Slot.Rules is not null)
+        {
+            <RunRules Rules="Slot.Rules" />
+        }
+        else if (Slot.LeadName is not null)
+        {
+            <PokemonSprite GameRoot="@GameRoot" SpritePath="@Slot.LeadSpritePath" Types="@Slot.LeadTypes" Label="@Slot.LeadName" Size="186" FitVisibleBounds="true" />
+        }
+        @if (Slot.Rules is not null)
+        {
+            <button type="button" class="prism-button show-rules" aria-expanded="@(ShowRules ? "true" : "false")" @onclick="() => ShowRulesChanged.InvokeAsync(!ShowRules)"><UiIcon Kind="UiIconKind.Files" />@Text["Prism.Rules"]<UiIcon Kind="UiIconKind.ChevronDown" /></button>
+        }
+    </SceneFrame>
+    <h2>@(Slot.AttemptNumber is int run ? Text["Prism.Run", run].Value : Slot.Slot)
+        @if (Latest) { <small>@Text["Prism.Saved"]</small> }
+    </h2>
+    <div class="save-facts">
+        <span><UiIcon Kind="UiIconKind.Circle" />@Slot.Trainer</span><span><UiIcon Kind="UiIconKind.Map" />@Slot.Location</span>
+        @if (Slot.PlaySeconds is long seconds)
+        {
+            <span><UiIcon Kind="UiIconKind.Clock" />@FormatPlayTime(seconds)</span>
+        }
+    </div>
+    <div class="save-lead">
+        @if (Slot.LeadName is not null)
+        {
+            <div><strong>@Slot.LeadName</strong> @Text["Player.Card.LevelValue", Slot.LeadLevel ?? 0]
+                @foreach (string type in Slot.LeadTypes)
+                {
+                    <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
+                }
+            </div>
+        }
+        @if (Slot.BadgeFlags is not null) { <GymBadgeProgress GameRoot="@GameRoot" Badges="@Slot.BadgeFlags" /> }
+        else { <span><UiIcon Kind="UiIconKind.Award" /> @Slot.Badges / 8</span> }
+    </div>
+</section>

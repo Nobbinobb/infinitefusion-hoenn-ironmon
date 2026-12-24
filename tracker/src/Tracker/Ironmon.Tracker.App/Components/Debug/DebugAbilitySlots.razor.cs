@@ -8,6 +8,7 @@ namespace Ironmon.Tracker.App.Components.Debug;
 public partial class DebugAbilitySlots
 {
     private DebugAbilitySlotGroup? _selectedGroup;
+    private bool _details;
 
     /// <summary>
     /// Gets or sets descriptions available for the represented generated abilities.
@@ -26,19 +27,6 @@ public partial class DebugAbilitySlots
     /// </summary>
     private DebugAbilitySlotGroup SelectedGroup
         => _selectedGroup is DebugAbilitySlotGroup group && GetVisibleGroups().Contains(group) ? group : GetVisibleGroups().FirstOrDefault();
-
-    /// <summary>
-    /// Opens a slot's description, preferring the complete ability catalog when available.
-    /// </summary>
-    /// <param name="slot">The generated slot selected by the user.</param>
-    /// <returns>A task representing the containing dialog callback.</returns>
-    private Task SelectSlotAsync(DebugAbilitySlotSnapshot slot)
-    {
-        AbilitySnapshot ability = Abilities.FirstOrDefault(value => value.Id == slot.AbilityId)
-            ?? new AbilitySnapshot { Id = slot.AbilityId, Name = slot.AbilityName, Description = slot.AbilityDescription ?? Text["Redesign.Research.DescriptionUnavailable"] };
-
-        return Selected.InvokeAsync(ability);
-    }
 
     /// <summary>
     /// Gets or sets the ability-slot diagnostics to display.
@@ -65,6 +53,32 @@ public partial class DebugAbilitySlots
     }
 
     /// <summary>
+    /// Opens a slot's description, preferring the complete ability catalog when available.
+    /// </summary>
+    /// <param name="slot">The generated slot selected by the user.</param>
+    /// <returns>A task representing the containing dialog callback.</returns>
+    private Task SelectSlotAsync(DebugAbilitySlotSnapshot slot)
+    {
+        AbilitySnapshot ability = Abilities.FirstOrDefault(value => value.Id == slot.AbilityId)
+            ?? new AbilitySnapshot { Id = slot.AbilityId, Name = slot.AbilityName, Description = slot.AbilityDescription ?? Text["Redesign.Research.DescriptionUnavailable"] };
+
+        return Selected.InvokeAsync(ability);
+    }
+
+    /// <summary>
+    /// Displays the selected group of generated abilities.
+    /// </summary>
+    /// <param name="group">The ability group selected in the inspector.</param>
+    private void SelectGroup(DebugAbilitySlotGroup group)
+        => _selectedGroup = group;
+
+    /// <summary>
+    /// Shows or hides the slot details for the selected group.
+    /// </summary>
+    private void ToggleDetails()
+        => _details = !_details;
+
+    /// <summary>
     /// Gets all slots belonging to one inspector group.
     /// </summary>
     /// <param name="group">The requested group.</param>
@@ -77,15 +91,18 @@ public partial class DebugAbilitySlots
     /// </summary>
     /// <param name="group">The ability group.</param>
     /// <returns>The group heading.</returns>
-    private string GetGroupName(DebugAbilitySlotGroup group) => group switch
+    private string GetGroupName(DebugAbilitySlotGroup group)
     {
-        DebugAbilitySlotGroup.Current => Text["Redesign.Research.Current"],
-        DebugAbilitySlotGroup.Generated => Text["Redesign.Research.Generated"],
-        DebugAbilitySlotGroup.FinalFusion => Text["Redesign.Research.FinalFusionSlots"],
-        DebugAbilitySlotGroup.BodyGenerated => Text["Redesign.Research.BodyGenerated"],
-        DebugAbilitySlotGroup.HeadGenerated => Text["Redesign.Research.HeadGenerated"],
-        _ => Text["Debug.Abilities.AbilitiesHeading"]
-    };
+        return group switch
+        {
+            DebugAbilitySlotGroup.Current => Text["Redesign.Research.Current"],
+            DebugAbilitySlotGroup.Generated => Text["Redesign.Research.Generated"],
+            DebugAbilitySlotGroup.FinalFusion => Text["Redesign.Research.FinalFusionSlots"],
+            DebugAbilitySlotGroup.BodyGenerated => Text["Redesign.Research.BodyGenerated"],
+            DebugAbilitySlotGroup.HeadGenerated => Text["Redesign.Research.HeadGenerated"],
+            _ => Text["Debug.Abilities.AbilitiesHeading"]
+        };
+    }
 
     /// <summary>
     /// Gets the visible normal or hidden slot label.
@@ -100,11 +117,14 @@ public partial class DebugAbilitySlots
     /// </summary>
     /// <param name="eligibility">The ability eligibility.</param>
     /// <returns>The eligibility label.</returns>
-    private string GetEligibilityName(DebugAbilityEligibility eligibility) => eligibility switch
+    private string GetEligibilityName(DebugAbilityEligibility eligibility)
     {
-        DebugAbilityEligibility.ExactSpecies => Text["Debug.Abilities.ExactSpecies"],
-        DebugAbilityEligibility.ComponentCompatible => Text["Debug.Abilities.ComponentCompatible"],
-        DebugAbilityEligibility.Universal => Text["Debug.Abilities.Universal"],
-        _ => Text["Debug.Abilities.None"]
-    };
+        return eligibility switch
+        {
+            DebugAbilityEligibility.ExactSpecies => Text["Debug.Abilities.ExactSpecies"],
+            DebugAbilityEligibility.ComponentCompatible => Text["Debug.Abilities.ComponentCompatible"],
+            DebugAbilityEligibility.Universal => Text["Debug.Abilities.Universal"],
+            _ => Text["Debug.Abilities.None"]
+        };
+    }
 }

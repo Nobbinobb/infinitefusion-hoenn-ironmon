@@ -1,0 +1,9 @@
+<span class="am-disc" aria-hidden="true">
+    @for (int wedge = 0; wedge < 4; wedge++)
+    {
+        if (Moves.Count > 0 && Catalog.TryGetValue(Moves[wedge % Moves.Count], out MoveAccessEntrySnapshot? move))
+        {
+            <i class="@MovePresentation.GetTypeColorClass(move.Type)"></i>
+        }
+    }
+</span>

@@ -1,0 +1,10 @@
+<span>
+    @if (Current is int remaining && Total > 0)
+    {
+        <strong class="@MoveRow.PpClass(remaining, Total)">@remaining</strong><span> / @Total</span>
+    }
+    else
+    {
+        @Fallback
+    }
+</span>

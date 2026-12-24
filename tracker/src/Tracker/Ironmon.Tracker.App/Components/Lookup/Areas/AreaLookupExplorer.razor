@@ -1,0 +1,162 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+@using Ironmon.Tracker.App.Components.Lookup.Research
+
+<section class="tracker-base-area-lookup" aria-label="@Text["Lookup.Areas.Title"]" @ref="_lookupElement">
+    <div hidden="@(_selectedPokemonId is not null)">
+    @if (ShowCategoryTabs)
+    {
+        <nav class="tracker-base-lookup-tabs tracker-base-archive-tabs" role="tablist" aria-label="@Text["Lookup.Areas.Categories"]">
+            @foreach (AreaContentCategory category in _categories)
+            {
+                <button type="button" role="tab" aria-selected="@(_selectedCategory == category ? "true" : "false")" @onclick="() => SelectCategory(category)">@GetCategoryName(category)</button>
+            }
+        </nav>
+    }
+    @if (_error is not null)
+    {
+        <p class="tracker-base-lookup-error" role="alert">@_error</p>
+        <button type="button" class="tracker-base-button" @onclick="() => LoadSummariesAsync(true)">@Text["Lookup.Graph.Retry"]</button>
+    }
+    else if (_loadingSummaries)
+    {
+        <p class="tracker-base-lookup-message" role="status">@Text["Lookup.Areas.Loading"]</p>
+    }
+    else if (_areas.Count == 0)
+    {
+        <p class="tracker-base-lookup-message">@Text["Lookup.Areas.Empty"]</p>
+    }
+    else
+    {
+        @if (_expandedAreas.Count == 0 && VisibleAreaCount > 0)
+        {
+            <div class="prism-directory-head">
+                <strong>@Text["Prism.Lookup.Area"]</strong>
+                @if (ShowEncounterColumns)
+                {
+                    <span>@Text["Prism.Lookup.Slots"]</span>
+                    <span>@Text["Lookup.Areas.ChanceFusions"]</span>
+                }
+                else
+                {
+                    <span>@GetCategoryName(_selectedCategory)</span>
+                }
+            </div>
+        }
+        @foreach (var row in GetDirectoryRows())
+        {
+            <article @key="row.Summary.AreaId" class="tracker-base-lookup-area @(IsCurrentArea(row.Summary) ? "prism-current-area" : null)">
+                <button type="button" class="tracker-base-lookup-area-head" data-lookup-anchor="@GetDetailKey(row.Summary.AreaId)" aria-expanded="@(row.Expanded ? "true" : "false")" @onclick="() => ToggleAreaAsync(row.Summary.AreaId)">
+                    @if (row.Expanded)
+                    {
+                        <span class="prism-areas-back"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Prism.Lookup.Areas"]</span>
+                    }
+                    <strong>
+                        @if (!row.Expanded && IsCurrentArea(row.Summary))
+                        {
+                            <small><UiIcon Kind="UiIconKind.Crosshair" />@Text["Prism.Lookup.Current"]</small>
+                        }
+                        @row.Summary.Name
+                    </strong>
+                    @if (!row.Expanded)
+                    {
+                        <AreaProgressSummary Area="row.Summary" Category="_selectedCategory" />
+                        <UiIcon Kind="UiIconKind.ChevronRight" />
+                    }
+                </button>
+                @if (row.Expanded)
+                {
+                    <div class="tracker-base-lookup-area-body">
+                        <LoadingRegion Loading="@_loadingDetails.Contains(GetDetailKey(row.Summary.AreaId))" HasContent="@_details.ContainsKey(GetDetailKey(row.Summary.AreaId))" Label="@Text["Lookup.Areas.LoadingDetails"]">
+                            @if (_detailErrors.TryGetValue(GetDetailKey(row.Summary.AreaId), out string? detailError))
+                            {
+                                <p class="tracker-base-lookup-error" role="alert">@detailError</p>
+                            }
+                            @if (_details.TryGetValue(GetDetailKey(row.Summary.AreaId), out AreaLookupDetailResponsePayload? detail))
+                            {
+                                @if (_selectedCategory == AreaContentCategory.Trainer)
+                                {
+                                    @foreach (AreaTrainerEntryPayload trainer in GetPagedEntries(row.Summary.AreaId, detail.Trainers))
+                                    {
+                                        <AreaTrainerRow @key="trainer.EntryId" Trainer="trainer" GameRoot="@GameRoot" CanViewAbilities="@CanViewTrainerAbilities" CanViewMoves="@CanViewTrainerMoves" CanLookupPokemon="@CanLookupPokemon" PokemonSelected="speciesId => OpenPokemon(trainer.EntryId, speciesId)" />
+                                    }
+                                }
+                                else if (_selectedCategory == AreaContentCategory.Item)
+                                {
+                                    <div class="prism-pickup-head"><span>@Text["Prism.Lookup.Item"]</span><span>@Text["Prism.Lookup.Source"]</span><span>@Text["Prism.Lookup.Status"]</span></div>
+                                    @foreach (AreaItemEntryPayload item in GetPagedEntries(row.Summary.AreaId, detail.Items))
+                                    {
+                                        <AreaItemRow @key="item.EntryId" Item="item" />
+                                    }
+                                }
+                                else
+                                {
+                                    @if (ControlsEnabled && _controlsError is not null)
+                                    {
+                                        <div class="tracker-base-lookup-error" role="alert">@_controlsError <button type="button" class="tracker-base-button" @onclick="RefreshSelectedControls">@Text["Lookup.Graph.Retry"]</button></div>
+                                    }
+                                    @if (ControlsEnabled && _controls is not null && row.Page is { } controlsPage)
+                                    {
+                                        <EncounterConditions State="_controls" Busy="@_changingControls" Changed="change => LoadControls(controlsPage, change)" Settings="@(EncounterNavigation is null ? default(EventCallback) : EventCallback.Factory.Create(this, EncounterNavigation.OpenSettings))" />
+                                    }
+                                    <nav class="encounter-environments" aria-label="@Text["Encounter.Environments"]">
+                                        @foreach (AreaEncounterEnvironmentPayload environment in detail.EncounterEnvironments)
+                                        {
+                                            <button type="button" @key="environment.Key" aria-pressed="@(row.SelectedEnvironment == environment ? "true" : "false")" disabled="@_changingControls" @onclick="() => ToggleEnvironmentAsync(row.Summary.AreaId, environment.Key)">
+                                                <UiIcon Kind="@GetEnvironmentIcon(environment.Key)" /><span>@(environment.Key == _crossEnvironment ? Text["Encounter.Pairs"] : GetEnvironmentName(environment.Key))</span>
+                                            </button>
+                                        }
+                                    </nav>
+                                    @if (row.SelectedEnvironment is { } active)
+                                    {
+                                        <section class="encounter-method" data-lookup-anchor="@row.EnvironmentKey">
+                                            <LoadingRegion Loading="@_loadingDetails.Contains(row.EnvironmentKey)" HasContent="@(row.Page is not null)" Label="@Text["Lookup.Areas.LoadingDetails"]">
+                                                @if (_detailErrors.TryGetValue(row.EnvironmentKey, out string? environmentError))
+                                                {
+                                                    <p class="tracker-base-lookup-error" role="alert">@environmentError <button type="button" class="tracker-base-button" @onclick="() => LoadAreaDetailsAsync(row.Summary.AreaId, true, active.Key)">@Text["Lookup.Graph.Retry"]</button></p>
+                                                }
+                                                @if (row.Page is { } page)
+                                                {
+                                                    <EncounterGrid @key="page" Page="page" Environment="@active" State="@(ControlsEnabled ? _controls : null)" Busy="@_changingControls" GameRoot="@GameRoot" Research="@CanLookupPokemon" Selected="choice => OpenEncounterPokemon(choice.Key, choice.Member)" ListChanged="fusion => SelectEncounterList(row.Summary.AreaId, active.Key, fusion)" Changed="@(ControlsEnabled ? EventCallback.Factory.Create<EncounterControlRequest>(this, change => LoadControls(page, change)) : default)">
+                                                        <Pager>
+                                                            <PageNavigator State="@GetDetailPagination(row.Summary.AreaId, active.Key)" Disabled="@_changingControls" Total="@EncounterListCount(page)" Label="@Text["Lookup.Areas.EntryPages", GetEnvironmentName(active.Key)]" Previous="() => PreviousDetailPage(row.Summary.AreaId, active.Key)" Next="() => NextDetailPage(row.Summary.AreaId, EncounterListCount(page), active.Key)" />
+                                                        </Pager>
+                                                    </EncounterGrid>
+                                                }
+                                            </LoadingRegion>
+                                        </section>
+                                    }
+                                }
+                                @if (_selectedCategory != AreaContentCategory.Encounter)
+                                {
+                                    <PageNavigator State="@GetDetailPagination(row.Summary.AreaId)" Total="@GetDetailEntryCount(detail)" Label="@Text["Lookup.Areas.EntryPages", row.Summary.Name]" Previous="() => PreviousDetailPage(row.Summary.AreaId)" Next="() => NextDetailPage(row.Summary.AreaId, GetDetailEntryCount(detail))" />
+                                }
+                            }
+                        </LoadingRegion>
+                    </div>
+                }
+            </article>
+        }
+        @if (_expandedAreas.Count == 0)
+        {
+            <PageNavigator State="_areaPagination" Total="VisibleAreaCount" Label="@Text["Lookup.Areas.AreaPages"]" Previous="PreviousAreaPage" Next="() => NextAreaPage(VisibleAreaCount)" />
+        }
+    }
+    </div>
+    @if (_selectedPokemonId is not null && CanLookupPokemon)
+    {
+        <div class="tracker-base-area-pokemon-lookup">
+            <PokemonLookupExplorer Recipe="@Recipe" DebugMode="@(Recipe is null)" GameRoot="@GameRoot" RequestedSpeciesId="@_selectedPokemonId" RequestedMatch="@_selectedEncounterMatch" ReturnRequested="ClosePokemon" ReturnLabel="@Text[_selectedEncounter is null ? "Lookup.Trainer.Back" : "Lookup.Areas.BackToEncounters"]" />
+        </div>
+    }
+    else if (_selectedEncounter is { } member)
+    {
+        <div class="tracker-base-area-pokemon-lookup">
+            <nav class="research-breadcrumb"><button type="button" @onclick="ClosePokemon">← @Text["Lookup.Areas.BackToEncounters"]</button></nav>
+            <header class="encounter-observed-header">
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.Name" Size="64" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                <h2>@member.Name</h2>
+            </header>
+            <EncounterBattleSet @key="member.SpeciesId" Pokemon="member" ObservedRunId="@RunId" />
+        </div>
+    }
+</section>

@@ -1,0 +1,60 @@
+<section class="tracker-base-archive-surface tracker-base-archive-stats" aria-label="@Text["Lookup.Statistics.Heading"]">
+    <div class="tracker-base-archive-section-heading">
+        <h3>@Text["Lookup.Statistics.Heading"]</h3>
+        @if (Statistics is null)
+        {
+            <small>@Text["Lookup.Statistics.UnavailableShort"]</small>
+        }
+        else
+        {
+            <nav class="tracker-base-archive-stat-tabs" role="tablist" aria-label="@Text["Lookup.Statistics.Sections"]">
+                @foreach (RunStatisticsSection section in Enum.GetValues<RunStatisticsSection>())
+                {
+                    <button type="button" role="tab" aria-selected="@(_selectedSection == section ? "true" : "false")" @onclick="() => SelectSection(section)">@GetSectionName(section)</button>
+                }
+            </nav>
+        }
+    </div>
+    @if (Statistics is null)
+    {
+        <div class="tracker-base-archive-empty"><h3>@Text["Lookup.Statistics.Unavailable"]</h3><p>@Text["Lookup.Statistics.UnavailableDescription"]</p></div>
+    }
+    else
+    {
+        <div role="tabpanel" hidden="@(_selectedSection != RunStatisticsSection.Overview)">
+            <div class="tracker-base-archive-overview">
+                <MetricValue Icon="UiIconKind.Clock" Value="@FormatDuration(Statistics.ActiveSeconds)" Label="@Text["Lookup.Statistics.ActiveTime"]" />
+                <MetricValue Icon="UiIconKind.Swords" Value="@Statistics.BattlesCompleted.ToString()" Label="@Text["Lookup.Statistics.Battles"]" />
+                <MetricValue Icon="UiIconKind.TrendingUp" Value="@Statistics.HighestPlayerLevel.ToString()" Label="@Text["Lookup.Statistics.HighestLevel"]" />
+                <MetricValue Icon="UiIconKind.Award" Value="@Statistics.BadgesEarned.ToString()" Label="@Text["Lookup.Statistics.Badges"]" />
+            </div>
+        </div>
+        <div role="tabpanel" hidden="@(_selectedSection != RunStatisticsSection.Trainers)">
+            <dl class="tracker-base-archive-pairs">
+                <div class="tracker-base-archive-pair"><dt>@Text["Lookup.Statistics.DistinctSpecies"]</dt><dd>@Statistics.TrainerSpeciesDistinct</dd></div>
+                <div class="tracker-base-archive-pair"><dt>@Text["Lookup.Statistics.Defeated"]</dt><dd>@Statistics.TrainerDefeatedCount</dd></div>
+                <div class="tracker-base-archive-pair"><dt>@Text["Lookup.Statistics.AverageBst"]</dt><dd>@FormatAverage(Statistics.TrainerDefeatedBstAverage)</dd></div>
+                <div class="tracker-base-archive-pair"><dt>@Text["Lookup.Statistics.LowestBst"]</dt><dd>@FormatAverage(Statistics.TrainerDefeatedBstMinimum)</dd></div>
+                <div class="tracker-base-archive-pair"><dt>@Text["Lookup.Statistics.HighestBst"]</dt><dd>@FormatAverage(Statistics.TrainerDefeatedBstMaximum)</dd></div>
+            </dl>
+        </div>
+        <div role="tabpanel" hidden="@(_selectedSection != RunStatisticsSection.Items)">
+            <div class="tracker-base-archive-items-totals">
+                <div><strong>@Statistics.ItemsUsed</strong><small>@Text["Lookup.Statistics.ItemsUsed"]</small></div>
+                <div><strong>@Statistics.TotalItemHealing</strong><small>@Text["Lookup.Statistics.TotalHealing"]</small></div>
+                <div><strong>@Statistics.WastedItemHealing</strong><small>@Text["Lookup.Statistics.WastedHealing"]</small></div>
+            </div>
+            <ul class="tracker-base-archive-item-usage" aria-label="@Text["Redesign.Archive.ItemUsage"]">
+                @foreach (ArchivedItemUsage item in _items.GetPage(_usage))
+                {
+                    <li class="tracker-base-archive-used-item"><span class="tracker-base-archive-used-item-icon" title="@Text[ItemCategoryPresentation.GetLabelKey(item.Category)]"><UiIcon Kind="@ItemCategoryPresentation.GetIcon(item.Category)" /></span><span class="tracker-base-archive-used-item-name">@item.Name</span><strong class="tracker-base-archive-used-item-count">@item.Count</strong></li>
+                }
+            </ul>
+            <PageNavigator State="_items" Total="_usage.Count" Label="@Text["Redesign.Archive.ItemUsage"]" Previous="_items.Previous" Next="() => _items.Next(_usage.Count)" />
+            @if (_usage.Count == 0)
+            {
+                <p class="tracker-base-archive-note">@Text["Lookup.Statistics.None"]</p>
+            }
+        </div>
+    }
+</section>

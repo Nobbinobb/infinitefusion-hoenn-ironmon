@@ -77,7 +77,7 @@ def spawn_overworld_pokemon(wild_pokemon, position, terrain,
   result = ironmon_area_progress_original_spawn_overworld_pokemon(
     wild_pokemon, position, terrain, behavior_roaming, behavior_noticed
   )
-  Ironmon.commit_area_encounter_sequence if result
+  Ironmon.commit_area_encounter_sequence(true) if result
   return result
 end
 

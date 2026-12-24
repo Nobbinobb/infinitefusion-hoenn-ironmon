@@ -1,0 +1,126 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+
+<DialogFocusScope Closed="CloseAsync">
+    <div class="detail-overlay graph-overlay" role="presentation" @onclick="CloseAsync">
+        <section class="@DialogCssClass" role="dialog" aria-modal="true" aria-labelledby="evolution-graph-dialog-title" @onclick:stopPropagation>
+            <header class="detail-panel-header">
+                <div>
+                    <p class="card-kicker">@Text["Lookup.Graph.EvolutionGraph"]</p>
+                    <h2 id="evolution-graph-dialog-title">@(_partnerRoot?.SpeciesName ?? Current.SpeciesName) <small>@Text["Redesign.Graph.PokemonCount", _nodes.Count]</small></h2>
+                </div>
+                <div class="evolution-graph-dialog-actions">
+                    <button class="detail-close" type="button" title="@WindowToggleLabel" aria-label="@WindowToggleLabel" @onclick="ToggleMaximizedAsync"><UiIcon Kind="@(_maximized ? UiIconKind.Shrink : UiIconKind.Expand)" /></button>
+                    <button class="detail-close" type="button" aria-label="@Text["Lookup.Graph.Close"]" @onclick="CloseAsync"><UiIcon Kind="UiIconKind.Close" /></button>
+                </div>
+            </header>
+
+            <div class="graph-toolbar">
+                <div class="graph-modes" role="group" aria-label="@Text["Redesign.Graph.Reachability"]">
+                    <button type="button" disabled="@_obtainabilityLoading" aria-pressed="@(_reachabilityMode == ReachabilityDisplayMode.All ? "true" : "false")" @onclick="() => SetReachabilityModeAsync(ReachabilityDisplayMode.All)">@Text["Prism.Graph.AllRoutes"]</button>
+                    <button type="button" disabled="@(_obtainabilityLoading || !CanCheckConnections)" aria-pressed="@(GroupedReachabilityMode ? "true" : "false")" @onclick="() => SetReachabilityModeAsync(ReachabilityDisplayMode.Grouped)">@Text["Prism.Graph.ByReachability"]</button>
+                    <button type="button" disabled="@(_obtainabilityLoading || !CanCheckConnections)" aria-pressed="@(ReachableOnlyMode ? "true" : "false")" @onclick="() => SetReachabilityModeAsync(ReachabilityDisplayMode.ReachableOnly)">@Text["Prism.Graph.ReachableOnly"]</button>
+                </div>
+                <div class="graph-toggles">
+                    <ToggleField Label="@Text["Prism.Graph.ShowAll"]" Value="_showAllLoaded" ValueChanged="ToggleGraphScope" />
+                    <ToggleField Label="@Text["Redesign.Graph.SingleRow"]" Value="_compactRows" ValueChanged="ToggleRowMode" />
+                </div>
+            </div>
+
+            @if (!_firstPageLoaded && _loading)
+            {
+                <div class="graph-loading" role="status">@Text["Lookup.Graph.Loading"]</div>
+            }
+            else if (_nodes.TryGetValue(GraphRootId, out var graphRoot))
+            {
+                @if (ReachableOnlyMode && !_obtainabilityLoading && !_loading && GraphNodes.Count == 0)
+                {
+                    <p class="lookup-message" role="status">@Text["Prism.Graph.NoConnections"]</p>
+                }
+                else
+                {
+                    <EvolutionGraph @key="GraphRootId"
+                                    Current="@graphRoot"
+                                    GameRoot="@GameRoot"
+                                    ViewportRevision="@_viewportRevision"
+                                    NodesPerRow="@_nodesPerRow"
+                                    CompactRows="@_compactRows"
+                                    ReachabilityViewActive="@GroupedReachabilityMode"
+                                    ReachableSpeciesIds="@EvolutionReachableSpeciesIds"
+                                    UnavailableEdgeKeys="@UnavailableEdgeKeys"
+                                    BranchSelectionEnabled="true"
+                                    Nodes="@GraphNodes"
+                                    Edges="@GraphEdges"
+                                    FocusedSpeciesId="@_focusedSpeciesId"
+                                    Focused="FocusPokemonAsync"
+                                    PartnerSelected="@PartnerGraphSelected"
+                                    VisibleNodeCountChanged="HandleVisibleNodeCountChanged"
+                                    Selected="SelectPokemonAsync" />
+                }
+            }
+            <footer class="graph-footer" aria-live="polite">
+                @if (_loading)
+                {
+                    <p class="lookup-message">@Text["Lookup.Graph.LoadingNeighborhood", _expansionDepth, _displayedNodeCount, _nodes.Count, _edges.Count]</p>
+                }
+                else if (_error is null)
+                {
+                    <p class="lookup-message">@Text["Redesign.Graph.Loaded", ReachableOnlyMode && GraphNodes.Count == 0 ? 0 : _displayedNodeCount, _nodes.Count, _edges.Count]</p>
+                    @if (!_showAllLoaded)
+                    {
+                        <p class="lookup-message">@Text["Redesign.Graph.Neighborhood", _expansionDepth]</p>
+                    }
+                }
+
+                @if (_obtainabilityLoading && _obtainabilityProgress is not null)
+                {
+                    <p class="lookup-message">
+                        <span>@ObtainabilityPhaseLabel</span>
+                    </p>
+                }
+                else if (GroupedReachabilityMode && _obtainabilityProgress is not null)
+                {
+                    <p class="lookup-message evolution-obtainability-active-info">
+                        <span>@Text["Lookup.Graph.AvailabilityViewActive", EvolutionReachableSpeciesIds.Count, Math.Max(0, GraphNodes.Count - EvolutionReachableSpeciesIds.Count)]</span>
+                    </p>
+                }
+                else if (ReachableOnlyMode && _obtainabilityProgress is not null)
+                {
+                    <p class="lookup-message evolution-obtainability-active-info">
+                        <span>@Text["Lookup.Graph.ObtainableOnlyViewActive", EvolutionReachableSpeciesIds.Count]</span>
+                    </p>
+                }
+
+                @if (_error is not null)
+                {
+                    <div class="evolution-graph-dialog-error">
+                        <p class="lookup-message error">@_error</p>
+                        <button type="button" @onclick="RetryAsync">@Text["Lookup.Graph.Retry"]</button>
+                    </div>
+                }
+                @if (_obtainabilityError is not null)
+                {
+                    <div class="evolution-graph-dialog-error">
+                        <p class="lookup-message error">@_obtainabilityError</p>
+                        <button type="button" disabled="@(!CanCheckConnections)" @onclick="() => LoadObtainabilityAsync(null)">@Text["Lookup.Graph.Retry"]</button>
+                    </div>
+                }
+                <div class="graph-legend">
+                    @if (!StringComparer.OrdinalIgnoreCase.Equals(GraphRootId, _focusedSpeciesId) && _nodes.TryGetValue(GraphRootId, out var start))
+                    {
+                        <button type="button" class="graph-partner-find" @onclick="() => FocusPokemonAsync(GraphRootId)">@Text["Prism.Graph.Back", start.SpeciesName]</button>
+                    }
+                    @if (_nodes.Values.Any(node => node.CombatPartner is not null || node.PartnerOnly) && (!DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)))
+                    {
+                        <button type="button" class="graph-partner-find" disabled="@(PartnerCount == 0)" title="@Text["Lookup.Graph.FindPartnerOnly"]" @onclick="FocusNextPartnerOnlyAsync">
+                            <PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" PartnerOnly="true" /> @Text["Lookup.Graph.PartnerOnlyCount", PartnerCount]
+                            @if (PartnerCount > 0)
+                            {
+                                <UiIcon Kind="UiIconKind.ChevronRight" />
+                            }
+                        </button>
+                    }
+                </div>
+            </footer>
+        </section>
+    </div>
+</DialogFocusScope>

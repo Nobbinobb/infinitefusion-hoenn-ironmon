@@ -892,16 +892,16 @@
     <value>Your previous files were restored. Review the folder again to install.</value>
   </data>
   <data name="SetupWindow1Location" xml:space="preserve">
-    <value>1  Location</value>
+    <value>Location</value>
   </data>
   <data name="SetupWindow2Options" xml:space="preserve">
-    <value>2  Options</value>
+    <value>Options</value>
   </data>
   <data name="SetupWindow3Install" xml:space="preserve">
-    <value>3  Install</value>
+    <value>Install</value>
   </data>
   <data name="SetupWindow4Ready" xml:space="preserve">
-    <value>4  Ready</value>
+    <value>Ready</value>
   </data>
   <data name="SetupWindowBack" xml:space="preserve">
     <value>Back</value>
@@ -922,7 +922,7 @@
     <value>Checking your installation</value>
   </data>
   <data name="SetupWindowChooseAParentOrExistingGameFolder" xml:space="preserve">
-    <value>Setup defaults to the latest stable Ironmon and its matching game. Choose an existing game or a parent for a new {0} folder.</value>
+    <value>Choose a parent folder for a new {0} installation, or select the existing game folder that contains InfiniteFusion2.exe.</value>
   </data>
   <data name="SetupWindowChooseTheInfiniteFusionInstallationFolder" xml:space="preserve">
     <value>Choose the Infinite Fusion installation folder</value>
@@ -943,7 +943,7 @@
     <value>Desktop tracker shortcut: selected.</value>
   </data>
   <data name="SetupWindowDownloadedFromMicrosoftAfterYouChooseInstallWindowsMay" xml:space="preserve">
-    <value>Downloaded from Microsoft after you choose Install. Windows may ask for permission.</value>
+    <value>Setup downloads it from Microsoft after you choose Install. Windows may ask for permission.</value>
   </data>
   <data name="SetupWindowDownloadSpriteSheets" xml:space="preserve">
     <value>Download sprite sheets</value>
@@ -964,7 +964,7 @@
     <value>For an existing game, select the folder containing InfiniteFusion2.exe.</value>
   </data>
   <data name="SetupWindowGoBackToOptionsAndSelectTheRequiredMicrosoft" xml:space="preserve">
-    <value>Go back to Options and select the required Microsoft WebView2 installation to continue.</value>
+    <value>Go back to Options to approve WebView2 first.</value>
   </data>
   <data name="SetupWindowInstall" xml:space="preserve">
     <value>Install</value>
@@ -985,13 +985,13 @@
     <value>Ironmon Setup</value>
   </data>
   <data name="SetupWindowBrand" xml:space="preserve">
-    <value>IRONMON  /  SETUP</value>
+    <value>INFINITE FUSION HOENN</value>
   </data>
   <data name="SetupWindowLargeOptionalDownloadYouCanAlsoDownloadSpritesLater" xml:space="preserve">
-    <value>Large optional download. You can also download sprites later in the tracker.</value>
+    <value>Large optional download. You can get these later in the tracker.</value>
   </data>
   <data name="SetupWindowMakeItYours" xml:space="preserve">
-    <value>Make it yours</value>
+    <value>Installation options</value>
   </data>
   <data name="SetupWindowMicrosoftWebView2InstallTheRequiredRuntime" xml:space="preserve">
     <value>Microsoft WebView2: install the required runtime.</value>
@@ -1012,7 +1012,7 @@
     <value>Optional sprite library: selected (size unknown).</value>
   </data>
   <data name="SetupWindowOptionalWorkIsIncompleteRetryNowOrFinishAnd" xml:space="preserve">
-    <value>Optional work is incomplete. Retry now, or finish and continue the sprite library from the tracker later. Your core installation is already complete.</value>
+    <value>Retry now or finish and continue the sprite download later in the tracker. Your core installation is complete.</value>
   </data>
   <data name="SetupWindowPreviousFile" xml:space="preserve">
     <value>Previous file</value>
@@ -1021,13 +1021,13 @@
     <value>Ready to install</value>
   </data>
   <data name="SetupWindowRecommendedNoSeparateNETInstallationNeeded" xml:space="preserve">
-    <value>Recommended. No separate .NET installation needed.</value>
+    <value>The tracker includes .NET. No separate installation needed.</value>
   </data>
   <data name="SetupWindowRecoverInstallation" xml:space="preserve">
     <value>Recover installation</value>
   </data>
   <data name="SetupWindowRecoveryRestoresACompleteInstallationFromItsVerifiedBackups" xml:space="preserve">
-    <value>Recovery restores a complete installation from its verified backups. Save your game; recovery will close the game and tracker.</value>
+    <value>Save your game first. Setup will close the game and tracker, then restore the installation from its verified backups.</value>
   </data>
   <data name="SetupWindowRetryOptionalWork" xml:space="preserve">
     <value>Retry optional work</value>
@@ -1036,7 +1036,7 @@
     <value>Review changed files</value>
   </data>
   <data name="SetupWindowChangedFilesCount" xml:space="preserve">
-    <value>Review {0} files</value>
+    <value>Review changes ({0})</value>
   </data>
   <data name="SetupWindowReviewInstallation" xml:space="preserve">
     <value>Review installation</value>
@@ -1057,19 +1057,19 @@
     <value> {0} / {1} sheets.</value>
   </data>
   <data name="SetupWindowSmallerDownloadRequiresTheMatchingNETRuntime" xml:space="preserve">
-    <value>Smaller download. Requires the matching .NET runtime.</value>
+    <value>Smaller download. Uses the matching .NET runtime on this PC.</value>
   </data>
   <data name="SetupWindowTheGameAndItsSupportFilesAreAdditionalTheir" xml:space="preserve">
     <value> The game and its support files are additional; their transfer size is not known in advance.</value>
   </data>
   <data name="SetupWindowTheSuggestedLocationInstallsForYourWindowsAccountWindows" xml:space="preserve">
-    <value>The suggested location installs for your Windows account. Windows may ask for permission if you choose a protected folder.</value>
+    <value>Windows may ask for permission to install here.</value>
   </data>
   <data name="SetupWindowThisFileDiffersFromTheReleasedVersionSetupWill" xml:space="preserve">
     <value>This file differs from the released version. Setup will keep a backup before replacing it.</value>
   </data>
   <data name="SetupWindowThisFileOrFolderPreventsInstallationMoveItOut" xml:space="preserve">
-    <value>This file or folder prevents installation. Move it out of the way, then return to the installation review and choose Check again.</value>
+    <value>This file or folder prevents installation. Move it out of the way, then return to the review and choose Check again.</value>
   </data>
   <data name="SetupWindowTrackerAndUpdaterMiB" xml:space="preserve">
     <value>Tracker and updater: {0} MiB.</value>
@@ -1078,7 +1078,7 @@
     <value>Tracker package: </value>
   </data>
   <data name="SetupWindowPackageSection" xml:space="preserve">
-    <value>TRACKER PACKAGE</value>
+    <value>Installation type</value>
   </data>
   <data name="SetupWindowUnableToReviewInstallation" xml:space="preserve">
     <value>Unable to review installation</value>
@@ -1087,7 +1087,7 @@
     <value>You’re ready to play</value>
   </data>
   <data name="SetupWindowYourGameAndIronmonAreInstalledFutureUpdatesAnd" xml:space="preserve">
-    <value>Your game and Ironmon are installed. Future updates and sprite downloads are available in the tracker. You can delete the downloaded Setup after closing this window.</value>
+    <value>Your game and Ironmon are installed. You can get updates and sprite sheets in the tracker and delete Setup after closing this window.</value>
   </data>
   <data name="SignedIronmonAuthorityACombinedReleaseMustContainTheEarlyGameStartup" xml:space="preserve">
     <value>A combined release must contain the early game startup guard.</value>
@@ -1293,14 +1293,29 @@
   <data name="UpdaterTrustUpdaterTrustContainsInvalidKeyIdentifiers" xml:space="preserve">
     <value>Updater trust contains invalid key identifiers.</value>
   </data>
+  <data name="UpdaterWindowBackupRetained" xml:space="preserve">
+    <value>Backup retained</value>
+  </data>
+  <data name="UpdaterWindowBackupsKept" xml:space="preserve">
+    <value>Your backups have been kept.</value>
+  </data>
   <data name="UpdaterWindowCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
   <data name="UpdaterWindowCancellationNeedsAttentionYourRecoveryCopiesHaveBeenKept" xml:space="preserve">
     <value>Cancellation needs attention. Your recovery copies have been kept. Open the tracker from your usual shortcut. </value>
   </data>
+  <data name="UpdaterWindowCancelling" xml:space="preserve">
+    <value>Cancelling safely</value>
+  </data>
   <data name="UpdaterWindowCancellingSafelyPleaseWaitWhileAnyChangedFilesAre" xml:space="preserve">
     <value>Cancelling safely. Please wait while any changed files are restored…</value>
+  </data>
+  <data name="UpdaterWindowCheckingBackup" xml:space="preserve">
+    <value>Checking the backup</value>
+  </data>
+  <data name="UpdaterWindowCheckingBackupDetail" xml:space="preserve">
+    <value>Verifying the retained files from the interrupted update.</value>
   </data>
   <data name="UpdaterWindowCheckingTheInterruptedUpdateAndItsRecoveryBackup" xml:space="preserve">
     <value>Checking the interrupted update and its recovery backup…</value>
@@ -1311,20 +1326,41 @@
   <data name="UpdaterWindowClosingTheTrackerAndWaitingForTheGameTo" xml:space="preserve">
     <value>Closing the tracker and waiting for the game to finish saving…</value>
   </data>
+  <data name="UpdaterWindowFiles" xml:space="preserve">
+    <value>{0:N0} of {1:N0} files</value>
+  </data>
   <data name="UpdaterWindowInstallingTheUpdateAndVerifyingFiles" xml:space="preserve">
     <value>Installing the update and verifying files…</value>
   </data>
   <data name="UpdaterWindowIronmonUpdate" xml:space="preserve">
     <value>Ironmon update</value>
   </data>
+  <data name="UpdaterWindowKeepClosed" xml:space="preserve">
+    <value>Keep the game and tracker closed during recovery.</value>
+  </data>
+  <data name="UpdaterWindowPleaseWait" xml:space="preserve">
+    <value>Please wait…</value>
+  </data>
   <data name="UpdaterWindowPreparingIndependentRecovery" xml:space="preserve">
     <value>Preparing independent recovery…</value>
+  </data>
+  <data name="UpdaterWindowRecoveryAttention" xml:space="preserve">
+    <value>Recovery needs attention</value>
   </data>
   <data name="UpdaterWindowRecoveryNeedsAttentionYourBackupsHaveBeenKept" xml:space="preserve">
     <value>Recovery needs attention. Your backups have been kept. </value>
   </data>
   <data name="UpdaterWindowRecoveryWasCancelledBeforeRestorationYourBackupsHaveBeen" xml:space="preserve">
     <value>Recovery was cancelled before restoration. Your backups have been kept. Reopen the tracker to resume recovery.</value>
+  </data>
+  <data name="UpdaterWindowRestored" xml:space="preserve">
+    <value>Installation restored</value>
+  </data>
+  <data name="UpdaterWindowRestoredDetail" xml:space="preserve">
+    <value>Your previous version of Ironmon is ready to use.</value>
+  </data>
+  <data name="UpdaterWindowRestoringFiles" xml:space="preserve">
+    <value>Restoring files</value>
   </data>
   <data name="UpdaterWindowRestoringThePreviousInstallation" xml:space="preserve">
     <value>Restoring the previous installation…</value>
@@ -1343,6 +1379,15 @@
   </data>
   <data name="UpdaterWindowTheUpdateWasCancelledYourInstalledGameAndTracker" xml:space="preserve">
     <value>The update was cancelled. Your installed game and tracker have not been replaced.</value>
+  </data>
+  <data name="UpdaterWindowUpdateAttention" xml:space="preserve">
+    <value>Update needs attention</value>
+  </data>
+  <data name="UpdaterWindowUpdateCancelled" xml:space="preserve">
+    <value>Update cancelled.</value>
+  </data>
+  <data name="UpdaterWindowUpdateComplete" xml:space="preserve">
+    <value>Update complete</value>
   </data>
   <data name="UpdateTransactionADestinationChangedImmediatelyBeforeItsPlannedMutation" xml:space="preserve">
     <value>A destination changed immediately before its planned mutation.</value>
@@ -1648,7 +1693,7 @@
     <value>Ironmon</value>
   </data>
   <data name="SetupReviewGame" xml:space="preserve">
-    <value>Infinite Fusion</value>
+    <value>Infinite Fusion Hoenn</value>
   </data>
   <data name="SetupReviewTrackerPackage" xml:space="preserve">
     <value>Tracker package</value>
@@ -1758,7 +1803,7 @@
     <value>Refresh versions</value>
   </data>
   <data name="SetupVersionsHint" xml:space="preserve">
-    <value>Only verified releases with available game files can be selected. Test releases may change and require manual reinstallation. Older versions may require a new folder. Installed versions cannot be downgraded.</value>
+    <value>Only verified releases with available game files can be selected. Test releases may change and require manual reinstallation. Older versions may need a new folder. Installed versions cannot be downgraded.</value>
   </data>
   <data name="SetupVersionsSelectAvailable" xml:space="preserve">
     <value>Select an available version, or keep the latest stable release.</value>
@@ -1774,5 +1819,77 @@
   </data>
   <data name="SetupVersionsTestRelease" xml:space="preserve">
     <value>{0} · Test release</value>
+  </data>
+  <data name="SetupWindowUpdate" xml:space="preserve">
+    <value>IRONMON UPDATE</value>
+  </data>
+  <data name="SetupWindowNewInstallation" xml:space="preserve">
+    <value>New installation</value>
+  </data>
+  <data name="SetupWindowExistingInstallation" xml:space="preserve">
+    <value>Existing installation</value>
+  </data>
+  <data name="SetupWindowDestination" xml:space="preserve">
+    <value>Game folder</value>
+  </data>
+  <data name="SetupWindowRecommended" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="SetupWindowMissingRuntime" xml:space="preserve">
+    <value>This PC needs the matching .NET runtime for this package.</value>
+  </data>
+  <data name="SetupWindowShortcutHint" xml:space="preserve">
+    <value>Launch Ironmon Tracker from your desktop.</value>
+  </data>
+  <data name="SetupWindowVersion" xml:space="preserve">
+    <value>Ironmon version</value>
+  </data>
+  <data name="SetupWindowLatest" xml:space="preserve">
+    <value>Latest stable</value>
+  </data>
+  <data name="SetupWindowAdvanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="SetupWindowTestRelease" xml:space="preserve">
+    <value>Test release</value>
+  </data>
+  <data name="SetupWindowDetails" xml:space="preserve">
+    <value>Installation details</value>
+  </data>
+  <data name="SetupWindowSaveWarning" xml:space="preserve">
+    <value>The game and tracker will close after Setup verifies the download.</value>
+  </data>
+  <data name="SetupWindowVerified" xml:space="preserve">
+    <value>Installation verified</value>
+  </data>
+  <data name="SetupWindowUpdateReady" xml:space="preserve">
+    <value>Ironmon and the tracker have been updated together.</value>
+  </data>
+  <data name="SetupWindowKeepClosed" xml:space="preserve">
+    <value>Keep the game and tracker closed during file replacement.</value>
+  </data>
+  <data name="SetupWindowReviewFolder" xml:space="preserve">
+    <value>Checking folder…</value>
+  </data>
+  <data name="SetupWindowProgress" xml:space="preserve">
+    <value>Installation in progress</value>
+  </data>
+  <data name="SetupWindowComplete" xml:space="preserve">
+    <value>UPDATE COMPLETE</value>
+  </data>
+  <data name="UpdaterWindowCancellingDetail" xml:space="preserve">
+    <value>Please wait while the updater checks which files need to be restored.</value>
+  </data>
+  <data name="SetupWindowUpdater" xml:space="preserve">
+    <value>Ironmon Updater</value>
+  </data>
+  <data name="SetupWindowMinimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="SetupWindowMaximize" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="SetupWindowRestore" xml:space="preserve">
+    <value>Restore window</value>
   </data>
 </root>
