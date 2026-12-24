@@ -13,6 +13,7 @@
   --link: #cbbaff;
   --warning: #ffdc9e;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(100%, min(1.13vw, 2vh), 187.5%);
   color: var(--ink);
   background: var(--background);
 }
@@ -49,7 +50,7 @@ svg {
 }
 
 .page-width {
-  width: min(72rem, 100% - 2 * clamp(.75rem, 2.6vw, 2.125rem));
+  width: calc(100% - 2 * clamp(.75rem, 2.6vw, 2.125rem));
   margin-inline: auto;
 }
 
@@ -365,7 +366,7 @@ h2 svg { color: var(--link); width: 1.3125rem; height: 1.3125rem; }
   letter-spacing: -.01em;
 }
 
-.install-steps p, .path-panel h3 + p { margin-top: .1875rem; }
+.install-steps p, .path-panel h3 + p { margin-top: .1875rem; text-wrap: pretty; }
 
 .guide-help {
   display: inline-flex;
@@ -501,6 +502,13 @@ footer {
 
 footer.page-width { padding-block: .75rem 1rem; margin-top: 1.0625rem; }
 footer .project-link { margin-left: auto; white-space: nowrap; }
+
+@media (min-width: 80rem) {
+  .page-width { width: min(92%, 95rem); }
+  .setup-banner { min-height: min(13.5vw, 14rem); }
+  .install-guide .path-panel { font-size: .9rem; }
+  .install-steps li + li { margin-top: 1.15rem; }
+}
 
 @media (max-width: 56rem) {
   .start-panels { grid-template-columns: 1.24fr 1fr; gap: .75rem; }
