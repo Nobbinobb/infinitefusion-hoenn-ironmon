@@ -65,6 +65,9 @@ public sealed class SetupWindowTests
     private const string _updateChangesImage = "update-changes.png";
     private const string _updateApprovedImage = "update-approved.png";
     private const string _testBadgeName = "_testBadge";
+    private const string _updateStartImage = "update-start.png";
+    private const string _updateProgressImage = "update-progress.png";
+    private const string _refreshMethod = "Refresh";
 
     /// <summary>
     /// Disables the smaller package on a clean machine while keeping its help keyboard-accessible and the default usable.
@@ -162,6 +165,7 @@ public sealed class SetupWindowTests
     /// Keeps download progress or the application-wait instruction visible at the minimum size without scrolling.
     /// </summary>
     /// <param name="waiting">Whether applications still need to close.</param>
+    /// <returns>Completion after rendering the complete plan with the real Setup controls.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -173,10 +177,14 @@ public sealed class SetupWindowTests
         fixture.Release.Write(GitHead, System.Text.Encoding.UTF8.GetBytes(SignedReleaseFixture.Commit));
         using var sprites = new CustomSpriteSheetInstaller();
         using var session = CreateSession(fixture, sprites);
-        await session.ReviewAsync(fixture.Release.Root, null, noActiveRun: true);
+        var destination = waiting ? fixture.Release.Root : Path.Combine(fixture.Release.Cache, NewDestination);
+        await session.ReviewAsync(destination, null, noActiveRun: true);
         Assert.NotNull(session.Review);
         typeof(SetupSession).GetField(BusyField, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(session, 1);
         var value = waiting ? new InstallationProgress(InstallationStage.WaitingForApplications) : new InstallationProgress(InstallationStage.DownloadingGame, 15234, 24243, 1384090310);
+        var plan = new SetupProgress(session.Review, session.NeedsWebView, waiting, waiting);
+        plan.Report(value);
+        typeof(SetupSession).GetProperty(nameof(SetupSession.Installation))!.SetValue(session, plan);
         typeof(SetupSession).GetProperty(nameof(SetupSession.Progress))!.SetValue(session, value);
         typeof(SetupSession).GetProperty(nameof(SetupSession.StartedAt))!.SetValue(session, Environment.TickCount64 - 120000);
         typeof(SetupSession).GetProperty(nameof(SetupSession.ProgressAt))!.SetValue(session, Environment.TickCount64);
@@ -187,11 +195,105 @@ public sealed class SetupWindowTests
             typeof(SetupWindow).GetMethod(RenderMethod, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.Invoke(window, null);
             Capture(window, waiting ? WaitingImage : ProgressImage);
             var bar = Descendants<ProgressBar>((DependencyObject)window.Content).Single();
-            Assert.Equal(waiting, bar.IsIndeterminate);
-            Assert.Equal(value.Completed, bar.Value);
-            Assert.Equal(Math.Max(1, value.Total), bar.Maximum);
+            Assert.False(bar.IsIndeterminate);
+            Assert.Equal(plan.Fraction, bar.Value);
+            Assert.Equal(1d, bar.Maximum);
+            var labels = Descendants<TextBlock>((DependencyObject)window.Content).Where(label => AutomationProperties.GetItemStatus(label).Length > 0).ToArray();
+            Assert.Equal(plan.Steps.Count, labels.Length);
+            Assert.Equal(waiting, labels.Any(label => label.Text == UpdaterText.SetupWindowDownloadSpriteSheets));
+            Assert.Equal(waiting, labels.Any(label => label.Text == UpdaterText.SetupWindowCreateADesktopShortcut));
+            var active = Assert.Single(labels, label => AutomationProperties.GetItemStatus(label) == UpdaterText.SetupWindowInProgress);
+            Assert.Equal(waiting ? UpdaterText.SetupWindowCloseApplications : UpdaterText.SetupWindowDownloadGame, active.Text);
             Assert.True(Buttons(window).Single(button => Equals(button.Content, UpdaterText.SetupWindowCancel)).IsEnabled);
             Assert.Contains(Descendants<TextBlock>((DependencyObject)window.Content), text => text.Text.Contains(value.Text, StringComparison.Ordinal));
+            typeof(SetupSession).GetField(BusyField, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(session, 0);
+            window.Close();
+        });
+    }
+
+    /// <summary>
+    /// Keeps the updater checklist in place and the same overall bar moving forward across repeated file checks.
+    /// </summary>
+    /// <returns>Completion after rendering the initial download, file installation and final verification.</returns>
+    [Fact]
+    public async Task StandaloneProgressShowsFutureStepsAndNeverRestartsTheBar()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        fixture.Release.Write(GameExe, [77, 90, 0]);
+        fixture.Release.Write(GameIni, System.Text.Encoding.UTF8.GetBytes(Ini));
+        fixture.Release.Write(GitHead, System.Text.Encoding.UTF8.GetBytes(SignedReleaseFixture.Commit));
+        var target = new StandaloneUpdateTarget(fixture.Release.Root, SignedReleaseFixture.VersionB, TransactionStorage.Hash(fixture.Release.Evidence.Manifest));
+        using var versions = await SetupReleaseCatalogFixture.CreateAsync(fixture.Release);
+        versions.HistoricalReleaseIsTest = true;
+        using var sprites = new CustomSpriteSheetInstaller();
+        using var session = CreateSession(fixture, sprites, versions, new Platform { WebViewAvailable = true });
+        session.BindUpdateTarget(target);
+        await session.ReviewAsync(fixture.Release.Root, null, true);
+        Assert.Null(session.Error);
+        Assert.NotNull(session.Review);
+        var plan = new SetupProgress(session.Review, false, false, false);
+        typeof(SetupSession).GetProperty(nameof(SetupSession.Installation))!.SetValue(session, plan);
+        typeof(SetupSession).GetField(BusyField, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(session, 1);
+        typeof(SetupSession).GetProperty(nameof(SetupSession.StartedAt))!.SetValue(session, Environment.TickCount64 - 47000);
+        typeof(SetupSession).GetProperty(nameof(SetupSession.ProgressAt))!.SetValue(session, Environment.TickCount64);
+        typeof(SetupSession).GetProperty(nameof(SetupSession.Progress))!.SetValue(session, new InstallationProgress(InstallationStage.DownloadingPackage));
+        RunSta(() =>
+        {
+            var window = new SetupWindow(session);
+            var content = (DependencyObject)window.Content;
+            Capture(window, _updateStartImage);
+            var bar = Descendants<ProgressBar>(content).Single();
+            Assert.Equal(0d, bar.Value);
+            string[] expected = [UpdaterText.SetupWindowDownloadUpdate, UpdaterText.SetupWindowVerifyDownload, UpdaterText.SetupWindowBackUpFiles, UpdaterText.SetupWindowCloseApplications, UpdaterText.SetupWindowInstallFiles, UpdaterText.SetupWindowVerifyInstallation];
+            var initial = Descendants<TextBlock>(content).Where(label => AutomationProperties.GetItemStatus(label).Length > 0).ToArray();
+            Assert.Equal(expected, initial.Select(label => label.Text));
+            Assert.Equal(UpdaterText.SetupWindowInProgress, AutomationProperties.GetItemStatus(initial[0]));
+            Assert.All(initial.Skip(1), label => Assert.Equal(UpdaterText.SetupWindowPending, AutomationProperties.GetItemStatus(label)));
+            InstallationProgress[] measurements =
+            [
+                new(InstallationStage.DownloadingPackage, 512, 1024),
+                new(InstallationStage.ExtractingFiles, 4, 4),
+                new(InstallationStage.DownloadingPackage, 0, 512),
+                new(InstallationStage.PreparingRecovery),
+                new(InstallationStage.WaitingForApplications),
+                new(InstallationStage.CheckingInstallation, 15, 15),
+                new(InstallationStage.VerifyingRecovery, 22, 22),
+                new(InstallationStage.VerifyingRecovery, 0, 5),
+                new(InstallationStage.InstallingFiles, 148, 216),
+                new(InstallationStage.VerifyingInstallation, 16, 16),
+                new(InstallationStage.VerifyingGame, 1, 200),
+                new(InstallationStage.VerifyingComponents, 8, 8)
+            ];
+            foreach (var measurement in measurements)
+            {
+                var previous = bar.Value;
+                plan.Report(measurement);
+                typeof(SetupSession).GetProperty(nameof(SetupSession.Progress))!.SetValue(session, measurement);
+                typeof(SetupWindow).GetMethod(_refreshMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
+                Assert.Same(bar, Descendants<ProgressBar>(content).Single());
+                Assert.False(bar.IsIndeterminate);
+                Assert.InRange(bar.Value, previous, 0.99);
+                var labels = Descendants<TextBlock>(content).Where(label => AutomationProperties.GetItemStatus(label).Length > 0).ToArray();
+                Assert.Equal(expected, labels.Select(label => label.Text));
+                Assert.Single(labels, label => AutomationProperties.GetItemStatus(label) == UpdaterText.SetupWindowInProgress);
+                if (measurement.Stage == InstallationStage.InstallingFiles)
+                {
+                    Assert.All(labels.Take(4), label => Assert.Equal(UpdaterText.SetupWindowCompleted, AutomationProperties.GetItemStatus(label)));
+                    Assert.Equal(UpdaterText.SetupWindowInProgress, AutomationProperties.GetItemStatus(labels[4]));
+                    Assert.Equal(UpdaterText.SetupWindowPending, AutomationProperties.GetItemStatus(labels[5]));
+                    Capture(window, _updateProgressImage);
+                }
+            }
+
+            Assert.Equal(SetupStep.VerifyInstallation, plan.Current);
+            Assert.Equal(0.99, bar.Value);
+            var restore = new InstallationProgress(InstallationStage.RestoringFiles, 4, 10);
+            plan.Report(restore);
+            typeof(SetupSession).GetProperty(nameof(SetupSession.Progress))!.SetValue(session, restore);
+            typeof(SetupWindow).GetMethod(_refreshMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
+            Assert.True(bar.IsIndeterminate);
+            Assert.DoesNotContain(Descendants<TextBlock>(content), label => AutomationProperties.GetItemStatus(label).Length > 0);
+            Assert.Contains(Descendants<TextBlock>(content), label => label.Text == restore.Text);
             typeof(SetupSession).GetField(BusyField, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(session, 0);
             window.Close();
         });

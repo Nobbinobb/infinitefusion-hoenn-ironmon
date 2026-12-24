@@ -22,8 +22,9 @@ public static class ReleaseArchive
     /// <param name="destination">A new private extraction directory.</param>
     /// <param name="files">The exact signed file inventory.</param>
     /// <param name="cancellationToken">The extraction cancellation token.</param>
+    /// <param name="stage">The operation owning these file counts, including game preparation during a parallel package download.</param>
     /// <returns>A task completing only after all expected entries are verified.</returns>
-    public static async Task ExtractAsync(string archivePath, GameFileContent expectedArchive, string destination, IReadOnlyList<ReleaseFile> files, CancellationToken cancellationToken = default)
+    public static async Task ExtractAsync(string archivePath, GameFileContent expectedArchive, string destination, IReadOnlyList<ReleaseFile> files, CancellationToken cancellationToken = default, InstallationStage stage = InstallationStage.ExtractingFiles)
     {
         var root = PlainPaths.Full(destination);
         if (Path.Exists(root))
@@ -50,7 +51,7 @@ public static class ReleaseArchive
             if (archive.Entries.Count > MaximumEntries)
                 throw new InvalidDataException(UpdaterText.ReleaseArchiveThePackageArchiveContainsTooManyEntries);
 
-            InstallationProgressScope.Report(new(InstallationStage.ExtractingFiles, 0, expected.Count));
+            InstallationProgressScope.Report(new(stage, 0, expected.Count));
             foreach (var entry in archive.Entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -95,7 +96,7 @@ public static class ReleaseArchive
                     throw new InvalidDataException(UpdaterText.ReleaseArchiveAnExtractedFileFailedItsSignedContentVerification);
 
                 extracted.Add(relative);
-                InstallationProgressScope.Report(new(InstallationStage.ExtractingFiles, extracted.Count, expected.Count));
+                InstallationProgressScope.Report(new(stage, extracted.Count, expected.Count));
             }
 
             if (extracted.Count != expected.Count)

@@ -147,6 +147,7 @@ public sealed class CombinedUpdateTests(PinnedGitFixture tool) : IClassFixture<P
     /// Prepares the game while the tracker download is held, then reports the remaining download or drains cancellation.
     /// </summary>
     /// <param name="cancel">Whether to cancel while the independent package is still downloading.</param>
+    /// <returns>Completion after the delayed transfer is cancelled or verified and staged.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -163,8 +164,12 @@ public sealed class CombinedUpdateTests(PinnedGitFixture tool) : IClassFixture<P
         var downloads = new ReleaseDownloadStore(release.Cache, source);
         var coordinator = new CombinedUpdate(release.Verifier, downloads, SignedReleaseFixture.Runtime(), new CombinedGamePreparation(tool.Cache, game.Policy, game.Staging), Verification(game, release));
         var remainingDownload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verifyingPackage = false;
         using var progress = new InstallationProgressScope(value =>
         {
+            if (value.Stage == InstallationStage.ExtractingFiles)
+                verifyingPackage = true;
+
             if (value.Stage == InstallationStage.DownloadingPackage && value.Total == asset.Bytes)
                 remainingDownload.TrySetResult();
         });
@@ -174,6 +179,7 @@ public sealed class CombinedUpdateTests(PinnedGitFixture tool) : IClassFixture<P
         {
             await remainingDownload.Task.WaitAsync(cancellation.Token);
             Assert.False(preparing.IsCompleted);
+            Assert.False(verifyingPackage);
             if (cancel)
             {
                 await cancellation.CancelAsync();
@@ -184,6 +190,7 @@ public sealed class CombinedUpdateTests(PinnedGitFixture tool) : IClassFixture<P
             {
                 source.Release.TrySetResult();
                 var prepared = await preparing;
+                Assert.True(verifyingPackage);
                 var engine = new UpdateTransaction(new SignedIronmonAuthority(release.Verifier, SignedReleaseFixture.Runtime(), Verification(game, release)), _ => Task.CompletedTask);
                 await engine.DiscardPreparedAsync(release.Root, prepared.TransactionId);
             }
@@ -258,6 +265,7 @@ public sealed class CombinedUpdateTests(PinnedGitFixture tool) : IClassFixture<P
     /// <summary>
     /// Excludes retired binary history from fresh downloads while preserving subsequent launcher pulls and signed preparation.
     /// </summary>
+    /// <returns>Completion after the prepared game accepts the next launcher update.</returns>
     [Fact]
     public async Task FreshGameOmitsHistoricalAssetsAndStillAcceptsLauncherUpdates()
     {
@@ -282,7 +290,8 @@ public sealed class CombinedUpdateTests(PinnedGitFixture tool) : IClassFixture<P
         Assert.Equal(OneCommit, await game.RunAsync(checkout, CountCommits, Count, Head));
         Assert.NotEqual(0, (await game.Git.RunAsync(checkout, [CatFile, Exists, retiredCommit + ':' + HistoricalAsset])).ExitCode);
         Assert.InRange(Directory.EnumerateFiles(Path.Combine(prepared.Metadata, ObjectsDirectory, PackDirectory), PackPattern).Sum(path => new FileInfo(path).Length), 1, 1024 * 1024);
-        Assert.Contains(values, value => value.Stage == InstallationStage.ExtractingFiles && value.Completed == inventory.Files.Length);
+        Assert.Contains(values, value => value.Stage == InstallationStage.PreparingGame && value.Completed == inventory.Files.Length);
+        Assert.DoesNotContain(values, value => value.Stage == InstallationStage.ExtractingFiles);
         await game.RunAsync(checkout, Reset, Hard, Head);
         await File.AppendAllTextAsync(Path.Combine(game.Upstream, ZipGameFixture.TextFile), PlayerEdit);
         await CommitFixtureAsync(game);
