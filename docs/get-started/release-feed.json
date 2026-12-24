@@ -2,6 +2,66 @@
   "releases": [
     {
       "draft": false,
+      "tag_name": "v0.12.0",
+      "prerelease": true,
+      "published_at": "2026-12-24T19:40:29.0000000Z",
+      "body": "# Ironmon 0.12.0\n\nThis Windows x64 test release brings a redesigned tracker and Setup to\nPokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1). We may replace the\ndownloads during testing without changing the displayed version.\n\n## What changed\n\n- The tracker has new layouts for starting and continuing runs, comparing\n  your Pokémon with opponents, choosing items, browsing encounters and\n  reviewing past runs. The wardrobe and settings use the same design.\n- Player and Enemy show battle stages alongside the fusion stats. In Doubles,\n  switch between opponents to see each one's observed PP. The Defense view\n  sorts attacks by maximum damage and lets you change the display unit.\n- Optional **Encounter controls** are off by default. Enable them under\n  **Settings → Features → Game session**. In **Lookup → Encounters**, you can\n  favor or exclude Pokémon you have seen in the current run. Sightings made\n  before installing this build need to be recorded again.\n- Setup shows the destination, package type and version before installation.\n  The [Get Started page](https://ironmon-infinitefusion.com/get-started/)\n  puts installation steps beside the controls and lets you filter ZIPs by\n  the version of Hoenn you have installed.\n\n## Before updating\n\n**Finish your active run before updating from Hoenn 1.3.2.** Setup and the\nupdater install the matching game version. For manual ZIP installs, use\nHoenn 1.3.4.\n\nBack up your game saves and `%LOCALAPPDATA%\\IronmonTracker`. This release\nkeeps the run format introduced in 0.11.0. If you are upgrading from 0.10.2\nor earlier, start a new Ironmon save. The first launch clears the legacy\nRun Archive. Keep the old installation and backups to revisit those runs.\n\n## How to test\n\n- **From 0.11.0**, enable **Include test releases** in the tracker and check\n  for updates. To try the redesigned standalone updater as well, enable\n  **Use test updater builds** under **Settings → Updates** before starting\n  the update. These two settings are independent.\n- **For a fresh installation or an upgrade from 0.10.2 or earlier**, download\n  `Ironmon-Setup-win-x64.exe`. Expand **Ironmon version** on the first screen\n  and choose **0.12.0 (Test release)**. Setup defaults to the stable release.\n- **For a manual installation**, use one complete ZIP. The standard ZIP\n  includes the runtime. The smaller runtime-required ZIP needs the\n  [Windows x64 .NET 11 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0#runtime-11.0.0).\n- **For a replacement build of 0.12.0**, download Setup again and select\n  the same version, or reinstall the complete matching ZIP. Automatic\n  tracker updates require a higher display version.\n\n\n## Build provenance\n\nApproved source: 51a61400393525497cb10934d3fe5a292d19a113\nInfinite Fusion: 27a838173102e0e3ac8eee95ce896ee93626c5cb\nInput fingerprint: 62f1222635eef756cf698a479ea7fb197662d4036f7d863decb5fd9d4129da20\nVerified build: https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/51649241878\n\nDownload the installer or one of the two Ironmon ZIPs. SHA256SUMS.txt lists the published checksums. The updater reads the JSON metadata automatically. Build audits, test reports and detailed provenance remain in the verified workflow's Actions artifacts.\n",
+      "body_html": "<h1>Ironmon 0.12.0</h1>\n<p>This Windows x64 test release brings a redesigned tracker and Setup to<br>\nPokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1). We may replace the<br>\ndownloads during testing without changing the displayed version.</p>\n<h2>What changed</h2>\n<ul>\n<li>The tracker has new layouts for starting and continuing runs, comparing<br>\nyour Pokémon with opponents, choosing items, browsing encounters and<br>\nreviewing past runs. The wardrobe and settings use the same design.</li>\n<li>Player and Enemy show battle stages alongside the fusion stats. In Doubles,<br>\nswitch between opponents to see each one's observed PP. The Defense view<br>\nsorts attacks by maximum damage and lets you change the display unit.</li>\n<li>Optional <strong>Encounter controls</strong> are off by default. Enable them under<br>\n<strong>Settings → Features → Game session</strong>. In <strong>Lookup → Encounters</strong>, you can<br>\nfavor or exclude Pokémon you have seen in the current run. Sightings made<br>\nbefore installing this build need to be recorded again.</li>\n<li>Setup shows the destination, package type and version before installation.<br>\nThe <a href=\"https://ironmon-infinitefusion.com/get-started/\" rel=\"nofollow\">Get Started page</a><br>\nputs installation steps beside the controls and lets you filter ZIPs by<br>\nthe version of Hoenn you have installed.</li>\n</ul>\n<h2>Before updating</h2>\n<p><strong>Finish your active run before updating from Hoenn 1.3.2.</strong> Setup and the<br>\nupdater install the matching game version. For manual ZIP installs, use<br>\nHoenn 1.3.4.</p>\n<p>Back up your game saves and <code>%LOCALAPPDATA%\\IronmonTracker</code>. This release<br>\nkeeps the run format introduced in 0.11.0. If you are upgrading from 0.10.2<br>\nor earlier, start a new Ironmon save. The first launch clears the legacy<br>\nRun Archive. Keep the old installation and backups to revisit those runs.</p>\n<h2>How to test</h2>\n<ul>\n<li><strong>From 0.11.0</strong>, enable <strong>Include test releases</strong> in the tracker and check<br>\nfor updates. To try the redesigned standalone updater as well, enable<br>\n<strong>Use test updater builds</strong> under <strong>Settings → Updates</strong> before starting<br>\nthe update. These two settings are independent.</li>\n<li><strong>For a fresh installation or an upgrade from 0.10.2 or earlier</strong>, download<br>\n<code>Ironmon-Setup-win-x64.exe</code>. Expand <strong>Ironmon version</strong> on the first screen<br>\nand choose <strong>0.12.0 (Test release)</strong>. Setup defaults to the stable release.</li>\n<li><strong>For a manual installation</strong>, use one complete ZIP. The standard ZIP<br>\nincludes the runtime. The smaller runtime-required ZIP needs the<br>\n<a href=\"https://dotnet.microsoft.com/en-us/download/dotnet/11.0#runtime-11.0.0\" rel=\"nofollow\">Windows x64 .NET 11 Runtime</a>.</li>\n<li><strong>For a replacement build of 0.12.0</strong>, download Setup again and select<br>\nthe same version, or reinstall the complete matching ZIP. Automatic<br>\ntracker updates require a higher display version.</li>\n</ul>\n<h2>Build provenance</h2>\n<p>Approved source: <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/51a61400393525497cb10934d3fe5a292d19a113/hovercard\" href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/51a61400393525497cb10934d3fe5a292d19a113\"><tt>51a6140</tt></a><br>\nInfinite Fusion: 27a838173102e0e3ac8eee95ce896ee93626c5cb<br>\nInput fingerprint: 62f1222635eef756cf698a479ea7fb197662d4036f7d863decb5fd9d4129da20<br>\nVerified build: <a href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/51649241878\">https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/51649241878</a></p>\n<p>Download the installer or one of the two Ironmon ZIPs. SHA256SUMS.txt lists the published checksums. The updater reads the JSON metadata automatically. Build audits, test reports and detailed provenance remain in the verified workflow's Actions artifacts.</p>",
+      "assets": [
+        {
+          "name": "Ironmon-Setup-win-x64.exe",
+          "state": "uploaded"
+        },
+        {
+          "name": "Ironmon-v0.12.0-win-x64-runtime-required.zip",
+          "state": "uploaded"
+        },
+        {
+          "name": "Ironmon-v0.12.0-win-x64.zip",
+          "state": "uploaded"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "state": "uploaded"
+        },
+        {
+          "name": "update-data.json",
+          "state": "uploaded"
+        },
+        {
+          "name": "update-manifest.json",
+          "state": "uploaded"
+        },
+        {
+          "name": "update-manifest.sig.json",
+          "state": "uploaded"
+        }
+      ]
+    },
+    {
+      "draft": false,
+      "tag_name": "updater-v1.1.0",
+      "prerelease": true,
+      "published_at": "2026-12-24T18:55:23.0000000Z",
+      "body": "This mutable test release brings the new Ironmon design to the standalone Windows x64 updater. Review the installation, check file changes and follow download and installation progress in the updated window.\n\nTo try it, enable **Settings → Updates → Use test updater builds** in a compatible tracker before starting an update. The tracker downloads and verifies the updater automatically. **Include test releases** separately controls which game and tracker builds are offered.\n\nApproved source: 298bdb1f2f2416a4703e35c0e1fa271d1dfbf7e5",
+      "body_html": "<p>This mutable test release brings the new Ironmon design to the standalone Windows x64 updater. Review the installation, check file changes and follow download and installation progress in the updated window.</p>\n<p>To try it, enable <strong>Settings → Updates → Use test updater builds</strong> in a compatible tracker before starting an update. The tracker downloads and verifies the updater automatically. <strong>Include test releases</strong> separately controls which game and tracker builds are offered.</p>\n<p>Approved source: <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/298bdb1f2f2416a4703e35c0e1fa271d1dfbf7e5/hovercard\" href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/298bdb1f2f2416a4703e35c0e1fa271d1dfbf7e5\"><tt>298bdb1</tt></a></p>",
+      "assets": [
+        {
+          "name": "Ironmon-Standalone-Updater-win-x64.exe",
+          "state": "uploaded"
+        },
+        {
+          "name": "updater-bootstrap.json",
+          "state": "uploaded"
+        },
+        {
+          "name": "updater-bootstrap.sig.json",
+          "state": "uploaded"
+        }
+      ]
+    },
+    {
+      "draft": false,
       "tag_name": "v0.11.0",
       "prerelease": false,
       "published_at": "2026-12-13T01:18:51.0000000Z",
@@ -41,10 +101,10 @@
     {
       "draft": false,
       "tag_name": "updater-v1.0.1",
-      "prerelease": true,
+      "prerelease": false,
       "published_at": "2026-12-01T18:43:29.0000000Z",
-      "body": "# Ironmon standalone updater 1.0.1\n\nThis opt-in test build simplifies the review opened from the tracker. It hides the sprite sheet and desktop shortcut rows and still shows required prerequisites and download sizes.\n\nIn Ironmon Tracker 0.11.0, enable **Settings → Updates → Use test updater builds** to use this updater when applying a game or tracker update.\n\nApproved source: a3f9a9ace37e3d66ebbb90e6c917c9f617bc0816\nVerified build: https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/46716821488",
-      "body_html": "<h1>Ironmon standalone updater 1.0.1</h1>\n<p>This opt-in test build simplifies the review opened from the tracker. It hides the sprite sheet and desktop shortcut rows and still shows required prerequisites and download sizes.</p>\n<p>In Ironmon Tracker 0.11.0, enable <strong>Settings → Updates → Use test updater builds</strong> to use this updater when applying a game or tracker update.</p>\n<p>Approved source: <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/a3f9a9ace37e3d66ebbb90e6c917c9f617bc0816/hovercard\" href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/a3f9a9ace37e3d66ebbb90e6c917c9f617bc0816\"><tt>a3f9a9a</tt></a><br>\nVerified build: <a href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/46716821488\">https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/46716821488</a></p>",
+      "body": "# Ironmon standalone updater 1.0.1\n\nThis release simplifies the installation review that opens from the tracker. It hides the sprite sheet and desktop shortcut options while keeping prerequisites and download sizes visible.\n\nSelect **Update** in Ironmon Tracker 0.11.0 or later. The tracker downloads and verifies the stable updater automatically. Leave **Use test updater builds** off to stay on the stable channel.\n\nApproved source: a3f9a9ace37e3d66ebbb90e6c917c9f617bc0816\nVerified build: https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/46716821488",
+      "body_html": "<h1>Ironmon standalone updater 1.0.1</h1>\n<p>This release simplifies the installation review that opens from the tracker. It hides the sprite sheet and desktop shortcut options while keeping prerequisites and download sizes visible.</p>\n<p>Select <strong>Update</strong> in Ironmon Tracker 0.11.0 or later. The tracker downloads and verifies the stable updater automatically. Leave <strong>Use test updater builds</strong> off to stay on the stable channel.</p>\n<p>Approved source: <a class=\"commit-link\" data-hovercard-type=\"commit\" data-hovercard-url=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/a3f9a9ace37e3d66ebbb90e6c917c9f617bc0816/hovercard\" href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/commit/a3f9a9ace37e3d66ebbb90e6c917c9f617bc0816\"><tt>a3f9a9a</tt></a><br>\nVerified build: <a href=\"https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/46716821488\">https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/actions/runs/46716821488</a></p>",
       "assets": [
         {
           "name": "Ironmon-Standalone-Updater-win-x64.exe",
@@ -604,5 +664,5 @@
     }
   ],
   "latestTag": "v0.11.0",
-  "capturedAt": "2026-12-24T18:25:09.7670242+00:00"
+  "capturedAt": "2026-12-24T20:28:14.3826813+00:00"
 }
