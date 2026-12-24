@@ -11,7 +11,7 @@ const firstNewRunVersion = "0.11.0";
 const releaseCacheKey = "ironmon-get-started:releases:v1";
 const releaseCacheDuration = 5 * 60_000;
 const zipCompatibility = new Map([
-  ["1.3.2", /^0\.(?:10\.2|11\.0)$/],
+  ["1.3.2", /^0\.(?:10\.2|11\.0|12\.0)$/],
   ["1.2.2", /^0\.(?:10\.[01]|8\.(?:[0-9]|1[0-5]))$/],
   ["6.8.0", /^0\.(?:2\.(?:[1-9]|[1-9][0-9]+)|[3-6]\.\d+|7\.[0-9])$/],
 ]);
