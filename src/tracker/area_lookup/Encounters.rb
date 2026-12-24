@@ -557,7 +557,10 @@ module Ironmon
         tracker_area_encounter_environment(entry["encounter_type"]) ==
           environment
       end
-    end.map { |environment| { "key" => environment } }
+    end.map do |environment|
+      count = metadata.count { |entry| tracker_area_encounter_environment(entry["encounter_type"]) == environment }
+      { "key" => environment, "slot_count" => count }
+    end
     tables_by_map = Hash.new { |hash, key| hash[key] = [] }
     metadata.each do |entry|
       next if !overworld_encounter_environment?(entry["encounter_type"])
@@ -569,7 +572,7 @@ module Ironmon
     has_cross_tables = tables_by_map.values.any? do |tables|
       tables.uniq.length > 1
     end
-    environments << { "key" => "cross" } if has_cross_tables
+    environments << { "key" => "cross", "slot_count" => 0 } if has_cross_tables
     return environments
   end
 end

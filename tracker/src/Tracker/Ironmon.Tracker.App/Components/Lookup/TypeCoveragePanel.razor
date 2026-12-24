@@ -1,15 +1,16 @@
 @using System.Globalization
 
 <section class="type-coverage" aria-label="@Text["Lookup.Coverage.Title"]">
+    @ChildContent
+    <div class="prism-attacks">
     <header class="type-coverage-heading">
         <h3>@Text["Lookup.Coverage.AttackingTypes"]</h3>
-        <button type="button" class="coverage-reset obsidian-button" disabled="@(!Selection.IsManual)" @onclick="ResetToCurrentMoves">
-            <ObsidianIcon Kind="ObsidianIconKind.Reset" />
+        <button type="button" class="coverage-reset tracker-base-button" disabled="@(!Selection.IsManual)" @onclick="ResetToCurrentMoves">
+            <UiIcon Kind="UiIconKind.Reset" />
             @Text["Lookup.Coverage.CurrentMoves"]
         </button>
     </header>
-    @ChildContent
-    <p class="coverage-description">@Text["Lookup.Coverage.Description"]</p>
+    <p class="coverage-description tracker-sr-only">@Text["Lookup.Coverage.Description"]</p>
 
     <div class="coverage-type-grid" aria-label="@Text["Lookup.Coverage.TypeSelection"]">
         @foreach (string type in PokemonTypeCatalog.StandardTypes)
@@ -28,9 +29,11 @@
     {
         <p class="coverage-type-source-note">
             <span class="coverage-type-source-marker" aria-hidden="true"></span>
-            @Text["Lookup.Coverage.CurrentMoveIndicator"]
+            @Text["Prism.Coverage.Current"] <span aria-hidden="true">✓</span> @Text["Prism.Coverage.Selected"]
         </p>
     }
+
+    </div>
 
     @if (_compatibility != TypeCoverageCompatibilityStatus.Compatible)
     {
@@ -48,20 +51,44 @@
     }
     else
     {
+        <div class="prism-coverage-results">
+        <h3>@Text["Prism.Coverage.Best"]</h3>
+        <div class="prism-coverage-head"><span>@Text["Prism.Coverage.BestHit"]</span><span>@Text["Prism.Coverage.Pokemon"]</span><span>@Text["Prism.Coverage.Chance"]</span></div>
         <div class="coverage-buckets" aria-label="@Text["Lookup.Coverage.Results"]" aria-live="polite">
             @foreach (TypeCoverageBucketResult bucket in _calculation.Buckets)
             {
-                <article class="coverage-bucket @GetBucketClass(bucket.Effectiveness)">
+                <button type="button" class="coverage-bucket @GetBucketClass(bucket.Effectiveness)" @onclick="() => SelectBucket(bucket.Effectiveness)">
                     <span>@GetEffectivenessLabel(bucket.Effectiveness)</span>
                     <strong>@bucket.Count.ToString("N0", CultureInfo.CurrentCulture)</strong>
                     <small>@Text["Lookup.Coverage.Percentage", bucket.Percentage.ToString("0.0", CultureInfo.CurrentCulture)]</small>
-                </article>
+                    <progress aria-hidden="true" max="100" value="@bucket.Percentage.ToString(CultureInfo.InvariantCulture)"></progress>
+                    <UiIcon Kind="UiIconKind.ChevronRight" />
+                </button>
             }
         </div>
 
+        @if (_selectedBucket is { } effectiveness && _context is not null)
+        {
+            <ModalDialog Title="@Text["Prism.Coverage.Title", GetEffectivenessLabel(effectiveness)]" Closed="() => SelectBucket(null)">
+                <p>@Text["Prism.Coverage.Method"]</p>
+                @if (_context.Policy != TypeCoveragePolicy.CustomFusionsOnly)
+                {
+                    <p>@DescribePool(TypeCoveragePolicy.NormalOnly, effectiveness)</p>
+                }
+                @if (_context.Policy != TypeCoveragePolicy.NormalOnly)
+                {
+                    <p>@DescribePool(TypeCoveragePolicy.CustomFusionsOnly, effectiveness)</p>
+                }
+                @if (_context.Policy == TypeCoveragePolicy.Mixed)
+                {
+                    <p>@Text["Lookup.Coverage.MixedWeighting"]</p>
+                }
+            </ModalDialog>
+        }
         @if (_context?.Policy == TypeCoveragePolicy.Mixed)
         {
-            <p class="coverage-weighting-note">@Text["Lookup.Coverage.MixedWeighting"]</p>
+            <p class="coverage-weighting-note">@Text["Prism.Coverage.Mixed"]</p>
         }
+        </div>
     }
 </section>

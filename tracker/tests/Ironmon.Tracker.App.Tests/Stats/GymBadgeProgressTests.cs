@@ -1,4 +1,4 @@
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -12,8 +12,8 @@ namespace Ironmon.Tracker.App.Tests.Stats;
 /// </summary>
 public sealed class GymBadgeProgressTests
 {
-    private const string _earnedClass = "obsidian-badge earned";
-    private const string _unknownClass = "obsidian-badge unknown";
+    private const string _earnedClass = "tracker-base-badge earned";
+    private const string _unknownClass = "tracker-base-badge unknown";
     private const string _buttonTag = "<button";
     private const string _dialogRole = "role=\"dialog\"";
 

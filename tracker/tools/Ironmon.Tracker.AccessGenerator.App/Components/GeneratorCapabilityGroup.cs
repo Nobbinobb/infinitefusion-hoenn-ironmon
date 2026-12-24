@@ -11,7 +11,7 @@ namespace Ironmon.Tracker.AccessGenerator.App.Components;
 /// <exception cref="ArgumentException">Thrown when resourceKey is empty.</exception>
 /// <exception cref="ArgumentNullException">Thrown when capabilities is null.</exception>
 /// <remarks>Initializes an immutable generator capability group.</remarks>
-public sealed class GeneratorCapabilityGroup(string resourceKey, IReadOnlyList<string> capabilities, ObsidianIconKind icon)
+public sealed class GeneratorCapabilityGroup(string resourceKey, IReadOnlyList<string> capabilities, UiIconKind icon)
 {
     private const string _shortNameSuffix = ".ShortName";
     private const string _descriptionSuffix = ".Description";
@@ -19,7 +19,7 @@ public sealed class GeneratorCapabilityGroup(string resourceKey, IReadOnlyList<s
     /// <summary>
     /// Gets the outline icon used in the group navigation.
     /// </summary>
-    public ObsidianIconKind Icon { get; } = icon;
+    public UiIconKind Icon { get; } = icon;
 
     /// <summary>
     /// Gets the compact navigation label resource key.

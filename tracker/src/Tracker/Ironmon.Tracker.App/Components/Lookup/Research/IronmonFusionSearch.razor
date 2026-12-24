@@ -1,0 +1,48 @@
+<section class="lookup-relations fusion-search" aria-label="@Text["Lookup.Fusion.IronmonFusionSearch"]">
+    <header>
+        <div>
+            <p class="section-label">@Text["Lookup.Fusion.IronmonFusionsHeading"]</p>
+            <span>@Text["Lookup.Fusion.FusionSearchDescription"]</span>
+        </div>
+    </header>
+
+    <SpeciesSearchField @bind-Value="_query" @bind-Value:after="QueryChangedAsync" Disabled="@_loading"
+                        Placeholder="@Text["Lookup.Fusion.SearchSecondMaterial"]" Label="@Text["Lookup.Fusion.SecondFusionMaterial"]"
+                        ActionLabel="@Text[string.IsNullOrWhiteSpace(_query) ? "Prism.Research.Browse" : "Lookup.Fusion.Search"]" Search="SearchAsync" />
+
+    @if (_error is not null)
+    {
+        <p class="lookup-error" role="alert">@_error</p>
+    }
+    else if (_loading)
+    {
+        <p class="lookup-message">@Text["Lookup.Fusion.CalculatingFusionData"]</p>
+    }
+    else if (_searched && _matches.Count == 0)
+    {
+        <p class="lookup-message">@Text["Lookup.Fusion.NoMatchingNormalPokemon"]</p>
+    }
+
+    @if (_matches.Count > 0 && _outcomes.Count == 0)
+    {
+        <SpeciesResults Matches="_matches" Total="_matchTotal" MaterialPicker="true" GameRoot="@GameRoot" Disabled="@_loading" Selected="SelectMaterialAsync" />
+        <PageNavigator State="_searchPagination" Total="_matchTotal" Label="@Text["Lookup.Fusion.FusionMaterialSearchPages"]" Previous="PreviousPageAsync" Next="NextPageAsync" Disabled="@_loading" />
+    }
+
+    @if (_outcomes.Count > 0)
+    {
+        <button type="button" class="tracker-base-button" @onclick="ChangeMaterial">@Text["Prism.Research.ChangeMaterial"]</button>
+        <div class="fusion-outcomes" aria-label="@Text["Lookup.Fusion.IronmonFusionResults"]">
+            @foreach (FusionOutcomeSnapshot outcome in _outcomes)
+            {
+                <div class="fusion-outcome">
+                    <PokemonRelationButton Relation="@outcome.Body" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                    <span class="fusion-operator">+</span>
+                    <PokemonRelationButton Relation="@outcome.Head" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                    <span class="fusion-operator">→</span>
+                    <PokemonRelationButton Relation="@outcome.Result" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                </div>
+            }
+        </div>
+    }
+</section>

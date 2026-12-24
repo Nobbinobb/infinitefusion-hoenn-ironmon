@@ -21,6 +21,12 @@ public partial class DebugDevelopmentControls
     private bool _evolutionsLoading;
 
     /// <summary>
+    /// Gets or sets whether only auto-revive may be changed during an active battle.
+    /// </summary>
+    [Parameter]
+    public bool InBattle { get; set; }
+
+    /// <summary>
     /// Gets or initializes the connected-game request client.
     /// </summary>
     [Inject]
@@ -31,6 +37,41 @@ public partial class DebugDevelopmentControls
     /// </summary>
     [Parameter]
     public string? MemberId { get; set; }
+
+    /// <summary>
+    /// Gets whether AutoRevive changes are authorized.
+    /// </summary>
+    private bool CanAutoRevive => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentAutoRevive);
+
+    /// <summary>
+    /// Gets whether full healing is authorized.
+    /// </summary>
+    private bool CanFullHeal => !InBattle && Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentFullHeal);
+
+    /// <summary>
+    /// Gets whether level adjustment is authorized.
+    /// </summary>
+    private bool CanLevel => !InBattle && Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentLevel);
+
+    /// <summary>
+    /// Gets whether ability changes are authorized.
+    /// </summary>
+    private bool CanAbility => !InBattle && Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentChangeAbility);
+
+    /// <summary>
+    /// Gets whether move changes are authorized.
+    /// </summary>
+    private bool CanMoves => !InBattle && Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentChangeMoves);
+
+    /// <summary>
+    /// Gets whether item grants are authorized.
+    /// </summary>
+    private bool CanGiveItem => !InBattle && Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentGiveItem);
+
+    /// <summary>
+    /// Gets whether evolution and devolution changes are authorized.
+    /// </summary>
+    private bool CanEvolution => !InBattle && Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentEvolution);
 
     /// <summary>
     /// Starts loading development state after the component's initial render.
@@ -44,41 +85,6 @@ public partial class DebugDevelopmentControls
 
         return Task.CompletedTask;
     }
-
-    /// <summary>
-    /// Gets whether AutoRevive changes are authorized.
-    /// </summary>
-    private bool CanAutoRevive => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentAutoRevive);
-
-    /// <summary>
-    /// Gets whether full healing is authorized.
-    /// </summary>
-    private bool CanFullHeal => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentFullHeal);
-
-    /// <summary>
-    /// Gets whether level adjustment is authorized.
-    /// </summary>
-    private bool CanLevel => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentLevel);
-
-    /// <summary>
-    /// Gets whether ability changes are authorized.
-    /// </summary>
-    private bool CanAbility => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentChangeAbility);
-
-    /// <summary>
-    /// Gets whether move changes are authorized.
-    /// </summary>
-    private bool CanMoves => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentChangeMoves);
-
-    /// <summary>
-    /// Gets whether item grants are authorized.
-    /// </summary>
-    private bool CanGiveItem => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentGiveItem);
-
-    /// <summary>
-    /// Gets whether evolution and devolution changes are authorized.
-    /// </summary>
-    private bool CanEvolution => Connection.HasDiagnosticCapability(DiagnosticCapabilities.DevelopmentEvolution);
 
     /// <summary>
     /// Loads the current player state and shared catalogs before loading evolution options separately.

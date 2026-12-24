@@ -1,4 +1,5 @@
 using Ironmon.Tracker.App.Controls;
+using Ironmon.Tracker.UI.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
@@ -9,6 +10,7 @@ namespace Ironmon.Tracker.App.Components.Settings;
 /// </summary>
 public partial class TrackerControlsPage
 {
+    private static readonly UiIconKind[] CategoryIcons = [UiIconKind.Crosshair, UiIconKind.Sprout, UiIconKind.Layers, UiIconKind.Swords, UiIconKind.Images, UiIconKind.Wrench];
     private const string _profileControlId = "settings-control-profile";
     private const string _keyboardProfile = "keyboard";
     private const string _actionsPanelId = "settings-control-actions";
@@ -36,22 +38,16 @@ public partial class TrackerControlsPage
     private bool _previewFocused;
 
     /// <summary>
+    /// Gets or sets whether the battle help link opened this editor.
+    /// </summary>
+    [Parameter]
+    public bool StartOnBattle { get; set; }
+
+    /// <summary>
     /// Gets or sets the feature switches controlling optional battle bindings.
     /// </summary>
     [Parameter]
     public TrackerFeatureSettings Features { get; set; } = new();
-
-    /// <summary>
-    /// Checks whether a binding belongs to an enabled feature.
-    /// </summary>
-    /// <param name="action">The binding action identifier.</param>
-    /// <returns>Whether the action can be configured.</returns>
-    private bool FeatureEnabled(string action) => action switch
-    {
-        ControlCatalog.BattleRun => Features.QuickRun,
-        ControlCatalog.QuickItemLeft or ControlCatalog.QuickItemRight or ControlCatalog.QuickItemUp or ControlCatalog.QuickItemDown or ControlCatalog.QuickItemUse => Features.BattleQuickItems,
-        _ => true
-    };
 
     /// <summary>
     /// Gets the persisted input profiles.
@@ -108,6 +104,11 @@ public partial class TrackerControlsPage
     private IEnumerable<ControlAction> SelectedActions => SelectedGroup.Actions.Select(id => ControlCatalog.Actions.Single(action => action.Id == id));
 
     /// <summary>
+    /// Gets the action being rebound, or null when no input is being captured.
+    /// </summary>
+    private ControlAction? CaptureAction => Shortcuts.CaptureAction is string id ? ControlCatalog.Actions.Single(action => action.Id == id) : null;
+
+    /// <summary>
     /// Gets the profile's current connection label.
     /// </summary>
     private string ProfileStatus => _controllerIdentity is null ? "Keyboard" : IsConnected(_controllerIdentity) ? "Connected" : "Disconnected";
@@ -123,10 +124,26 @@ public partial class TrackerControlsPage
     private string CapturedLabel => _controllerIdentity is null ? string.Join(_chordSeparator, Shortcuts.CapturedKeyboard.Select(ControlNames.Keyboard)) : string.Join(_chordSeparator, Shortcuts.CapturedController.Select(token => ControlNames.Controller(token, IsPlayStation)));
 
     /// <summary>
+    /// Stops capture and removes subscriptions when the controls tab closes.
+    /// </summary>
+    public void Dispose()
+    {
+        Shortcuts.ControlsChanged -= HandleControlsChanged;
+        ConnectionState.Changed -= HandleConnectionChanged;
+        Shortcuts.CancelCapture();
+    }
+
+    /// <summary>
     /// Subscribes to hardware and binding changes.
     /// </summary>
     protected override void OnInitialized()
     {
+        if (StartOnBattle)
+        {
+            _selectedGroup = ControlCatalog.Groups.Select((group, index) => (group, index)).First(entry => entry.group.Actions.Contains(ControlCatalog.BattleRun)).index;
+            _focusCategoryPending = true;
+        }
+
         Shortcuts.ControlsChanged += HandleControlsChanged;
         ConnectionState.Changed += HandleConnectionChanged;
     }
@@ -155,6 +172,21 @@ public partial class TrackerControlsPage
             _focusUsePending = false;
             await _useBindingButton.FocusAsync(preventScroll: true);
         }
+    }
+
+    /// <summary>
+    /// Checks whether a binding belongs to an enabled feature.
+    /// </summary>
+    /// <param name="action">The binding action identifier.</param>
+    /// <returns>Whether the action can be configured.</returns>
+    private bool FeatureEnabled(string action)
+    {
+        return action switch
+        {
+            ControlCatalog.BattleRun => Features.QuickRun,
+            ControlCatalog.QuickItemLeft or ControlCatalog.QuickItemRight or ControlCatalog.QuickItemUp or ControlCatalog.QuickItemDown or ControlCatalog.QuickItemUse => Features.BattleQuickItems,
+            _ => true
+        };
     }
 
     /// <summary>
@@ -190,7 +222,8 @@ public partial class TrackerControlsPage
     /// <summary>
     /// Saves the released chord preview.
     /// </summary>
-    private void UseCapture() => Shortcuts.CommitCapture();
+    private void UseCapture()
+        => Shortcuts.CommitCapture();
 
     /// <summary>
     /// Clears only the edited slot and closes the dialog after a successful save.
@@ -358,15 +391,5 @@ public partial class TrackerControlsPage
 
             StateHasChanged();
         });
-    }
-
-    /// <summary>
-    /// Stops capture and removes subscriptions when the controls tab closes.
-    /// </summary>
-    public void Dispose()
-    {
-        Shortcuts.ControlsChanged -= HandleControlsChanged;
-        ConnectionState.Changed -= HandleConnectionChanged;
-        Shortcuts.CancelCapture();
     }
 }

@@ -1,0 +1,32 @@
+<div class="@(Replacement ? "am-set-picker" : "am-all-sets") @(Reward ? "am-reward" : null)" role="group" aria-label="@Text["AdaptiveMachines.Picker"]" @onkeydown="HandleKeyDown">
+    @foreach (var (index, selected, title, moves) in Options)
+    {
+        <div @key="index" class="am-set-option @(selected ? "active" : null)">
+            <button type="button" class="am-set-choice" aria-pressed="@(selected ? "true" : "false")" aria-expanded="@(Replacement ? null : selected ? "true" : "false")" @onclick="() => SelectedIndexChanged.InvokeAsync(index)">
+                <AdaptiveMachineDisc Moves="@moves" Catalog="@Catalog" />
+                <strong>@title</strong>
+                @if (Reward && selected)
+                {
+                    <small>@Text["Prism.Am.Reward"]</small>
+                }
+                @if (!Replacement && !selected)
+                {
+                    <span class="am-set-preview">
+                        @foreach (string id in moves)
+                        {
+                            @if (Catalog.TryGetValue(id, out MoveAccessEntrySnapshot? item))
+                            {
+                                <span class="@MovePresentation.GetTypeColorClass(item.Type)">@item.Name</span>
+                            }
+                        }
+                    </span>
+                    <UiIcon Kind="UiIconKind.ChevronRight" />
+                }
+            </button>
+            @if (selected && !Replacement)
+            {
+                <AdaptiveMachineMoveList Title="@title" MoveIds="@moves" Catalog="@Catalog" />
+            }
+        </div>
+    }
+</div>

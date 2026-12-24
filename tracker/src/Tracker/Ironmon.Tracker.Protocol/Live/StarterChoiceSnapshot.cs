@@ -33,6 +33,11 @@ public sealed class StarterChoiceSnapshot
     public string? SpeciesName { get; init; }
 
     /// <summary>
+    /// Gets or initializes the visible starter types after revelation.
+    /// </summary>
+    public IReadOnlyList<string> Types { get; init; } = [];
+
+    /// <summary>
     /// Gets or initializes the sprite path relative to the game root after revelation.
     /// </summary>
     public string? SpritePath { get; init; }
@@ -73,4 +78,10 @@ public sealed class StarterChoiceSnapshot
 /// <param name="SpeciesName">The localized species name.</param>
 /// <param name="SpritePath">The game-relative sprite path, or null when the sprite is unavailable.</param>
 /// <param name="BaseStatTotal">The partner species' generated base-stat total.</param>
-public sealed record StarterPartnerSnapshot(string SpeciesId, string SpeciesName, string? SpritePath, int BaseStatTotal);
+public sealed record StarterPartnerSnapshot(string SpeciesId, string SpeciesName, string? SpritePath, int BaseStatTotal)
+{
+    /// <summary>
+    /// Gets the visible partner's types for its own portrait background.
+    /// </summary>
+    public IReadOnlyList<string> Types { get; init; } = [];
+}

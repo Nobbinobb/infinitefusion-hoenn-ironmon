@@ -1,13 +1,21 @@
-<div class="obsidian-lookup-state" aria-busy="@(_calculating ? "true" : "false")">
-    <ObsidianIcon Kind="ObsidianIconKind.Layers" />
+<div class="tracker-base-lookup-state" aria-busy="@(_calculating ? "true" : "false")">
+    <UiIcon Kind="UiIconKind.Layers" />
     <h3>@Text[_calculating ? "Lookup.Live.PreparingTitle" : "Lookup.Live.PrepareTitle"]</h3>
     <p role="status">@Text[_calculating ? _calculatingKey : Progress.Status == TrackerObtainabilityProgressStatus.Running ? _backgroundKey : _descriptionKey]</p>
     @if (Progress.Status == TrackerObtainabilityProgressStatus.Error)
     {
-        <p class="obsidian-lookup-error" role="alert">@Progress.Error</p>
+        <details><summary>@Text["Prism.Lookup.ErrorDetails"]</summary><p class="tracker-base-lookup-error" role="alert">@Progress.Error</p></details>
     }
-    <button type="button" class="obsidian-button obsidian-primary" disabled="@_calculating" @onclick="CalculateAsync">
-        <ObsidianIcon Kind="@(Progress.Status == TrackerObtainabilityProgressStatus.Error ? ObsidianIconKind.Reset : ObsidianIconKind.Layers)" />
+    else if (Progress.Status == TrackerObtainabilityProgressStatus.Running)
+    {
+        <p>@Progress.Phase · @Progress.Elapsed.ToString(@"mm\:ss", CultureInfo.InvariantCulture)</p>
+        @if (Progress.TotalPairs > 0)
+        {
+            <progress aria-label="@Text["Lookup.Live.PreparingTitle"]" value="@Progress.ProcessedPairs" max="@Progress.TotalPairs"></progress>
+        }
+    }
+    <button type="button" class="tracker-base-button tracker-base-primary" disabled="@_calculating" @onclick="CalculateAsync">
+        <UiIcon Kind="@(Progress.Status == TrackerObtainabilityProgressStatus.Error ? UiIconKind.Reset : UiIconKind.Layers)" />
         @Text[_calculating ? _calculatingButtonKey : Progress.Status == TrackerObtainabilityProgressStatus.Error ? _retryKey : _calculateKey]
     </button>
 </div>

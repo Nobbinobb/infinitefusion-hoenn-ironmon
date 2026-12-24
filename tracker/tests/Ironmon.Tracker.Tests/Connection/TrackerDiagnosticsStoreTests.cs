@@ -80,4 +80,44 @@ public sealed class TrackerDiagnosticsStoreTests
                 Directory.Delete(root, true);
         }
     }
+
+    /// <summary>
+    /// Verifies persistent admission rules skip both message directions without evicting accepted entries.
+    /// </summary>
+    [Fact]
+    public void EventFilterSurvivesClearAndReload()
+    {
+        const string heartbeat = "tracker_heartbeat";
+        const string alias = "heartbeat";
+        const string error = "invalid event";
+        string root = Path.Combine(Path.GetTempPath(), $"ironmon-filter-{Guid.NewGuid():N}");
+        try
+        {
+            TrackerKnowledgeOptions options = new(root);
+            TrackerDiagnosticsStore store = new(options);
+            Assert.True(store.SetBlocked(alias, true));
+            Assert.False(store.SetBlocked(heartbeat, true));
+            Assert.Throws<ArgumentException>(() => store.SetBlocked(error, true));
+            Assert.False(store.BlacklistPersistenceFailed);
+            store.Clear();
+            TrackerDiagnosticsStore restored = new(options);
+            Assert.Equal(heartbeat, Assert.Single(restored.BlockedEvents));
+            for (int index = 0; index < TrackerDiagnosticConstants.EntryLimit; index++)
+                restored.RecordLifecycle(TrackerDiagnosticConstants.Connected, index.ToString());
+
+            TrackerMessage message = TrackerMessageFactory.CreateEvent(heartbeat, 1, new { Index = 1 });
+            restored.RecordIncoming(message);
+            restored.RecordOutgoing(message);
+            Assert.Equal(0, int.Parse(restored.Entries[0].RawValue));
+            Assert.True(restored.SetBlocked(heartbeat, false));
+            restored.RecordIncoming(message);
+            Assert.Equal(heartbeat, restored.Entries[^1].Name);
+            Assert.Empty(new TrackerDiagnosticsStore(options).BlockedEvents);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
+    }
 }

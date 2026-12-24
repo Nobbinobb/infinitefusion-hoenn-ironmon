@@ -58,12 +58,30 @@ public partial class WardrobeDialog
     /// <summary>
     /// Updates the ownership filter without a native mutation.
     /// </summary>
-    /// <param name="args">The selected ownership filter.</param>
-    private void FilterChanged(ChangeEventArgs args)
+    /// <param name="filter">The selected ownership filter.</param>
+    private void SetFilter(string filter)
     {
-        _filter = args.Value?.ToString() ?? WardrobeUi.AllFilter;
+        _filter = filter;
         _page = 0;
         QueueImages();
+    }
+
+    /// <summary>
+    /// Returns to the complete current category.
+    /// </summary>
+    private void ClearFilters()
+    {
+        _search = string.Empty;
+        SetFilter(WardrobeUi.AllFilter);
+    }
+
+    /// <summary>
+    /// Opens the hair layer of the common color editor.
+    /// </summary>
+    private void OpenHairDye()
+    {
+        _colorTarget = WardrobeProtocol.HairColor;
+        SelectCategory(WardrobeUi.ColorsCategory);
     }
 
     /// <summary>
@@ -140,10 +158,10 @@ public partial class WardrobeDialog
     /// <summary>
     /// Selects which native hue palette the color tab displays.
     /// </summary>
-    /// <param name="args">The selected native hue field.</param>
-    private void ColorTargetChanged(ChangeEventArgs args)
+    /// <param name="field">The selected native hue field.</param>
+    private void SelectColorTarget(string field)
     {
-        _colorTarget = args.Value?.ToString() ?? WardrobeProtocol.HairColor;
+        _colorTarget = field;
         _dyeColors = [];
         if (_colorTarget == WardrobeProtocol.BikeColor)
             _view = WardrobeProtocol.Bike;
@@ -165,7 +183,7 @@ public partial class WardrobeDialog
     /// </summary>
     /// <returns>Completion after the ownership transaction is acknowledged.</returns>
     private Task PurchaseAsync()
-        => SelectedItem is { } item ? MutateAsync(WardrobeAction.Purchase, pieceKey: item.Key) : Task.CompletedTask;
+        => Purchasable && SelectedItem is { } item && _state.Points >= item.Points ? MutateAsync(WardrobeAction.Purchase, pieceKey: item.Key) : Task.CompletedTask;
 
     /// <summary>
     /// Discards a draft immediately when unchanged, otherwise asks for explicit discard confirmation.
@@ -173,7 +191,7 @@ public partial class WardrobeDialog
     /// <returns>Completion after any immediate session cancellation.</returns>
     private Task CancelAsync()
     {
-        if (_busy || !Connected)
+        if (Disabled)
             return Task.CompletedTask;
 
         if (_confirmation != Confirmation.None)
@@ -234,11 +252,6 @@ public partial class WardrobeDialog
             _confirmation = Confirmation.None;
             _form = ProfileForm.None;
             _formError = null;
-            if (_observedLoadedProfile != _state.LoadedProfileId)
-            {
-                _observedLoadedProfile = _state.LoadedProfileId;
-                _chosenProfile = _state.LoadedProfileId;
-            }
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -248,6 +261,12 @@ public partial class WardrobeDialog
             _state = Client.Snapshot ?? _state;
             _owned = new(_state.OwnedKeys, StringComparer.Ordinal);
             _error = exception.Message;
+            if (action == WardrobeAction.Purchase)
+            {
+                _confirmation = Confirmation.None;
+                _unconfirmedPiece = pieceKey;
+                _reconcileFailed = false;
+            }
         }
         finally
         {
@@ -259,9 +278,40 @@ public partial class WardrobeDialog
     }
 
     /// <summary>
-    /// Requests the existing native expand or restore behavior for this dialog only.
+    /// Resolves an interrupted permanent purchase from the latest authoritative state, without sending it again.
     /// </summary>
-    /// <returns>Completion after the native window operation.</returns>
-    private async Task ToggleExpandedAsync()
-        => _maximized = await WindowService.ToggleMaximizedAsync();
+    /// <returns>Completion after ownership and balance are known or the user may request another check.</returns>
+    private async Task ReconcileAsync()
+    {
+        if (_unconfirmedPiece is not { } piece || _busy || !Connected || _disposed)
+            return;
+
+        _busy = true;
+        try
+        {
+            WardrobeSnapshotPayload current = await Client.RefreshAsync(_lifetime.Token);
+            if (_disposed || current.WardrobeId != _state.WardrobeId || current.GameSessionId != _state.GameSessionId)
+                return;
+
+            _state = Client.Snapshot ?? current;
+            _owned = new(_state.OwnedKeys, StringComparer.Ordinal);
+            _error = _owned.Contains(piece) ? null : Text[PurchaseFailedKey].Value;
+            _unconfirmedPiece = null;
+            _reconcileFailed = false;
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or OperationCanceledException or TimeoutException or TrackerProtocolException)
+        {
+            _reconcileFailed = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Changes the preview crop without resizing the tracker or leaving the active editor.
+    /// </summary>
+    private void ToggleZoom()
+        => _zoomed = !_zoomed;
 }

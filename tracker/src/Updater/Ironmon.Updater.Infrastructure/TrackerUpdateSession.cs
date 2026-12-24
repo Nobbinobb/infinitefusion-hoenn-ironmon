@@ -290,6 +290,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         if (IsBusy)
             return;
 
+        _approvals.Clear();
         IsOpen = false;
         Changed?.Invoke();
     }
@@ -306,14 +307,15 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// </summary>
     /// <param name="includeTestReleases">Whether published test releases may be offered automatically.</param>
     /// <returns>The durable preference change and authenticated release refresh.</returns>
-    public Task SetIncludeTestReleasesAsync(bool includeTestReleases) => RunAsync(TrackerUpdatePhase.Checking, async token =>
-    {
-        ResetReview();
-        await _discovery.SetIncludeTestReleasesAsync(includeTestReleases, token).ConfigureAwait(false);
-        SelectedReleaseVersion = null;
-        ReleaseChoices = [];
-        await CheckCoreAsync(true, token).ConfigureAwait(false);
-    });
+    public Task SetIncludeTestReleasesAsync(bool includeTestReleases)
+        => RunAsync(TrackerUpdatePhase.Checking, async token =>
+        {
+            ResetReview();
+            await _discovery.SetIncludeTestReleasesAsync(includeTestReleases, token).ConfigureAwait(false);
+            SelectedReleaseVersion = null;
+            ReleaseChoices = [];
+            await CheckCoreAsync(true, token).ConfigureAwait(false);
+        });
 
     /// <summary>
     /// Saves the updater channel without changing the offered game and tracker release.
@@ -327,48 +329,50 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     /// Refreshes forward version availability and discards consent tied to the previous review.
     /// </summary>
     /// <returns>The bounded check, availability refresh and selected-target review.</returns>
-    public Task LoadReleaseChoicesAsync() => !CanApplyUpdates ? Task.CompletedTask : RunAsync(TrackerUpdatePhase.Checking, async token =>
-    {
-        ResetReview();
-        ReleaseChoices = [.. ReleaseChoices.Select(choice => choice with { UnavailableReason = UpdaterText.SetupVersionsUnavailable })];
-        await CheckCoreAsync(true, token, reviewSelection: false).ConfigureAwait(false);
-        ResetReview();
-        if (!CanApplyUpdates || Error is not null || NeedsRecovery || LatestVersion is null || CurrentVersion is null)
+    public Task LoadReleaseChoicesAsync()
+        => !CanApplyUpdates ? Task.CompletedTask : RunAsync(TrackerUpdatePhase.Checking, async token =>
         {
-            ReleaseChoices = [];
-            return;
-        }
+            ResetReview();
+            ReleaseChoices = [.. ReleaseChoices.Select(choice => choice with { UnavailableReason = UpdaterText.SetupVersionsUnavailable })];
+            await CheckCoreAsync(true, token, reviewSelection: false).ConfigureAwait(false);
+            ResetReview();
+            if (!CanApplyUpdates || Error is not null || NeedsRecovery || LatestVersion is null || CurrentVersion is null)
+            {
+                ReleaseChoices = [];
+                return;
+            }
 
-        var latest = _release;
-        _release = null;
-        AvailableVersion = null;
-        Phase = TrackerUpdatePhase.Checking;
-        Changed?.Invoke();
-        var choices = await _releaseCatalog.ListAsync(token).ConfigureAwait(false);
-        ReleaseChoices = [.. choices.Where(choice => (!choice.IsTestRelease || IncludeTestReleases) && IsForwardChoice(choice.Version))];
-        if (SelectedReleaseVersion is { } selected && !ReleaseChoices.Any(choice => choice.Version == selected && choice.CanInstall))
-            throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
+            var latest = _release;
+            _release = null;
+            AvailableVersion = null;
+            Phase = TrackerUpdatePhase.Checking;
+            Changed?.Invoke();
+            var choices = await _releaseCatalog.ListAsync(token).ConfigureAwait(false);
+            ReleaseChoices = [.. choices.Where(choice => (!choice.IsTestRelease || IncludeTestReleases) && IsForwardChoice(choice.Version))];
+            if (SelectedReleaseVersion is { } selected && !ReleaseChoices.Any(choice => choice.Version == selected && choice.CanInstall))
+                throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
 
-        _release = SelectedReleaseVersion is null ? latest : await ReadSelectedReleaseAsync(token).ConfigureAwait(false);
-        AvailableVersion = SelectedReleaseVersion ?? LatestVersion;
-        if (IsOpen && AvailableVersion is not null)
-            await ReviewCoreAsync(token).ConfigureAwait(false);
-    });
+            _release = SelectedReleaseVersion is null ? latest : await ReadSelectedReleaseAsync(token).ConfigureAwait(false);
+            AvailableVersion = SelectedReleaseVersion ?? LatestVersion;
+            if (IsOpen && AvailableVersion is not null)
+                await ReviewCoreAsync(token).ConfigureAwait(false);
+        });
 
     /// <summary>
     /// Chooses one currently available forward target or restores latest, then obtains a fresh independent review.
     /// </summary>
     /// <param name="version">The available forward version, or null for latest stable.</param>
     /// <returns>The refreshed authenticated target and review, with failures contained in the panel.</returns>
-    public Task SelectReleaseVersionAsync(string? version) => !CanApplyUpdates ? Task.CompletedTask : RunAsync(TrackerUpdatePhase.Checking, async token =>
-    {
-        if (NeedsRecovery || version is not null && !ReleaseChoices.Any(choice => choice.Version == version && choice.CanInstall && IsForwardChoice(version)))
-            throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
+    public Task SelectReleaseVersionAsync(string? version)
+        => !CanApplyUpdates ? Task.CompletedTask : RunAsync(TrackerUpdatePhase.Checking, async token =>
+        {
+            if (NeedsRecovery || version is not null && !ReleaseChoices.Any(choice => choice.Version == version && choice.CanInstall && IsForwardChoice(version)))
+                throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
 
-        ResetReview();
-        SelectedReleaseVersion = version;
-        await CheckCoreAsync(true, token).ConfigureAwait(false);
-    });
+            ResetReview();
+            SelectedReleaseVersion = version;
+            await CheckCoreAsync(true, token).ConfigureAwait(false);
+        });
 
     /// <summary>
     /// Records consent only for an exact displayed replaceable conflict.
@@ -505,6 +509,16 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     {
         _cancellation?.Cancel();
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Detaches progress and requests cancellation when the application releases this session.
+    /// </summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _downloads.Progress -= HandleDownload;
+        _cancellation?.Cancel();
     }
 
     /// <summary>
@@ -797,16 +811,6 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
 
         _lastProgressTick = now;
         Changed?.Invoke();
-    }
-
-    /// <summary>
-    /// Detaches progress and requests cancellation when the application releases this session.
-    /// </summary>
-    public void Dispose()
-    {
-        _disposed = true;
-        _downloads.Progress -= HandleDownload;
-        _cancellation?.Cancel();
     }
 }
 

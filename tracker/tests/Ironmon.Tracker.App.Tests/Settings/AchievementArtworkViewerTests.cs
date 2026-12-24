@@ -52,7 +52,7 @@ public sealed class AchievementArtworkViewerTests
             Assert.Contains(_dialogRole, html());
             Assert.Contains(_largeWidth, html());
             Assert.Contains(selected.Name, html());
-            MethodInfo keyboard = typeof(ObsidianDialogScope).GetMethod(_keyboardMethod, BindingFlags.NonPublic | BindingFlags.Instance)!;
+            MethodInfo keyboard = typeof(DialogFocusScope).GetMethod(_keyboardMethod, BindingFlags.NonPublic | BindingFlags.Instance)!;
             await (Task)keyboard.Invoke(activator.Scope, [new KeyboardEventArgs { Key = _escape }])!;
             Assert.DoesNotContain(_dialogRole, html());
             Assert.DoesNotContain(_largeImage, html());
@@ -165,7 +165,7 @@ public sealed class AchievementArtworkViewerTests
         /// <summary>
         /// Gets the active shared keyboard and focus boundary.
         /// </summary>
-        internal ObsidianDialogScope? Scope { get; private set; }
+        internal DialogFocusScope? Scope { get; private set; }
 
         /// <summary>
         /// Creates the framework-requested component and remembers the relevant mounted instance.
@@ -177,9 +177,11 @@ public sealed class AchievementArtworkViewerTests
             IComponent component = (IComponent)Activator.CreateInstance(componentType)!;
             if (component is AchievementsPage page)
                 Page = page;
+
             if (component is AchievementArtworkDialog dialog)
                 Dialog = dialog;
-            if (component is ObsidianDialogScope scope)
+
+            if (component is DialogFocusScope scope)
                 Scope = scope;
 
             return component;

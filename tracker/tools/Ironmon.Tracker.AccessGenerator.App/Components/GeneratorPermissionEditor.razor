@@ -3,7 +3,7 @@
         @foreach (GeneratorCapabilityGroup group in _groups)
         {
             <button type="button" class="group-button" aria-pressed="@(group == _activeGroup ? "true" : "false")" @onclick="() => SelectGroup(group)">
-                <ObsidianIcon Kind="group.Icon" />
+                <UiIcon Kind="group.Icon" />
                 <span>@Text[group.ShortNameKey]</span>
                 <small>@group.Capabilities.Count(Selection.IsSelected)/@group.Capabilities.Count</small>
             </button>
@@ -21,7 +21,7 @@
                     <small>@Text[GeneratorLocalizationKeys.GetCapabilityDescription(capability)]</small>
                     @if (included)
                     {
-                        <em><ObsidianIcon Kind="ObsidianIconKind.Included" />@Text["Generator.Capabilities.IncludedByAllActive"]</em>
+                        <em><UiIcon Kind="UiIconKind.Included" />@Text["Generator.Capabilities.IncludedByAllActive"]</em>
                     }
                 </span>
             </label>

@@ -1,6 +1,7 @@
 using Ironmon.Tracker.Access;
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Areas;
 using Ironmon.Tracker.Connection.Access;
 using Ironmon.Tracker.Connection.Areas;
 using Ironmon.Tracker.Connection.Diagnostics;
@@ -44,7 +45,7 @@ public sealed class LiveLookupPreparationTests
     private const string _changeMember = "SelectCoverageMember";
     private const string _selectSection = "SelectSection";
     private const string _openTrainerPokemon = "OpenPokemon";
-    private const string _trainerDetail = "obsidian-area-pokemon-lookup";
+    private const string _trainerDetail = "tracker-base-area-pokemon-lookup";
     private const BindingFlags _handler = BindingFlags.Instance | BindingFlags.NonPublic;
 
     /// <summary>
@@ -371,6 +372,7 @@ public sealed class LiveLookupPreparationTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent cultures should be included.</param>
         /// <returns>An empty sequence because rendering requests keys directly.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

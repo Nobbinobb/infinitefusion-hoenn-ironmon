@@ -73,7 +73,7 @@ module IronmonEvolutionUpwardExpansionRuntimeTests
       .flat_map { |branch| branch[:effective_methods] }
       .map do |method|
         Ironmon.tracker_evolution_snapshot(
-          method[:method], method[:parameter]
+          method[:method], method[:parameter], pokemon
         )
       end
       .sort_by { |snapshot| snapshot["requirement"] }

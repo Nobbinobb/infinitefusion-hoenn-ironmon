@@ -11,7 +11,7 @@ module Ironmon
     prepare_run_lookup debug_pokemon_obtainability pokemon_obtainability
   ].freeze
   TRACKER_LIVE_LOOKUP_COMMANDS = %w[
-    prepare_run_lookup debug_pokemon_search debug_pokemon_lookup
+    prepare_run_lookup debug_pokemon_search debug_pokemon_lookup encounter_controls
     debug_pokemon_obtainability debug_evolution_candidate_search
     debug_evolution_predecessor_search debug_fusion_material_search
     debug_wild_occurrence_search debug_trainer_occurrence_search debug_fusion_preview
@@ -257,6 +257,9 @@ module Ironmon
           message["payload"], message["run_id"]
         )
         queue_obtainability_response(message, payload)
+      elsif message["command"] == "encounter_controls"
+        payload = Ironmon.tracker_encounter_controls(message["payload"], message["run_id"])
+        queue_message(success_response(request_id, payload, message["run_id"]))
       elsif message["command"] == "area_lookup_summary"
         payload = Ironmon.tracker_area_lookup_summary(
           message["payload"], message["run_id"]

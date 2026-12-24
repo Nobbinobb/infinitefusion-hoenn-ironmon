@@ -1,8 +1,7 @@
-using Ironmon.Updater.Core;
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
+using System.Windows.Input;
+using Ironmon.Updater.Core;
 using Ironmon.Updater.Infrastructure;
 
 namespace Ironmon.Updater;
@@ -10,19 +9,17 @@ namespace Ironmon.Updater;
 /// <summary>
 /// Shows progress and recovery independently while the game and tracker are closed.
 /// </summary>
-internal sealed class UpdaterWindow : Window
+internal sealed partial class UpdaterWindow : Window
 {
+    private const string _cacheDirectory = "Ironmon/Updater/downloads";
     private readonly string[] _arguments;
     private readonly ITransactionAuthority _authority;
     private readonly CancellationTokenSource _cancellation = new();
-    private readonly TextBlock _status;
-    private readonly ProgressBar _progress;
-    private readonly Button _action;
     private bool _running;
+    private bool _restoring;
     private UpdaterHandoffRequest? _request;
     private bool _retryRecovery;
     private PreparedIronmonUpdate? _directProtected;
-    private const string CacheDirectory = "Ironmon/Updater/downloads";
 
     /// <summary>
     /// Builds the independent native progress window without modifying any existing tracker view.
@@ -33,26 +30,27 @@ internal sealed class UpdaterWindow : Window
     {
         _arguments = [.. arguments];
         _authority = authority;
-        Title = UpdaterText.UpdaterWindowIronmonUpdate;
-        Width = 510;
-        Height = 285;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = new SolidColorBrush(Color.FromRgb(22, 19, 31));
-        Foreground = new SolidColorBrush(Color.FromRgb(237, 233, 242));
-        var panel = new StackPanel { Margin = new Thickness(28) };
-        panel.Children.Add(new TextBlock { Text = UpdaterText.UpdaterWindowIronmonUpdate, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
-        _status = new TextBlock { Text = UpdaterText.UpdaterWindowPreparingIndependentRecovery, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
-        _progress = new ProgressBar { IsIndeterminate = true, Height = 5, Margin = new Thickness(0, 12, 0, 20) };
-        _action = new Button { Content = UpdaterText.UpdaterWindowCancel, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(18, 5, 18, 5) };
-        _action.Click += HandleAction;
-        panel.Children.Add(_status);
-        panel.Children.Add(_progress);
-        panel.Children.Add(_action);
-        Content = panel;
-        Loaded += HandleLoaded;
-        Closing += HandleClosing;
-        Closed += HandleClosed;
+        InitializeComponent();
+        ShowWaiting(UpdaterText.UpdaterWindowIronmonUpdate, UpdaterText.UpdaterWindowPreparingIndependentRecovery);
+    }
+
+    /// <summary>
+    /// Ends the operation after cleanup and closes a clean committed update after its tracker has restarted.
+    /// </summary>
+    /// <param name="result">The durable installation outcome, or null after cancellation or an unexpected failure.</param>
+    /// <param name="trackerRestarted">Whether this helper successfully started the tracker for the completed handoff.</param>
+    internal void CompleteOperation(TransactionResult? result, bool trackerRestarted)
+    {
+        _running = false;
+        if (result is not null)
+        {
+            _retryRecovery = result.Phase == TransactionPhase.RecoveryRequired;
+            ShowOutcome(result);
+        }
+
+        ShowTerminalAction(_retryRecovery && !_cancellation.IsCancellationRequested);
+        if (trackerRestarted && result is { Phase: TransactionPhase.Committed, Error: null, RelaunchError: null })
+            Close();
     }
 
     /// <summary>
@@ -63,20 +61,16 @@ internal sealed class UpdaterWindow : Window
     private async void HandleLoaded(object sender, RoutedEventArgs args)
     {
         _running = true;
+        _restoring = false;
         TransactionResult? result = null;
         var trackerRestarted = false;
+        bool acceptingProgress = true;
         using var progressScope = new InstallationProgressScope(value => Dispatcher.InvokeAsync(() =>
         {
-            if (!_running)
-                return;
-
-            _status.Text = value.Text;
-            _progress.IsIndeterminate = value.Total <= 0;
-            _progress.Maximum = Math.Max(1, value.Total);
-            _progress.Value = value.Completed;
-            if (value.Stage == InstallationStage.RestoringFiles)
-                _action.IsEnabled = false;
+            if (acceptingProgress)
+                ShowProgress(value);
         }));
+
         try
         {
             if (_arguments.Length == 2 && _arguments[0] == UpdaterHandoff.HandoffArgument)
@@ -94,6 +88,7 @@ internal sealed class UpdaterWindow : Window
                 {
                     TrackerRelaunch.Preserve(request);
                 }
+
                 SetStatus(UpdaterText.UpdaterWindowClosingTheTrackerAndWaitingForTheGameTo);
                 if (request.Game is not null)
                     await request.Game.WaitForExitAsync(requestClose: true, SetStatus, _cancellation.Token);
@@ -102,6 +97,7 @@ internal sealed class UpdaterWindow : Window
                 await UpdateProcessIdentity.WaitForInstallationIdleAsync(request.InstallationRoot, UpdaterHandoff.TrackerRelativePath, _cancellation.Token);
                 if (request.Recover || _retryRecovery)
                 {
+                    ShowBackupCheck();
                     result = request.ProtectedPreparation is { } recovery
                         ? await ProtectedUpdateClient.RecoverAsync(recovery, _cancellation.Token)
                         : await Engine(request.InstallationRoot).RecoverAsync(request.InstallationRoot, request.TransactionId, _cancellation.Token);
@@ -128,20 +124,13 @@ internal sealed class UpdaterWindow : Window
             }
             else if (_arguments.Length == 3 && _arguments[0] == UpdaterHandoff.RecoverArgument && Guid.TryParse(_arguments[2], out var id))
             {
-                SetStatus(UpdaterText.UpdaterWindowCheckingTheInterruptedUpdateAndItsRecoveryBackup);
+                ShowBackupCheck();
                 result = await RecoverDirectAsync(_arguments[1], id, _cancellation.Token);
             }
             else
             {
                 throw new InvalidOperationException(UpdaterText.UpdaterWindowStartThisHelperFromTheTrackerOrUseThe);
             }
-
-            SetStatus(result.Phase switch
-            {
-                TransactionPhase.Committed => result.RelaunchError ?? result.Error ?? UpdaterText.UpdaterWindowTheUpdateFinishedSuccessfully,
-                TransactionPhase.RolledBack => UpdaterText.UpdaterWindowThePreviousInstallationHasBeenRestored + (result.RelaunchError ?? result.Error),
-                _ => UpdaterText.UpdaterWindowRecoveryNeedsAttentionYourBackupsHaveBeenKept + result.Error
-            });
         }
         catch (OperationCanceledException)
         {
@@ -152,10 +141,11 @@ internal sealed class UpdaterWindow : Window
         {
             result = null;
             _retryRecovery = _request is not null || _directProtected is not null;
-            SetStatus(error.Message);
+            ShowMessage(_attentionIcon, _retryRecovery ? UpdaterText.UpdaterWindowRecoveryAttention : UpdaterText.UpdaterWindowUpdateAttention, error.Message);
         }
         finally
         {
+            acceptingProgress = false;
             if (_request?.ProtectedPreparation is { } prepared)
                 await ProtectedUpdateClient.EndSessionAsync(prepared);
 
@@ -167,24 +157,6 @@ internal sealed class UpdaterWindow : Window
 
             CompleteOperation(result, trackerRestarted);
         }
-    }
-
-    /// <summary>
-    /// Ends the native operation after worker cleanup and closes a clean committed update after its tracker has restarted.
-    /// </summary>
-    /// <param name="result">The durable installation outcome, or null after cancellation or an unexpected failure.</param>
-    /// <param name="trackerRestarted">Whether this helper successfully started the tracker for the completed handoff.</param>
-    internal void CompleteOperation(TransactionResult? result, bool trackerRestarted)
-    {
-        if (result is not null)
-            _retryRecovery = result.Phase == TransactionPhase.RecoveryRequired;
-
-        _running = false;
-        _progress.IsIndeterminate = false;
-        _action.Content = _retryRecovery && !_cancellation.IsCancellationRequested ? UpdaterText.UpdaterWindowRetryRecovery : UpdaterText.UpdaterWindowClose;
-        _action.IsEnabled = true;
-        if (trackerRestarted && result is { Phase: TransactionPhase.Committed, Error: null, RelaunchError: null })
-            Close();
     }
 
     /// <summary>
@@ -224,7 +196,7 @@ internal sealed class UpdaterWindow : Window
     private static async Task<PreparedIronmonUpdate> OpenProtectedRecoveryAsync(string root, Guid id, CancellationToken cancellationToken)
     {
         using var http = new ReleaseHttpClient();
-        var downloads = new ReleaseDownloadStore(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), CacheDirectory), http);
+        var downloads = new ReleaseDownloadStore(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), _cacheDirectory), http);
         var client = new ProtectedUpdateClient(UpdaterTrust.CreateVerifier(), downloads);
         return await client.OpenRecoveryAsync(root, id, cancellationToken);
     }
@@ -237,7 +209,7 @@ internal sealed class UpdaterWindow : Window
     {
         if (_request is not { Recover: false } request || _retryRecovery)
         {
-            SetStatus(UpdaterText.UpdaterWindowRecoveryWasCancelledBeforeRestorationYourBackupsHaveBeen);
+            ShowMessage(_restoreIcon, UpdaterText.UpdaterWindowUpdateCancelled, UpdaterText.UpdaterWindowRecoveryWasCancelledBeforeRestorationYourBackupsHaveBeen);
             return;
         }
 
@@ -251,14 +223,15 @@ internal sealed class UpdaterWindow : Window
             {
                 await Engine(request.InstallationRoot).DiscardPreparedAsync(request.InstallationRoot, request.TransactionId);
             }
+
             using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await request.Tracker.WaitForExitAsync(requestClose: false, cancellationToken: wait.Token);
             await TrackerRelaunch.StartAsync(request.InstallationRoot, request.TransactionId);
-            SetStatus(UpdaterText.UpdaterWindowTheUpdateWasCancelledYourInstalledGameAndTracker);
+            ShowMessage(_restoreIcon, UpdaterText.UpdaterWindowUpdateCancelled, UpdaterText.UpdaterWindowTheUpdateWasCancelledYourInstalledGameAndTracker);
         }
         catch (Exception error)
         {
-            SetStatus(UpdaterText.UpdaterWindowCancellationNeedsAttentionYourRecoveryCopiesHaveBeenKept + error.Message);
+            ShowMessage(_attentionIcon, UpdaterText.UpdaterWindowUpdateAttention, UpdaterText.UpdaterWindowCancellationNeedsAttentionYourRecoveryCopiesHaveBeenKept, error.Message);
         }
     }
 
@@ -271,13 +244,6 @@ internal sealed class UpdaterWindow : Window
         => new(_authority, token => UpdateProcessIdentity.EnsureInstallationIdleAsync(root, UpdaterHandoff.TrackerRelativePath, token));
 
     /// <summary>
-    /// Displays a process-waiting or final status on this helper's own UI thread.
-    /// </summary>
-    /// <param name="message">The user-facing status.</param>
-    private void SetStatus(string message)
-        => Dispatcher.Invoke(() => _status.Text = message);
-
-    /// <summary>
     /// Cancels preparation or requests rollback, then waits for the engine to reach a safe terminal state.
     /// </summary>
     /// <param name="sender">The action button.</param>
@@ -287,19 +253,37 @@ internal sealed class UpdaterWindow : Window
         if (_running)
         {
             _cancellation.Cancel();
-            _action.IsEnabled = false;
-            SetStatus(UpdaterText.UpdaterWindowCancellingSafelyPleaseWaitWhileAnyChangedFilesAre);
+            SetActionsEnabled(false);
+            ShowWaiting(UpdaterText.UpdaterWindowCancelling, UpdaterText.UpdaterWindowCancellingDetail);
         }
         else if (_retryRecovery && !_cancellation.IsCancellationRequested)
         {
-            _progress.IsIndeterminate = true;
-            _action.Content = UpdaterText.UpdaterWindowCancel;
+            ShowBackupCheck();
             HandleLoaded(this, new RoutedEventArgs());
         }
         else
         {
             Close();
         }
+    }
+
+    /// <summary>
+    /// Routes a title bar close through the same cancellation checks as a system close request.
+    /// </summary>
+    /// <param name="sender">The title bar close button.</param>
+    /// <param name="args">The button click.</param>
+    private void HandleClose(object sender, RoutedEventArgs args)
+        => Close();
+
+    /// <summary>
+    /// Moves the fixed-size window when the title area is dragged.
+    /// </summary>
+    /// <param name="sender">The draggable title area.</param>
+    /// <param name="args">The left mouse button press.</param>
+    private void HandleTitleMouseDown(object sender, MouseButtonEventArgs args)
+    {
+        if (args.LeftButton == MouseButtonState.Pressed)
+            DragMove();
     }
 
     /// <summary>
@@ -313,7 +297,8 @@ internal sealed class UpdaterWindow : Window
             return;
 
         args.Cancel = true;
-        HandleAction(this, new RoutedEventArgs());
+        if (!_restoring && !_cancellation.IsCancellationRequested)
+            HandleAction(this, new RoutedEventArgs());
     }
 
     /// <summary>

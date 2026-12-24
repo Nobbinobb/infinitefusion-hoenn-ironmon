@@ -11,7 +11,7 @@ public sealed class TrackerStylesheetPackagingTests
 {
     private const string _webRoot = "wwwroot";
     private const string _hostPage = "index.html";
-    private const string _startupStylesheet = "obsidian-startup.css";
+    private const string _startupStylesheet = "tracker-base-startup.css";
     private const string _componentStylesheet = "tracker-components.styles.css";
     private const string _stylesheetLinkTemplate = "<link rel=\"stylesheet\" href=\"{0}\" />";
     private const string _origin = "https://0.0.0.0/";

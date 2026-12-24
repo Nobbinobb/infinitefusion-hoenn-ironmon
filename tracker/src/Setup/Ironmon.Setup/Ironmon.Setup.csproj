@@ -13,6 +13,7 @@
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets\TwilightLake.png" />
     <InternalsVisibleTo Include="Ironmon.Setup.Tests" />
     <ProjectReference Include="../Ironmon.Setup.Core/Ironmon.Setup.Core.csproj" />
   </ItemGroup>

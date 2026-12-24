@@ -22,6 +22,12 @@ public partial class ArchiveView : IDisposable
     private bool _adaptiveMachineSetsOpen;
 
     /// <summary>
+    /// Gets or sets the callback returning to the live tracker.
+    /// </summary>
+    [Parameter]
+    public EventCallback BackRequested { get; set; }
+
+    /// <summary>
     /// Gets or initializes the completed-run recipe archive.
     /// </summary>
     [Inject]
@@ -68,6 +74,19 @@ public partial class ArchiveView : IDisposable
     private bool LookupPreparationDeferred => !_explicitPreparationRequested
         && GetSelectedRecipe() is { } recipe
         && (recipe.DeferAutomaticPreparation || recipe.OpeningRivalContext is not null);
+
+    /// <summary>
+    /// Removes completed-run archive subscriptions.
+    /// </summary>
+    public void Dispose()
+    {
+        UpdateNavigation?.Unregister(UpdateNavigationKey);
+        StopObtainabilityPrecalculation();
+        CompletedRuns.Changed -= HandleCompletedRunsChanged;
+        CompletedRuns.SelectionRequested -= HandleCompletedRunSelectionRequested;
+        ConnectionState.Changed -= HandleConnectionChanged;
+        GC.SuppressFinalize(this);
+    }
 
     /// <summary>
     /// Loads available recipes and subscribes to archive changes.
@@ -154,10 +173,22 @@ public partial class ArchiveView : IDisposable
     /// <param name="section">The selected section.</param>
     private void SelectSection(ArchiveSection section)
     {
+        if (section != ArchiveSection.Pokemon)
+            _historySpeciesId = null;
+
         _selectedSection = section;
         _adaptiveMachineSetsOpen = false;
         if (section != ArchiveSection.Summary || !LookupPreparationDeferred)
             RequestForegroundPreparation();
+    }
+
+    /// <summary>
+    /// Returns to the previously mounted timeline without replacing its selection.
+    /// </summary>
+    private void ReturnToHistoryStage()
+    {
+        _historySpeciesId = null;
+        _selectedSection = ArchiveSection.Summary;
     }
 
     /// <summary>
@@ -203,25 +234,31 @@ public partial class ArchiveView : IDisposable
     /// </summary>
     /// <param name="section">The section to name.</param>
     /// <returns>The localized section name.</returns>
-    private string GetSectionName(ArchiveSection section) => section switch
+    private string GetSectionName(ArchiveSection section)
     {
-        ArchiveSection.Summary => Text["Archive.Sections.Summary"],
-        ArchiveSection.Areas => Text["Archive.Sections.Areas"],
-        ArchiveSection.Pokemon => Text["Archive.Sections.Pokemon"],
-        _ => string.Empty
-    };
+        return section switch
+        {
+            ArchiveSection.Summary => Text["Archive.Sections.Summary"],
+            ArchiveSection.Areas => Text["Archive.Sections.Areas"],
+            ArchiveSection.Pokemon => Text["Archive.Sections.Pokemon"],
+            _ => string.Empty
+        };
+    }
 
     /// <summary>
     /// Gets the shared icon identifying an archived-run section.
     /// </summary>
     /// <param name="section">The section to represent.</param>
     /// <returns>The corresponding outline icon.</returns>
-    private static ObsidianIconKind GetSectionIcon(ArchiveSection section) => section switch
+    private static UiIconKind GetSectionIcon(ArchiveSection section)
     {
-        ArchiveSection.Summary => ObsidianIconKind.Chart,
-        ArchiveSection.Areas => ObsidianIconKind.Map,
-        _ => ObsidianIconKind.Search
-    };
+        return section switch
+        {
+            ArchiveSection.Summary => UiIconKind.Chart,
+            ArchiveSection.Areas => UiIconKind.Map,
+            _ => UiIconKind.Search
+        };
+    }
 
     /// <summary>
     /// Reloads recipes while retaining a still-valid selection.
@@ -380,18 +417,5 @@ public partial class ArchiveView : IDisposable
 
         _connectionStatus = status;
         RestartObtainabilityPrecalculation();
-    }
-
-    /// <summary>
-    /// Removes completed-run archive subscriptions.
-    /// </summary>
-    public void Dispose()
-    {
-        UpdateNavigation?.Unregister(UpdateNavigationKey);
-        StopObtainabilityPrecalculation();
-        CompletedRuns.Changed -= HandleCompletedRunsChanged;
-        CompletedRuns.SelectionRequested -= HandleCompletedRunSelectionRequested;
-        ConnectionState.Changed -= HandleConnectionChanged;
-        GC.SuppressFinalize(this);
     }
 }

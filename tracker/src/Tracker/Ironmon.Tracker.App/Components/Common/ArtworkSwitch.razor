@@ -1,0 +1,6 @@
+<button class="art-switch" type="button" aria-label="@Text["Prism.Art"]" title="@Text[Painted ? "Prism.Pixel" : "Prism.Painted"]" aria-pressed="@(Painted ? "true" : "false")" @onclick="() => Changed.InvokeAsync(!Painted)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <path d="M12 22a10 10 0 1 1 10-10c0 3-1.6 4-4.1 4h-3a2 2 0 0 0-1.5 3.4C15 21 14 22 12 22Z" />
+        <circle cx="7" cy="12" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/><circle cx="18" cy="11.5" r="1"/>
+    </svg>
+</button>

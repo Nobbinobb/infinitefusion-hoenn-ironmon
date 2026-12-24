@@ -1,5 +1,5 @@
-using Ironmon.Tracker.App.Components.Common;
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Common.Stats;
+using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Collection;
 using Microsoft.AspNetCore.Components;
@@ -195,19 +195,22 @@ public sealed class IndividualValuesTests
     /// </summary>
     /// <param name="attempt">The exact collection association for this completed attempt.</param>
     /// <returns>The selected archive recipe.</returns>
-    private static CompletedRunRecipePayload CreateRecipe(string attempt) => new()
+    private static CompletedRunRecipePayload CreateRecipe(string attempt)
     {
-        RunId = _run,
-        Result = _lost,
-        CollectionAttemptIds = [attempt],
-        GenerationProfileId = _profileId,
-        GameVersion = _run,
-        IronmonVersion = _run,
-        Configuration = new() { WildPolicy = _run, TrainerPolicy = _run, UnfusionSetting = _run },
-        SpeciesGenerator = new() { PoolFingerprint = _profileId },
-        AbilityGenerator = new() { PoolFingerprint = _profileId },
-        PlayerFusionGenerator = new() { PoolFingerprint = _profileId }
-    };
+        return new()
+        {
+            RunId = _run,
+            Result = _lost,
+            CollectionAttemptIds = [attempt],
+            GenerationProfileId = _profileId,
+            GameVersion = _run,
+            IronmonVersion = _run,
+            Configuration = new() { WildPolicy = _run, TrainerPolicy = _run, UnfusionSetting = _run },
+            SpeciesGenerator = new() { PoolFingerprint = _profileId },
+            AbilityGenerator = new() { PoolFingerprint = _profileId },
+            PlayerFusionGenerator = new() { PoolFingerprint = _profileId }
+        };
+    }
 
     /// <summary>
     /// Wraps an actual owned configuration in its exact attempt-scoped collection occurrence.

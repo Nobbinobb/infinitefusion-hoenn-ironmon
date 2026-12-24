@@ -1,4 +1,4 @@
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Starter;
 using Ironmon.Tracker.App.Tests.Settings;
 using Ironmon.Tracker.Connection.Knowledge;

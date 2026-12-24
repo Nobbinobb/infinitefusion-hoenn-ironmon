@@ -1,6 +1,9 @@
-<section class="obsidian obsidian-starters" role="tabpanel" aria-label="@Text["Starter.Selection.StarterSelection"]">
-    <header class="obsidian-settings-heading">
-        <div><p class="card-kicker">@Text[Selection.AutoSelect ? "Starter.Selection.AutoHeading" : "Starter.Selection.ManualHeading"]</p><h2>@Text["Starter.Selection.ChooseStarter"]</h2></div>
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<section class="tracker-base tracker-base-starters" role="tabpanel" aria-label="@Text["Starter.Selection.StarterSelection"]">
+    <header class="tracker-base-settings-heading">
+        <div><p class="card-kicker">@Text[Selection.AutoSelect ? "Starter.Selection.AutoHeading" : "Starter.Selection.ManualHeading"]</p><h2>@Text[Selection.Choices.Any(choice => choice.Partner is not null) ? "Prism.Pair" : "Starter.Selection.ChooseStarter"]</h2></div>
+        <ArtworkSwitch />
         @if (Selection.MaximumBaseStatTotal is int ceiling) { <span class="starter-limit">@Text["Starter.Selection.Ceiling"] <strong>@ceiling</strong></span> }
     </header>
     <p class="starter-instructions">@Text[Selection.AutoSelect ? Selection.Choices.Any(choice => choice.CanSelect) ? "Starter.Selection.FavoriteInstructions" : "Starter.Selection.AutomaticInstructions" : "Starter.Selection.ManualInstructions"]</p>
@@ -12,15 +15,20 @@
     </div>
     @if (_status is not null) { <p class="starter-request-status" role="status">@_status</p> }
 </section>
-@if (_pending is not null)
+@if (PendingConfirmation is { } pending)
 {
-    var partner = _pending.Partner;
-    var name = partner is null ? _pending.SpeciesName ?? string.Empty : Text["Starter.Selection.PairNames", _pending.SpeciesName ?? string.Empty, partner.SpeciesName].Value;
-    <ObsidianDialog Title="@Text["Starter.Selection.ConfirmTitle", name]" Eyebrow="@Text["Starter.Selection.StarterSelection"]" Closed="CancelChoice">
-        <p>@Text[partner is null ? "Starter.Selection.ConfirmDescription" : "Starter.Selection.ConfirmPair", name]</p>
-        <div class="starter-confirm-actions">
-            <button type="button" class="obsidian-button" disabled="@_busy" @onclick="CancelChoice">@Text["Development.Cancel"]</button>
-            <button type="button" class="obsidian-button obsidian-settings-primary" disabled="@(!CanChoose(_pending))" @onclick="ConfirmChoiceAsync">@Text["Starter.Selection.ChooseNamed", name]</button>
+    <ModalDialog Title="@Text["Starter.Selection.ConfirmTitle", pending.Name]" Eyebrow="@Text["Starter.Selection.StarterSelection"]" Closed="CancelChoice" Busy="@_busy">
+        <div class="starter-preview">
+            <PokemonSprite GameRoot="@GameRoot" SpritePath="@pending.Choice.SpritePath" Types="@pending.Choice.Types" BaseStatTotal="@pending.Choice.BaseStatTotal" Label="@(pending.Choice.SpeciesName ?? string.Empty)" Size="120" FitVisibleBounds="true" />
+            @if (pending.Choice.Partner is { } partner)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Types="@partner.Types" BaseStatTotal="@partner.BaseStatTotal" Label="@partner.SpeciesName" Size="120" FitVisibleBounds="true" />
+            }
         </div>
-    </ObsidianDialog>
+        <p>@Text[pending.Choice.Partner is null ? "Starter.Selection.ConfirmDescription" : "Starter.Selection.ConfirmPair", pending.Name]</p>
+        <div class="starter-confirm-actions">
+            <button type="button" class="tracker-base-button" disabled="@_busy" @onclick="CancelChoice">@Text["Development.Cancel"]</button>
+            <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(!CanChoose(pending.Choice))" @onclick="ConfirmChoiceAsync">@Text["Starter.Selection.ChooseNamed", pending.Name]</button>
+        </div>
+    </ModalDialog>
 }

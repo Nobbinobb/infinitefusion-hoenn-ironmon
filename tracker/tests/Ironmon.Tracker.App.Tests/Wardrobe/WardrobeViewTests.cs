@@ -24,7 +24,9 @@ public sealed class WardrobeViewTests
     private const string _root = "IronmonWardrobeViews";
     private const string _render = "StateHasChanged";
     private const string _category = "_category";
-    private const string _maximized = "_maximized";
+    private const string _purchase = "AskPurchase";
+    private const string _dismiss = "ClearConfirmation";
+    private const string _zoomed = "_zoomed";
     private const string _title = "wardrobe-title";
     private const string _owned = "clothes:owned";
     private const string _locked = "clothes:locked";
@@ -48,7 +50,7 @@ public sealed class WardrobeViewTests
     /// </summary>
     /// <returns>Completion after production component lifecycle and markup checks.</returns>
     [Fact]
-    public async Task GameEventOpensCompactObsidianDialogAndCloseEventRemovesIt()
+    public async Task GameEventOpensCompactWardrobeDialogAndCloseEventRemovesIt()
     {
         string root = Path.Combine(Path.GetTempPath(), _root, Guid.NewGuid().ToString());
         using TrackerRequestSession session = new(new TrackerDiagnosticsStore());
@@ -59,7 +61,6 @@ public sealed class WardrobeViewTests
         services.AddLocalization(options => options.ResourcesPath = TrackerLocalizationConstants.ResourcesPath);
         services.AddSingleton<Microsoft.JSInterop.IJSRuntime, SettingsJsRuntime>();
         services.AddSingleton(requests);
-        services.AddSingleton<TrackerWindowService>();
         services.AddSingleton<IComponentActivator>(activator);
         await using ServiceProvider provider = services.BuildServiceProvider();
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -78,6 +79,12 @@ public sealed class WardrobeViewTests
                 Assert.Contains("wardrobe-dialog", owned);
                 Assert.Contains("Apply &amp; return", owned);
                 Assert.Contains("Search outfits", owned);
+                Assert.Contains("scenery/wardrobe-pixel.avif", owned);
+                Assert.Contains("images/wardrobe-clothes.svg", owned);
+                Assert.Contains("images/wardrobe-profiles.svg", owned);
+                Assert.Contains("Preview pose", owned);
+                Assert.Contains("Saved", owned);
+                Assert.DoesNotContain("Last played", owned);
                 Assert.DoesNotContain("Preview changes", owned);
                 Assert.DoesNotContain("Game is waiting", owned);
                 Assert.Contains("aria-hidden=\"true\"", owned);
@@ -89,6 +96,14 @@ public sealed class WardrobeViewTests
                 Assert.Contains("Unlock · 80", System.Net.WebUtility.HtmlDecode(locked));
                 Assert.Single(System.Text.RegularExpressions.Regex.Matches(locked, "ow-preview-action"));
                 Export(_lockedId, locked);
+                typeof(WardrobeDialog).GetMethod(_purchase, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(activator.Dialog, null);
+                Render(activator.Dialog!);
+                string confirmation = host.ToHtmlString();
+                Assert.Contains("This purchase is permanent", confirmation);
+                Assert.Contains("data-initial-focus", confirmation);
+                Assert.Contains("Remaining", confirmation);
+                Export("purchase", confirmation);
+                typeof(WardrobeDialog).GetMethod(_dismiss, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(activator.Dialog, null);
                 snapshot = snapshot with { Revision = 2, Points = 10 };
                 requests.Wardrobe.Observe(snapshot, game);
                 Export("insufficient", host.ToHtmlString());
@@ -101,6 +116,13 @@ public sealed class WardrobeViewTests
                     Export(category, markup);
                     if (category == WardrobeProtocol.Hair)
                         Assert.Contains("Base hair color", markup);
+                    if (category == _colors)
+                    {
+                        Assert.Contains("type=\"range\"", markup);
+                        Assert.Contains("max=\"359\"", markup);
+                        Assert.Contains("Extra 2", markup);
+                    }
+
                     if (category == _profiles)
                     {
                         Assert.Contains("Evening", markup);
@@ -110,10 +132,12 @@ public sealed class WardrobeViewTests
                     }
                 }
 
-                Set(activator.Dialog!, _maximized, true);
+                Set(activator.Dialog!, _zoomed, true);
                 Render(activator.Dialog!);
+                Assert.Contains("ow-preview zoomed", host.ToHtmlString());
+                Assert.Contains("Zoom out", host.ToHtmlString());
                 Export("expanded", host.ToHtmlString());
-                Set(activator.Dialog!, _maximized, false);
+                Set(activator.Dialog!, _zoomed, false);
                 requests.Wardrobe.Disconnect();
                 Assert.Contains("Disconnected", host.ToHtmlString());
                 Export("disconnected", host.ToHtmlString());

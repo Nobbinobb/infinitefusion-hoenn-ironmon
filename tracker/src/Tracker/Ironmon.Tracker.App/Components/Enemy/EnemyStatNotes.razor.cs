@@ -13,42 +13,18 @@ public partial class EnemyStatNotes
     private const string _attack = "ATK";
     private const string _defense = "DEF";
     private const string _speed = "SPE";
-    private const string _annotationClass = "obsidian-stat-note";
-    private const string _positiveClass = "obsidian-positive";
-    private const string _negativeClass = "obsidian-negative";
+    private const string _annotationClass = "tracker-base-stat-note";
+    private const string _positiveClass = "tracker-base-positive";
+    private const string _negativeClass = "tracker-base-negative";
     private const string _plusKey = "Enemy.Stats.Plus";
     private const string _minusKey = "Enemy.Stats.Minus";
     private const string _emptyKey = "Enemy.Stats.Empty";
     private const string _plusSymbol = "+";
     private const string _minusSymbol = "−";
     private const string _emptySymbol = "·";
-    private const string _annotationSymbolsPattern = "([+−])";
     private readonly (string Name, EnemyStat Stat)[] _stats =
         [(_hp, EnemyStat.Hp), (_specialAttack, EnemyStat.SpecialAttack), (_specialDefense, EnemyStat.SpecialDefense),
          (_attack, EnemyStat.Attack), (_defense, EnemyStat.Defense), (_speed, EnemyStat.Speed)];
-    private bool _helpOpen;
-    private string? _helpEnemyId;
-
-    /// <summary>
-    /// Dismisses help when the displayed individual changes.
-    /// </summary>
-    protected override void OnParametersSet()
-    {
-        if (_helpEnemyId != Enemy?.EnemyId)
-            _helpOpen = false;
-
-        _helpEnemyId = Enemy?.EnemyId;
-    }
-
-    /// <summary>
-    /// Opens the explanation of manual annotations.
-    /// </summary>
-    private void OpenHelp() => _helpOpen = true;
-
-    /// <summary>
-    /// Closes the annotation explanation.
-    /// </summary>
-    private void CloseHelp() => _helpOpen = false;
 
     /// <summary>
     /// Gets or initializes tracker-owned run knowledge.
@@ -93,24 +69,30 @@ public partial class EnemyStatNotes
     /// </summary>
     /// <param name="stat">The annotated stat.</param>
     /// <returns>The annotation text.</returns>
-    private string GetAnnotationText(EnemyStat stat) => GetAnnotation(stat) switch
+    private string GetAnnotationText(EnemyStat stat)
     {
-        EnemyStatAnnotation.Plus => Text[_plusKey],
-        EnemyStatAnnotation.Minus => Text[_minusKey],
-        _ => Text[_emptyKey]
-    };
+        return GetAnnotation(stat) switch
+        {
+            EnemyStatAnnotation.Plus => Text[_plusKey],
+            EnemyStatAnnotation.Minus => Text[_minusKey],
+            _ => Text[_emptyKey]
+        };
+    }
 
     /// <summary>
     /// Gets the visible symbol for an enemy annotation.
     /// </summary>
     /// <param name="stat">The annotated stat.</param>
     /// <returns>The annotation symbol.</returns>
-    private string GetAnnotationSymbol(EnemyStat stat) => GetAnnotation(stat) switch
+    private string GetAnnotationSymbol(EnemyStat stat)
     {
-        EnemyStatAnnotation.Plus => _plusSymbol,
-        EnemyStatAnnotation.Minus => _minusSymbol,
-        _ => _emptySymbol
-    };
+        return GetAnnotation(stat) switch
+        {
+            EnemyStatAnnotation.Plus => _plusSymbol,
+            EnemyStatAnnotation.Minus => _minusSymbol,
+            _ => _emptySymbol
+        };
+    }
 
     /// <summary>
     /// Gets the current annotation for one stat.

@@ -1,3 +1,4 @@
+using Ironmon.Tracker.App.Components.Common.Moves;
 using Microsoft.AspNetCore.Components;
 
 namespace Ironmon.Tracker.App.Components.Lookup;
@@ -10,6 +11,7 @@ public partial class TypeCoveragePanel
     private TypeCoverageCompatibilityStatus _compatibility = TypeCoverageCompatibilityStatus.MissingContext;
     private TypeCoverageCalculation? _calculation;
     private TypeCoverageContext? _context;
+    private MoveEffectiveness? _selectedBucket;
 
     /// <summary>
     /// Gets or sets the move-source picker when the active run has multiple runners.
@@ -52,6 +54,26 @@ public partial class TypeCoveragePanel
     }
 
     /// <summary>
+    /// Opens a coverage breakdown or closes the selected one.
+    /// </summary>
+    /// <param name="effectiveness">The multiplier to inspect, or null to dismiss the dialog.</param>
+    private void SelectBucket(MoveEffectiveness? effectiveness)
+        => _selectedBucket = effectiveness;
+
+    /// <summary>
+    /// Gets the count and share for one population using the same best-match calculator as the main table.
+    /// </summary>
+    /// <param name="policy">The population represented by the row.</param>
+    /// <param name="effectiveness">The multiplier selected in the results.</param>
+    /// <returns>A localized calculation for that population.</returns>
+    private string DescribePool(TypeCoveragePolicy policy, MoveEffectiveness effectiveness)
+    {
+        TypeCoverageCalculation calculation = TypeCoverageCalculator.Calculate(Dataset, policy, Selection.SelectedTypes);
+        TypeCoverageBucketResult bucket = calculation.Buckets.Single(result => result.Effectiveness == effectiveness);
+        return Text[policy == TypeCoveragePolicy.NormalOnly ? "Prism.Coverage.Normal" : "Prism.Coverage.Fusion", bucket.Count, calculation.Buckets.Sum(result => result.Count), bucket.Percentage];
+    }
+
+    /// <summary>
     /// Selects or unselects one hypothetical attacking type.
     /// </summary>
     /// <param name="type">The stable type identifier.</param>
@@ -91,7 +113,7 @@ public partial class TypeCoveragePanel
         string currentClass = IsCurrentMoveType(type)
             ? " current"
             : string.Empty;
-        string color = selected ? $" {MovePresentation.GetTypeColorClass(type)}" : string.Empty;
+        string color = $" {MovePresentation.GetTypeColorClass(type)}";
         string selectedClass = selected ? " selected" : string.Empty;
         return $"coverage-type{currentClass}{color}{selectedClass}";
     }
@@ -120,43 +142,52 @@ public partial class TypeCoveragePanel
     /// Gets a localized compatibility explanation.
     /// </summary>
     /// <returns>The compatibility message.</returns>
-    private string GetCompatibilityMessage() => _compatibility switch
+    private string GetCompatibilityMessage()
     {
-        TypeCoverageCompatibilityStatus.MissingContext => Text["Lookup.Coverage.MissingContext"],
-        TypeCoverageCompatibilityStatus.UnsupportedPolicy => Text["Lookup.Coverage.UnsupportedPolicy"],
-        TypeCoverageCompatibilityStatus.GameVersionMismatch => Text["Lookup.Coverage.GameVersionMismatch"],
-        TypeCoverageCompatibilityStatus.NormalPoolMismatch => Text["Lookup.Coverage.NormalPoolMismatch"],
-        TypeCoverageCompatibilityStatus.FusionPoolMismatch => Text["Lookup.Coverage.FusionPoolMismatch"],
-        _ => string.Empty
-    };
+        return _compatibility switch
+        {
+            TypeCoverageCompatibilityStatus.MissingContext => Text["Lookup.Coverage.MissingContext"],
+            TypeCoverageCompatibilityStatus.UnsupportedPolicy => Text["Lookup.Coverage.UnsupportedPolicy"],
+            TypeCoverageCompatibilityStatus.GameVersionMismatch => Text["Lookup.Coverage.GameVersionMismatch"],
+            TypeCoverageCompatibilityStatus.NormalPoolMismatch => Text["Lookup.Coverage.NormalPoolMismatch"],
+            TypeCoverageCompatibilityStatus.FusionPoolMismatch => Text["Lookup.Coverage.FusionPoolMismatch"],
+            _ => string.Empty
+        };
+    }
 
     /// <summary>
     /// Gets one effectiveness bucket's compact multiplier label.
     /// </summary>
     /// <param name="effectiveness">The represented multiplier.</param>
     /// <returns>The multiplier label.</returns>
-    private static string GetEffectivenessLabel(MoveEffectiveness effectiveness) => effectiveness switch
+    private static string GetEffectivenessLabel(MoveEffectiveness effectiveness)
     {
-        MoveEffectiveness.Immune => "0×",
-        MoveEffectiveness.Quarter => "¼×",
-        MoveEffectiveness.Half => "½×",
-        MoveEffectiveness.Neutral => "1×",
-        MoveEffectiveness.Double => "2×",
-        MoveEffectiveness.Quadruple => "4×",
-        _ => "—"
-    };
+        return effectiveness switch
+        {
+            MoveEffectiveness.Immune => "0×",
+            MoveEffectiveness.Quarter => "¼×",
+            MoveEffectiveness.Half => "½×",
+            MoveEffectiveness.Neutral => "1×",
+            MoveEffectiveness.Double => "2×",
+            MoveEffectiveness.Quadruple => "4×",
+            _ => "—"
+        };
+    }
 
     /// <summary>
     /// Gets one effectiveness bucket's visual class.
     /// </summary>
     /// <param name="effectiveness">The represented multiplier.</param>
     /// <returns>The bucket class.</returns>
-    private static string GetBucketClass(MoveEffectiveness effectiveness) => effectiveness switch
+    private static string GetBucketClass(MoveEffectiveness effectiveness)
     {
-        MoveEffectiveness.Immune => "immune",
-        MoveEffectiveness.Quarter or MoveEffectiveness.Half => "resisted",
-        MoveEffectiveness.Neutral => "neutral",
-        MoveEffectiveness.Double or MoveEffectiveness.Quadruple => "effective",
-        _ => string.Empty
-    };
+        return effectiveness switch
+        {
+            MoveEffectiveness.Immune => "immune",
+            MoveEffectiveness.Quarter or MoveEffectiveness.Half => "resisted",
+            MoveEffectiveness.Neutral => "neutral",
+            MoveEffectiveness.Double or MoveEffectiveness.Quadruple => "effective",
+            _ => string.Empty
+        };
+    }
 }

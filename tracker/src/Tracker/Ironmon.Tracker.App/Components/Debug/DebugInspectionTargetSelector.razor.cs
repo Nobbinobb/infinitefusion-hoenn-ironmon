@@ -52,13 +52,35 @@ public partial class DebugInspectionTargetSelector
     /// <summary>
     /// Gets whether at least one authorized target is currently available.
     /// </summary>
-    private bool HasAvailableTarget => PlayerAvailable && Player is not null || EnemiesAvailable && Enemies.Count > 0;
+    private bool HasAvailableTarget => PlayerAvailable && Members.Count > 0 || EnemiesAvailable && Enemies.Count > 0;
 
     /// <summary>
-    /// Forwards a changed select value as a stable target identifier.
+    /// Gets or sets the authorized player roster.
     /// </summary>
-    /// <param name="args">The select element change.</param>
-    /// <returns>A task representing the callback.</returns>
-    private Task HandleSelectedTargetChanged(ChangeEventArgs args)
-        => SelectedTargetChanged.InvokeAsync(args.Value?.ToString() ?? DebugTargetIds.Player);
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
+    /// Gets or sets the game root used for local participant portraits.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
+
+    /// <summary>
+    /// Gets the current team, with a fallback to the single player.
+    /// </summary>
+    private IReadOnlyList<PlayerPokemonSnapshot> Members
+        => Roster is { Members.Count: > 0 } ? Roster.Members : Player is null ? [] : [Player];
+
+    /// <summary>
+    /// Gets the player rows paired with their stable inspection identifiers.
+    /// </summary>
+    private IEnumerable<(string Key, PlayerPokemonSnapshot Member)> PlayerTargets
+        => Members.Select(member => (DebugTargetIds.CreatePlayer(member), member));
+
+    /// <summary>
+    /// Gets the opposing battlers paired with their position identifiers.
+    /// </summary>
+    private IEnumerable<(string Key, EnemyPokemonSnapshot Enemy)> EnemyTargets
+        => Enemies.Select(enemy => (DebugTargetIds.CreateEnemy(enemy.Position), enemy));
 }

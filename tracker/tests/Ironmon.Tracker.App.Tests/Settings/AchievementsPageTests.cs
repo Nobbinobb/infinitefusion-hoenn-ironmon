@@ -11,12 +11,14 @@ namespace Ironmon.Tracker.App.Tests.Settings;
 /// </summary>
 public sealed class AchievementsPageTests
 {
+    private const string _earnedPreview = "achievements";
+    private const string _emptyPreview = "achievements-empty";
     private const string _prefix = "Ironmon-Achievement-UI-";
     private const string _empty = "Your collection starts here";
     private const string _webRoot = "wwwroot";
     private const string _hostPage = "index.html";
-    private const string _stylesheet = "obsidian-achievements.css";
-    private const string _stylesheetLink = "<link rel=\"stylesheet\" href=\"obsidian-achievements.css\" />";
+    private const string _stylesheet = "tracker-base-achievements.css";
+    private const string _stylesheetLink = "<link rel=\"stylesheet\" href=\"tracker-base-achievements.css\" />";
     private const string _listSelector = ".achievement-scroll";
     private const string _rowSelector = ".achievement-row";
     private const string _rowMarkup = "<li class=\"achievement-row\"";
@@ -51,6 +53,7 @@ public sealed class AchievementsPageTests
 
             string markup = await RenderAsync(store);
             var earned = await store.GetAchievementsAsync();
+            RunManagementViewTests.ExportPreview(earn ? _earnedPreview : _emptyPreview, markup);
             Assert.DoesNotContain(_previewAction, markup);
             Assert.DoesNotContain("Show all for testing", markup);
             Assert.DoesNotContain("Preview all achievements", markup);
@@ -107,6 +110,21 @@ public sealed class AchievementsPageTests
     }
 
     /// <summary>
+    /// Verifies that the host page links a stylesheet actually delivered in the desktop web root.
+    /// </summary>
+    [Fact]
+    public void AchievementStylesShipWithTheHostPage()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, _webRoot);
+        string host = File.ReadAllText(Path.Combine(root, _hostPage));
+        string css = File.ReadAllText(Path.Combine(root, _stylesheet));
+        Assert.Contains(_stylesheetLink, host);
+        Assert.Contains(_listSelector, css);
+        Assert.Contains(_rowSelector, css);
+        Assert.DoesNotContain(_scopedSelector, css);
+    }
+
+    /// <summary>
     /// Renders the actual achievement page against an isolated collection store.
     /// </summary>
     /// <param name="store">The disposable fixture profile containing only test evidence.</param>
@@ -124,20 +142,5 @@ public sealed class AchievementsPageTests
             var page = await renderer.RenderComponentAsync<AchievementsPage>();
             return page.ToHtmlString();
         });
-    }
-
-    /// <summary>
-    /// Verifies that the host page links a stylesheet actually delivered in the desktop web root.
-    /// </summary>
-    [Fact]
-    public void AchievementStylesShipWithTheHostPage()
-    {
-        string root = Path.Combine(AppContext.BaseDirectory, _webRoot);
-        string host = File.ReadAllText(Path.Combine(root, _hostPage));
-        string css = File.ReadAllText(Path.Combine(root, _stylesheet));
-        Assert.Contains(_stylesheetLink, host);
-        Assert.Contains(_listSelector, css);
-        Assert.Contains(_rowSelector, css);
-        Assert.DoesNotContain(_scopedSelector, css);
     }
 }

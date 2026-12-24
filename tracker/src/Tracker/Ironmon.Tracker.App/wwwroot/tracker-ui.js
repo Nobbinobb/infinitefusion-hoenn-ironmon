@@ -39,45 +39,45 @@ function ironmonHideSettingHelpLater(tooltip) {
 }
 
 document.addEventListener("pointerover", event => {
-    const button = event.target.closest?.(".obsidian-help-button");
+    const button = event.target.closest?.(".tracker-base-help-button");
     if (button && !button.contains(event.relatedTarget)) ironmonShowSettingHelp(button);
-    const tooltip = event.target.closest?.(".obsidian-help-tooltip");
+    const tooltip = event.target.closest?.(".tracker-base-help-tooltip");
     if (tooltip) clearTimeout(ironmonSettingHelpCloseTimers.get(tooltip));
 });
 
 document.addEventListener("pointerout", event => {
-    const button = event.target.closest?.(".obsidian-help-button");
+    const button = event.target.closest?.(".tracker-base-help-button");
     if (button && !button.contains(event.relatedTarget)) ironmonHideSettingHelpLater(ironmonSettingHelpFor(button));
-    const tooltip = event.target.closest?.(".obsidian-help-tooltip");
+    const tooltip = event.target.closest?.(".tracker-base-help-tooltip");
     if (tooltip && !tooltip.contains(event.relatedTarget)) ironmonHideSettingHelpLater(tooltip);
 });
 
 document.addEventListener("focusin", event => {
-    const button = event.target.closest?.(".obsidian-help-button");
+    const button = event.target.closest?.(".tracker-base-help-button");
     if (button) ironmonShowSettingHelp(button);
 });
 
 document.addEventListener("focusout", event => {
-    const button = event.target.closest?.(".obsidian-help-button");
+    const button = event.target.closest?.(".tracker-base-help-button");
     if (button) ironmonHideSettingHelpLater(ironmonSettingHelpFor(button));
 });
 
 function ironmonHideSettingHelp() {
-    document.querySelectorAll(".obsidian-help-tooltip:popover-open").forEach(tooltip => tooltip.hidePopover());
+    document.querySelectorAll(".tracker-base-help-tooltip:popover-open").forEach(tooltip => tooltip.hidePopover());
 }
 
 document.addEventListener("scroll", event => {
-    if (!event.target.closest?.(".obsidian-help-tooltip")) ironmonHideSettingHelp();
+    if (!event.target.closest?.(".tracker-base-help-tooltip")) ironmonHideSettingHelp();
 }, true);
 window.addEventListener("resize", ironmonHideSettingHelp);
 
 window.ironmonTrackerUi = {
     scrollMoveAccess(element) {
-        const content = element?.closest(".research-page, .obsidian-lookup-content, .obsidian-archive-content");
+        const content = element?.closest(".research-page, .tracker-base-lookup-content, .tracker-base-archive-content");
         if (content) content.scrollTop = 0;
     },
     scrollLookup(element, key) {
-        const content = element?.closest(".obsidian-lookup-content, .obsidian-archive-content");
+        const content = element?.closest(".tracker-base-lookup-content, .tracker-base-archive-content");
         if (!content) return;
         if (!key) { content.scrollTop = 0; return; }
         const anchor = [...element.querySelectorAll("[data-lookup-anchor]")].find(node => node.dataset.lookupAnchor === key);
@@ -118,7 +118,9 @@ window.ironmonTrackerUi = {
         }
         const { left, top, width, height } = bounds;
         if (width <= 0 || height <= 0) return;
-        const scale = Math.min((box.clientWidth - 4) / width, (box.clientHeight - 4) / height);
+        const scale = box.classList.contains("bag-art")
+            ? Math.min(box.clientWidth / image.naturalWidth, box.clientHeight / image.naturalHeight)
+            : Math.min((box.clientWidth - 4) / width, (box.clientHeight - 4) / height);
         if (scale <= 0) return;
         Object.assign(image.style, {
             position: "absolute", maxWidth: "none", transform: "none",
@@ -155,3 +157,16 @@ window.ironmonTrackerUi = {
         return roomBelow < requiredRoom && roomAbove > roomBelow;
     }
 };
+
+document.addEventListener("keydown", event => {
+    const current = event.target.closest?.(".view-tabs [role=tab], .tracker-base-sprite-tabs button");
+    if (!current || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    const tabs = Array.from(current.parentElement.querySelectorAll("button:enabled"));
+    const index = tabs.indexOf(current);
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (typeof next !== "number" || index < 0) return;
+    event.preventDefault();
+    const tab = tabs[(next + tabs.length) % tabs.length];
+    tab.focus();
+    tab.click();
+});

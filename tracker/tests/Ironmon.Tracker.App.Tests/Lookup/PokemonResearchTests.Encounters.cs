@@ -1,4 +1,4 @@
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Areas;
 using Ironmon.Tracker.Protocol.Live;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Protocol.Pokemon;
@@ -43,13 +43,13 @@ public sealed partial class PokemonResearchTests
 
         AreaEncounterSpecies? opened = null;
         EncounterBattleSet? preview = null;
-        await RenderAsync<ObsidianLookupEncounter>(new()
+        await RenderAsync<AreaEncounterRow>(new()
         {
-            [nameof(ObsidianLookupEncounter.Encounter)] = derived ? null : row,
-            [nameof(ObsidianLookupEncounter.Fusion)] = derived ? fusion : null,
-            [nameof(ObsidianLookupEncounter.CatchPartner)] = partner,
-            [nameof(ObsidianLookupEncounter.BattleSets)] = sets,
-            [nameof(ObsidianLookupEncounter.PokemonSelected)] = EventCallback.Factory.Create<AreaEncounterSpecies>(this, species => opened = species)
+            [nameof(AreaEncounterRow.Encounter)] = derived ? null : row,
+            [nameof(AreaEncounterRow.Fusion)] = derived ? fusion : null,
+            [nameof(AreaEncounterRow.CatchPartner)] = partner,
+            [nameof(AreaEncounterRow.BattleSets)] = sets,
+            [nameof(AreaEncounterRow.PokemonSelected)] = EventCallback.Factory.Create<AreaEncounterSpecies>(this, species => opened = species)
         }, false, async (component, html) =>
         {
             Assert.Null(preview);
@@ -153,7 +153,7 @@ public sealed partial class PokemonResearchTests
     /// <param name="names">The expected names in battle slot order.</param>
     private static void AssertStartingMoves(string markup, params string[] names)
     {
-        string[] slots = markup.Split("class=\"obsidian-lookup-battle-move ");
+        string[] slots = markup.Split("class=\"tracker-base-lookup-battle-move ");
         Assert.Equal(names.Length, slots.Length - 1);
         for (int i = 0; i < names.Length; i++)
             Assert.Contains($"<strong>{names[i]}</strong>", slots[i + 1]);

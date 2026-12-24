@@ -20,13 +20,13 @@ module Ironmon
       @effects = read_effects(battler && battler.effects, @catalog[:public_effects])
       @side = read_effects(battler && battler.pbOwnSide.effects, @catalog[:side_effects])
       @field = read_effects(@battle && @battle.field.effects, @catalog[:field_effects])
-      # Only this boundary may read private player state. Enemy counterparts
-      # remain nil even if a generated rule asks for a related condition.
+      # Defense rules can use only the public HP band for an opponent.
+      visible_hp = Ironmon.tracker_visible_health(battler)["hp_percent"] if enemy
       @item = enemy ? nil : (battler ? battler.item_id : pokemon.item)
       @item = @item.id if @item.respond_to?(:id)
       @item_definition = @catalog[:items].fetch(@item, {})
-      @hp = enemy ? nil : (battler ? battler.hp : pokemon.hp)
-      @totalhp = enemy ? nil : (battler ? battler.totalhp : pokemon.totalhp)
+      @hp = enemy ? visible_hp : (battler ? battler.hp : pokemon.hp)
+      @totalhp = enemy ? (visible_hp ? 100 : nil) : (battler ? battler.totalhp : pokemon.totalhp)
       @status = enemy ? nil : (battler ? battler.status : pokemon.status)
       @weather = @battle ? @battle.field.weather : :None
       @terrain = @battle ? @battle.field.terrain : :None

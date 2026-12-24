@@ -1,29 +1,33 @@
+@using Ironmon.Tracker.App.Components.Lookup.Archive
+@using Ironmon.Tracker.App.Components.Lookup.Areas
+@using Ironmon.Tracker.App.Components.Lookup.Research
+
 <SectionContent SectionName="archive-navigation">
-    <ArchiveRunPicker Recipes="_recipes" SelectedRecipe="GetSelectedRecipe()" HistorySelected="_showHistory" RunSelected="SelectRun" HistoryRequested="ShowHistory" />
-</SectionContent>
-<section class="obsidian-archive archive-navigation-view" role="tabpanel" aria-label="@Text["Archive.Title"]">
-    @if (_showHistory)
+    @if (BackRequested.HasDelegate)
     {
-        <div class="obsidian-archive-content archive-history-content">
-            <SaveSlotAttemptHistory Slots="@CompletedRuns.GetLatestSaveSlotStatistics(CurrentStatistics)" CurrentSaveSlot="@CurrentStatistics?.SaveSlot" Recipes="_recipes" GameRoot="@GameRoot" RunSelected="OpenHistoryRun" />
-        </div>
+        <button type="button" class="prism-history-back" aria-label="@Text["Prism.Back"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
     }
-    else if (GetSelectedRecipe() is CompletedRunRecipePayload selectedRecipe)
+    <h2 class="prism-history-title">@Text["Prism.History.Title"]</h2>
+    <ArchiveRunPicker Recipes="_recipes" GameRoot="@GameRoot" SelectedRecipe="GetSelectedRecipe()" HistorySelected="_showHistory" RunSelected="SelectRun" HistoryRequested="ShowHistory" />
+</SectionContent>
+<section class="tracker-base-archive archive-navigation-view" role="tabpanel" aria-label="@Text["Archive.Title"]">
+    <SaveSlotAttemptHistory Visible="@_showHistory" Slots="@CompletedRuns.GetLatestSaveSlotStatistics(CurrentStatistics)" CurrentSaveSlot="@CurrentStatistics?.SaveSlot" Recipes="_recipes" GameRoot="@GameRoot" RunSelected="OpenHistoryRun" />
+    @if (!_showHistory && GetSelectedRecipe() is CompletedRunRecipePayload selectedRecipe)
     {
-        <nav class="obsidian-lookup-tabs obsidian-archive-tabs" role="tablist" aria-label="@Text["Archive.Sections.Label"]">
+        <nav class="tracker-base-lookup-tabs tracker-base-archive-tabs" role="tablist" aria-label="@Text["Archive.Sections.Label"]">
             @foreach (ArchiveSection section in Enum.GetValues<ArchiveSection>())
             {
-                <button type="button" role="tab" aria-selected="@(_selectedSection == section ? "true" : "false")" @onclick="() => SelectSection(section)"><ObsidianIcon Kind="@GetSectionIcon(section)" />@GetSectionName(section)</button>
+                <button type="button" role="tab" aria-selected="@(_selectedSection == section ? "true" : "false")" @onclick="() => SelectSection(section)"><UiIcon Kind="@GetSectionIcon(section)" />@GetSectionName(section)</button>
             }
         </nav>
-        <div class="obsidian-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Summary)" hidden="@(_selectedSection != ArchiveSection.Summary)">
+        <div class="tracker-base-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Summary)" hidden="@(_selectedSection != ArchiveSection.Summary)">
             @if (_adaptiveMachineSetsOpen && selectedRecipe.AdaptiveMachineSets is { } adaptiveMachineSets)
             {
                 <ArchivedAdaptiveMachineSets @key="selectedRecipe.RunId" Archive="@adaptiveMachineSets" Back="CloseAdaptiveMachineSets" />
             }
             else
             {
-                <div class="obsidian-archive-run-actions">
+                <div class="tracker-base-archive-run-actions">
                     <ArchiveRunEntry Recipe="selectedRecipe" />
                     <div class="am-archive-actions">
                         @if (selectedRecipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles && selectedRecipe.AdaptiveMachineSets is not null)
@@ -35,24 +39,31 @@
                 </div>
                 <RunStatistics @key="selectedRecipe.RunId" Statistics="selectedRecipe.Statistics" />
                 <ArchivePokemonHistory Recipe="selectedRecipe" GameRoot="@GameRoot" PokemonSelected="OpenHistoryPokemon" />
+                <button class="tracker-base-button prism-open-history" type="button" @onclick="ShowHistory"><UiIcon Kind="UiIconKind.Files" />@Text["Archive.Navigation.History"]<UiIcon Kind="UiIconKind.ChevronRight" /></button>
             }
         </div>
         @if (!LookupPreparationDeferred)
         {
-            <div class="obsidian-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Areas)" hidden="@(_selectedSection != ArchiveSection.Areas)">
+            <div class="tracker-base-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Areas)" hidden="@(_selectedSection != ArchiveSection.Areas)">
                 <CascadingValue Name="@nameof(PokemonLookupExplorer.ForegroundPreparation)" Value="@(_selectedSection == ArchiveSection.Areas && ForegroundPreparationRequested)">
                     <AreaLookupExplorer @key="selectedRecipe.RunId" SourceKey="@($"archive:{selectedRecipe.RunId}")" RunId="@selectedRecipe.RunId" Recipe="selectedRecipe" GameRoot="@GameRoot" />
                 </CascadingValue>
             </div>
-            <div class="obsidian-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Pokemon)" hidden="@(_selectedSection != ArchiveSection.Pokemon)">
+            <div class="tracker-base-archive-content archive-run-content" role="tabpanel" aria-label="@GetSectionName(ArchiveSection.Pokemon)" hidden="@(_selectedSection != ArchiveSection.Pokemon)">
                 <CascadingValue Name="@nameof(PokemonLookupExplorer.ForegroundPreparation)" Value="@(_selectedSection == ArchiveSection.Pokemon && ForegroundPreparationRequested)">
-                    <PokemonLookupExplorer @key="(selectedRecipe.RunId, _historyLookupVersion)" Recipe="selectedRecipe" GameRoot="@GameRoot" RequestedSpeciesId="@_historySpeciesId" />
+                    <div class="prism-archive-search" hidden="@(_historySpeciesId is not null)">
+                        <PokemonLookupExplorer @key="selectedRecipe.RunId" Recipe="selectedRecipe" GameRoot="@GameRoot" ShowTeamShortcuts="true" />
+                    </div>
+                    @if (_historySpeciesId is not null)
+                    {
+                        <PokemonLookupExplorer @key="(selectedRecipe.RunId, _historyLookupVersion)" Recipe="selectedRecipe" GameRoot="@GameRoot" RequestedSpeciesId="@_historySpeciesId" ReturnLabel="@Text["Archive.PokemonHistory.Title"]" ReturnRequested="ReturnToHistoryStage" />
+                    }
                 </CascadingValue>
             </div>
         }
     }
-    else
+    else if (!_showHistory)
     {
-        <div class="obsidian-archive-empty"><ObsidianIcon Kind="ObsidianIconKind.Archive" /><h3>@Text["Archive.NoCompletedRun"]</h3><p>@Text["Archive.NoCompletedRunDescription"]</p></div>
+        <div class="tracker-base-archive-empty"><UiIcon Kind="UiIconKind.Archive" /><h3>@Text["Archive.NoCompletedRun"]</h3><p>@Text["Archive.NoCompletedRunDescription"]</p></div>
     }
 </section>

@@ -23,7 +23,9 @@ module Ironmon
     interruptible = true
   )
     return if battle != @tracker_battle
+    @tracker_command_serial = (@tracker_command_serial || 0) + 1
     @tracker_battle_command = {
+      "command_id" => @tracker_command_serial.to_s,
       "battler_index" => battler_index,
       "first_action" => first_action,
       "interrupt_result" => interrupt_result,
@@ -31,16 +33,15 @@ module Ironmon
     }
     if experimental_doubles?
       actor = battle.battlers[battler_index]
-      @tracker_command_serial = (@tracker_command_serial || 0) + 1
-      @tracker_battle_command["command_id"] = @tracker_command_serial.to_s
       @tracker_battle_command["actor_id"] = doubles_member_id(actor.pokemon) if
         actor && battle.pbOwnedByPlayer?(battler_index)
-      @tracker_next_state_at = 0
     end
+    @tracker_next_state_at = 0
   end
 
   def self.end_tracker_battle_command
     @tracker_battle_command = nil
+    @tracker_next_state_at = 0
   end
 
   def self.tracker_item_command_identity
@@ -74,6 +75,8 @@ module Ironmon
       @tracker_battle_command["interrupt_depth"] <= 0
     return tracker_battle_item_result(false, "Another tracker item is already selected.") if
       @tracker_pending_battle_item
+    return tracker_battle_item_result(false, "The selected battle action has changed.") if
+      payload && payload["command_id"] && payload["command_id"] != @tracker_battle_command["command_id"]
     item_id = (payload || {})["item_id"].to_s
     item = GameData::Item.try_get(item_id.to_sym)
     return tracker_battle_item_result(false, "That item is not available.") if
@@ -100,10 +103,25 @@ module Ironmon
       moves = pokemon ? pokemon.moves : []
       return tracker_battle_item_result(false, "Choose a move for that PP item.") if
         !move_index.is_a?(Integer) || move_index < 0 || move_index >= moves.length
+      return tracker_battle_item_result(false, "The selected move has changed.") if
+        payload["move_id"] && payload["move_id"] != moves[move_index].id.to_s
     else
       move_index = -1
     end
     target_position = (payload || {})["target_position"]
+    if @tracker_battle && payload["command_id"]
+      return tracker_battle_item_result(false, "That command is no longer available.") unless tracker_item_command_open?
+      pokemon = recipient || @tracker_player_pokemon
+      battler = @tracker_battle.battlers.find { |candidate| candidate && candidate.pokemon.equal?(pokemon) }
+      advice = tracker_battle_item_advice(item, pokemon, battler)
+      return tracker_battle_item_result(false, "That item would have no effect now.") if
+        advice["unavailable"] || (advice["move_indices"] && !advice["move_indices"].include?(move_index))
+      if advice["target_positions"]
+        target_position ||= advice["target_positions"].first unless experimental_doubles?
+        return tracker_battle_item_result(false, "That opponent is no longer available.") if
+          !advice["target_positions"].include?(target_position)
+      end
+    end
     @tracker_pending_battle_item = {
       "item" => item.id,
       "move_index" => move_index,
@@ -117,6 +135,56 @@ module Ironmon
 
   def self.tracker_battle_item_result(accepted, message)
     return { "accepted" => accepted, "message" => message }
+  end
+
+  def self.tracker_item_command_open?
+    command = @tracker_battle_command
+    return false unless command && command["interrupt_depth"] > 0 && !@tracker_pending_battle_item
+    return false unless @tracker_battle && @tracker_battle.internalBattle
+    index = command["battler_index"]
+    actor = @tracker_battle.battlers[index]
+    return !!(actor && !actor.fainted? && @tracker_battle.pbOwnedByPlayer?(index))
+  end
+
+  # Ask the native battle handlers without displaying messages, consuming a stack
+  # or registering a choice. The same handlers run again when the action resolves.
+  def self.tracker_battle_item_advice(item, pokemon, battler)
+    battle = @tracker_battle
+    actor = @tracker_battle_command["battler_index"]
+    first = @tracker_battle_command["first_action"] || tracker_ball_replaces_choice?(battle, item, actor)
+    unavailable = { "unavailable" => "no_effect" }
+    if [4, 9].include?(item.battle_use)
+      return { "unavailable" => "trainer" } if item.is_poke_ball? && battle.trainerBattle?
+      positions = (@tracker_enemy_battlers || {}).filter_map do |position, opponent|
+        next unless tracker_visible_enemy?(opponent)
+        position if ItemHandlers.triggerCanUseInBattle(
+          item.id, opponent.pokemon, opponent, -1, first, battle, battle.scene, false
+        )
+      end
+      return positions.empty? ? { "unavailable" => "no_opponent" } : { "target_positions" => positions }
+    end
+    if [5, 10].include?(item.battle_use)
+      battler = battle.battlers[actor]
+      pokemon = battler.pokemon
+    else
+      return unavailable if !battler && [3, 8].include?(item.battle_use)
+      return unavailable if !pokemon || (pokemon.hyper_mode && ![:JOYSCENT, :EXCITESCENT, :VIVIDSCENT].include?(item.id))
+      return unavailable unless battle.pbCanUseItemOnPokemon?(item.id, pokemon, battler, battle.scene, false)
+    end
+    if [2, 7].include?(item.battle_use)
+      indices = pokemon.moves.each_index.select do |index|
+        ItemHandlers.triggerCanUseInBattle(item.id, pokemon, battler, index, first, battle, battle.scene, false)
+      end
+      return indices.empty? ? { "unavailable" => "full_pp" } : { "move_indices" => indices }
+    end
+    return {} if ItemHandlers.triggerCanUseInBattle(item.id, pokemon, battler, -1, first, battle, battle.scene, false)
+    return { "unavailable" => "full_hp" } if tracker_item_healing(item.id, pokemon.totalhp) > 0 && pokemon.hp == pokemon.totalhp
+    return unavailable
+  end
+
+  def self.tracker_ball_replaces_choice?(battle, item, actor)
+    return experimental_doubles? && item.is_poke_ball? && actor == 2 &&
+      battle.pbNumPositions(0, 0) == 2 && battle.pbOwnedByPlayer?(0) && battle.choices[0][0] != :None
   end
 
   def self.tracker_battle_item_interrupt?

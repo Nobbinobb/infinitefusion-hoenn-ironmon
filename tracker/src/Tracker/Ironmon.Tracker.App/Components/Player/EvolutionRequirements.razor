@@ -1,0 +1,32 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+@if (Display == RequirementDisplay.Summary)
+{
+    <button type="button" class="evolution-summary" disabled="@(Requirements.Count < 2)" aria-haspopup="@(Requirements.Count > 1 ? "dialog" : null)" title="@SummaryDescription" @onclick="ShowAll">
+        <span>@Text["Player.Card.Evolution"]</span>
+        <strong><span class="@(FirstRequirement?.Ready == true ? "requirement-ready" : null)">@(FirstRequirement?.Requirement ?? Text["Player.Card.None"])</span>@if (Requirements.Count > 1) { <em> +@(Requirements.Count - 1)</em> }</strong>
+    </button>
+}
+else
+{
+    <ul class="requirement-list">
+        @foreach (EvolutionSnapshot requirement in Requirements)
+        {
+            <li class="@(requirement.Ready == true ? "requirement-ready" : null)">
+                @if (requirement.ItemId is string item)
+                {
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@ItemArtwork.SpritePath(item)" Label="@requirement.Requirement" Size="32" Interactive="false" FitVisibleBounds="true" CssClass="bag-art" />
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11 6-6 6 6M6 19l6-6 6 6" /></svg>
+                }
+                <strong>@requirement.Requirement</strong>
+                <span>
+                    @if (requirement.Ready == true) { <UiIcon Kind="UiIconKind.Check" /> }
+                    @Description(requirement)
+                </span>
+            </li>
+        }
+    </ul>
+}

@@ -1,7 +1,7 @@
-using Ironmon.Tracker.App.Components.Common;
 using Ironmon.Tracker.App.Components.Access;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Debug;
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.App.Tests.Settings;
 using Ironmon.Tracker.Connection.Access;
 using Ironmon.Tracker.Connection.Diagnostics;

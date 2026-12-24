@@ -20,17 +20,20 @@ public static class ItemCategoryPresentation
     /// </summary>
     /// <param name="category">The disclosed category, or null for older peers and persisted entries.</param>
     /// <returns>The category icon, with a general item fallback.</returns>
-    public static ObsidianIconKind GetIcon(string? category) => category switch
+    public static UiIconKind GetIcon(string? category)
     {
-        _hpRecovery => ObsidianIconKind.HeartPulse,
-        _statusRecovery => ObsidianIconKind.Pill,
-        _evolution => ObsidianIconKind.EvolutionStone,
-        _ball => ObsidianIconKind.Ball,
-        _tm => ObsidianIconKind.Disc,
-        _battle => ObsidianIconKind.Lightning,
-        _held => ObsidianIconKind.Swords,
-        _ => ObsidianIconKind.Backpack
-    };
+        return category switch
+        {
+            _hpRecovery => UiIconKind.HeartPulse,
+            _statusRecovery => UiIconKind.Pill,
+            _evolution => UiIconKind.EvolutionStone,
+            _ball => UiIconKind.Ball,
+            _tm => UiIconKind.Disc,
+            _battle => UiIconKind.Lightning,
+            _held => UiIconKind.Swords,
+            _ => UiIconKind.Backpack
+        };
+    }
 
     /// <summary>
     /// Gets the localization resource key for a known category or the general fallback.

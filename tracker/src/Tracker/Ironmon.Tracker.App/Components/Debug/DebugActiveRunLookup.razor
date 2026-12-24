@@ -1,3 +1,12 @@
+@using Ironmon.Tracker.App.Components.Lookup.Research
+
 <article class="debug-active-lookup" aria-label="@Text["Debug.Lookup.ActiveRunGeneratedPokemonLookup"]">
-    <PokemonLookupExplorer DebugMode="true" GameRoot="@GameRoot" RequestedSpeciesId="@InitialSpeciesId" />
+    @if (CanSearch)
+    {
+        <PokemonLookupExplorer DebugMode="true" GameRoot="@GameRoot" RequestedSpeciesId="@InitialSpeciesId" StartContent="@ChildContent" />
+    }
+    else
+    {
+        @ChildContent
+    }
 </article>

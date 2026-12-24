@@ -1,0 +1,14 @@
+<div class="archive-history-runs">
+    @foreach (CompletedRunRecipePayload recipe in Page.GetPage(Recipes))
+    {
+        <button @key="recipe.RunId" type="button" class="archive-history-run" @onclick="() => RunSelected.InvokeAsync(recipe.RunId)">
+            <span class="archive-history-run-content"><ArchiveRunEntry Recipe="recipe" /><ArchivePokemonHistory Compact="true" Recipe="recipe" GameRoot="@GameRoot" /></span>
+            <UiIcon Kind="UiIconKind.ChevronRight" />
+        </button>
+    }
+</div>
+@if (Recipes.Count == 0)
+{
+    <p class="lookup-message">@Text["Archive.NoCompletedRun"]</p>
+}
+<PageNavigator State="Page" Total="Recipes.Count" Label="@Text["Redesign.Archive.ArchivedRuns"]" Previous="Page.Previous" Next="() => Page.Next(Recipes.Count)" />

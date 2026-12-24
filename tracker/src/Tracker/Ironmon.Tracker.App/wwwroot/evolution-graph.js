@@ -9,7 +9,7 @@
     }
 
     function setScale(state, requestedScale, focalX, focalY) {
-        const nextScale = Math.min(state.maximumScale, Math.max(state.minimumScale, requestedScale));
+        const nextScale = Math.min(state.maximumScale, Math.max(Math.min(state.scale, state.minimumScale), requestedScale));
         if (Math.abs(nextScale - state.scale) < 0.001)
             return;
 
@@ -97,6 +97,21 @@
             const focalY = event.clientY - bounds.top;
             setScale(state, event.deltaY < 0 ? state.scale * 1.16 : state.scale / 1.16, focalX, focalY);
         };
+        state.keyDown = event => {
+            if (event.altKey || event.ctrlKey || event.metaKey)
+                return;
+            const step = event.shiftKey ? 120 : 40;
+            switch (event.key) {
+                case "ArrowUp": state.y += step; break;
+                case "ArrowDown": state.y -= step; break;
+                case "ArrowLeft": state.x += step; break;
+                case "ArrowRight": state.x -= step; break;
+                default: return;
+            }
+            event.preventDefault();
+            apply(state);
+        };
+        viewport.addEventListener("keydown", state.keyDown);
         viewport.addEventListener("pointerdown", state.pointerDown);
         viewport.addEventListener("pointermove", state.pointerMove);
         viewport.addEventListener("pointerup", state.pointerUp);
@@ -154,16 +169,34 @@
 
             setScale(state, state.scale * factor, viewport.clientWidth / 2, viewport.clientHeight / 2);
         },
-        reset(viewport) {
+        fit(viewport) {
             const state = states.get(viewport);
-            if (state)
-                center(state, true);
+            const canvas = viewport.querySelector(".evolution-graph-canvas");
+            if (!state || !canvas?.offsetWidth || !canvas.offsetHeight)
+                return;
+
+            const controls = viewport.querySelector(".evolution-graph-controls");
+            const height = Math.max(1, viewport.clientHeight - (controls?.offsetHeight ?? 0) - 12);
+            state.scale = Math.min(state.maximumScale, viewport.clientWidth / canvas.offsetWidth, height / canvas.offsetHeight);
+            state.x = (viewport.clientWidth - canvas.offsetWidth * state.scale) / 2;
+            state.y = (height - canvas.offsetHeight * state.scale) / 2;
+            apply(state);
+        },
+        reset(viewport, focusX, focusY) {
+            const state = states.get(viewport);
+            if (!state)
+                return;
+
+            state.x = viewport.clientWidth / 2 - focusX * state.scale;
+            state.y = viewport.clientHeight / 2 - focusY * state.scale;
+            apply(state);
         },
         dispose(viewport) {
             const state = states.get(viewport);
             if (!state)
                 return;
 
+            state.viewport.removeEventListener("keydown", state.keyDown);
             state.viewport.removeEventListener("pointerdown", state.pointerDown);
             state.viewport.removeEventListener("pointermove", state.pointerMove);
             state.viewport.removeEventListener("pointerup", state.pointerUp);

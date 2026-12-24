@@ -16,6 +16,12 @@ public partial class LiveLookup : IDisposable
     private LiveLookupSection _selectedSection = LiveLookupSection.Encounters;
 
     /// <summary>
+    /// Gets or sets the request to choose a save or start a run from the main menu.
+    /// </summary>
+    [Parameter]
+    public EventCallback MainMenuRequested { get; set; }
+
+    /// <summary>
     /// Gets or initializes the shared connection status service.
     /// </summary>
     [Inject]
@@ -26,6 +32,12 @@ public partial class LiveLookup : IDisposable
     /// </summary>
     [Inject]
     private TrackerRequestClient Connection { get; set; } = null!;
+
+    /// <summary>
+    /// Gets or sets the active window's optional navigation commands.
+    /// </summary>
+    [CascadingParameter]
+    private EncounterControlNavigation? EncounterNavigation { get; set; }
 
     /// <summary>
     /// Gets or initializes the shared live run state.
@@ -63,25 +75,16 @@ public partial class LiveLookup : IDisposable
     private bool UseBothRunners => _combinedCoverageRunId is not null && _combinedCoverageRunId == GetActiveRunId();
 
     /// <summary>
-    /// Selects one runner or both runners as the source of current damaging moves.
+    /// Removes the connection-state subscription.
     /// </summary>
-    /// <param name="change">The source chosen in the coverage picker.</param>
-    /// <returns>Completion after applying the move source and any individual runner selection.</returns>
-    private async Task SelectCoverageMember(ChangeEventArgs change)
+    public void Dispose()
     {
-        if (change.Value is not string source || _run.Roster is not { Members.Count: > 1 } team)
-            return;
-
-        if (source == _bothRunners)
-        {
-            _combinedCoverageRunId = GetActiveRunId();
-        }
-        else if (team.Members.Any(member => member.MemberId == source))
-        {
-            _combinedCoverageRunId = null;
-            await SelectedMemberChanged.InvokeAsync(source);
-        }
-        UpdateCoverageSelection();
+        UpdateNavigation?.Unregister(UpdateNavigationKey);
+        UpdateNavigation?.Unregister(UpdateCoverageKey);
+        ConnectionState.Changed -= HandleConnectionChanged;
+        RunState.Changed -= HandleRunChanged;
+        Connection.ObtainabilityProgress.Changed -= HandlePreparationChanged;
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>
@@ -96,6 +99,46 @@ public partial class LiveLookup : IDisposable
         ConnectionState.Changed += HandleConnectionChanged;
         RunState.Changed += HandleRunChanged;
         Connection.ObtainabilityProgress.Changed += HandlePreparationChanged;
+    }
+
+    /// <summary>
+    /// Refreshes type coverage for the selected party member when the lookup parameters change.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (EncounterNavigation?.PendingLookup == true)
+            _selectedSection = LiveLookupSection.Encounters;
+        UpdateCoverageSelection();
+    }
+
+    /// <summary>
+    /// Selects one runner or both runners as the source of current damaging moves.
+    /// </summary>
+    /// <param name="change">The source chosen in the coverage picker.</param>
+    /// <returns>Completion after applying the move source and any individual runner selection.</returns>
+    private Task SelectCoverageMember(ChangeEventArgs change)
+        => SelectCoverageSourceAsync(change.Value as string);
+
+    /// <summary>
+    /// Applies a coverage source chosen by either the menu or a runner button.
+    /// </summary>
+    /// <param name="source">A member identifier, the combined option or null for a missing selection.</param>
+    /// <returns>Completion after the new source is selected.</returns>
+    private async Task SelectCoverageSourceAsync(string? source)
+    {
+        if (source is null || _run.Roster is not { Members.Count: > 1 } team)
+            return;
+
+        if (source == _bothRunners)
+        {
+            _combinedCoverageRunId = GetActiveRunId();
+        }
+        else if (team.Members.Any(member => member.MemberId == source))
+        {
+            _combinedCoverageRunId = null;
+            await SelectedMemberChanged.InvokeAsync(source);
+        }
+        UpdateCoverageSelection();
     }
 
     /// <summary>
@@ -148,27 +191,33 @@ public partial class LiveLookup : IDisposable
     /// </summary>
     /// <param name="section">The section to name.</param>
     /// <returns>The localized section name.</returns>
-    private string GetSectionName(LiveLookupSection section) => section switch
+    private string GetSectionName(LiveLookupSection section)
     {
-        LiveLookupSection.Trainers => Text["Lookup.Areas.Trainers"],
-        LiveLookupSection.Encounters => Text["Lookup.Areas.Encounters"],
-        LiveLookupSection.Items => Text["Lookup.Areas.Items"],
-        LiveLookupSection.TypeCoverage => Text["Lookup.Coverage.Tab"],
-        _ => string.Empty
-    };
+        return section switch
+        {
+            LiveLookupSection.Trainers => Text["Lookup.Areas.Trainers"],
+            LiveLookupSection.Encounters => Text["Lookup.Areas.Encounters"],
+            LiveLookupSection.Items => Text["Lookup.Areas.Items"],
+            LiveLookupSection.TypeCoverage => Text["Lookup.Coverage.Tab"],
+            _ => string.Empty
+        };
+    }
 
     /// <summary>
     /// Gets the selected section's area category.
     /// </summary>
     /// <returns>The applicable shared area category.</returns>
     /// <exception cref="InvalidOperationException">Thrown when Type Coverage is selected.</exception>
-    private AreaContentCategory GetAreaCategory() => _selectedSection switch
+    private AreaContentCategory GetAreaCategory()
     {
-        LiveLookupSection.Trainers => AreaContentCategory.Trainer,
-        LiveLookupSection.Encounters => AreaContentCategory.Encounter,
-        LiveLookupSection.Items => AreaContentCategory.Item,
-        _ => throw new InvalidOperationException("Type Coverage does not use an area category.")
-    };
+        return _selectedSection switch
+        {
+            LiveLookupSection.Trainers => AreaContentCategory.Trainer,
+            LiveLookupSection.Encounters => AreaContentCategory.Encounter,
+            LiveLookupSection.Items => AreaContentCategory.Item,
+            _ => throw new InvalidOperationException("Type Coverage does not use an area category.")
+        };
+    }
 
     /// <summary>
     /// Refreshes active-run availability after a connection change.
@@ -179,7 +228,14 @@ public partial class LiveLookup : IDisposable
     {
         _ = InvokeAsync(() =>
         {
+            string? oldRun = GetActiveRunId();
             _connection = ConnectionState.Snapshot;
+            if (oldRun is not null && oldRun != GetActiveRunId())
+            {
+                _combinedCoverageRunId = null;
+                _selectedSection = LiveLookupSection.Encounters;
+            }
+
             UpdateCoverageSelection();
             StateHasChanged();
         });
@@ -217,24 +273,5 @@ public partial class LiveLookup : IDisposable
             _coverageSelection.UpdateCurrentPokemon(player?.MemberId ?? player?.PokemonId, TrackerTypeCoverageMoveSelector.SelectCurrentMoveTypes(player?.Moves ?? []));
         }
         RestoreUpdateCoverage();
-    }
-
-    /// <summary>
-    /// Refreshes type coverage for the selected party member when the lookup parameters change.
-    /// </summary>
-    protected override void OnParametersSet()
-        => UpdateCoverageSelection();
-
-    /// <summary>
-    /// Removes the connection-state subscription.
-    /// </summary>
-    public void Dispose()
-    {
-        UpdateNavigation?.Unregister(UpdateNavigationKey);
-        UpdateNavigation?.Unregister(UpdateCoverageKey);
-        ConnectionState.Changed -= HandleConnectionChanged;
-        RunState.Changed -= HandleRunChanged;
-        Connection.ObtainabilityProgress.Changed -= HandlePreparationChanged;
-        GC.SuppressFinalize(this);
     }
 }

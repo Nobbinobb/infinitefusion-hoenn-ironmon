@@ -114,31 +114,6 @@ public sealed partial class CollectionStoreTests
     }
 
     /// <summary>
-    /// Reads physical database and journal bytes without altering SQLite checkpoint state.
-    /// </summary>
-    /// <param name="directory">The owned collection profile directory.</param>
-    /// <returns>The combined database, WAL and shared-memory file lengths.</returns>
-    private static long HistoryDatabaseStorageBytes(string directory)
-    {
-        string database = Path.Combine(directory, _databaseName);
-        string[] paths = [database, database + _historyWalSuffix, database + _historyShmSuffix];
-        return paths.Sum(path => File.Exists(path) ? new FileInfo(path).Length : 0L);
-    }
-
-    /// <summary>
-    /// Snapshots a live SQLite file without denying the writer's existing native file-sharing access.
-    /// </summary>
-    /// <param name="path">The owned database or WAL file.</param>
-    /// <returns>The complete current file bytes.</returns>
-    private static byte[] ReadHistoryLiveFile(string path)
-    {
-        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        byte[] bytes = new byte[checked((int)file.Length)];
-        file.ReadExactly(bytes);
-        return bytes;
-    }
-
-    /// <summary>
     /// Restores removed history without changing achievement evidence, losing later gameplay or counting a second import.
     /// </summary>
     /// <returns>The asynchronous real database scenario.</returns>
@@ -370,8 +345,12 @@ public sealed partial class CollectionStoreTests
         string archive = Path.Combine(external.Path, _historyFilename);
         await using GameplayCollectionStore store = new(directory.Path);
         await store.AcceptBatchAsync(Batch(_stream, [Occurrence(_damageEvent, HistoryDamage(40), 1)]));
+        await File.WriteAllTextAsync(archive, string.Empty);
+        await Assert.ThrowsAsync<IOException>(() => store.ExportHistoryAsync(archive));
+        Assert.Equal(0, new FileInfo(archive).Length);
         await File.WriteAllTextAsync(archive, _historyRecipeOriginal);
         await Assert.ThrowsAsync<IOException>(() => store.ExportHistoryAsync(archive));
+        Assert.Equal(_historyRecipeOriginal, await File.ReadAllTextAsync(archive));
         Assert.Equal(40L, ReadScalar(directory.Path, _historyLifetimeDamageSql));
         File.Delete(archive);
         await store.ExportHistoryAsync(archive);
@@ -382,6 +361,32 @@ public sealed partial class CollectionStoreTests
         AssertIntegrity(directory.Path);
         AssertIntegrity(unrelated.Path);
     }
+
+    /// <summary>
+    /// Reads physical database and journal bytes without altering SQLite checkpoint state.
+    /// </summary>
+    /// <param name="directory">The owned collection profile directory.</param>
+    /// <returns>The combined database, WAL and shared-memory file lengths.</returns>
+    private static long HistoryDatabaseStorageBytes(string directory)
+    {
+        string database = Path.Combine(directory, _databaseName);
+        string[] paths = [database, database + _historyWalSuffix, database + _historyShmSuffix];
+        return paths.Sum(path => File.Exists(path) ? new FileInfo(path).Length : 0L);
+    }
+
+    /// <summary>
+    /// Snapshots a live SQLite file without denying the writer's existing native file-sharing access.
+    /// </summary>
+    /// <param name="path">The owned database or WAL file.</param>
+    /// <returns>The complete current file bytes.</returns>
+    private static byte[] ReadHistoryLiveFile(string path)
+    {
+        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        byte[] bytes = new byte[checked((int)file.Length)];
+        file.ReadExactly(bytes);
+        return bytes;
+    }
+
     /// <summary>
     /// Supplies the explicit HP pool required by the shipped damage achievements.
     /// </summary>

@@ -26,6 +26,7 @@ module Ironmon
           "types" => rule.types.map(&:to_s), "has_moves" => !rule.moves.empty?,
           "global" => rule.all_type_factor?, "snapshot" => rule.snapshot
         }
+        fact["hit_condition"] = rule.hit_condition if rule.hit_condition
         if rule.factor.is_a?(Hash)
           fact["type_factors"] = rule.factor.each_with_object({}) do |(type, factor), result|
             next if factor.nil? || factor == false

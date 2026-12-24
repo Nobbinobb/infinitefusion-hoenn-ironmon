@@ -36,6 +36,7 @@ public sealed class SpriteDownloadSettingsTests
     private const string StartAction = "StartSpriteInstallAsync";
     private const string CancelReviewAction = "CancelSpriteReview";
     private const string RenderAction = "StateHasChanged";
+    private const string ReviewPreview = "sprite-review";
     private const string SettingsPreview = "settings";
     private const string SettingsTabField = "_settingsTab";
     private const string SpeedTab = "Speed";
@@ -44,10 +45,11 @@ public sealed class SpriteDownloadSettingsTests
     private const string FeaturesTab = "Features";
     private const string FeaturesPreview = "features-tab";
     private const string FeaturesSavedPreview = "features-saved";
-    private const string SavedStatusElement = "class=\"obsidian-settings-saved\" role=\"status\" aria-live=\"polite\"";
+    private const string SavedStatusElement = "class=\"tracker-base-settings-saved\" role=\"status\" aria-live=\"polite\"";
     private const string FeatureHandler = "HandleFeaturesChanged";
     private const string BstHandler = "HandleMaximumBstChanged";
     private const string ZeroBstValue = "0";
+    private const string SelectScenery = "SelectSceneryAsync";
 
     /// <summary>
     /// Verifies missing-server resources are never described as installed and the recheck action can recover them.
@@ -103,6 +105,14 @@ public sealed class SpriteDownloadSettingsTests
                 Assert.DoesNotContain("aria-label=\"Favorite Clause\"", settingsHtml);
                 Assert.True(settingsHtml.IndexOf("Starter selection", StringComparison.Ordinal) < settingsHtml.IndexOf("Favorite Clause", StringComparison.Ordinal));
                 Assert.True(settingsHtml.IndexOf("Favorite Clause", StringComparison.Ordinal) < settingsHtml.IndexOf("Evolution graph", StringComparison.Ordinal));
+                Assert.Contains("Default scenery", settingsHtml);
+                Assert.Contains("Pixel art", settingsHtml);
+                Assert.False(TrackerStartupSettings.PaintedScenery);
+                MethodInfo selectScenery = typeof(TrackerSettingsPage).GetMethod(SelectScenery, BindingFlags.Instance | BindingFlags.NonPublic)!;
+                await (Task)selectScenery.Invoke(activator.Page, [true])!;
+                Assert.True(TrackerStartupSettings.PaintedScenery);
+                await (Task)selectScenery.Invoke(activator.Page, [false])!;
+                Assert.False(TrackerStartupSettings.PaintedScenery);
                 RunManagementViewTests.ExportPreview(SettingsPreview, settingsHtml);
                 Assert.DoesNotContain("toggle-speed-setting\"", settingsHtml);
                 FieldInfo tab = typeof(TrackerSettingsPage).GetField(SettingsTabField, BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -111,6 +121,9 @@ public sealed class SpriteDownloadSettingsTests
                 string featuresHtml = view.ToHtmlString();
                 Assert.Contains(SavedStatusElement, featuresHtml);
                 Assert.Contains("Achievement pop-ups", featuresHtml);
+                Assert.Contains("for=\"AchievementPopups\"", featuresHtml);
+                Assert.Equal(1, featuresHtml.Split("id=\"AchievementPopups\"").Length - 1);
+                Assert.Contains("aria-haspopup=\"dialog\"", featuresHtml);
                 Assert.Contains("Repel step counter", featuresHtml);
                 Assert.Contains("Speed indicator", featuresHtml);
                 Assert.Contains("Item quick select", featuresHtml);
@@ -153,6 +166,7 @@ public sealed class SpriteDownloadSettingsTests
 
                 Assert.Contains("Recheck unavailable files", view.ToHtmlString());
                 await InvokeActionAsync(activator.Page!, ReviewAction);
+                RunManagementViewTests.ExportPreview(ReviewPreview, view.ToHtmlString());
                 Assert.Contains("Check 2 sheets for updates? 0 of 2 sheets are already installed.", view.ToHtmlString());
                 await InvokeActionAsync(activator.Page!, StartAction);
                 Assert.Contains("2 files returned 404", view.ToHtmlString());
@@ -279,7 +293,8 @@ public sealed class SpriteDownloadSettingsTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent resources should be included.</param>
         /// <returns>An empty sequence because tests resolve individual keys.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 
     /// <summary>

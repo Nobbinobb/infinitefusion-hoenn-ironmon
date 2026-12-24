@@ -112,7 +112,7 @@ public sealed class SetupReleaseCatalog(ReleaseHttpClient http, ReleaseVerifier 
     /// <returns>Fresh authenticated evidence; unavailable targets never fall back to latest.</returns>
     public async Task<ReleaseEvidence> ReadAsync(string version, CancellationToken cancellationToken)
     {
-        var evidence = await ReadPublishedAsync(version, cancellationToken).ConfigureAwait(false);
+        var (evidence, _) = await ReadPublishedAsync(version, cancellationToken).ConfigureAwait(false);
         if (_offerOnly)
             return evidence;
 
@@ -128,9 +128,18 @@ public sealed class SetupReleaseCatalog(ReleaseHttpClient http, ReleaseVerifier 
     /// <param name="cancellationToken">The caller cancellation token.</param>
     /// <returns>The freshly authenticated pinned release.</returns>
     public async Task<ReleaseEvidence> ReadForUpdateAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
+        => (await ReadForUpdateWithChannelAsync(target, cancellationToken).ConfigureAwait(false)).Evidence;
+
+    /// <summary>
+    /// Reads the tracker-selected release and its display channel from the same exact tag response.
+    /// </summary>
+    /// <param name="target">The version and manifest identity selected by the tracker.</param>
+    /// <param name="cancellationToken">The caller cancellation token.</param>
+    /// <returns>The matching authenticated evidence and the publication's prerelease flag for display.</returns>
+    public async Task<(ReleaseEvidence Evidence, bool IsTestRelease)> ReadForUpdateWithChannelAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
     {
         var release = await ReadPublishedAsync(target.Version, cancellationToken).ConfigureAwait(false);
-        target.RequireMatch(release);
+        target.RequireMatch(release.Evidence);
         return release;
     }
 
@@ -139,13 +148,15 @@ public sealed class SetupReleaseCatalog(ReleaseHttpClient http, ReleaseVerifier 
     /// </summary>
     /// <param name="version">The canonical displayed release version.</param>
     /// <param name="cancellationToken">The caller cancellation token.</param>
-    /// <returns>The signed public release evidence.</returns>
-    private async Task<ReleaseEvidence> ReadPublishedAsync(string version, CancellationToken cancellationToken)
+    /// <returns>The signed release evidence and the display flag from its public tag.</returns>
+    private async Task<(ReleaseEvidence Evidence, bool IsTestRelease)> ReadPublishedAsync(string version, CancellationToken cancellationToken)
     {
         ReleaseProtocol.ParseVersion(version);
         var response = await http.ReadAsync(new Uri(ReleaseProtocol.ReleaseTagUrl + version), ReleaseJson.ManifestLimit, cancellationToken: cancellationToken).ConfigureAwait(false);
         using var document = JsonDocument.Parse(response.Bytes);
-        return await ReadVerifiedAsync(version, document.RootElement, cancellationToken).ConfigureAwait(false);
+        var evidence = await ReadVerifiedAsync(version, document.RootElement, cancellationToken).ConfigureAwait(false);
+        var isTestRelease = document.RootElement.TryGetProperty(_prereleaseProperty, out var prerelease) && prerelease.ValueKind == JsonValueKind.True;
+        return (evidence, isTestRelease);
     }
 
     /// <summary>
@@ -267,5 +278,6 @@ public sealed record SetupReleaseChoice(string Version, string? GameVersion, str
     /// <summary>
     /// Gets whether this target passed the current bounded release and upstream availability checks.
     /// </summary>
-    public bool CanInstall => UnavailableReason is null;
+    public bool CanInstall
+        => UnavailableReason is null;
 }

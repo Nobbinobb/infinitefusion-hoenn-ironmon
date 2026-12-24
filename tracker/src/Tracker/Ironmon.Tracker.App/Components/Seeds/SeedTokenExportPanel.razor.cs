@@ -12,6 +12,10 @@ public partial class SeedTokenExportPanel
     private string? _message;
     private long _seed;
     private string? _runFormat;
+    private string? _sourceName;
+    private const string _source = "Prism.Seed.Source";
+    private const string _run = "Prism.Run";
+    private const string _seedDescription = "Redesign.Research.Seed";
     private bool _succeeded;
     private bool _copied;
     private bool _busy;
@@ -24,6 +28,12 @@ public partial class SeedTokenExportPanel
     /// </summary>
     [Parameter]
     public bool Compact { get; set; }
+
+    /// <summary>
+    /// Gets or sets the connected run label captured for a live export.
+    /// </summary>
+    [Parameter]
+    public string? SourceName { get; set; }
 
     /// <summary>
     /// Gets or sets a fixed archived reproduction recipe.
@@ -90,16 +100,28 @@ public partial class SeedTokenExportPanel
     /// <summary>
     /// Creates a new token from the fixed or asynchronously supplied recipe.
     /// </summary>
+    /// <returns>A task representing creation of the requested token.</returns>
     private async Task CreateAsync()
     {
         if (Disabled || _busy)
             return;
 
+        RunReproductionRecipePayload? selected = Recipe;
+        string? sourceName = SourceName;
         await BeginAsync();
         try
         {
-            RunReproductionRecipePayload recipe = Recipe ?? await (RecipeProvider?.Invoke()
+            RunReproductionRecipePayload recipe = selected ?? await (RecipeProvider?.Invoke()
                 ?? throw new InvalidOperationException("No seeded-run recipe is available."));
+            if (!ReferenceEquals(selected, Recipe) || sourceName != SourceName)
+                return;
+
+            _sourceName = sourceName ?? (recipe as CompletedRunRecipePayload)?.Statistics switch
+            {
+                { SaveSlot: { Length: > 0 } slot } stats => Text[_source, slot, stats.AttemptNumber],
+                { } stats => Text[_run, stats.AttemptNumber],
+                null => Text[_seedDescription, recipe.Seed]
+            };
             _seed = recipe.Seed;
             _runFormat = recipe.Configuration.RunFormat;
             _token = Codec.Create(recipe, Guid.NewGuid().ToString(_tokenIdFormat), TimeProvider.GetUtcNow());
@@ -120,15 +142,17 @@ public partial class SeedTokenExportPanel
     /// <summary>
     /// Copies the generated token and exposes persistent adjacent confirmation.
     /// </summary>
+    /// <returns>A task representing the clipboard write.</returns>
     private async Task CopyAsync()
     {
-        if (Disabled || _busy)
+        if (!_dialogOpen || _busy)
             return;
 
         await BeginAsync();
         try
         {
             await JavaScript.InvokeVoidAsync(_clipboardFunction, _token);
+            _message = Text["Seeds.Messages.Copied"];
             _copied = true;
             _succeeded = true;
         }
@@ -145,9 +169,10 @@ public partial class SeedTokenExportPanel
     /// <summary>
     /// Saves the generated token through the native file picker.
     /// </summary>
+    /// <returns>A task representing the destination picker and optional file write.</returns>
     private async Task SaveAsync()
     {
-        if (Disabled || _busy)
+        if (!_dialogOpen || _busy)
             return;
 
         await BeginAsync();
@@ -170,14 +195,19 @@ public partial class SeedTokenExportPanel
     }
 
     /// <summary>
-    /// Dismisses the exported token while retaining it for the current component lifetime.
+    /// Dismisses the sharing dialog and clears the generated token.
     /// </summary>
     private void CloseDialog()
-        => _dialogOpen = false;
+    {
+        _dialogOpen = false;
+        _message = null;
+        _token = string.Empty;
+    }
 
     /// <summary>
     /// Starts one export operation and notifies the containing workflow.
     /// </summary>
+    /// <returns>A task representing the notification that the operation has started.</returns>
     private async Task BeginAsync()
     {
         _busy = true;
@@ -190,6 +220,7 @@ public partial class SeedTokenExportPanel
     /// <summary>
     /// Completes one export operation and notifies the containing workflow.
     /// </summary>
+    /// <returns>A task representing the notification that the operation has ended.</returns>
     private async Task EndAsync()
     {
         _busy = false;

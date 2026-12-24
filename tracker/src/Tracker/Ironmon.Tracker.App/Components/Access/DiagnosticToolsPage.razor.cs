@@ -10,6 +10,24 @@ public partial class DiagnosticToolsPage : IDisposable
     private bool _toolsSelected;
 
     /// <summary>
+    /// Gets or sets whether the authorized Tools entry was activated in the drawer.
+    /// </summary>
+    [Parameter]
+    public bool OpenTools { get; set; }
+
+    /// <summary>
+    /// Gets or sets the action for returning to the previous screen.
+    /// </summary>
+    [Parameter]
+    public EventCallback BackRequested { get; set; }
+
+    /// <summary>
+    /// Gets or sets the current party for participant selection.
+    /// </summary>
+    [Parameter]
+    public PlayerRosterSnapshot? Roster { get; set; }
+
+    /// <summary>
     /// Gets or initializes the active tracker connection service.
     /// </summary>
     [Inject]
@@ -52,19 +70,30 @@ public partial class DiagnosticToolsPage : IDisposable
     public string? GameRoot { get; set; }
 
     /// <summary>
+    /// Gets whether at least one diagnostic tool can be opened.
+    /// </summary>
+    private bool ToolsAvailable => TrackerConnection.DebugAuthorized || AccessService.Snapshot.IsActive;
+
+    /// <summary>
+    /// Removes authorization-source subscriptions.
+    /// </summary>
+    public void Dispose()
+    {
+        UpdateNavigation?.Unregister(UpdateNavigationKey);
+        AccessService.Changed -= HandleAvailabilityChanged;
+        ConnectionState.Changed -= HandleAvailabilityChanged;
+    }
+
+    /// <summary>
     /// Subscribes to authorization sources controlling tool availability.
     /// </summary>
     protected override void OnInitialized()
     {
+        _toolsSelected = OpenTools && ToolsAvailable;
         InitializeUpdateNavigation();
         AccessService.Changed += HandleAvailabilityChanged;
         ConnectionState.Changed += HandleAvailabilityChanged;
     }
-
-    /// <summary>
-    /// Gets whether at least one diagnostic tool can be opened.
-    /// </summary>
-    private bool ToolsAvailable => TrackerConnection.DebugAuthorized || AccessService.Snapshot.IsActive;
 
     /// <summary>
     /// Shows diagnostic-access lifecycle controls.
@@ -92,15 +121,5 @@ public partial class DiagnosticToolsPage : IDisposable
             _toolsSelected = false;
 
         _ = InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
-    /// Removes authorization-source subscriptions.
-    /// </summary>
-    public void Dispose()
-    {
-        UpdateNavigation?.Unregister(UpdateNavigationKey);
-        AccessService.Changed -= HandleAvailabilityChanged;
-        ConnectionState.Changed -= HandleAvailabilityChanged;
     }
 }

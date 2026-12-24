@@ -29,6 +29,9 @@ public partial class Home
             return;
 
         _selectedView = saved.View;
+        if (_selectedView != TrackerView.Archive)
+            _lastLiveView = _selectedView;
+
         _accessOpen = saved.Access;
         _seedsOpen = saved.Seeds && !_accessOpen;
         _settingsOpen = saved.Settings && !_accessOpen && !_seedsOpen;

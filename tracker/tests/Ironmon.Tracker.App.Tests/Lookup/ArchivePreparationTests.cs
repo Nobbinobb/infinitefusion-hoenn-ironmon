@@ -30,7 +30,7 @@ public sealed class ArchivePreparationTests
     private const string _profileId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     private const string _policy = "mixed";
     private const string _rootName = "IronmonArchivePreparationTests";
-    private const string _runTabs = "obsidian-lookup-tabs obsidian-archive-tabs";
+    private const string _runTabs = "tracker-base-lookup-tabs tracker-base-archive-tabs";
     private const string _historyContent = "archive-history-content";
     private const string _showHistory = "ShowHistory";
     private const string _selectRun = "SelectRun";
@@ -178,18 +178,21 @@ public sealed class ArchivePreparationTests
     /// </summary>
     /// <param name="runId">The synthetic completed-run identifier.</param>
     /// <returns>A recipe accepted by the production archive.</returns>
-    private static CompletedRunRecipePayload CreateRecipe(string runId) => new()
+    private static CompletedRunRecipePayload CreateRecipe(string runId)
     {
-        RunId = runId,
-        Result = _runId,
-        GenerationProfileId = _profileId,
-        GameVersion = _version,
-        IronmonVersion = _version,
-        Configuration = new() { SchemaVersion = 1, WildPolicy = _policy, TrainerPolicy = _policy, UnfusionSetting = _policy },
-        SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profileId },
-        AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profileId },
-        PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _profileId }
-    };
+        return new()
+        {
+            RunId = runId,
+            Result = _runId,
+            GenerationProfileId = _profileId,
+            GameVersion = _version,
+            IronmonVersion = _version,
+            Configuration = new() { SchemaVersion = 1, WildPolicy = _policy, TrainerPolicy = _policy, UnfusionSetting = _policy },
+            SpeciesGenerator = new() { Version = 1, PoolFingerprint = _profileId },
+            AbilityGenerator = new() { Version = 1, PoolSize = 1, PoolFingerprint = _profileId },
+            PlayerFusionGenerator = new() { Version = 3, PoolSize = 1, PoolFingerprint = _profileId }
+        };
+    }
 
     /// <summary>
     /// Captures the archive component while rendering its production children normally.
@@ -236,6 +239,7 @@ public sealed class ArchivePreparationTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent culture resources are requested.</param>
         /// <returns>An empty resource sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

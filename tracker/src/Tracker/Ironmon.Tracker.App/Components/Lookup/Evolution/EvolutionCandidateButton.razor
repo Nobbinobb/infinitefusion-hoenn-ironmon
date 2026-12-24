@@ -1,0 +1,12 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<div class="evolution-target">
+    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Candidate.SpritePath" Label="@Candidate.SpeciesName" Size="44" CssClass="evolution-target-sprite" />
+    <button class="evolution-target-action" disabled="@Disabled" type="button" @onclick="SelectAsync">
+        <span class="evolution-target-copy">
+            <strong>@Candidate.SpeciesName</strong>
+            <small>BST @Candidate.BaseStatTotal</small>
+        </span>
+        <PokemonObtainabilityMark Status="@Candidate.ObtainabilityStatus" PartnerOnly="@Candidate.PartnerOnly" />
+    </button>
+</div>

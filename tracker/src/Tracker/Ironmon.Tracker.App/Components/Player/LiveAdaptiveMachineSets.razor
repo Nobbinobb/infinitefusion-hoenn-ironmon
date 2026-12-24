@@ -1,16 +1,36 @@
-<section class="am-sets" aria-label="@Text["AdaptiveMachines.Title"]">
-    <button class="am-back" type="button" @onclick="Back">‹ @Text["App.Shell.Player"]</button>
-    <h2>@Text["AdaptiveMachines.Title"]</h2>
-    <AdaptiveMachineSetPicker Count="@Snapshot.Sets.Count" SelectedIndex="@_setIndex" SelectedIndexChanged="SelectSetAsync" />
-    @if (Snapshot.Sets.Count > _setIndex)
+@using Ironmon.Tracker.App.Components.Common.Moves
+
+<section class="am-sets" aria-label="@Text["AdaptiveMachines.Title"]" @onkeydown="HandleKeyDown">
+    <header class="am-heading">
+        <button class="am-back" type="button" @onclick="Back"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["App.Shell.Player"]</button>
+        <h2>
+            @if (IsReward)
+            {
+                <small>@Text["Prism.Am.Woods"]</small>
+            }
+            @Text[IsReward ? "Prism.Am.Title" : "AdaptiveMachines.Title"]
+        </h2>
+    </header>
+    <AdaptiveMachineSetPicker Sets="@Snapshot.Sets" Catalog="@Snapshot.Moves" Replacement="@HasReplacement" Reward="@IsReward" SelectedIndex="@_setIndex" SelectedIndexChanged="SelectSetAsync" />
+    @if (HasReplacement && Snapshot.Sets.Count > _setIndex && Snapshot.Choice is { } offer)
     {
-        <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Set", (char)('A' + _setIndex)]" MoveIds="@Snapshot.Sets[_setIndex]" Catalog="@Snapshot.Moves" />
-    }
-    @if (Snapshot.Choice is { OfferedMoves.Count: > 0 } offer)
-    {
+        <AdaptiveMachineMoveList @key="_setIndex" Title="@Text["AdaptiveMachines.Set", SetLetter]" MoveIds="@Snapshot.Sets[_setIndex]" Catalog="@Snapshot.Moves" />
         <div class="am-offered-moves">
             <AdaptiveMachineMoveList Title="@(offer.DonorMoveCount == offer.OfferedMoves.Count ? Text["AdaptiveMachines.DonorMoves", offer.Donor ?? string.Empty] : Text["AdaptiveMachines.ProposedSet"])"
                                      MoveIds="@offer.OfferedMoves" Catalog="@Snapshot.Moves" />
         </div>
+    }
+    @if (Snapshot.Choice is { } choice && Snapshot.Sets.Count > _setIndex)
+    {
+        <p class="am-confirm-note" role="status">
+            @if (choice.SetIndex >= Snapshot.Sets.Count)
+            {
+                @Text["Prism.Am.Cancel"]
+            }
+            else
+            {
+                @Text[IsReward ? "Prism.Am.ConfirmReward" : "Prism.Am.ConfirmReplace", SetLetter, Snapshot.Sets[_setIndex].Count]
+            }
+        </p>
     }
 </section>

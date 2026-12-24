@@ -31,4 +31,14 @@ public sealed class HealingInventorySnapshot
     /// Gets or initializes the battle-usable items currently carried in the bag.
     /// </summary>
     public IReadOnlyList<BattleItemSnapshot> Items { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether the game can currently accept a battle item, or null on older builds.
+    /// </summary>
+    public bool? CommandOpen { get; init; }
+
+    /// <summary>
+    /// Gets the game-issued token identifying the active action window.
+    /// </summary>
+    public string? CommandId { get; init; }
 }

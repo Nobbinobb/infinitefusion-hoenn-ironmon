@@ -6,16 +6,21 @@ namespace Ironmon.Tracker.Protocol.Lookup;
 public sealed class EvolutionTargetSnapshot
 {
     /// <summary>
-    /// Gets this species’ reciprocal partner for an Experimental Doubles run.
-    /// </summary>
-    public PokemonRelationSnapshot? CombatPartner { get; init; }
-
-    /// <summary>
     /// Initializes an empty evolution target for protocol serialization.
     /// </summary>
     public EvolutionTargetSnapshot()
     {
     }
+
+    /// <summary>
+    /// Gets visible type identifiers when supplied by the game.
+    /// </summary>
+    public IReadOnlyList<string> Types { get; init; } = [];
+
+    /// <summary>
+    /// Gets this species’ reciprocal partner for an Experimental Doubles run.
+    /// </summary>
+    public PokemonRelationSnapshot? CombatPartner { get; init; }
 
     /// <summary>
     /// Gets or initializes the stable destination species identifier.

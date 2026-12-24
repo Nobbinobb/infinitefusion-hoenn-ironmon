@@ -16,7 +16,7 @@
     <value>Ironmon Tracker</value>
   </data>
   <data name="App.NotFound.NotFoundDescription" xml:space="preserve">
-    <value>Return to the tracker window and select Player or Enemy.</value>
+    <value>The link may be out of date.</value>
   </data>
   <data name="App.NotFound.NotFoundHeading" xml:space="preserve">
     <value>View not found</value>
@@ -825,7 +825,7 @@
     <value>Enemy HP unknown</value>
   </data>
   <data name="Enemy.Card.EnemyNumber" xml:space="preserve">
-    <value>Enemy {0}</value>
+    <value>Foe {0}</value>
   </data>
   <data name="Enemy.Card.EnemyPokemon" xml:space="preserve">
     <value>Enemy Pokemon</value>
@@ -849,10 +849,10 @@
     <value>Hidden enemy details</value>
   </data>
   <data name="Enemy.Card.Highest" xml:space="preserve">
-    <value>Highest</value>
+    <value>Highest seen</value>
   </data>
   <data name="Enemy.Card.Item" xml:space="preserve">
-    <value>Item</value>
+    <value>Held item</value>
   </data>
   <data name="Enemy.Card.LevelValue" xml:space="preserve">
     <value>Lv. {0}</value>
@@ -1267,7 +1267,7 @@
     <value>HP unknown</value>
   </data>
   <data name="Player.Card.Item" xml:space="preserve">
-    <value>Item</value>
+    <value>Held item</value>
   </data>
   <data name="Player.Card.LevelValue" xml:space="preserve">
     <value>Lv. {0}</value>
@@ -2366,7 +2366,7 @@
     <value>{0} of {1} achievements unlocked</value>
   </data>
   <data name="Achievements.Search" xml:space="preserve">
-    <value>Search unlocked achievements</value>
+    <value>Search name or condition</value>
   </data>
   <data name="Achievements.ClearSearch" xml:space="preserve">
     <value>Clear search</value>
@@ -2494,8 +2494,8 @@
   <data name="Wardrobe.Left" xml:space="preserve"><value>Left</value></data>
   <data name="Wardrobe.Right" xml:space="preserve"><value>Right</value></data>
   <data name="Wardrobe.Bike" xml:space="preserve"><value>Bike</value></data>
-  <data name="Wardrobe.Expand" xml:space="preserve"><value>Expand dialog</value></data>
-  <data name="Wardrobe.Restore" xml:space="preserve"><value>Restore tracker size</value></data>
+  <data name="Wardrobe.Expand" xml:space="preserve"><value>Zoom in</value></data>
+  <data name="Wardrobe.Restore" xml:space="preserve"><value>Zoom out</value></data>
   <data name="Wardrobe.SearchOutfits" xml:space="preserve"><value>Search outfits…</value></data>
   <data name="Wardrobe.SearchHair" xml:space="preserve"><value>Search hairstyles…</value></data>
   <data name="Wardrobe.SearchExtras" xml:space="preserve"><value>Search accessories…</value></data>
@@ -2530,13 +2530,13 @@
   <data name="Wardrobe.Unavailable" xml:space="preserve"><value>Items unavailable</value></data>
   <data name="Wardrobe.ProfileName" xml:space="preserve"><value>Profile name</value></data>
   <data name="Wardrobe.NamePlaceholder" xml:space="preserve"><value>e.g. Weekend</value></data>
-  <data name="Wardrobe.SaveProfile" xml:space="preserve"><value>Save profile</value></data>
+  <data name="Wardrobe.SaveProfile" xml:space="preserve"><value>Save look</value></data>
   <data name="Wardrobe.SaveName" xml:space="preserve"><value>Save name</value></data>
-  <data name="Wardrobe.DeleteProfile" xml:space="preserve"><value>Delete profile</value></data>
+  <data name="Wardrobe.DeleteProfile" xml:space="preserve"><value>Delete look</value></data>
   <data name="Wardrobe.ReplaceProfile" xml:space="preserve"><value>Replace saved look</value></data>
   <data name="Wardrobe.BackForm" xml:space="preserve"><value>Back</value></data>
-  <data name="Wardrobe.DeleteQuestion" xml:space="preserve"><value>Delete profile?</value></data>
-  <data name="Wardrobe.ReplaceQuestion" xml:space="preserve"><value>Replace profile?</value></data>
+  <data name="Wardrobe.DeleteQuestion" xml:space="preserve"><value>Delete this saved look?</value></data>
+  <data name="Wardrobe.ReplaceQuestion" xml:space="preserve"><value>Replace this saved look?</value></data>
   <data name="Wardrobe.UnlockQuestion" xml:space="preserve"><value>Unlock {0} permanently?</value></data>
   <data name="Wardrobe.PurchaseCost" xml:space="preserve"><value>{0} points · {1} → {2}</value></data>
   <data name="Wardrobe.ConfirmPurchase" xml:space="preserve"><value>Confirm purchase</value></data>
@@ -2592,4 +2592,441 @@
   <data name="Lookup.Graph.FindPartnerOnly" xml:space="preserve"><value>Focus the next loaded Pokémon obtainable only through its partner</value></data>
   <data name="Lookup.Graph.PartnerOnlyCount" xml:space="preserve"><value>Via partner only ({0})</value></data>
   <data name="Lookup.Graph.AcquirePartner" xml:space="preserve"><value>Obtain through partner</value></data>
+  <data name="Prism.Protocol.Invalid" xml:space="preserve"><value>Enter a valid event ID.</value></data>
+  <data name="Prism.Protocol.Duplicate" xml:space="preserve"><value>This event is already blocked.</value></data>
+  <data name="Prism.Protocol.Heartbeat" xml:space="preserve"><value>Block heartbeat</value></data>
+  <data name="Prism.Protocol.Blacklist" xml:space="preserve"><value>Blacklist · {0}</value></data>
+  <data name="Prism.Protocol.Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="Prism.Protocol.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Prism.Protocol.Title" xml:space="preserve"><value>Event blacklist</value></data>
+  <data name="Prism.Protocol.Description" xml:space="preserve"><value>Skip future events with these IDs. Previously recorded events stay in history.</value></data>
+  <data name="Prism.Protocol.Id" xml:space="preserve"><value>Event ID</value></data>
+  <data name="Prism.Protocol.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Prism.Protocol.Unblock" xml:space="preserve"><value>Unblock {0}</value></data>
+  <data name="Prism.Protocol.Persistence" xml:space="preserve"><value>Storage unavailable. Changes last until the tracker closes.</value></data>
+  <data name="Prism.Protocol.Confirm" xml:space="preserve"><value>Clear recorded events and the last protocol error? Your blacklist will stay in place.</value></data>
+  <data name="Prism.Scenery" xml:space="preserve"><value>Default scenery</value></data>
+  <data name="Prism.Scenery.Help" xml:space="preserve"><value>Your choice applies now and each time the tracker opens. The artwork switch changes backgrounds for this session only. Pokémon and trainer sprites stay the same.</value></data>
+  <data name="Prism.Scenery.Saved" xml:space="preserve"><value>Default scenery saved and applied.</value></data>
+  <data name="Prism.Scenery.Local" xml:space="preserve"><value>The default could not be saved. Applied for this session only.</value></data>
+  <data name="Prism.Painted" xml:space="preserve"><value>Painted</value></data>
+  <data name="Prism.Pixel" xml:space="preserve"><value>Pixel art</value></data>
+  <data name="Prism.Decrease" xml:space="preserve"><value>Decrease {0}</value></data>
+  <data name="Prism.Increase" xml:space="preserve"><value>Increase {0}</value></data>
+  <data name="Prism.ChangesPending" xml:space="preserve"><value>Saved here. The game will apply changes on connection.</value></data>
+  <data name="Prism.ChangesError" xml:space="preserve"><value>Saved here. The game could not confirm the change. It will retry on connection.</value></data>
+  <data name="Prism.CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Prism.NoLimit" xml:space="preserve"><value>No limit</value></data>
+  <data name="Prism.StarterRange" xml:space="preserve"><value>{0}–{1} · 0 for no limit</value></data>
+  <data name="Prism.Range" xml:space="preserve"><value>{0}–{1}</value></data>
+  <data name="Prism.SpriteSummary" xml:space="preserve"><value>Download only missing or changed sprite sheets for fusions and individual Pokémon.</value></data>
+  <data name="Prism.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Prism.SavedCount" xml:space="preserve"><value>{0} favorites</value></data>
+  <data name="Prism.General" xml:space="preserve"><value>General</value></data>
+  <data name="Prism.Controls" xml:space="preserve"><value>Controls</value></data>
+  <data name="Prism.Features" xml:space="preserve"><value>Features</value></data>
+  <data name="Prism.Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Prism.SettingsTabs" xml:space="preserve"><value>Settings pages</value></data>
+  <data name="Prism.Group.Overworld" xml:space="preserve"><value>Overworld UI</value></data>
+  <data name="Prism.Switch.AchievementPopups" xml:space="preserve"><value>Achievement pop-ups</value></data>
+  <data name="Prism.Help.AchievementPopups" xml:space="preserve"><value>Show a notification when an achievement unlocks. Achievements still unlock and remain available in the tracker when this is off.</value></data>
+  <data name="Prism.Switch.RepelCounter" xml:space="preserve"><value>Repel step counter</value></data>
+  <data name="Prism.Help.RepelCounter" xml:space="preserve"><value>Show remaining Repel steps in the overworld.</value></data>
+  <data name="Prism.Switch.SpeedIndicator" xml:space="preserve"><value>Speed indicator</value></data>
+  <data name="Prism.Help.SpeedIndicator" xml:space="preserve"><value>Show the active speed in the overworld. Speed controls remain available when the indicator is hidden.</value></data>
+  <data name="Prism.Group.Battle" xml:space="preserve"><value>Battle</value></data>
+  <data name="Prism.Switch.BattleQuickItems" xml:space="preserve"><value>Item quick select</value></data>
+  <data name="Prism.Help.BattleQuickItems" xml:space="preserve"><value>Enable the battle item icon and its navigation and use hotkeys. Your selections and bindings are retained when disabled.</value></data>
+  <data name="Prism.Switch.QuickRun" xml:space="preserve"><value>Quick run hotkey</value></data>
+  <data name="Prism.Help.QuickRun" xml:space="preserve"><value>Enable the shortcut to run from a wild encounter. The normal Run command remains available.</value></data>
+  <data name="Prism.Group.Starter" xml:space="preserve"><value>Starter rules</value></data>
+  <data name="Prism.Switch.FavoriteClause" xml:space="preserve"><value>Favorite Clause</value></data>
+  <data name="Prism.Help.FavoriteClause" xml:space="preserve"><value>Allow configured favorites as alternate starter choices. Turning this off keeps your saved favorites.</value></data>
+  <data name="Prism.Switch.EnforceBstLimit" xml:space="preserve"><value>Enforce BST limit</value></data>
+  <data name="Prism.Help.EnforceBstLimit" xml:space="preserve"><value>Apply the maximum starter BST from General. Turning this off keeps the saved value. A value of 0 or an empty field always means no limit.</value></data>
+  <data name="Prism.Group.Session" xml:space="preserve"><value>Game session</value></data>
+  <data name="Prism.Switch.StartMinimized" xml:space="preserve"><value>Start tracker minimized</value></data>
+  <data name="Prism.Help.StartMinimized" xml:space="preserve"><value>Open the tracker minimized while its background services stay active. The game always starts with the tracker.</value></data>
+  <data name="Prism.Switch.AutomaticReset" xml:space="preserve"><value>Automatic reset after a loss</value></data>
+  <data name="Prism.Help.AutomaticReset" xml:space="preserve"><value>Automatically return to starter selection with a fresh seed after losing. This applies immediately and does not change saved run rules or shared seeds.</value></data>
+  <data name="Prism.Lookup.Menu" xml:space="preserve"><value>Main menu</value></data>
+  <data name="Prism.Lookup.ErrorDetails" xml:space="preserve"><value>Error details</value></data>
+  <data name="Prism.Lookup.Areas" xml:space="preserve"><value>Areas</value></data>
+  <data name="Prism.Lookup.Item" xml:space="preserve"><value>Item</value></data>
+  <data name="Prism.Lookup.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Prism.Lookup.Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Prism.Lookup.Ground" xml:space="preserve"><value>Ground</value></data>
+  <data name="Prism.Lookup.Hidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="Prism.Coverage.Title" xml:space="preserve"><value>{0} damage chance</value></data>
+  <data name="Prism.Coverage.Normal" xml:space="preserve"><value>Normal Pokémon · {0:N0} of {1:N0} · {2:0.00}%</value></data>
+  <data name="Prism.Coverage.Fusion" xml:space="preserve"><value>Fusion Pokémon · {0:N0} of {1:N0} · {2:0.00}%</value></data>
+  <data name="Prism.Coverage.Method" xml:space="preserve"><value>Each opponent counts once at the highest multiplier among your selected attacking types.</value></data>
+  <data name="Prism.ShowPermissions" xml:space="preserve"><value>Show all {0} permissions</value></data>
+  <data name="Prism.HidePermissions" xml:space="preserve"><value>Show less</value></data>
+  <data name="Prism.Pages" xml:space="preserve"><value>Pages</value></data>
+  <data name="Prism.UnlockTime" xml:space="preserve"><value>Unlocked {0}</value></data>
+  <data name="Prism.Tools.Restricted" xml:space="preserve"><value>Only Auto-revive can be changed during battle.</value></data>
+  <data name="Prism.Tools.Team" xml:space="preserve"><value>Your team</value></data>
+  <data name="Prism.Tools.Battle" xml:space="preserve"><value>In this battle</value></data>
+  <data name="Prism.Tools.Run" xml:space="preserve"><value>Run</value></data>
+  <data name="Prism.Tools.Bans" xml:space="preserve"><value>Banned results · {0}</value></data>
+  <data name="Prism.Bind" xml:space="preserve"><value>Select a binding to change it.</value></data>
+  <data name="Prism.Reset" xml:space="preserve"><value>Restore defaults</value></data>
+  <data name="Prism.Archive" xml:space="preserve"><value>History archive</value></data>
+  <data name="Prism.Archive.Removed" xml:space="preserve"><value>Removed on export</value></data>
+  <data name="Prism.Archive.RemovedInfo" xml:space="preserve"><value>The tracker compresses and encrypts history and run files that current achievements don’t use.</value></data>
+  <data name="Prism.Archive.Kept" xml:space="preserve"><value>Kept in your profile</value></data>
+  <data name="Prism.Archive.KeptInfo" xml:space="preserve"><value>Your achievement progress, shared Pokémon data and tracking checkpoints stay available.</value></data>
+  <data name="Prism.Archive.Restore" xml:space="preserve"><value>How to restore history</value></data>
+  <data name="Prism.Archive.RestoreInfo" xml:space="preserve"><value>Import the archive into its original tracker profile, even after an update. You won’t need a password.</value></data>
+  <data name="Prism.Archive.Warning" xml:space="preserve"><value>Keep the archive safe</value></data>
+  <data name="Prism.Archive.WarningInfo" xml:space="preserve"><value>Deleting the file permanently erases the exported history. Future achievements may need it.</value></data>
+  <data name="Prism.Archive.Review" xml:space="preserve"><value>Review export</value></data>
+  <data name="Prism.Archive.ReviewInfo" xml:space="preserve"><value>See how much disk space you could free up.</value></data>
+  <data name="Prism.Archive.Import" xml:space="preserve"><value>Import history</value></data>
+  <data name="Prism.Archive.ImportInfo" xml:space="preserve"><value>Restore history from an archive.</value></data>
+  <data name="Prism.Archive.Freed" xml:space="preserve"><value>Estimated disk space freed</value></data>
+  <data name="Prism.Archive.Size" xml:space="preserve"><value>Estimated archive size</value></data>
+  <data name="Prism.Archive.Estimate" xml:space="preserve"><value>The estimate includes keeping the archive on the same drive. Actual savings will be measured after export.</value></data>
+  <data name="Prism.Tools.Choose" xml:space="preserve"><value>Which Pokémon should be replaced?</value></data>
+  <data name="Prism.Tools.Confirm" xml:space="preserve"><value>Confirm swap</value></data>
+  <data name="Prism.Research.Identity" xml:space="preserve"><value>Identity</value></data>
+  <data name="Prism.Research.SlotDetails" xml:space="preserve"><value>Slot details</value></data>
+  <data name="Prism.Menu" xml:space="preserve"><value>Menu</value></data>
+  <data name="Prism.Play" xml:space="preserve"><value>Play</value></data>
+  <data name="Prism.Waiting" xml:space="preserve"><value>Waiting for your starter</value></data>
+  <data name="Prism.ChooseStarter" xml:space="preserve"><value>Choose your first Pokémon in the game.</value></data>
+  <data name="Prism.FirstMoves" xml:space="preserve"><value>Its stats and moves will appear here.</value></data>
+  <data name="Prism.Art" xml:space="preserve"><value>Switch scenery</value></data>
+  <data name="Prism.Main" xml:space="preserve"><value>Main menu</value></data>
+  <data name="Prism.History" xml:space="preserve"><value>Run history</value></data>
+  <data name="Prism.Return" xml:space="preserve"><value>Back to {0}</value></data>
+  <data name="Prism.Start" xml:space="preserve"><value>Start screen</value></data>
+  <data name="Prism.Details" xml:space="preserve"><value>Run details</value></data>
+  <data name="Prism.Tools" xml:space="preserve"><value>Tools</value></data>
+  <data name="Prism.Run" xml:space="preserve"><value>Run {0}</value></data>
+  <data name="Prism.File" xml:space="preserve"><value>File {0}</value></data>
+  <data name="Prism.Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="Prism.Title" xml:space="preserve"><value>Return to the title screen or main menu in Infinite Fusion to start or continue a run.</value></data>
+  <data name="Prism.New" xml:space="preserve"><value>New run</value></data>
+  <data name="Prism.Rules" xml:space="preserve"><value>Run rules</value></data>
+  <data name="Prism.Previous" xml:space="preserve"><value>Previous file</value></data>
+  <data name="Prism.Next" xml:space="preserve"><value>Next file</value></data>
+  <data name="Prism.Opening" xml:space="preserve"><value>Opening the selected save…</value></data>
+  <data name="Prism.SaveAs" xml:space="preserve"><value>Save as</value></data>
+  <data name="Prism.UpdateProfile" xml:space="preserve"><value>Update profile</value></data>
+  <data name="Prism.SaveProfile" xml:space="preserve"><value>Save look</value></data>
+  <data name="Prism.Available" xml:space="preserve"><value>{0:N0} Pokémon available</value></data>
+  <data name="Prism.Saved" xml:space="preserve"><value>Last played</value></data>
+  <data name="Prism.SelectionChanged" xml:space="preserve"><value>This file changed. Review it again before continuing.</value></data>
+  <data name="Prism.Unavailable" xml:space="preserve"><value>This file is unavailable.</value></data>
+  <data name="Prism.NextStep" xml:space="preserve"><value>Next</value></data>
+  <data name="Prism.Review" xml:space="preserve"><value>Review</value></data>
+  <data name="Prism.Pair" xml:space="preserve"><value>Choose your pair</value></data>
+  <data name="Prism.MovesKnown" xml:space="preserve"><value>{0} discovered</value></data>
+  <data name="Prism.Pose" xml:space="preserve"><value>Preview pose</value></data>
+  <data name="Prism.EmptyLooks" xml:space="preserve"><value>Save your current look to wear it again later.</value></data>
+  <data name="Prism.SavedLooks" xml:space="preserve"><value>Saved looks</value></data>
+  <data name="Prism.ManageLook" xml:space="preserve"><value>Manage {0}</value></data>
+  <data name="Prism.EmptyAccessory" xml:space="preserve"><value>Choose an accessory in Extras to dye this slot.</value></data>
+  <data name="Prism.Extra1" xml:space="preserve"><value>Extra 1</value></data>
+  <data name="Prism.Extra2" xml:space="preserve"><value>Extra 2</value></data>
+  <data name="Prism.Dye" xml:space="preserve"><value>Dye</value></data>
+  <data name="Prism.ClearFilters" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Prism.RestorePiece" xml:space="preserve"><value>Restore worn piece</value></data>
+  <data name="Prism.CheckPurchase" xml:space="preserve"><value>Checking purchase</value></data>
+  <data name="Prism.CheckOwnership" xml:space="preserve"><value>Waiting for the game to confirm your points and unlocks.</value></data>
+  <data name="Prism.Reconnect" xml:space="preserve"><value>Your preview is on hold. Press Back in the game to cancel.</value></data>
+  <data name="Prism.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Prism.Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Prism.All" xml:space="preserve"><value>All</value></data>
+  <data name="Prism.Outfit" xml:space="preserve"><value>Outfit</value></data>
+  <data name="Prism.PieceMissing" xml:space="preserve"><value>Piece missing from catalog</value></data>
+  <data name="Prism.PieceLocked" xml:space="preserve"><value>{0} locked</value></data>
+  <data name="Prism.PurchaseFailed" xml:space="preserve"><value>No unlock recorded. Your balance has been refreshed.</value></data>
+  <data name="Encounter.Title" xml:space="preserve"><value>Encounter controls</value></data>
+  <data name="Encounter.Enable" xml:space="preserve"><value>Enable controls</value></data>
+  <data name="Encounter.Enable.Help" xml:space="preserve"><value>Allow encounter changes in the active run. Turning this off clears all active changes and keeps your preferences.</value></data>
+  <data name="Encounter.Configure" xml:space="preserve"><value>Configure</value></data>
+  <data name="Encounter.Open" xml:space="preserve"><value>Open in Lookup</value></data>
+  <data name="Encounter.Time" xml:space="preserve"><value>Lock time</value></data>
+  <data name="Encounter.Time.Help" xml:space="preserve"><value>Hold a time period across maps. Auto returns to the game clock. Daytime tables are shared when a specific period has no slots.</value></data>
+  <data name="Encounter.Weather" xml:space="preserve"><value>Lock weather</value></data>
+  <data name="Encounter.Weather.Help" xml:space="preserve"><value>Hold weather across compatible maps. Sunshine pauses during evening and night. Weather can affect battles. Auto restores local weather.</value></data>
+  <data name="Encounter.Ban" xml:space="preserve"><value>Ban encounters</value></data>
+  <data name="Encounter.Ban.Help" xml:space="preserve"><value>Remove a seen Pokémon from one table or a seen ordered pair from a partner roll. Every first draw keeps at least one choice.</value></data>
+  <data name="Encounter.Boost" xml:space="preserve"><value>Boost encounters</value></data>
+  <data name="Encounter.Boost.Help" xml:space="preserve"><value>Choose one seen Pokémon per table or one ordered partner per first slot and roll. Two draws in three favor your choice. The remaining draw uses the regular weights after bans.</value></data>
+  <data name="Encounter.Same" xml:space="preserve"><value>Boost chance fusions</value></data>
+  <data name="Encounter.Same.Help" xml:space="preserve"><value>Raise the same-table attempt rate from 10% up to 50%. Each increase comes from singles and leaves mixed pairs unchanged.</value></data>
+  <data name="Encounter.Mixed" xml:space="preserve"><value>Boost mixed pairs</value></data>
+  <data name="Encounter.Mixed.Help" xml:space="preserve"><value>Raise the mixed-table attempt rate from 5% up to 40%. Each increase comes from singles and leaves same-table fusions unchanged.</value></data>
+  <data name="Encounter.Conditions" xml:space="preserve"><value>Time &amp; weather</value></data>
+  <data name="Encounter.Rates" xml:space="preserve"><value>Fusion rates</value></data>
+  <data name="Encounter.Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Encounter.Pairs" xml:space="preserve"><value>Mixed pairs</value></data>
+  <data name="Encounter.Reset" xml:space="preserve"><value>Reset bans and boosts for the groups shown</value></data>
+  <data name="Encounter.Protected" xml:space="preserve"><value>{0} is the last available first draw</value></data>
+  <data name="Encounter.BoostRow" xml:space="preserve"><value>Toggle boost for {0}</value></data>
+  <data name="Encounter.BanRow" xml:space="preserve"><value>Toggle ban for {0}</value></data>
+  <data name="Encounter.Observed" xml:space="preserve"><value>Run observations for {0}</value></data>
+  <data name="Encounter.Base" xml:space="preserve"><value>Base banned</value></data>
+  <data name="Encounter.Banned" xml:space="preserve"><value>Banned</value></data>
+  <data name="Encounter.Boosted" xml:space="preserve"><value>Boosted</value></data>
+  <data name="Encounter.Seen" xml:space="preserve"><value>Seen</value></data>
+  <data name="Encounter.Unseen" xml:space="preserve"><value>Unseen</value></data>
+  <data name="Encounter.Possible" xml:space="preserve"><value>Possible</value></data>
+  <data name="Encounter.Partner" xml:space="preserve"><value>Partner</value></data>
+  <data name="Encounter.Chance" xml:space="preserve"><value>Chance</value></data>
+  <data name="Encounter.Favor" xml:space="preserve"><value>Boost</value></data>
+  <data name="Encounter.Exclude" xml:space="preserve"><value>Ban</value></data>
+  <data name="Encounter.Roll" xml:space="preserve"><value>Fusion rolls</value></data>
+  <data name="Encounter.First" xml:space="preserve"><value>First slot</value></data>
+  <data name="Encounter.Draw" xml:space="preserve"><value>Draw</value></data>
+  <data name="Encounter.SameLabel" xml:space="preserve"><value>Same</value></data>
+  <data name="Encounter.MixedLabel" xml:space="preserve"><value>Mixed</value></data>
+  <data name="Encounter.Single" xml:space="preserve"><value>Single</value></data>
+  <data name="Encounter.RollBasic" xml:space="preserve"><value>The heading shows the chance of attempting this type of fusion. Each ordered pair counts as seen only after that combination enters battle.</value></data>
+  <data name="Encounter.RollHelp" xml:space="preserve"><value>Draw is the slot’s share of its own table. Same, Mixed and Single show outcomes after this draw. An empty partner roll leaves the first Pokémon alone.</value></data>
+  <data name="Encounter.AllPairs" xml:space="preserve"><value>All fusions</value></data>
+  <data name="Encounter.AllSlots" xml:space="preserve"><value>All slots</value></data>
+  <data name="Encounter.Environments" xml:space="preserve"><value>Encounter environments</value></data>
+  <data name="Encounter.Condition.auto" xml:space="preserve"><value>Auto</value></data>
+  <data name="Encounter.Condition.morning" xml:space="preserve"><value>Morning</value></data>
+  <data name="Encounter.Condition.midday" xml:space="preserve"><value>Midday</value></data>
+  <data name="Encounter.Condition.afternoon" xml:space="preserve"><value>Afternoon</value></data>
+  <data name="Encounter.Condition.evening" xml:space="preserve"><value>Evening</value></data>
+  <data name="Encounter.Condition.night" xml:space="preserve"><value>Night</value></data>
+  <data name="Encounter.Condition.clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Encounter.Condition.rain" xml:space="preserve"><value>Rain</value></data>
+  <data name="Encounter.Condition.sunny" xml:space="preserve"><value>Sunny</value></data>
+  <data name="Encounter.Condition.wind" xml:space="preserve"><value>Wind</value></data>
+  <data name="Encounter.Condition.fog" xml:space="preserve"><value>Fog</value></data>
+  <data name="Encounter.Condition.storm" xml:space="preserve"><value>Storm</value></data>
+  <data name="Encounter.Condition.snow" xml:space="preserve"><value>Snow</value></data>
+  <data name="Prism.History.Title" xml:space="preserve"><value>Run history</value></data>
+  <data name="Prism.History.Team" xml:space="preserve"><value>On your team</value></data>
+  <data name="Prism.History.Slot" xml:space="preserve"><value>Slot {0}</value></data>
+  <data name="Prism.History.Select" xml:space="preserve"><value>Select a run</value></data>
+  <data name="Prism.History.Unassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="Prism.Lookup.Area" xml:space="preserve"><value>Area</value></data>
+  <data name="Prism.Lookup.Current" xml:space="preserve"><value>Current area</value></data>
+  <data name="Prism.Lookup.Slots" xml:space="preserve"><value>Slots seen</value></data>
+  <data name="Prism.Coverage.Best" xml:space="preserve"><value>Best type matchup</value></data>
+  <data name="Prism.Wild" xml:space="preserve"><value>Wild Pokémon</value></data>
+  <data name="Prism.Trainer" xml:space="preserve"><value>Trainer Pokémon</value></data>
+  <data name="Prism.Starter" xml:space="preserve"><value>Starter Pokémon</value></data>
+  <data name="Prism.Unfusion" xml:space="preserve"><value>Unfusion</value></data>
+  <data name="Prism.SaveFile" xml:space="preserve"><value>Save file</value></data>
+  <data name="Prism.NoSaves" xml:space="preserve"><value>No Ironmon saves yet</value></data>
+  <data name="Prism.NoSavesHint" xml:space="preserve"><value>Start a new run to choose a file and rules.</value></data>
+  <data name="Prism.Name" xml:space="preserve"><value>Profile name</value></data>
+  <data name="Prism.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Prism.Format" xml:space="preserve"><value>Run format</value></data>
+  <data name="Prism.StartRun" xml:space="preserve"><value>Start run</value></data>
+  <data name="Prism.Ready" xml:space="preserve"><value>Ready to start</value></data>
+  <data name="Prism.Profile" xml:space="preserve"><value>Profile</value></data>
+  <data name="Prism.Singles" xml:space="preserve"><value>Singles</value></data>
+  <data name="Prism.Doubles" xml:space="preserve"><value>Doubles</value></data>
+  <data name="Prism.Mixed" xml:space="preserve"><value>Mixed</value></data>
+  <data name="Prism.Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Prism.Fusions" xml:space="preserve"><value>Fusions</value></data>
+  <data name="Prism.Random" xml:space="preserve"><value>Random component</value></data>
+  <data name="Prism.Choice" xml:space="preserve"><value>Player choice</value></data>
+  <data name="Prism.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Prism.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Prism.NewSave" xml:space="preserve"><value>Empty</value></data>
+  <data name="Prism.Regular" xml:space="preserve"><value>Regular save</value></data>
+  <data name="Prism.Replace" xml:space="preserve"><value>Replace {0}?</value></data>
+  <data name="Prism.Keep" xml:space="preserve"><value>Keep save</value></data>
+  <data name="Prism.ReplaceAction" xml:space="preserve"><value>Replace and start</value></data>
+  <data name="Prism.ReplaceHint" xml:space="preserve"><value>This file will be replaced. The game keeps its normal save backup.</value></data>
+  <data name="Prism.ConfirmLater" xml:space="preserve"><value>Review the replacement before starting.</value></data>
+  <data name="Prism.NameRequired" xml:space="preserve"><value>Enter a profile name of up to 40 characters.</value></data>
+  <data name="Prism.Unknown" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Prism.UseItem" xml:space="preserve"><value>Use {0}</value></data>
+  <data name="Prism.UseMove" xml:space="preserve"><value>Use {0} on {1}</value></data>
+  <data name="Prism.NoEffect" xml:space="preserve"><value>This item would have no effect.</value></data>
+  <data name="Prism.Nothing" xml:space="preserve"><value>Choose an item</value></data>
+  <data name="Prism.Health" xml:space="preserve"><value>HP</value></data>
+  <data name="Prism.AllSets" xml:space="preserve"><value>All sets</value></data>
+  <data name="Prism.Research.Browse" xml:space="preserve"><value>Browse all</value></data>
+  <data name="Prism.Research.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="Prism.Research.Height" xml:space="preserve"><value>Height</value></data>
+  <data name="Prism.Research.Weight" xml:space="preserve"><value>Weight</value></data>
+  <data name="Prism.Research.Catch" xml:space="preserve"><value>Catch rate</value></data>
+  <data name="Prism.Research.Growth" xml:space="preserve"><value>Growth rate</value></data>
+  <data name="Prism.Research.Groups" xml:space="preserve"><value>Egg groups</value></data>
+  <data name="Prism.Research.Meters" xml:space="preserve"><value>{0:0.0} m</value></data>
+  <data name="Prism.Research.Kilos" xml:space="preserve"><value>{0:0.0} kg</value></data>
+  <data name="Prism.ReviewUpdate" xml:space="preserve"><value>Review update</value></data>
+  <data name="Prism.ExpandNotes" xml:space="preserve"><value>Expand</value></data>
+  <data name="Prism.IronmonVersion" xml:space="preserve"><value>Ironmon version</value></data>
+  <data name="Prism.LatestTest" xml:space="preserve"><value>Latest test release</value></data>
+  <data name="Prism.LatestStable" xml:space="preserve"><value>Latest stable</value></data>
+  <data name="Prism.ApproveFiles" xml:space="preserve"><value>Approve replacements</value></data>
+  <data name="Prism.Backup" xml:space="preserve"><value>Backup</value></data>
+  <data name="Prism.Coverage.Current" xml:space="preserve"><value>Current move</value></data>
+  <data name="Prism.Coverage.Selected" xml:space="preserve"><value>Selected</value></data>
+  <data name="Prism.Coverage.BestHit" xml:space="preserve"><value>Best hit</value></data>
+  <data name="Prism.Coverage.Pokemon" xml:space="preserve"><value>Pokémon</value></data>
+  <data name="Prism.Coverage.Chance" xml:space="preserve"><value>Chance</value></data>
+  <data name="Prism.Coverage.Mixed" xml:space="preserve"><value>Mixed draws 50% normal Pokémon and 50% custom fusions.</value></data>
+  <data name="Prism.Moves" xml:space="preserve"><value>Moves</value></data>
+  <data name="Prism.Hoenn" xml:space="preserve"><value>Hoenn</value></data>
+  <data name="Prism.PerUse" xml:space="preserve"><value>Per use</value></data>
+  <data name="Prism.OnHit" xml:space="preserve"><value>On hit</value></data>
+  <data name="Prism.Chance" xml:space="preserve"><value>Chance</value></data>
+  <data name="Prism.DefenseUnits" xml:space="preserve"><value>Display damage as</value></data>
+  <data name="Prism.Multiplier" xml:space="preserve"><value>Multiplier</value></data>
+  <data name="Prism.Percent" xml:space="preserve"><value>Percent</value></data>
+  <data name="Prism.HealthRemaining" xml:space="preserve"><value>{0}% HP remaining</value></data>
+  <data name="Prism.Access.Loaded" xml:space="preserve"><value>Access token loaded. Activate access to verify it.</value></data>
+  <data name="Prism.File.Oversize" xml:space="preserve"><value>This file exceeds 32 KB. Choose a smaller token file.</value></data>
+  <data name="Prism.Seed.Offline" xml:space="preserve"><value>No active run</value></data>
+  <data name="Prism.Seed.OfflineHeading" xml:space="preserve"><value>Open an Ironmon save</value></data>
+  <data name="Prism.Seed.OfflineHint" xml:space="preserve"><value>You can load a token file now. Validation needs an active run.</value></data>
+  <data name="Prism.Seed.Active" xml:space="preserve"><value>Active run</value></data>
+  <data name="Prism.Seed.Source" xml:space="preserve"><value>{0} · Run {1}</value></data>
+  <data name="Prism.Seed.Abandon" xml:space="preserve"><value>Abandon Run {0} on {1}?</value></data>
+  <data name="Prism.Seed.AbandonUnknown" xml:space="preserve"><value>Abandon the current attempt?</value></data>
+  <data name="Prism.Seed.Import" xml:space="preserve"><value>Paste a token or load an .ironmon-seed file.</value></data>
+  <data name="Prism.Seed.Shared" xml:space="preserve"><value>A shared seed isn’t an official Ironmon challenge.</value></data>
+  <data name="Prism.Seed.Export" xml:space="preserve"><value>Create a token so someone else can play the same randomized world from the start.</value></data>
+  <data name="Prism.Seed.Loaded" xml:space="preserve"><value>Seed file loaded. Validate the token to review the run.</value></data>
+  <data name="Prism.Seed.Recognized" xml:space="preserve"><value>Token recognized</value></data>
+  <data name="Prism.Seed.Validation" xml:space="preserve"><value>Validation leaves your current attempt unchanged.</value></data>
+  <data name="Prism.Seed.Exported" xml:space="preserve"><value>Export seed</value></data>
+  <data name="Prism.Seed.Changed" xml:space="preserve"><value>The active run has changed. Close this review and validate the token again.</value></data>
+  <data name="Prism.Seed.Rejected" xml:space="preserve"><value>The game rejected this import. Your current attempt is unchanged. {0}</value></data>
+  <data name="Prism.Seed.Placeholder" xml:space="preserve"><value>Paste the complete token here</value></data>
+  <data name="Prism.Seed.Attempt" xml:space="preserve"><value>Current attempt</value></data>
+  <data name="Prism.Tools.Starter" xml:space="preserve"><value>Starter Pokémon</value></data>
+  <data name="Prism.Am.Reward" xml:space="preserve"><value>Reward</value></data>
+  <data name="Prism.Am.Title" xml:space="preserve"><value>AM Reward</value></data>
+  <data name="Prism.Am.Woods" xml:space="preserve"><value>Petalburg Woods</value></data>
+  <data name="Prism.Am.ConfirmReward" xml:space="preserve"><value>Confirm Set {0} in game for {1} AMs</value></data>
+  <data name="Prism.Am.ConfirmReplace" xml:space="preserve"><value>Confirm in game to replace Set {0}</value></data>
+  <data name="Prism.Am.Cancel" xml:space="preserve"><value>Confirm in game to cancel replacement</value></data>
+  <data name="Player.Items.ThrowAt" xml:space="preserve"><value>Throw at</value></data>
+  <data name="Player.Items.Viewing" xml:space="preserve"><value>Viewing</value></data>
+  <data name="Player.Items.UseOn" xml:space="preserve"><value>Use on</value></data>
+  <data name="Player.Items.Health" xml:space="preserve"><value>{0} of {1} HP</value></data>
+  <data name="Player.Items.Restore" xml:space="preserve"><value>+{0} HP</value></data>
+  <data name="Player.Items.PickOriginal" xml:space="preserve"><value>Choose an original move for {0}</value></data>
+  <data name="Player.Items.PickMove" xml:space="preserve"><value>Choose a move for {0}</value></data>
+  <data name="Player.Items.Pp" xml:space="preserve"><value>{0} / {1} PP</value></data>
+  <data name="Player.Items.PickOpponent" xml:space="preserve"><value>Choose an opponent for {0}</value></data>
+  <data name="Player.Items.Foe" xml:space="preserve"><value>Foe {0}</value></data>
+  <data name="Player.Items.Field" xml:space="preserve"><value>Out of battle</value></data>
+  <data name="Player.Items.Between" xml:space="preserve"><value>Between turns</value></data>
+  <data name="Player.Items.Turn" xml:space="preserve"><value>{0}’s turn</value></data>
+  <data name="Player.Items.Browse" xml:space="preserve"><value>You can browse your bag here. Use items in battle.</value></data>
+  <data name="Player.Items.Wait" xml:space="preserve"><value>Waiting for the next battle command.</value></data>
+  <data name="Player.Items.Trainer" xml:space="preserve"><value>Poké Balls can only be thrown in a wild battle.</value></data>
+  <data name="Player.Items.WholeTurn" xml:space="preserve"><value>Throwing a ball uses the whole team’s turn.</value></data>
+  <data name="Player.Items.Sending" xml:space="preserve"><value>Sending selection…</value></data>
+  <data name="Player.Items.NoItems" xml:space="preserve"><value>No items</value></data>
+  <data name="Player.Items.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Player.Items.Throw" xml:space="preserve"><value>Throw {0} at {1}</value></data>
+  <data name="Player.Items.SelectFoe" xml:space="preserve"><value>Select a target to throw</value></data>
+  <data name="Player.Items.SelectMove" xml:space="preserve"><value>Select a move to restore PP</value></data>
+  <data name="Player.Items.Confirm" xml:space="preserve"><value>Use {0} on {1}</value></data>
+  <data name="Player.Items.FullHp" xml:space="preserve"><value>Full HP</value></data>
+  <data name="Player.Items.FullPp" xml:space="preserve"><value>Full PP</value></data>
+  <data name="Player.Items.WildOnly" xml:space="preserve"><value>Wild only</value></data>
+  <data name="Player.Items.NoTarget" xml:space="preserve"><value>No target</value></data>
+  <data name="Player.Items.NoEffect" xml:space="preserve"><value>No effect</value></data>
+  <data name="Prism.Adjusted" xml:space="preserve"><value>After immunities and overrides</value></data>
+  <data name="Prism.Applied" xml:space="preserve"><value>Applied effects</value></data>
+  <data name="Prism.Contact" xml:space="preserve"><value>Contact move</value></data>
+  <data name="Prism.Grounded" xml:space="preserve"><value>Grounded attacker</value></data>
+  <data name="Prism.OtherMoves" xml:space="preserve"><value>Other moves</value></data>
+  <data name="Prism.Airborne" xml:space="preserve"><value>Airborne attacker</value></data>
+  <data name="Prism.TypeMatchup" xml:space="preserve"><value>Type matchup</value></data>
+  <data name="Prism.DamageUnit" xml:space="preserve"><value>Damage units</value></data>
+  <data name="Prism.Incoming" xml:space="preserve"><value>Incoming type</value></data>
+  <data name="Prism.Damage" xml:space="preserve"><value>Damage</value></data>
+  <data name="Prism.Calculation" xml:space="preserve"><value>Damage calculation</value></data>
+  <data name="Prism.Inactive" xml:space="preserve"><value>Inactive</value></data>
+  <data name="Prism.Wardrobe.Saved" xml:space="preserve"><value>Saved</value></data>
+  <data name="Prism.Am.All" xml:space="preserve"><value>All sets · {0} replacements</value></data>
+  <data name="Prism.Am.Moves" xml:space="preserve"><value>{0} moves</value></data>
+  <data name="Prism.Wardrobe.SaveCurrent" xml:space="preserve"><value>Save current</value></data>
+  <data name="Prism.Wardrobe.Balance" xml:space="preserve"><value>Balance</value></data>
+  <data name="Prism.Wardrobe.Price" xml:space="preserve"><value>Price</value></data>
+  <data name="Prism.Wardrobe.Remaining" xml:space="preserve"><value>Remaining</value></data>
+  <data name="Prism.Wardrobe.Permanent" xml:space="preserve"><value>This purchase is permanent, even if you cancel your outfit changes.</value></data>
+  <data name="Prism.Wardrobe.KeepPurchases" xml:space="preserve"><value>Unlocked pieces and saved looks will stay in your wardrobe.</value></data>
+  <data name="Prism.Wardrobe.SkinTone" xml:space="preserve"><value>Skin tone stays with your trainer.</value></data>
+  <data name="Prism.Wardrobe.DeleteInfo" xml:space="preserve"><value>“{0}” will be removed from your saved looks. You’ll keep all your unlocked pieces.</value></data>
+  <data name="Prism.Wardrobe.ReplaceInfo" xml:space="preserve"><value>“{0}” will use the outfit and colors in your preview.</value></data>
+  <data name="Prism.Speed.Drag" xml:space="preserve"><value>Drag a speed into a row or select one to place it.</value></data>
+  <data name="Prism.Speed.Link" xml:space="preserve"><value>Select a speed in each row to link them.</value></data>
+  <data name="Settings.ToggleSpeed.Steps" xml:space="preserve"><value>steps</value></data>
+  <data name="Settings.ToggleSpeed.Append" xml:space="preserve"><value>Add a speed to</value></data>
+  <data name="Settings.ToggleSpeed.ChooseFirst" xml:space="preserve"><value>Choose a speed above, then select + in either row.</value></data>
+  <data name="Settings.ToggleSpeed.MissingLinks" xml:space="preserve"><value>Missing connections</value></data>
+  <data name="Prism.BattleBindings" xml:space="preserve"><value>View battle controls</value></data>
+  <data name="Encounter.Paused" xml:space="preserve"><value>Sunny paused</value></data>
+  <data name="Encounter.TimeLabel" xml:space="preserve"><value>Time</value></data>
+  <data name="Encounter.WeatherLabel" xml:space="preserve"><value>Weather</value></data>
+  <data name="Prism.Graph.Fit" xml:space="preserve"><value>Fit graph</value></data>
+  <data name="Prism.Graph.Unavailable" xml:space="preserve"><value>Route unavailable</value></data>
+  <data name="Prism.Graph.NoConnections" xml:space="preserve"><value>No connected Pokémon in this view.</value></data>
+  <data name="Prism.Graph.Back" xml:space="preserve"><value>Back to {0}</value></data>
+  <data name="Prism.Graph.ShowAll" xml:space="preserve"><value>Show all loaded</value></data>
+  <data name="Prism.Graph.ByReachability" xml:space="preserve"><value>Group unconnected</value></data>
+  <data name="Prism.Graph.ReachableOnly" xml:space="preserve"><value>Connected only</value></data>
+  <data name="Prism.Graph.AllRoutes" xml:space="preserve"><value>All evolutions</value></data>
+  <data name="Prism.Archive.ConnectionChanged" xml:space="preserve"><value>The game connection changed. Close the game and review the operation again.</value></data>
+  <data name="Prism.Wardrobe.ProfileName" xml:space="preserve"><value>Name</value></data>
+  <data name="Prism.Archive.Connected" xml:space="preserve"><value>Close the connected game to use history maintenance.</value></data>
+  <data name="Prism.Archive.Verification" xml:space="preserve"><value>The tracker will verify the selected archive and restore its history into the original profile automatically.</value></data>
+  <data name="Prism.Archive.ChooseImport" xml:space="preserve"><value>Choose archive and import</value></data>
+  <data name="Prism.Archive.ChooseExport" xml:space="preserve"><value>Choose location, export and remove</value></data>
+  <data name="Prism.PickFile" xml:space="preserve"><value>Choose a save file</value></data>
+  <data name="Prism.PickReplacement" xml:space="preserve"><value>Choose a file to replace</value></data>
+  <data name="Prism.SavedRuns" xml:space="preserve"><value>Saved runs</value></data>
+  <data name="Prism.NewFile" xml:space="preserve"><value>New save in {0}</value></data>
+  <data name="Prism.ReviewRun" xml:space="preserve"><value>Review run</value></data>
+  <data name="Prism.SetRules" xml:space="preserve"><value>Set run rules</value></data>
+  <data name="Prism.SpeciesRules" xml:space="preserve"><value>Pokémon</value></data>
+  <data name="Prism.AllOccupied" xml:space="preserve"><value>All files are in use</value></data>
+  <data name="Prism.SelectOccupied" xml:space="preserve"><value>Select a saved run to replace.</value></data>
+  <data name="Prism.EmptyFiles" xml:space="preserve"><value>Empty files</value></data>
+  <data name="Prism.EmptyFile" xml:space="preserve"><value>Empty file</value></data>
+  <data name="Prism.TrainerShort" xml:space="preserve"><value>Trainer</value></data>
+  <data name="Prism.ReviewHeading" xml:space="preserve"><value>Review your run</value></data>
+  <data name="Prism.WildShort" xml:space="preserve"><value>Wild</value></data>
+  <data name="Prism.RuleStep" xml:space="preserve"><value>Rules</value></data>
+  <data name="Prism.StarterShort" xml:space="preserve"><value>Starter</value></data>
+  <data name="Prism.KeepExisting" xml:space="preserve"><value>Your existing saves will stay intact.</value></data>
+  <data name="Prism.WaitForRun" xml:space="preserve"><value>The game has not opened the run. Check the game and try again.</value></data>
+  <data name="Prism.NotAccepted" xml:space="preserve"><value>The game did not accept this action.</value></data>
+  <data name="Prism.ProfileLength" xml:space="preserve"><value>Enter a profile name of up to 40 characters.</value></data>
+  <data name="Prism.ProfileLimit" xml:space="preserve"><value>You can keep up to 32 profiles.</value></data>
+  <data name="Prism.ProfileSaved" xml:space="preserve"><value>Profile saved. Existing runs keep their own rules.</value></data>
+  <data name="Prism.NeedsDoubles" xml:space="preserve"><value>Update the connected Ironmon game to start Experimental Doubles.</value></data>
+  <data name="Prism.Research.ChangeMaterial" xml:space="preserve"><value>Change material</value></data>
+  <data name="Player.Evolution.InBag" xml:space="preserve"><value>In bag</value></data>
+  <data name="Player.Evolution.NotInBag" xml:space="preserve"><value>Not in bag</value></data>
+  <data name="Player.Evolution.LevelReached" xml:space="preserve"><value>Level reached</value></data>
+  <data name="Player.Evolution.Progress" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Player.Evolution.Met" xml:space="preserve"><value>Met</value></data>
+  <data name="Player.Evolution.NotMet" xml:space="preserve"><value>Not met</value></data>
+  <data name="Player.Evolution.Unknown" xml:space="preserve"><value>—</value></data>
+  <data name="Prism.CurrentBinding" xml:space="preserve"><value>Current binding</value></data>
+  <data name="Prism.PressInput" xml:space="preserve"><value>Press a key, button or combination, then release it.</value></data>
+  <data name="Prism.WaitInput" xml:space="preserve"><value>Waiting for input…</value></data>
+  <data name="Prism.ClearBinding" xml:space="preserve"><value>Clear binding</value></data>
+  <data name="Prism.UseBinding" xml:space="preserve"><value>Use binding</value></data>
+  <data name="Prism.Research.ClearSearch" xml:space="preserve"><value>Clear search</value></data>
+  <data name="Prism.ReturnToTracker" xml:space="preserve"><value>Return to tracker</value></data>
+  <data name="Prism.ChangesSending" xml:space="preserve"><value>Saved here. Waiting for the game to confirm.</value></data>
+  <data name="Prism.ChangesApplied" xml:space="preserve"><value>Saved and applied in the game.</value></data>
+  <data name="Prism.MinimizeLaunch" xml:space="preserve"><value>Saved. The window setting applies at next launch.</value></data>
+  <data name="Prism.MoveProgressNext" xml:space="preserve"><value>{0}/{1} · Next Lv. {2}</value></data>
+  <data name="Prism.MoveProgressComplete" xml:space="preserve"><value>{0}/{1} · Complete</value></data>
+  <data name="Prism.MoveProgress" xml:space="preserve"><value>{0}/{1}</value></data>
 </root>

@@ -1,7 +1,8 @@
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Enemy;
-using Ironmon.Tracker.App.Components.Common;
 using Ironmon.Tracker.App.Components.Player;
 using Ironmon.Tracker.Connection.Knowledge;
+using Ironmon.Tracker.Protocol.Live;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -47,7 +48,17 @@ public sealed class StatGridOrderTests
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var view = await renderer.RenderComponentAsync(componentType, ParameterView.Empty);
+            var parameters = ParameterView.Empty;
+            if (componentType == typeof(PlayerCard))
+            {
+                PlayerPokemonSnapshot runner = new()
+                {
+                    PokemonId = _rootName, SpeciesId = _rootName, Nickname = _rootName, SpeciesName = _rootName,
+                    Gender = string.Empty, Status = string.Empty, Ability = string.Empty, Healing = new(), Level = 1
+                };
+                parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(PlayerCard.Player)] = runner });
+            }
+            var view = await renderer.RenderComponentAsync(componentType, parameters);
             AssertStatOrder(view.ToHtmlString());
         });
     }
@@ -87,6 +98,7 @@ public sealed class StatGridOrderTests
         /// <summary>
         /// Returns an empty catalog because tests request individual keys.
         /// </summary>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

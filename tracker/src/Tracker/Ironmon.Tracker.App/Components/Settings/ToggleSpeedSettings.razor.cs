@@ -13,7 +13,7 @@ public partial class ToggleSpeedSettings : IAsyncDisposable
     private const string DisposeFunction = "ironmonToggleSpeed.dispose";
     private const string ResourcePrefix = "Settings.ToggleSpeed.";
     private const string FailedKey = "Settings.ToggleSpeed.SaveFailed";
-    private const string LabelNames = "Overworld|Battle|Preview|PressKey|EnterBattle|ReturnOverworld|Undo|Redo|Unsaved|Saved|Saving|Save|Incomplete|SaveFailed|TooMany";
+    private const string LabelNames = "Overworld|Battle|Preview|PressKey|EnterBattle|ReturnOverworld|Undo|Redo|Unsaved|Saved|Saving|Save|Incomplete|SaveFailed|TooMany|Steps|Append|ChooseFirst|MissingLinks";
     private static readonly string[] _labelNames = LabelNames.Split('|');
     private ElementReference _root;
     private DotNetObjectReference<ToggleSpeedSettings>? _reference;
@@ -49,27 +49,6 @@ public partial class ToggleSpeedSettings : IAsyncDisposable
     /// </summary>
     [Parameter]
     public EventCallback Saved { get; set; }
-
-    /// <summary>
-    /// Mounts the editor from a detached copy of the last committed configuration.
-    /// </summary>
-    /// <param name="firstRender">Whether this is the initial render.</param>
-    /// <returns>The browser initialization task.</returns>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-            return;
-
-        _reference = DotNetObjectReference.Create(this);
-        Dictionary<string, string> labels = _labelNames.ToDictionary(name => char.ToLowerInvariant(name[0]) + name[1..], name => Text[ResourcePrefix + name].Value, StringComparer.Ordinal);
-        try
-        {
-            await JavaScript.InvokeVoidAsync(AttachFunction, _root, TrackerJson.SerializePayload(Options.ToggleSpeed), _reference, labels);
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-    }
 
     /// <summary>
     /// Validates, applies, and persists a complete draft without changing the saved profile on rejection.
@@ -128,4 +107,37 @@ public partial class ToggleSpeedSettings : IAsyncDisposable
         }
         GC.SuppressFinalize(this);
     }
+
+    /// <summary>
+    /// Mounts the editor from a detached copy of the last committed configuration.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the initial render.</param>
+    /// <returns>The browser initialization task.</returns>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _reference = DotNetObjectReference.Create(this);
+        Dictionary<string, string> labels = _labelNames.ToDictionary(name => char.ToLowerInvariant(name[0]) + name[1..], name => Text[ResourcePrefix + name].Value, StringComparer.Ordinal);
+        try
+        {
+            await JavaScript.InvokeVoidAsync(AttachFunction, _root, TrackerJson.SerializePayload(Options.ToggleSpeed), _reference, labels);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Opens the speed editor instructions.
+    /// </summary>
+    private void OpenHelp()
+        => _helpOpen = true;
+
+    /// <summary>
+    /// Returns to the current speed draft.
+    /// </summary>
+    private void CloseHelp()
+        => _helpOpen = false;
 }

@@ -1,0 +1,66 @@
+<div class="encounter-grid @(IsWeighted ? "weighted" : null) @(CanBoost ? "has-boost" : null) @(CanBan ? "has-ban" : null)" @onkeydown="HandleKey">
+    <div class="encounter-grid-head">
+        <div class="encounter-lists" role="group" aria-label="@Text["Lookup.Areas.Encounters"]">
+            @if (!IsMixed)
+            {
+                <button type="button" aria-pressed="@(!IsFusionList ? "true" : "false")" disabled="@(!HasSeparateLists || Busy)" @onclick="() => ListChanged.InvokeAsync(false)">@Text["Lookup.Areas.Slots"]</button>
+            }
+            @if (HasSeparateLists || IsFusionList)
+            {
+                <button type="button" class="encounter-list-fusions" aria-pressed="@(IsFusionList ? "true" : "false")" disabled="@(!HasSeparateLists || Busy)" @onclick="() => ListChanged.InvokeAsync(true)">
+                    @Text[IsMixed ? "Encounter.Pairs" : "Lookup.Areas.Fusions"]
+                    @if (IsFusionList && Environment.SlotCount.HasValue)
+                    {
+                        <span> · @Text["Lookup.Areas.Probability", FusionChance]</span>
+                    }
+                </button>
+            }
+        </div>
+        @if (IsWeighted) { <span>@Text["Encounter.Partner"]</span> }
+        @if (!IsFusionList || IsWeighted) { <span>@Text["Encounter.Chance"]</span> }
+        @if (CanBoost) { <span>@Text["Encounter.Favor"]</span> }
+        @if (CanBan) { <span>@Text["Encounter.Exclude"]</span> }
+        @if (IsFusionList)
+        {
+            <button type="button" class="encounter-info" aria-label="@Text["Encounter.Roll"]" @onclick="() => SetInfoVisible(true)"><UiIcon Kind="UiIconKind.Info" /></button>
+        }
+        else { <span></span> }
+    </div>
+    @foreach (var entry in Page.Encounters)
+    {
+        <AreaEncounterRow @key="entry.EntryId" Encounter="entry" CatchPartner="@GetPartner(entry.SpeciesId)" BattleSets="@Page.EncounterBattleSets.GetValueOrDefault(entry.EntryId)" GameRoot="@GameRoot" PokemonSelected="member => Selected.InvokeAsync((entry.EntryId, member))" State="@State" Busy="@Busy" Changed="@Changed" Compact="true" Research="@Research" ExpandedChanged="SetExpandedSpecies" Collapse="@(_expanded is null)" />
+    }
+    @foreach (var entry in Page.EncounterFusions)
+    {
+        <AreaEncounterRow @key="entry.EntryId" Fusion="entry" CatchPartner="@GetPartner(entry.SpeciesId)" BattleSets="@Page.EncounterBattleSets.GetValueOrDefault(entry.EntryId)" GameRoot="@GameRoot" PokemonSelected="member => Selected.InvokeAsync((entry.EntryId, member))" State="@State" Busy="@Busy" Changed="@Changed" Compact="@Environment.SlotCount.HasValue" Research="@Research" ExpandedChanged="SetExpandedSpecies" Collapse="@(_expanded is null)" />
+    }
+    @if (_expanded is not null)
+    {
+        <button type="button" class="encounter-all" @onclick="() => SetExpandedSpecies(null)"><UiIcon Kind="UiIconKind.ChevronLeft" /> @Text[IsFusionList ? "Encounter.AllPairs" : "Encounter.AllSlots"]</button>
+    }
+    else
+    {
+        @Pager
+    }
+</div>
+@if (_showInfo)
+{
+    <ModalDialog Title="@Text["Encounter.Roll"]" Class="encounter-roll" Closed="() => SetInfoVisible(false)">
+        <p>@Text[IsWeighted ? "Encounter.RollHelp" : "Encounter.RollBasic"]</p>
+        @if (IsWeighted)
+        {
+            <table>
+                <thead><tr><th>@Text["Encounter.First"]</th><th>@Text["Encounter.Draw"]</th><th>@Text["Encounter.SameLabel"]</th><th>@Text["Encounter.MixedLabel"]</th><th>@Text["Encounter.Single"]</th></tr></thead>
+                <tbody>
+                    @foreach (var row in Page.EncounterFusions.DistinctBy(FirstSlotKey))
+                    {
+                        @if (State!.Rows.TryGetValue(row.EntryId, out var odds))
+                        {
+                            <tr><th>@row.FirstEncounterType #@row.FirstSlot</th><td>@Text["Lookup.Areas.Probability", odds.Draw]</td><td>@(odds.Same)%</td><td>@(odds.Mixed)%</td><td>@(odds.BaseBanned ? 0 : 100 - odds.Same - odds.Mixed)%</td></tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        }
+    </ModalDialog>
+}

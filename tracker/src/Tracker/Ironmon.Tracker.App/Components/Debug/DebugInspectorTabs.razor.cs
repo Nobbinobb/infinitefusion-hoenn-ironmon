@@ -34,17 +34,36 @@ public partial class DebugInspectorTabs
         => page == SelectedPage ? TrackerUiConstants.SelectedCssClass : string.Empty;
 
     /// <summary>
+    /// Gets the icon that identifies a page in the inspector tabs.
+    /// </summary>
+    /// <param name="page">The represented page.</param>
+    /// <returns>The icon for the given page.</returns>
+    private static UiIconKind GetPageIcon(DebugInspectorPage page)
+    {
+        return page switch
+        {
+            DebugInspectorPage.Lookup => UiIconKind.Search,
+            DebugInspectorPage.Protocol => UiIconKind.Plug,
+            DebugInspectorPage.Development => UiIconKind.Wrench,
+            _ => UiIconKind.HeartPulse
+        };
+    }
+
+    /// <summary>
     /// Gets the localized label for one page.
     /// </summary>
     /// <param name="page">The represented page.</param>
     /// <returns>The localized page label.</returns>
-    private string GetPageText(DebugInspectorPage page) => page switch
+    private string GetPageText(DebugInspectorPage page)
     {
-        DebugInspectorPage.Pokemon => Text["Debug.Inspector.Pokemon"],
-        DebugInspectorPage.Lookup => Text["Debug.Inspector.Lookup"],
-        DebugInspectorPage.Diagnostics => Text["Debug.Inspector.RunDiagnostics"],
-        DebugInspectorPage.Protocol => Text["Debug.Inspector.Protocol"],
-        DebugInspectorPage.Development => Text["Development.Title"],
-        _ => page.ToString()
-    };
+        return page switch
+        {
+            DebugInspectorPage.Pokemon => Text["Debug.Inspector.Pokemon"],
+            DebugInspectorPage.Lookup => Text["Debug.Inspector.Lookup"],
+            DebugInspectorPage.Diagnostics => Text["Prism.Tools.Run"],
+            DebugInspectorPage.Protocol => Text["Debug.Inspector.Protocol"],
+            DebugInspectorPage.Development => Text["Development.Title"],
+            _ => page.ToString()
+        };
+    }
 }

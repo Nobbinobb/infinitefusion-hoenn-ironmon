@@ -8,25 +8,6 @@ namespace Ironmon.Tracker.App.Components.Settings;
 /// </summary>
 public partial class TrackerSettingsPage : IDisposable
 {
-    /// <summary>
-    /// Gets the mounted updater navigation bridge without coupling settings to the installation workflow.
-    /// </summary>
-    [CascadingParameter]
-    public TrackerUpdateNavigation? UpdateNavigation { get; set; }
-
-    /// <summary>
-    /// Opens the update view and refreshes the available release.
-    /// </summary>
-    /// <returns>The renderer-owned update check.</returns>
-    private Task OpenUpdatesAsync()
-        => UpdateNavigation?.OpenUpdates?.Invoke() ?? Task.CompletedTask;
-
-    /// <summary>
-    /// Gets or sets the injected connection options used to synchronize live gameplay preferences.
-    /// </summary>
-    [Inject]
-    private TrackerConnectionOptions ConnectionOptions { get; set; } = null!;
-
     private const int FavoritePageSize = 8;
     private const string MaximumBstControlId = "settings-maximum-bst";
     private const string ExpansionDepthControlId = "settings-expansion-depth";
@@ -54,6 +35,18 @@ public partial class TrackerSettingsPage : IDisposable
     private bool _localSettingsSaved;
     private SettingsTab _settingsTab;
     private const string _favoriteSeparator = ", ";
+
+    /// <summary>
+    /// Gets the mounted updater navigation bridge without coupling settings to the installation workflow.
+    /// </summary>
+    [CascadingParameter]
+    public TrackerUpdateNavigation? UpdateNavigation { get; set; }
+
+    /// <summary>
+    /// Gets or sets the injected connection options used to synchronize live gameplay preferences.
+    /// </summary>
+    [Inject]
+    private TrackerConnectionOptions ConnectionOptions { get; set; } = null!;
 
     /// <summary>
     /// Gets synchronization guidance and the game-closed reminder for the library help tooltip.
@@ -127,18 +120,6 @@ public partial class TrackerSettingsPage : IDisposable
     public string? Status { get; set; }
 
     /// <summary>
-    /// Marks tracker preferences saved after an explicit speed-profile save.
-    /// </summary>
-    private void HandleToggleSpeedSaved()
-        => _localSettingsSaved = true;
-
-    /// <summary>
-    /// Loads the persisted favorites for display.
-    /// </summary>
-    protected override void OnInitialized()
-        => _favorites = FavoriteStore.Favorites;
-
-    /// <summary>
     /// Gets the favorites shown on the active local page.
     /// </summary>
     private IEnumerable<PokemonSearchMatch> PagedFavorites => _favorites.Skip(_favoritePage * FavoritePageSize).Take(FavoritePageSize);
@@ -149,12 +130,70 @@ public partial class TrackerSettingsPage : IDisposable
     private int FavoritePageCount => Math.Max(1, (int)Math.Ceiling(_favorites.Count / (double)FavoritePageSize));
 
     /// <summary>
+    /// Gets a compact preview of the saved favorite species.
+    /// </summary>
+    private string FavoriteSummary
+    {
+        get
+        {
+            if (_favorites.Count == 0)
+                return Text["Settings.Favorites.Empty"];
+
+            string names = string.Join(_favoriteSeparator, _favorites.Take(3).Select(favorite => favorite.SpeciesName));
+            return _favorites.Count > 3 ? names + Text["Redesign.Settings.MoreFavorites", _favorites.Count - 3] : names;
+        }
+    }
+
+    /// <summary>
+    /// Cancels an active sprite synchronization when the settings view closes.
+    /// </summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _spriteInstallCancellation?.Cancel();
+        _spriteInstallCancellation?.Dispose();
+    }
+
+    /// <summary>
+    /// Loads the persisted favorites for display.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        _favorites = FavoriteStore.Favorites;
+        _painted = TrackerStartupSettings.PaintedScenery;
+    }
+
+    /// <summary>
+    /// Displays the selected settings section.
+    /// </summary>
+    /// <param name="tab">The requested section.</param>
+    private void SelectTab(SettingsTab tab)
+        => _settingsTab = tab;
+
+    /// <summary>
+    /// Opens the update view and refreshes the available release.
+    /// </summary>
+    /// <returns>The renderer-owned update check.</returns>
+    private Task OpenUpdatesAsync()
+        => UpdateNavigation?.OpenUpdates?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>
+    /// Marks tracker preferences saved after an explicit speed-profile save.
+    /// </summary>
+    private void HandleToggleSpeedSaved()
+    {
+        _feedback = null;
+        _localSettingsSaved = true;
+    }
+
+    /// <summary>
     /// Applies a changed automatic starter-selection value.
     /// </summary>
     /// <param name="enabled">The requested automatic-selection state.</param>
     /// <returns>A task representing callback dispatch.</returns>
     private Task HandleAutoSelectChanged(bool enabled)
     {
+        _feedback = null;
         _localSettingsSaved = false;
         return AutoSelectStarterChanged.InvokeAsync(enabled);
     }
@@ -166,6 +205,7 @@ public partial class TrackerSettingsPage : IDisposable
     private void HandleStartMinimizedChanged(bool enabled)
     {
         TrackerStartupSettings.StartMinimized = enabled;
+        _feedback = LaunchKey;
         _localSettingsSaved = true;
     }
 
@@ -174,22 +214,11 @@ public partial class TrackerSettingsPage : IDisposable
     /// </summary>
     /// <param name="enabled">Whether lost attempts should reset automatically.</param>
     /// <returns>A task representing preference persistence and synchronization when the game is connected.</returns>
-    private async Task HandleAutomaticResetChanged(bool enabled)
+    private Task HandleAutomaticResetChanged(bool enabled)
     {
         TrackerStartupSettings.AutomaticReset = enabled;
         ConnectionOptions.AutomaticReset = enabled;
-        _localSettingsSaved = true;
-        if (ConnectionState.Snapshot.Status != TrackerConnectionStatus.Connected)
-            return;
-
-        try
-        {
-            await Requests.UpdateSettingsAsync(new() { Features = ConnectionOptions.Features, AutomaticReset = enabled, AutoSelectStarter = ConnectionOptions.AutoSelectStarter, MaximumStarterBaseStatTotal = ConnectionOptions.MaximumStarterBaseStatTotal, FavoriteSpeciesIds = ConnectionOptions.FavoriteSpeciesIds });
-        }
-        catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
-        {
-            _localSettingsSaved = false;
-        }
+        return SynchronizeFeaturesAsync();
     }
 
     /// <summary>
@@ -197,22 +226,50 @@ public partial class TrackerSettingsPage : IDisposable
     /// </summary>
     /// <param name="features">The complete current switches.</param>
     /// <returns>The live synchronization task.</returns>
-    private async Task HandleFeaturesChanged(TrackerFeatureSettings features)
+    private Task HandleFeaturesChanged(TrackerFeatureSettings features)
     {
         TrackerFeaturePreferences.Save(features);
         ConnectionOptions.Features = features;
+        return SynchronizeFeaturesAsync();
+    }
+
+    /// <summary>
+    /// Reports success only for the latest save after the game acknowledges the requested values.
+    /// </summary>
+    /// <returns>The game response or a local pending or failure status.</returns>
+    private async Task SynchronizeFeaturesAsync()
+    {
+        int sequence = ++_saveSequence;
         _localSettingsSaved = true;
         if (ConnectionState.Snapshot.Status != TrackerConnectionStatus.Connected)
+        {
+            _feedback = DeferredKey;
             return;
+        }
 
+        _feedback = SendingKey;
+        TrackerSettingsPayload request = new()
+        {
+            Features = ConnectionOptions.Features,
+            AutomaticReset = ConnectionOptions.AutomaticReset,
+            AutoSelectStarter = ConnectionOptions.AutoSelectStarter,
+            MaximumStarterBaseStatTotal = ConnectionOptions.MaximumStarterBaseStatTotal,
+            FavoriteSpeciesIds = ConnectionOptions.FavoriteSpeciesIds
+        };
+
+        bool confirmed;
         try
         {
-            await Requests.UpdateSettingsAsync(new() { Features = features, AutomaticReset = ConnectionOptions.AutomaticReset, AutoSelectStarter = ConnectionOptions.AutoSelectStarter, MaximumStarterBaseStatTotal = ConnectionOptions.MaximumStarterBaseStatTotal, FavoriteSpeciesIds = ConnectionOptions.FavoriteSpeciesIds });
+            TrackerSettingsPayload result = await Requests.UpdateSettingsAsync(request);
+            confirmed = result.Features == request.Features && result.AutomaticReset == request.AutomaticReset;
         }
         catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
         {
-            _localSettingsSaved = false;
+            confirmed = false;
         }
+
+        if (!_disposed && _saveSequence == sequence && _feedback == SendingKey)
+            _feedback = confirmed ? AppliedKey : FailedKey;
     }
 
     /// <summary>
@@ -230,6 +287,7 @@ public partial class TrackerSettingsPage : IDisposable
 
         _graphDepthError = null;
         EvolutionGraphSettings.ExpansionDepth = value;
+        _feedback = null;
         _localSettingsSaved = true;
     }
 
@@ -248,6 +306,7 @@ public partial class TrackerSettingsPage : IDisposable
 
         _nodesPerRowError = null;
         EvolutionGraphSettings.NodesPerRow = value;
+        _feedback = null;
         _localSettingsSaved = true;
     }
 
@@ -262,6 +321,7 @@ public partial class TrackerSettingsPage : IDisposable
         if (text.Length == 0 || text == "0")
         {
             _maximumBstError = null;
+            _feedback = null;
             _localSettingsSaved = false;
             return MaximumStarterBaseStatTotalChanged.InvokeAsync(null);
         }
@@ -273,6 +333,7 @@ public partial class TrackerSettingsPage : IDisposable
         }
 
         _maximumBstError = null;
+        _feedback = null;
         _localSettingsSaved = false;
         return MaximumStarterBaseStatTotalChanged.InvokeAsync(value);
     }
@@ -417,29 +478,16 @@ public partial class TrackerSettingsPage : IDisposable
         => $"{bytes / (1024d * 1024d):N1} {MegabyteUnit}";
 
     /// <summary>
-    /// Gets a compact preview of the saved favorite species.
-    /// </summary>
-    private string FavoriteSummary
-    {
-        get
-        {
-            if (_favorites.Count == 0)
-                return Text["Settings.Favorites.Empty"];
-
-            string names = string.Join(_favoriteSeparator, _favorites.Take(3).Select(favorite => favorite.SpeciesName));
-            return _favorites.Count > 3 ? names + Text["Redesign.Settings.MoreFavorites", _favorites.Count - 3] : names;
-        }
-    }
-
-    /// <summary>
     /// Opens the dialog containing favorite management and suggestions.
     /// </summary>
-    private void OpenFavorites() => _favoritesOpen = true;
+    private void OpenFavorites()
+        => _favoritesOpen = true;
 
     /// <summary>
     /// Closes favorite management and cancels the search component's outstanding work.
     /// </summary>
-    private void CloseFavorites() => _favoritesOpen = false;
+    private void CloseFavorites()
+        => _favoritesOpen = false;
 
     /// <summary>
     /// Shows an active synchronization or prepares a fresh library review.
@@ -459,7 +507,8 @@ public partial class TrackerSettingsPage : IDisposable
     /// <summary>
     /// Dismisses the synchronization dialog without cancelling an active transfer.
     /// </summary>
-    private void CloseSpriteDialog() => _spriteDialogOpen = false;
+    private void CloseSpriteDialog()
+        => _spriteDialogOpen = false;
 
     /// <summary>
     /// Searches the connected game's normal species for up to ten suggestions.
@@ -523,6 +572,7 @@ public partial class TrackerSettingsPage : IDisposable
     /// <returns>A task representing callback dispatch.</returns>
     private Task PublishFavoritesAsync()
     {
+        _feedback = null;
         _localSettingsSaved = false;
         return FavoriteSpeciesIdsChanged.InvokeAsync([.. _favorites.Select(favorite => favorite.SpeciesId)]);
     }
@@ -530,22 +580,14 @@ public partial class TrackerSettingsPage : IDisposable
     /// <summary>
     /// Moves to the previous favorite page.
     /// </summary>
-    private void PreviousFavoritePage() => _favoritePage = Math.Max(0, _favoritePage - 1);
+    private void PreviousFavoritePage()
+        => _favoritePage = Math.Max(0, _favoritePage - 1);
 
     /// <summary>
     /// Moves to the next favorite page.
     /// </summary>
-    private void NextFavoritePage() => _favoritePage = Math.Min(FavoritePageCount - 1, _favoritePage + 1);
-
-    /// <summary>
-    /// Cancels an active sprite synchronization when the settings view closes.
-    /// </summary>
-    public void Dispose()
-    {
-        _disposed = true;
-        _spriteInstallCancellation?.Cancel();
-        _spriteInstallCancellation?.Dispose();
-    }
+    private void NextFavoritePage()
+        => _favoritePage = Math.Min(FavoritePageCount - 1, _favoritePage + 1);
 
     /// <summary>
     /// Identifies the independently navigable settings sections.

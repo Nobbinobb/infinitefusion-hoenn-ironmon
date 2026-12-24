@@ -25,6 +25,7 @@ Ironmon.register_graphics_update_hook(
 
 module IronmonTrackerBattleSceneItemHooks
   def pbCommandMenu(idxBattler, firstAction)
+    @ironmon_tracker_first_action = firstAction
     Ironmon.begin_tracker_battle_command(@battle, idxBattler, firstAction, 1)
     return catch(:ironmon_tracker_battle_item) { super }
   ensure
@@ -32,7 +33,7 @@ module IronmonTrackerBattleSceneItemHooks
   end
 
   def pbFightMenu(idxBattler, megaEvoPossible = false)
-    Ironmon.begin_tracker_battle_command(@battle, idxBattler, false, -1)
+    Ironmon.begin_tracker_battle_command(@battle, idxBattler, @ironmon_tracker_first_action, -1)
     return catch(:ironmon_tracker_battle_item) { super }
   ensure
     Ironmon.end_tracker_battle_command
@@ -174,7 +175,7 @@ module IronmonTrackerBattleHooks
   end
 
   def pbPartyMenu(idxBattler)
-    Ironmon.begin_tracker_battle_command(self, idxBattler, false, -1, false)
+    Ironmon.begin_tracker_battle_command(self, idxBattler, @scene.instance_variable_get(:@ironmon_tracker_first_action), -1, false)
     return super
   ensure
     Ironmon.end_tracker_battle_command
@@ -229,9 +230,7 @@ module IronmonTrackerBattleHooks
     move_index = selection["move_index"] || -1
     # A Ball takes the team's whole turn. In a two-runner battle the second
     # command may replace the first, but a rejected throw must leave it intact.
-    replace_first_choice = !firstAction && Ironmon.experimental_doubles? &&
-      item.is_poke_ball? && pbNumPositions(0, 0) == 2 && idxBattler == 2 &&
-      pbOwnedByPlayer?(0) && @choices[0][0] != :None
+    replace_first_choice = !firstAction && Ironmon.tracker_ball_replaces_choice?(self, item, idxBattler)
     return false if !ItemHandlers.triggerCanUseInBattle(
       item.id, target_pokemon, target_battler, move_index, firstAction || replace_first_choice,
       self, @scene

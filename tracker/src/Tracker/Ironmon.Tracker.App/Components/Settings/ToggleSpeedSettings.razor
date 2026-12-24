@@ -1,23 +1,32 @@
 @implements IAsyncDisposable
-<ObsidianSection Title="@Text["Settings.ToggleSpeed.Title"]" Icon="ObsidianIconKind.Lightning" Class="toggle-speed-settings">
-    <HeadingContent>
-        <button type="button" class="toggle-speed-help-button" aria-label="@Text["Settings.ToggleSpeed.HelpLabel"]" aria-haspopup="dialog" @onclick="() => _helpOpen = true">?</button>
-    </HeadingContent>
-    <ChildContent>
-        <div class="toggle-speed-root" @ref="_root">
-            <section class="sl-editor" aria-label="@Text["Settings.ToggleSpeed.Editor"]">
-                <div class="sl-palette" data-drop="remove" aria-label="@Text["Settings.ToggleSpeed.Palette"]"></div>
-                <div class="sl-board"><svg class="sl-wires" role="img" aria-label="@Text["Settings.ToggleSpeed.Connections"]"></svg><div class="sl-lanes"></div></div>
-                <footer class="sl-preview"></footer>
-                <div class="sl-edit-actions"></div>
-                <div class="sl-error" role="alert" hidden></div>
-            </section>
+<div class="toggle-speed-root toggle-speed-settings" @ref="_root">
+    <section class="sl-editor" aria-label="@Text["Settings.ToggleSpeed.Editor"]">
+        <div class="sl-palette-panel">
+            <header>
+                <h3><UiIcon Kind="UiIconKind.Lightning" />@Text["Settings.ToggleSpeed.Title"]</h3>
+                <button type="button" class="toggle-speed-help-button" aria-label="@Text["Settings.ToggleSpeed.HelpLabel"]" aria-haspopup="dialog" @onclick="OpenHelp">?</button>
+                <div class="sl-history"></div>
+            </header>
+            <div class="sl-palette" data-drop="remove" aria-label="@Text["Settings.ToggleSpeed.Palette"]"></div>
+            <p><UiIcon Kind="UiIconKind.Layers" />@Text["Prism.Speed.Drag"]</p>
         </div>
-    </ChildContent>
-</ObsidianSection>
+        <div class="sl-board-panel">
+            <h3><UiIcon Kind="UiIconKind.Sprout" />@Text["Settings.ToggleSpeed.Overworld"]<small data-count="overworld"></small></h3>
+            <div class="sl-board"><svg class="sl-wires" role="img" aria-label="@Text["Settings.ToggleSpeed.Connections"]"></svg><div class="sl-lanes"></div></div>
+            <h3><UiIcon Kind="UiIconKind.Swords" />@Text["Settings.ToggleSpeed.Battle"]<small data-count="battle"></small></h3>
+            <p><UiIcon Kind="UiIconKind.Merge" />@Text["Prism.Speed.Link"]</p>
+        </div>
+        <div class="sl-preview-panel">
+            <h3><UiIcon Kind="UiIconKind.ArrowRight" />@Text["Settings.ToggleSpeed.Preview"]</h3>
+            <div class="sl-preview"></div>
+        </div>
+        <div class="sl-error" role="alert" hidden></div>
+        <footer class="sl-edit-actions"></footer>
+    </section>
+</div>
 @if (_helpOpen)
 {
-    <ObsidianDialog Title="@Text["Settings.ToggleSpeed.HelpTitle"]" Eyebrow="@Text["Settings.ToggleSpeed.Tab"]" Closed="() => _helpOpen = false">
+    <ModalDialog Class="prism-settings-dialog" Title="@Text["Settings.ToggleSpeed.HelpTitle"]" Closed="CloseHelp">
         <div class="toggle-speed-help-body">
             <h4>@Text["Settings.ToggleSpeed.Help0"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help1"]</p>
@@ -37,5 +46,5 @@
             <h4>@Text["Settings.ToggleSpeed.Help15"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help16"]</p>
         </div>
-    </ObsidianDialog>
+    </ModalDialog>
 }

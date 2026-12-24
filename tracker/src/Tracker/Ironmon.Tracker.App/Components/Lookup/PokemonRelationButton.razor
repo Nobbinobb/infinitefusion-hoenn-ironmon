@@ -1,3 +1,5 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
 <div class="lookup-relation @(IsCombatPartner ? "lookup-combat-partner" : null)">
     <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Relation.SpritePath" Label="@Relation.SpeciesName" Size="@(IsCombatPartner ? 38 : 48)" CssClass="lookup-relation-sprite" />
     <button class="lookup-relation-action" type="button" disabled="@Disabled" @onclick="SelectAsync">
@@ -13,9 +15,9 @@
             }
         </span>
         <PokemonObtainabilityMark Status="@Relation.ObtainabilityStatus" PartnerOnly="@Relation.PartnerOnly" />
-        @if (IsCombatPartner && !Disabled)
+        @if (!Disabled && Selected.HasDelegate)
         {
-            <ObsidianIcon Kind="ObsidianIconKind.ChevronRight" />
+            <UiIcon Kind="UiIconKind.ArrowUpRight" />
         }
     </button>
 </div>

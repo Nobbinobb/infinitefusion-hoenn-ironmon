@@ -92,6 +92,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     private bool _disposed;
     private bool _wantSprites;
     private bool _wantShortcut;
+    private bool _updateTargetIsTestRelease;
     private long _lastProgress;
     private readonly HashSet<string> _approvals = new(StringComparer.Ordinal);
 
@@ -126,53 +127,16 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     public IReadOnlyList<SetupReleaseChoice> ReleaseChoices { get; private set; } = [];
 
     /// <summary>
+    /// Gets whether the verified tracker target or the current explicit Setup choice is a test release.
+    /// </summary>
+    public bool IsTestRelease
+        => UpdateTarget is not null ? _updateTargetIsTestRelease : ReleaseChoices.Any(choice => choice.Version == SelectedReleaseVersion && choice.IsTestRelease);
+
+    /// <summary>
     /// Gets whether latest is selected or the explicit target remains enabled in the most recent availability list.
     /// </summary>
-    public bool CanReviewReleaseSelection => UpdateTarget is not null || SelectedReleaseVersion is null || ReleaseChoices.Any(choice => choice.Version == SelectedReleaseVersion && choice.CanInstall);
-
-    /// <summary>
-    /// Pins a tracker launch to an existing installation and the exact release it offered.
-    /// </summary>
-    /// <param name="target">The requested local installation and signed release identity.</param>
-    public void BindUpdateTarget(StandaloneUpdateTarget target)
-    {
-        if (UpdateTarget is not null || IsBusy || SetupPreparation.InspectDestination(target.InstallationRoot).InstalledFlavor is null)
-            throw new InvalidOperationException(UpdaterText.SetupSessionReviewTheInstallationFolderFirst);
-
-        UpdateTarget = target;
-        SelectedReleaseVersion = target.Version;
-    }
-
-    /// <summary>
-    /// Refreshes advanced installer choices without writing into the selected game folder.
-    /// </summary>
-    /// <returns>The complete cancellable catalog check.</returns>
-    public Task LoadReleaseChoicesAsync() => RunAsync(async token =>
-    {
-        Status = UpdaterText.SetupVersionsLoading;
-        ReleaseChoices = [.. ReleaseChoices.Select(choice => choice with { UnavailableReason = UpdaterText.SetupVersionsUnavailable })];
-        Changed?.Invoke();
-        ReleaseChoices = await _releaseCatalog.ListAsync(token).ConfigureAwait(false);
-        ResetReview();
-        Status = UpdaterText.SetupVersionsChooseVersion;
-    });
-
-    /// <summary>
-    /// Chooses an available explicit release or restores the automatic latest default, discarding stale review consent.
-    /// </summary>
-    /// <param name="version">The available stable version, or null for latest.</param>
-    public void SelectReleaseVersion(string? version)
-    {
-        if (IsBusy || UpdateTarget is not null)
-            return;
-
-        if (version is not null && !ReleaseChoices.Any(choice => choice.Version == version && choice.CanInstall))
-            throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
-
-        ResetReview();
-        SelectedReleaseVersion = version;
-        Changed?.Invoke();
-    }
+    public bool CanReviewReleaseSelection
+        => UpdateTarget is not null || SelectedReleaseVersion is null || ReleaseChoices.Any(choice => choice.Version == SelectedReleaseVersion && choice.CanInstall);
 
     /// <summary>
     /// Gets whether this release requires explicit run-completion confirmation before review can continue.
@@ -182,7 +146,13 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// <summary>
     /// Gets whether a serialized operation is active.
     /// </summary>
-    public bool IsBusy => Volatile.Read(ref _busy) != 0;
+    public bool IsBusy
+        => Volatile.Read(ref _busy) != 0;
+
+    /// <summary>
+    /// Gets whether the last operation stopped at the player's request.
+    /// </summary>
+    public bool WasCancelled { get; private set; }
 
     /// <summary>
     /// Gets the current player-facing progress message.
@@ -207,7 +177,8 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// <summary>
     /// Gets whether prerequisite installation requires consent before Install.
     /// </summary>
-    public bool NeedsWebView => !_platform.WebViewAvailable;
+    public bool NeedsWebView
+        => !_platform.WebViewAvailable;
 
     /// <summary>
     /// Gets whether Setup can offer the runtime-required package for the current release selection.
@@ -215,7 +186,8 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// <remarks>
     /// Explicit versions may target a different runtime from Setup. Verified preparation checks their exact requirements.
     /// </remarks>
-    public bool CanSelectRuntimeRequired => SelectedReleaseVersion is not null || _platform.TrackerRuntimeAvailable;
+    public bool CanSelectRuntimeRequired
+        => SelectedReleaseVersion is not null || _platform.TrackerRuntimeAvailable;
 
     /// <summary>
     /// Gets the full prerequisite download size observed during review, when available.
@@ -265,22 +237,75 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// <summary>
     /// Gets whether the displayed conflicts permit the Install action.
     /// </summary>
-    public bool CanInstall => !IsBusy && !CoreInstalled && Error is null && Review is { } review && review.Plan.Entries.Where(entry => entry.Action == FilePlanAction.Conflict).All(entry => entry.CanReplaceAfterBackup && _approvals.Contains(entry.Path));
+    public bool CanInstall
+        => !IsBusy && !CoreInstalled && Error is null && Review is { } review && review.Plan.Entries.Where(entry => entry.Action == FilePlanAction.Conflict).All(entry => entry.CanReplaceAfterBackup && _approvals.Contains(entry.Path));
+
+    /// <summary>
+    /// Pins a tracker launch to an existing installation and the exact release it offered.
+    /// </summary>
+    /// <param name="target">The requested local installation and signed release identity.</param>
+    public void BindUpdateTarget(StandaloneUpdateTarget target)
+    {
+        if (UpdateTarget is not null || IsBusy || SetupPreparation.InspectDestination(target.InstallationRoot).InstalledFlavor is null)
+            throw new InvalidOperationException(UpdaterText.SetupSessionReviewTheInstallationFolderFirst);
+
+        UpdateTarget = target;
+        SelectedReleaseVersion = target.Version;
+    }
+
+    /// <summary>
+    /// Refreshes advanced installer choices without writing into the selected game folder.
+    /// </summary>
+    /// <returns>The complete cancellable catalog check.</returns>
+    public Task LoadReleaseChoicesAsync()
+    {
+        return RunAsync(async token =>
+        {
+            Status = UpdaterText.SetupVersionsLoading;
+            ReleaseChoices = [.. ReleaseChoices.Select(choice => choice with { UnavailableReason = UpdaterText.SetupVersionsUnavailable })];
+            Changed?.Invoke();
+            ReleaseChoices = await _releaseCatalog.ListAsync(token).ConfigureAwait(false);
+            ResetReview();
+            Status = UpdaterText.SetupVersionsChooseVersion;
+        });
+    }
+
+    /// <summary>
+    /// Chooses an available explicit release or restores the automatic latest default, discarding stale review consent.
+    /// </summary>
+    /// <param name="version">The available stable version, or null for latest.</param>
+    public void SelectReleaseVersion(string? version)
+    {
+        if (IsBusy || UpdateTarget is not null)
+            return;
+
+        if (version is not null && !ReleaseChoices.Any(choice => choice.Version == version && choice.CanInstall))
+            throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
+
+        ResetReview();
+        SelectedReleaseVersion = version;
+        Changed?.Invoke();
+    }
 
     /// <summary>
     /// Checks a chosen folder locally before presenting installation options.
     /// </summary>
     /// <param name="destination">The selected parent or existing game directory.</param>
     /// <returns>The local inspection without network requests or installation writes.</returns>
-    public Task SelectDestinationAsync(string destination) => RunAsync(_ =>
+    public Task SelectDestinationAsync(string destination)
     {
-        _platform.EnsureSupported();
-        ResetReview();
-        Destination = null;
-        Destination = SetupPreparation.ResolveDestination(destination);
-        Status = Destination.InstalledFlavor is null ? UpdaterText.SetupSessionChooseYourInstallationOptions : UpdaterText.SetupSessionSetupWillKeepYourInstalledTrackerPackage;
-        return Task.CompletedTask;
-    });
+        return RunAsync(token =>
+        {
+            _platform.EnsureSupported();
+            ResetReview();
+            Destination = null;
+            var inspected = SetupPreparation.ResolveDestination(destination);
+            token.ThrowIfCancellationRequested();
+            Destination = inspected;
+            Status = inspected.InstalledFlavor is null ? UpdaterText.SetupSessionChooseYourInstallationOptions : UpdaterText.SetupSessionSetupWillKeepYourInstalledTrackerPackage;
+            return Task.CompletedTask;
+        });
+    }
 
     /// <summary>
     /// Discards stale review errors and consent when the player returns to their installation choices.
@@ -294,75 +319,63 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     }
 
     /// <summary>
-    /// Resets the review within the serialized operation or while idle.
-    /// </summary>
-    private void ResetReview()
-    {
-        Review = null;
-        Error = null;
-        WebViewDownloadBytes = null;
-        SpriteDownloadEstimate = null;
-        RecoveryId = null;
-        NeedsRunConfirmation = false;
-        _approvals.Clear();
-        Status = UpdaterText.SetupSessionChooseYourInstallationOptions;
-    }
-
-    /// <summary>
     /// Reviews a destination and stable release before any program package or optional sprite download.
     /// </summary>
     /// <param name="destination">The resolved installation root returned by local folder selection.</param>
     /// <param name="flavor">An explicit package choice, or null to preserve the installed flavor.</param>
     /// <param name="noActiveRun">Whether the player explicitly confirmed no active Ironmon run.</param>
     /// <returns>The completed metadata review.</returns>
-    public Task ReviewAsync(string destination, string? flavor, bool noActiveRun) => RunAsync(async token =>
+    public Task ReviewAsync(string destination, string? flavor, bool noActiveRun)
     {
-        _platform.EnsureSupported();
-        Review = null;
-        NeedsRunConfirmation = false;
-        SpriteDownloadEstimate = null;
-        CoreInstalled = false;
-        OptionalIncomplete = false;
-        _approvals.Clear();
-        InstallationRoot = Path.GetFullPath(destination);
-        if (UpdateTarget is { } target && (!string.Equals(InstallationRoot, target.InstallationRoot, StringComparison.OrdinalIgnoreCase)
-            || SetupPreparation.InspectDestination(InstallationRoot).InstalledFlavor is null))
+        return RunAsync(async token =>
         {
-            throw new InvalidOperationException(UpdaterText.SetupSessionReviewTheInstallationFolderFirst);
-        }
+            _platform.EnsureSupported();
+            Review = null;
+            NeedsRunConfirmation = false;
+            SpriteDownloadEstimate = null;
+            CoreInstalled = false;
+            OptionalIncomplete = false;
+            _approvals.Clear();
+            InstallationRoot = Path.GetFullPath(destination);
+            if (UpdateTarget is { } target && (!string.Equals(InstallationRoot, target.InstallationRoot, StringComparison.OrdinalIgnoreCase)
+                || SetupPreparation.InspectDestination(InstallationRoot).InstalledFlavor is null))
+            {
+                throw new InvalidOperationException(UpdaterText.SetupSessionReviewTheInstallationFolderFirst);
+            }
 
-        RecoveryId = Directory.Exists(InstallationRoot) ? UpdateTransaction.ReadActiveId(InstallationRoot) : null;
-        if (RecoveryId is not null)
-        {
-            Status = UpdaterText.SetupSessionAnInterruptedInstallationNeedsRecoveryItsBackupsHaveBeen;
-            return;
-        }
+            RecoveryId = Directory.Exists(InstallationRoot) ? UpdateTransaction.ReadActiveId(InstallationRoot) : null;
+            if (RecoveryId is not null)
+            {
+                Status = UpdaterText.SetupSessionAnInterruptedInstallationNeedsRecoveryItsBackupsHaveBeen;
+                return;
+            }
 
-        var selectedFlavor = SetupPreparation.InspectDestination(InstallationRoot).InstalledFlavor ?? flavor;
-        if (selectedFlavor == ReleaseProtocol.RuntimeRequired && !CanSelectRuntimeRequired)
-            throw new InvalidOperationException(TrackerRuntimeCompatibility.TrackerRuntimeUnavailable);
+            var selectedFlavor = SetupPreparation.InspectDestination(InstallationRoot).InstalledFlavor ?? flavor;
+            if (selectedFlavor == ReleaseProtocol.RuntimeRequired && !CanSelectRuntimeRequired)
+                throw new InvalidOperationException(TrackerRuntimeCompatibility.TrackerRuntimeUnavailable);
 
-        Status = SelectedReleaseVersion is null ? UpdaterText.SetupSessionCheckingTheLatestReleaseAndYourInstallation : UpdaterText.SetupVersionsLoading;
-        Changed?.Invoke();
-        ReleaseEvidence release;
-        if (SelectedReleaseVersion is null)
-        {
-            var found = await _discovery.CheckAsync(true, token).ConfigureAwait(false);
-            release = found.Release ?? throw new IOException(found.Error ?? UpdaterText.SetupSessionNoSupportedSignedReleaseIsAvailableYetTryAgain);
-        }
-        else
-        {
-            release = await ReadSelectedReleaseAsync(token).ConfigureAwait(false);
-        }
+            Status = SelectedReleaseVersion is null ? UpdaterText.SetupSessionCheckingTheLatestReleaseAndYourInstallation : UpdaterText.SetupVersionsLoading;
+            Changed?.Invoke();
+            ReleaseEvidence release;
+            if (SelectedReleaseVersion is null)
+            {
+                var found = await _discovery.CheckAsync(true, token).ConfigureAwait(false);
+                release = found.Release ?? throw new IOException(found.Error ?? UpdaterText.SetupSessionNoSupportedSignedReleaseIsAvailableYetTryAgain);
+            }
+            else
+            {
+                release = await ReadSelectedReleaseAsync(token).ConfigureAwait(false);
+            }
 
-        Review = await _preparation.ReviewAsync(InstallationRoot, release, flavor, noActiveRun, token).ConfigureAwait(false);
-        var webViewSize = NeedsWebView ? _platform.GetWebViewDownloadBytesAsync(token) : Task.FromResult<long?>(0);
-        var spriteSize = spriteEstimates is null ? Task.FromResult<SpriteDownloadEstimate?>(null) : spriteEstimates(Review.Authorization.Request.GameCommit, token);
-        await Task.WhenAll(webViewSize, spriteSize).ConfigureAwait(false);
-        WebViewDownloadBytes = await webViewSize.ConfigureAwait(false);
-        SpriteDownloadEstimate = await spriteSize.ConfigureAwait(false);
-        Status = Review.AlreadyCurrent ? UpdaterText.SetupSessionYourCoreInstallationIsCurrentYouCanAddThe : UpdaterText.SetupSessionReviewYourInstallationAndOptionsThenChooseInstall;
-    });
+            Review = await _preparation.ReviewAsync(InstallationRoot, release, flavor, noActiveRun, token).ConfigureAwait(false);
+            var webViewSize = NeedsWebView ? _platform.GetWebViewDownloadBytesAsync(token) : Task.FromResult<long?>(0);
+            var spriteSize = spriteEstimates is null ? Task.FromResult<SpriteDownloadEstimate?>(null) : spriteEstimates(Review.Authorization.Request.GameCommit, token);
+            await Task.WhenAll(webViewSize, spriteSize).ConfigureAwait(false);
+            WebViewDownloadBytes = await webViewSize.ConfigureAwait(false);
+            SpriteDownloadEstimate = await spriteSize.ConfigureAwait(false);
+            Status = Review.AlreadyCurrent ? UpdaterText.SetupSessionYourCoreInstallationIsCurrentYouCanAddThe : UpdaterText.SetupSessionReviewYourInstallationAndOptionsThenChooseInstall;
+        });
+    }
 
     /// <summary>
     /// Records consent only for a displayed replaceable file conflict.
@@ -486,29 +499,32 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// Restores an interrupted transaction using the shared independently authenticated recovery engine.
     /// </summary>
     /// <returns>The recovery outcome without starting a second install.</returns>
-    public Task RecoverAsync() => RunAsync(async token =>
+    public Task RecoverAsync()
     {
-        var root = InstallationRoot ?? throw new InvalidOperationException(UpdaterText.SetupSessionReviewTheInstallationFolderFirst);
-        var id = RecoveryId ?? throw new InvalidOperationException(UpdaterText.SetupSessionNoInterruptedInstallationWasSelected);
-        var elevated = _protectedUpdates is not null && ProtectedUpdateClient.RequiresElevation(root) ? await _protectedUpdates.OpenRecoveryAsync(root, id, token).ConfigureAwait(false) : null;
-        try
+        return RunAsync(async token =>
         {
-            if (elevated is null)
-                await Engine(root).ValidateRecoveryAsync(root, id, token).ConfigureAwait(false);
+            var root = InstallationRoot ?? throw new InvalidOperationException(UpdaterText.SetupSessionReviewTheInstallationFolderFirst);
+            var id = RecoveryId ?? throw new InvalidOperationException(UpdaterText.SetupSessionNoInterruptedInstallationWasSelected);
+            var elevated = _protectedUpdates is not null && ProtectedUpdateClient.RequiresElevation(root) ? await _protectedUpdates.OpenRecoveryAsync(root, id, token).ConfigureAwait(false) : null;
+            try
+            {
+                if (elevated is null)
+                    await Engine(root).ValidateRecoveryAsync(root, id, token).ConfigureAwait(false);
 
-            await _platform.CloseInstallationAsync(root, token).ConfigureAwait(false);
-            var result = elevated is not null ? await ProtectedUpdateClient.RecoverAsync(elevated, token).ConfigureAwait(false) : await Engine(root).RecoverAsync(root, id, token).ConfigureAwait(false);
-            RecoveryId = UpdateTransaction.ReadActiveId(root);
-            Status = result.Phase == TransactionPhase.RolledBack ? UpdaterText.SetupSessionYourPreviousFilesWereRestoredReviewTheFolderAgain : UpdaterText.SetupSessionRecoveryCompleted;
-            if (result.Phase == TransactionPhase.RecoveryRequired)
-                throw new IOException(result.Error ?? UpdaterText.SetupSessionRecoveryNeedsAttentionYourBackupsHaveBeenKept);
-        }
-        finally
-        {
-            if (elevated is not null)
-                await ProtectedUpdateClient.EndSessionAsync(elevated).ConfigureAwait(false);
-        }
-    });
+                await _platform.CloseInstallationAsync(root, token).ConfigureAwait(false);
+                var result = elevated is not null ? await ProtectedUpdateClient.RecoverAsync(elevated, token).ConfigureAwait(false) : await Engine(root).RecoverAsync(root, id, token).ConfigureAwait(false);
+                RecoveryId = UpdateTransaction.ReadActiveId(root);
+                Status = result.Phase == TransactionPhase.RolledBack ? UpdaterText.SetupSessionYourPreviousFilesWereRestoredReviewTheFolderAgain : UpdaterText.SetupSessionRecoveryCompleted;
+                if (result.Phase == TransactionPhase.RecoveryRequired)
+                    throw new IOException(result.Error ?? UpdaterText.SetupSessionRecoveryNeedsAttentionYourBackupsHaveBeenKept);
+            }
+            finally
+            {
+                if (elevated is not null)
+                    await ProtectedUpdateClient.EndSessionAsync(elevated).ConfigureAwait(false);
+            }
+        });
+    }
 
     /// <summary>
     /// Retries only incomplete optional work after a committed core installation.
@@ -521,17 +537,48 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// Launches only after core success; failures remain separate from installation success.
     /// </summary>
     /// <returns>The launch request outcome.</returns>
-    public Task OpenTrackerAsync() => CoreInstalled ? RunAsync(_ =>
+    public Task OpenTrackerAsync()
     {
-        _platform.OpenTracker(InstallationRoot!);
-        return Task.CompletedTask;
-    }) : Task.CompletedTask;
+        return CoreInstalled ? RunAsync(_ =>
+        {
+            _platform.OpenTracker(InstallationRoot!);
+            return Task.CompletedTask;
+        }) : Task.CompletedTask;
+    }
 
     /// <summary>
     /// Requests safe cancellation; committed core files remain installed when optional work stops.
     /// </summary>
     public void Cancel()
         => _cancellation?.Cancel();
+
+    /// <summary>
+    /// Detaches shared progress when the disposable window closes after work has stopped.
+    /// </summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _downloads.Progress -= HandleDownload;
+        _cancellation?.Cancel();
+        if (_protectedPreparation is { } prepared && !IsBusy)
+            _ = ProtectedUpdateClient.EndSessionAsync(prepared);
+    }
+
+    /// <summary>
+    /// Resets the review within the serialized operation or while idle.
+    /// </summary>
+    private void ResetReview()
+    {
+        WasCancelled = false;
+        Review = null;
+        Error = null;
+        WebViewDownloadBytes = null;
+        SpriteDownloadEstimate = null;
+        RecoveryId = null;
+        NeedsRunConfirmation = false;
+        _approvals.Clear();
+        Status = UpdaterText.SetupSessionChooseYourInstallationOptions;
+    }
 
     /// <summary>
     /// Runs optional downloads and shell integration after core commit, preserving partial progress for the tracker.
@@ -585,11 +632,14 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// </summary>
     /// <param name="root">The bound installation.</param>
     /// <returns>The configured shared engine.</returns>
-    private UpdateTransaction Engine(string root) => _transactions(root, progress =>
+    private UpdateTransaction Engine(string root)
     {
-        Status = progress.Phase == TransactionPhase.RollingBack ? UpdaterText.SetupSessionRestoringYourPreviousFiles : UpdaterText.SetupSessionInstallingAndVerifyingFiles;
-        Report();
-    });
+        return _transactions(root, progress =>
+        {
+            Status = progress.Phase == TransactionPhase.RollingBack ? UpdaterText.SetupSessionRestoringYourPreviousFiles : UpdaterText.SetupSessionInstallingAndVerifyingFiles;
+            Report();
+        });
+    }
 
     /// <summary>
     /// Refreshes an exact target and marks a disappeared or unverifiable version unavailable without selecting a substitute.
@@ -601,9 +651,13 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
         var version = SelectedReleaseVersion ?? throw new InvalidOperationException(UpdaterText.SetupVersionsSelectAvailable);
         try
         {
-            return UpdateTarget is { } target
-                ? await _releaseCatalog.ReadForUpdateAsync(target, cancellationToken).ConfigureAwait(false)
-                : await _releaseCatalog.ReadAsync(version, cancellationToken).ConfigureAwait(false);
+            if (UpdateTarget is not { } target)
+                return await _releaseCatalog.ReadAsync(version, cancellationToken).ConfigureAwait(false);
+
+            _updateTargetIsTestRelease = false;
+            var release = await _releaseCatalog.ReadForUpdateWithChannelAsync(target, cancellationToken).ConfigureAwait(false);
+            _updateTargetIsTestRelease = release.IsTestRelease;
+            return release.Evidence;
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested && error is IOException or InvalidDataException or InvalidOperationException or System.Net.Http.HttpRequestException or System.Text.Json.JsonException or System.Security.Cryptography.CryptographicException or OperationCanceledException)
         {
@@ -629,6 +683,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
             _downloads.Progress += HandleDownload;
         }
 
+        WasCancelled = false;
         Progress = null;
         StartedAt = ProgressAt = Environment.TickCount64;
         using var progress = new InstallationProgressScope(value => { Progress = value; ProgressAt = Environment.TickCount64; Changed?.Invoke(); });
@@ -642,6 +697,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
         }
         catch (OperationCanceledException)
         {
+            WasCancelled = true;
             OptionalIncomplete = CoreInstalled && (_wantSprites || _wantShortcut);
             Status = CoreInstalled ? UpdaterText.SetupSessionIronmonIsInstalledRemainingOptionalWorkCanContinueIn : UpdaterText.SetupSessionCancelledSafelyReviewTheInstallationBeforeTryingAgain;
         }
@@ -692,18 +748,6 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
 
         Interlocked.Exchange(ref _lastProgress, now);
         Changed?.Invoke();
-    }
-
-    /// <summary>
-    /// Detaches shared progress when the disposable window closes after work has stopped.
-    /// </summary>
-    public void Dispose()
-    {
-        _disposed = true;
-        _downloads.Progress -= HandleDownload;
-        _cancellation?.Cancel();
-        if (_protectedPreparation is { } prepared && !IsBusy)
-            _ = ProtectedUpdateClient.EndSessionAsync(prepared);
     }
 
     /// <summary>

@@ -421,19 +421,10 @@ internal static class WardrobeUi
     internal const string NeutralColor = "#808080";
 
     /// <summary>
-    /// Gets the compact dialog classes.
-    /// </summary>
-    internal const string NormalDialogClass = "detail-panel wardrobe-dialog";
-
-    /// <summary>
-    /// Gets the expanded dialog classes.
-    /// </summary>
-    internal const string ExpandedDialogClass = "detail-panel wardrobe-dialog maximized";
-
-    /// <summary>
     /// Gets the native save-slot prefix.
     /// </summary>
     internal const string SlotPrefix = "slot:";
+
     /// <summary>
     /// Identifies the compact base-color and hue label.
     /// </summary>

@@ -299,6 +299,7 @@ public sealed partial class TrackerUpdateSessionTests
         Assert.True(fixture.Session.ShowStartupPrompt);
         Assert.False(fixture.Session.CanUpdate);
         Assert.Equal(pending.TransactionId, fixture.Session.Recovery?.TransactionId);
+        Assert.Equal(fixture.Release.Request().CurrentVersion, fixture.Session.Recovery?.BackupVersion);
         await fixture.Session.RecoverAsync();
         Assert.True(fixture.RecoveryHandoff);
         Assert.Equal(pending, fixture.Handoff);
@@ -345,21 +346,6 @@ public sealed partial class TrackerUpdateSessionTests
     }
 
     /// <summary>
-    /// Detects attempts to launch the standalone updater from a development build.
-    /// </summary>
-    private sealed class UnexpectedStandaloneUpdater : IStandaloneUpdater
-    {
-        /// <summary>
-        /// Fails the test when a signed target reaches the launch boundary.
-        /// </summary>
-        /// <param name="target">The selected installation and release fingerprint.</param>
-        /// <param name="cancellationToken">The launch cancellation token.</param>
-        /// <returns>The launch operation.</returns>
-        public Task LaunchAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
-            => throw new Xunit.Sdk.XunitException("A read-only release check launched the updater.");
-    }
-
-    /// <summary>
     /// Does not erase a transaction whose application has already written durable intent.
     /// </summary>
     [Fact]
@@ -372,5 +358,20 @@ public sealed partial class TrackerUpdateSessionTests
         TransactionStorage.WriteJournal(directory, journal with { Phase = TransactionPhase.Applying, Cursor = 0 });
         await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Preparation.DiscardAsync(pending));
         Assert.Equal(pending.TransactionId, UpdateTransaction.ReadActiveId(fixture.Release.Root));
+    }
+
+    /// <summary>
+    /// Detects attempts to launch the standalone updater from a development build.
+    /// </summary>
+    private sealed class UnexpectedStandaloneUpdater : IStandaloneUpdater
+    {
+        /// <summary>
+        /// Fails the test when a signed target reaches the launch boundary.
+        /// </summary>
+        /// <param name="target">The selected installation and release fingerprint.</param>
+        /// <param name="cancellationToken">The launch cancellation token.</param>
+        /// <returns>The launch operation.</returns>
+        public Task LaunchAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
+            => throw new Xunit.Sdk.XunitException("A read-only release check launched the updater.");
     }
 }

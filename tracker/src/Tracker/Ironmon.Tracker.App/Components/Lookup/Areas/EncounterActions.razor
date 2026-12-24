@@ -1,0 +1,21 @@
+<div class="encounter-actions">
+    @if (State.Permissions.Contains(EncounterAction.Boost))
+    {
+        @if (Odds.CanEdit)
+        {
+            <button type="button" class="encounter-boost" disabled="@Busy" aria-pressed="@(Odds.Boosted ? "true" : "false")" aria-label="@Text["Encounter.BoostRow", Name]" @onclick="() => Changed.InvokeAsync(EncounterAction.Boost)"><UiIcon Kind="UiIconKind.TrendingUp" /></button>
+        }
+        else { <span></span> }
+    }
+    @if (State.Permissions.Contains(EncounterAction.Ban))
+    {
+        @if (Odds.CanEdit)
+        {
+            <button type="button" class="encounter-ban" disabled="@(Busy || Odds.ProtectedSlot)" aria-pressed="@(Odds.Banned ? "true" : "false")" aria-label="@Text[Odds.ProtectedSlot ? "Encounter.Protected" : "Encounter.BanRow", Name]" title="@(Odds.ProtectedSlot ? Text["Encounter.Protected", Name].Value : null)" @onclick="() => Changed.InvokeAsync(EncounterAction.Ban)">
+                @if (Odds.ProtectedSlot) { <UiIcon Kind="UiIconKind.ShieldCheck" /> }
+                else { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6 18.4 18.4" /></svg> }
+            </button>
+        }
+        else { <span></span> }
+    }
+</div>

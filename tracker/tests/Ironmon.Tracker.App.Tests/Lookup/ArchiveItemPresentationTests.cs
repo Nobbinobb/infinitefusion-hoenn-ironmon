@@ -1,5 +1,5 @@
 using Ironmon.Tracker.App.Components.Common;
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Archive;
 using Ironmon.Tracker.Protocol.Lookup;
 
 namespace Ironmon.Tracker.App.Tests.Lookup;
@@ -35,8 +35,8 @@ public sealed class ArchiveItemPresentationTests
         IReadOnlyList<ArchivedItemUsage> items = ArchiveItemPresentation.GetUsage(statistics);
         Assert.Equal(2, items.Count);
         Assert.Equal(7, items[0].Count);
-        Assert.Equal(ObsidianIconKind.HeartPulse, ItemCategoryPresentation.GetIcon(items[0].Category));
-        Assert.Equal(ObsidianIconKind.Pill, ItemCategoryPresentation.GetIcon(items[1].Category));
+        Assert.Equal(UiIconKind.HeartPulse, ItemCategoryPresentation.GetIcon(items[0].Category));
+        Assert.Equal(UiIconKind.Pill, ItemCategoryPresentation.GetIcon(items[1].Category));
         Assert.Equal(3, statistics.ItemsBySource[_bag][_potion]);
         Assert.Equal(4, statistics.ItemsBySource[_held][_potion]);
     }
@@ -60,6 +60,6 @@ public sealed class ArchiveItemPresentationTests
         ArchivedItemUsage item = Assert.Single(ArchiveItemPresentation.GetUsage(statistics));
         Assert.Equal(_unknown, item.Name);
         Assert.Equal((long)int.MaxValue + 1, item.Count);
-        Assert.Equal(ObsidianIconKind.Backpack, ItemCategoryPresentation.GetIcon(item.Category));
+        Assert.Equal(UiIconKind.Backpack, ItemCategoryPresentation.GetIcon(item.Category));
     }
 }

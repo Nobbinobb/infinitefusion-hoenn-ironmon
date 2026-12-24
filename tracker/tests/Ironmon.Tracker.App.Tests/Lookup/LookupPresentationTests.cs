@@ -1,5 +1,6 @@
-using Ironmon.Tracker.App.Components.Common;
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Common.Sprites;
+using Ironmon.Tracker.App.Components.Lookup.Archive;
+using Ironmon.Tracker.App.Components.Lookup.Areas;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Protocol.Pokemon;
 using Microsoft.AspNetCore.Components;
@@ -51,15 +52,71 @@ public sealed class LookupPresentationTests
     private const string _stateHasChanged = "StateHasChanged";
     private const string _renderPathVariable = "IRONMON_LOOKUP_RENDER_PATH";
     private const string _longSpeciesName = "Feraligatross";
-    private const string _partyChoiceMarkup = "class=\"obsidian-lookup-party-choice\"";
-    private const string _partyLinkMarkup = "class=\"obsidian-lookup-party-link\"";
-    private const string _battleMoveMarkup = "class=\"obsidian-lookup-battle-move ";
+    private const string _partyChoiceMarkup = "class=\"tracker-base-lookup-party-choice\"";
+    private const string _partyLinkMarkup = "class=\"tracker-base-lookup-party-link\"";
+    private const string _battleMoveMarkup = "class=\"tracker-base-lookup-battle-move ";
     private const string _expandedMarkup = "aria-expanded=\"true\"";
     private const string _waterTypeClass = "type-water";
     private const string _specialCategoryClass = "category-icon special";
     private const string _effectMarkup = "role=\"status\">";
     private const string _paragraphEnd = "</p>";
     private const BindingFlags _privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+    private const string _chooseRates = "ToggleRates";
+    private const string _chooseConditions = "ToggleConditions";
+    private const string _banButton = "class=\"encounter-ban\"";
+    private const string _boostButton = "class=\"encounter-boost\"";
+    private const string _pressed = "aria-pressed=\"true\"";
+
+    /// <summary>
+    /// Checks that a mere diagnostic reveal does not grant row actions and that the final slot remains protected.
+    /// </summary>
+    /// <returns>Completion after rendering each game-owned authorization state.</returns>
+    [Fact]
+    public async Task EncounterControlsRespectSightingsAndProtectTheFinalFirstDraw()
+    {
+        EncounterControlState state = new() { Permissions = [EncounterAction.Ban, EncounterAction.Boost] };
+        Dictionary<string, object?> parameters = new()
+        {
+            [nameof(EncounterActions.State)] = state,
+            [nameof(EncounterActions.Name)] = _speciesName,
+            [nameof(EncounterActions.Odds)] = new EncounterRowOdds()
+        };
+        string hidden = await RenderAsync<EncounterActions>(parameters);
+        Assert.DoesNotContain(_speciesName, hidden);
+        Assert.DoesNotContain(_banButton, hidden);
+        Assert.DoesNotContain(_boostButton, hidden);
+        parameters[nameof(EncounterActions.Odds)] = new EncounterRowOdds { CanEdit = true, ProtectedSlot = true, Boosted = true };
+        string protectedSlot = await RenderAsync<EncounterActions>(parameters);
+        Assert.Contains(_banButton, protectedSlot);
+        Assert.Contains("last available first draw", protectedSlot);
+        Assert.Contains(_boostButton, protectedSlot);
+        Assert.Contains(_pressed, protectedSlot);
+    }
+
+    /// <summary>
+    /// Exercises the independent mixed rate and the mutually exclusive condition pickers.
+    /// </summary>
+    /// <returns>Completion after changing the open picker twice.</returns>
+    [Fact]
+    public async Task EncounterControlsKeepRatesCollapsedAndRespectIndependentSwitches()
+    {
+        EncounterControlState state = new() { Permissions = [EncounterAction.Mixed, EncounterAction.Time], Same = 10, Mixed = 20 };
+        await RenderAsync<EncounterConditions>(new() { [nameof(EncounterConditions.State)] = state }, (component, html) =>
+        {
+            Assert.Contains("Fusion rates", html());
+            Assert.DoesNotContain("20%", html());
+            typeof(EncounterConditions).GetMethod(_chooseRates, _privateInstance)!.Invoke(component, null);
+            typeof(ComponentBase).GetMethod(_stateHasChanged, _privateInstance)!.Invoke(component, null);
+            Assert.Contains("20%", html());
+            Assert.DoesNotContain("50%", html());
+            typeof(EncounterConditions).GetMethod(_chooseConditions, _privateInstance)!.Invoke(component, null);
+            typeof(ComponentBase).GetMethod(_stateHasChanged, _privateInstance)!.Invoke(component, null);
+            Assert.Contains("Morning", html());
+            Assert.DoesNotContain("Rain", html());
+            Assert.DoesNotContain("20%", html());
+            return Task.CompletedTask;
+        });
+    }
 
     /// <summary>
     /// Exercises a full party with a selected lower row and retains every direct lookup action.
@@ -80,16 +137,16 @@ public sealed class LookupPresentationTests
                 Moves = [.. _equippedMoves.Select(move => new AreaTrainerMovePayload { Id = move.Id, Name = move.Name, Type = _moveType, Category = MoveCategory.Special, Description = _moveDescription })]
             })]
         };
-        string html = await RenderAsync<ObsidianLookupTrainer>(new()
+        string html = await RenderAsync<AreaTrainerRow>(new()
         {
-            [nameof(ObsidianLookupTrainer.Trainer)] = trainer,
-            [nameof(ObsidianLookupTrainer.CanViewAbilities)] = true,
-            [nameof(ObsidianLookupTrainer.CanViewMoves)] = true,
-            [nameof(ObsidianLookupTrainer.CanLookupPokemon)] = true
+            [nameof(AreaTrainerRow.Trainer)] = trainer,
+            [nameof(AreaTrainerRow.CanViewAbilities)] = true,
+            [nameof(AreaTrainerRow.CanViewMoves)] = true,
+            [nameof(AreaTrainerRow.CanLookupPokemon)] = true
         }, (component, markup) =>
         {
-            typeof(ObsidianLookupTrainer).GetMethod(_togglePokemon, _privateInstance)!.Invoke(component, [4]);
-            typeof(ObsidianLookupTrainer).GetMethod(_selectDescription, _privateInstance)!.Invoke(component, [_moveDescription]);
+            typeof(AreaTrainerRow).GetMethod(_togglePokemon, _privateInstance)!.Invoke(component, [4]);
+            typeof(AreaTrainerRow).GetMethod(_selectDescription, _privateInstance)!.Invoke(component, [_moveDescription]);
             typeof(ComponentBase).GetMethod(_stateHasChanged, _privateInstance)!.Invoke(component, null);
             Assert.Equal(6, markup().Split(_partyChoiceMarkup, StringSplitOptions.None).Length - 1);
             Assert.Equal(6, markup().Split(_partyLinkMarkup, StringSplitOptions.None).Length - 1);
@@ -132,17 +189,17 @@ public sealed class LookupPresentationTests
             EntryId = _trainerId, TrainerType = _trainerType, TrainerName = _trainerName,
             DetailsRevealed = true, PartySize = 1, Party = [pokemon]
         };
-        await RenderAsync<ObsidianLookupTrainer>(new()
+        await RenderAsync<AreaTrainerRow>(new()
         {
-            [nameof(ObsidianLookupTrainer.Trainer)] = trainer,
-            [nameof(ObsidianLookupTrainer.CanViewAbilities)] = abilities,
-            [nameof(ObsidianLookupTrainer.CanViewMoves)] = moves,
-            [nameof(ObsidianLookupTrainer.CanLookupPokemon)] = abilities || moves,
-            [nameof(ObsidianLookupTrainer.PokemonSelected)] = EventCallback.Factory.Create<string>(this, species => navigated = species)
+            [nameof(AreaTrainerRow.Trainer)] = trainer,
+            [nameof(AreaTrainerRow.CanViewAbilities)] = abilities,
+            [nameof(AreaTrainerRow.CanViewMoves)] = moves,
+            [nameof(AreaTrainerRow.CanLookupPokemon)] = abilities || moves,
+            [nameof(AreaTrainerRow.PokemonSelected)] = EventCallback.Factory.Create<string>(this, species => navigated = species)
         }, async (component, html) =>
         {
             Assert.DoesNotContain(_moveName, html());
-            typeof(ObsidianLookupTrainer).GetMethod(_togglePokemon, _privateInstance)!.Invoke(component, [1]);
+            typeof(AreaTrainerRow).GetMethod(_togglePokemon, _privateInstance)!.Invoke(component, [1]);
             typeof(ComponentBase).GetMethod(_stateHasChanged, _privateInstance)!.Invoke(component, null);
             Assert.Equal(abilities, html().Contains(_abilityName, StringComparison.Ordinal));
             Assert.Equal(moves, html().Contains(_moveName, StringComparison.Ordinal));
@@ -150,7 +207,7 @@ public sealed class LookupPresentationTests
             {
                 Assert.Contains(_waterTypeClass, html());
                 Assert.Contains(_specialCategoryClass, html());
-                typeof(ObsidianLookupTrainer).GetMethod(_selectDescription, _privateInstance)!.Invoke(component, [_moveDescription]);
+                typeof(AreaTrainerRow).GetMethod(_selectDescription, _privateInstance)!.Invoke(component, [_moveDescription]);
                 typeof(ComponentBase).GetMethod(_stateHasChanged, _privateInstance)!.Invoke(component, null);
                 string effect = html().Split(_effectMarkup, StringSplitOptions.None)[1].Split(_paragraphEnd, StringSplitOptions.None)[0];
                 Assert.Contains("Speed", effect);
@@ -159,7 +216,7 @@ public sealed class LookupPresentationTests
                 Assert.DoesNotContain(_moveType, effect);
             }
 
-            await (Task)typeof(ObsidianLookupTrainer).GetMethod(_openPokemon, _privateInstance)!.Invoke(component, [pokemon])!;
+            await (Task)typeof(AreaTrainerRow).GetMethod(_openPokemon, _privateInstance)!.Invoke(component, [pokemon])!;
             Assert.Equal(abilities || moves ? _speciesId : null, navigated);
         });
     }
@@ -174,7 +231,7 @@ public sealed class LookupPresentationTests
     public async Task ConcealedItemsUseOneUnknownIconWithoutCategoryLeaks(bool hidden)
     {
         AreaItemEntryPayload item = new() { EntryId = _entryId, Kind = _kind, Hidden = hidden, Items = [new() { ItemId = _itemId, ItemName = _itemName, Category = _category }] };
-        string html = await RenderAsync<ObsidianLookupItem>(new() { [nameof(ObsidianLookupItem.Item)] = item });
+        string html = await RenderAsync<AreaItemRow>(new() { [nameof(AreaItemRow.Item)] = item });
         Assert.Contains("Unknown item", html);
         Assert.Contains(hidden ? "Hidden item" : "Ground item", html);
         Assert.DoesNotContain(_itemName, html);
@@ -195,13 +252,13 @@ public sealed class LookupPresentationTests
             Items = [new() { ItemId = _itemId, ItemName = _itemName, Category = _category }, new() { ItemId = _secondItemId, ItemName = _secondItemName }]
         };
 
-        string html = await RenderAsync<ObsidianLookupItem>(new() { [nameof(ObsidianLookupItem.Item)] = item });
+        string html = await RenderAsync<AreaItemRow>(new() { [nameof(AreaItemRow.Item)] = item });
         Assert.Contains(_itemName, html);
         Assert.Contains(_secondItemName, html);
         Assert.Contains("HP recovery", html);
         Assert.Contains("General utility", html);
         Assert.Contains("Not collected", html);
-        Assert.DoesNotContain("obsidian-lookup-item-icon collected", html);
+        Assert.DoesNotContain("tracker-base-lookup-item-icon collected", html);
     }
 
     /// <summary>
@@ -216,7 +273,7 @@ public sealed class LookupPresentationTests
             Party = [new() { SpeciesId = _speciesId, SpeciesName = _speciesName, Level = 87 }]
         };
 
-        string html = await RenderAsync<ObsidianLookupTrainer>(new() { [nameof(ObsidianLookupTrainer.Trainer)] = trainer });
+        string html = await RenderAsync<AreaTrainerRow>(new() { [nameof(AreaTrainerRow.Trainer)] = trainer });
         Assert.Contains(_trainerName, html);
         Assert.Contains("Slot 1", html);
         Assert.Contains("Slot 2", html);
@@ -238,7 +295,7 @@ public sealed class LookupPresentationTests
             MinimumLevel = 4, MaximumLevel = 6, FusionChancePercent = 5, SpeciesName = _speciesName
         };
 
-        string html = await RenderAsync<ObsidianLookupEncounter>(new() { [nameof(ObsidianLookupEncounter.Fusion)] = fusion });
+        string html = await RenderAsync<AreaEncounterRow>(new() { [nameof(AreaEncounterRow.Fusion)] = fusion });
         Assert.Contains("Land slot 1", html);
         Assert.Contains("Water slot 2", html);
         Assert.Contains("5% fusion roll", html);
@@ -263,7 +320,7 @@ public sealed class LookupPresentationTests
             EncounterSlotsEncountered = 2, EncounterFusionsEncountered = 1
         };
 
-        string html = await RenderAsync<ObsidianLookupProgress>(new() { [nameof(ObsidianLookupProgress.Area)] = area, [nameof(ObsidianLookupProgress.Category)] = AreaContentCategory.Encounter });
+        string html = await RenderAsync<AreaProgressSummary>(new() { [nameof(AreaProgressSummary.Area)] = area, [nameof(AreaProgressSummary.Category)] = AreaContentCategory.Encounter });
         if (split)
         {
             Assert.Contains("2 / 18", html);
@@ -376,6 +433,7 @@ public sealed class LookupPresentationTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent cultures are included.</param>
         /// <returns>An empty sequence because the components request individual keys.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

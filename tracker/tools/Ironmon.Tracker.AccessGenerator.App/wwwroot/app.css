@@ -27,7 +27,7 @@ h1,h2,h3,p { margin:0; }
 h1 { font-size:25px; line-height:1.2; letter-spacing:-.55px; font-weight:650; }
 h2 { font-size:16px; line-height:1.3; font-weight:600; }
 h3 { font-size:15px; font-weight:600; }
-svg.obsidian-line-icon { width:16px; height:16px; flex-shrink:0; vertical-align:middle; }
+svg.tracker-base-line-icon { width:16px; height:16px; flex-shrink:0; vertical-align:middle; }
 .generator-shell { height:100dvh; min-height:0; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; padding:20px 26px; gap:18px; }
 .page-header { display:flex; justify-content:space-between; align-items:center; gap:16px; }
 .eyebrow { margin:0 0 7px; font-size:10px; letter-spacing:1.7px; text-transform:uppercase; color:#a8bad1; }

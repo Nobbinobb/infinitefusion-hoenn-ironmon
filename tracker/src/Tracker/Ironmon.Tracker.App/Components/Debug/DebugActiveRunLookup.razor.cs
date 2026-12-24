@@ -8,6 +8,18 @@ namespace Ironmon.Tracker.App.Components.Debug;
 public partial class DebugActiveRunLookup
 {
     /// <summary>
+    /// Gets or sets whether to offer search alongside the authorized battle rows.
+    /// </summary>
+    [Parameter]
+    public bool CanSearch { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets permitted battle participants shown while the search is empty.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
     /// Gets or sets the connected game installation directory.
     /// </summary>
     [Parameter]

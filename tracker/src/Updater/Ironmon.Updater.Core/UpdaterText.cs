@@ -1794,25 +1794,25 @@ public static partial class UpdaterText
         => Get(nameof(SetupSessionYourPreviousFilesWereRestoredReviewTheFolderAgain));
 
     /// <summary>
-    /// Gets the localized text: 1  Location
+    /// Gets the location step label.
     /// </summary>
     public static string SetupWindow1Location
         => Get(nameof(SetupWindow1Location));
 
     /// <summary>
-    /// Gets the localized text: 2  Options
+    /// Gets the options step label.
     /// </summary>
     public static string SetupWindow2Options
         => Get(nameof(SetupWindow2Options));
 
     /// <summary>
-    /// Gets the localized text: 3  Install
+    /// Gets the installation step label.
     /// </summary>
     public static string SetupWindow3Install
         => Get(nameof(SetupWindow3Install));
 
     /// <summary>
-    /// Gets the localized text: 4  Ready
+    /// Gets the completion step label.
     /// </summary>
     public static string SetupWindow4Ready
         => Get(nameof(SetupWindow4Ready));
@@ -1898,7 +1898,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowDesktopTrackerShortcutSelected));
 
     /// <summary>
-    /// Gets the localized text: Downloaded from Microsoft after you choose Install. Windows may ask for permission.
+    /// Gets the source and permission notice for the WebView2 download.
     /// </summary>
     public static string SetupWindowDownloadedFromMicrosoftAfterYouChooseInstallWindowsMay
         => Get(nameof(SetupWindowDownloadedFromMicrosoftAfterYouChooseInstallWindowsMay));
@@ -1943,7 +1943,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowForAnExistingGameSelectTheFolderContainingInfiniteFusion2));
 
     /// <summary>
-    /// Gets the localized text: Go back to Options and select the required Microsoft WebView2 installation to continue.
+    /// Gets the direction to approve WebView2 on the Options page.
     /// </summary>
     public static string SetupWindowGoBackToOptionsAndSelectTheRequiredMicrosoft
         => Get(nameof(SetupWindowGoBackToOptionsAndSelectTheRequiredMicrosoft));
@@ -1988,19 +1988,19 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowIronmonSetup));
 
     /// <summary>
-    /// Gets the localized text: IRONMON  /  SETUP
+    /// Gets the game name shown above the folder picker.
     /// </summary>
     public static string SetupWindowBrand
         => Get(nameof(SetupWindowBrand));
 
     /// <summary>
-    /// Gets the localized text: Large optional download. You can also download sprites later in the tracker.
+    /// Gets the optional sprite download explanation.
     /// </summary>
     public static string SetupWindowLargeOptionalDownloadYouCanAlsoDownloadSpritesLater
         => Get(nameof(SetupWindowLargeOptionalDownloadYouCanAlsoDownloadSpritesLater));
 
     /// <summary>
-    /// Gets the localized text: Make it yours
+    /// Gets the heading for installation options.
     /// </summary>
     public static string SetupWindowMakeItYours
         => Get(nameof(SetupWindowMakeItYours));
@@ -2042,7 +2042,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowOptionalSpriteLibrarySelectedSizeUnknown));
 
     /// <summary>
-    /// Gets the localized text: Optional work is incomplete. Retry now, or finish and continue the sprite library from the tracker later. Your core installation is already complete.
+    /// Gets the available actions after an incomplete optional installation.
     /// </summary>
     public static string SetupWindowOptionalWorkIsIncompleteRetryNowOrFinishAnd
         => Get(nameof(SetupWindowOptionalWorkIsIncompleteRetryNowOrFinishAnd));
@@ -2060,7 +2060,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowReadyToInstall));
 
     /// <summary>
-    /// Gets the localized text: Recommended. No separate .NET installation needed.
+    /// Gets the explanation of the included .NET runtime.
     /// </summary>
     public static string SetupWindowRecommendedNoSeparateNETInstallationNeeded
         => Get(nameof(SetupWindowRecommendedNoSeparateNETInstallationNeeded));
@@ -2072,7 +2072,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowRecoverInstallation));
 
     /// <summary>
-    /// Gets the localized text: Recovery restores a complete installation from its verified backups. Save your game; recovery will close the game and tracker.
+    /// Gets the warning shown before restoring a verified backup.
     /// </summary>
     public static string SetupWindowRecoveryRestoresACompleteInstallationFromItsVerifiedBackups
         => Get(nameof(SetupWindowRecoveryRestoresACompleteInstallationFromItsVerifiedBackups));
@@ -2137,7 +2137,7 @@ public static partial class UpdaterText
         => string.Format(CultureInfo.CurrentCulture, Get(nameof(SetupWindowSheets)), value0, value1);
 
     /// <summary>
-    /// Gets the localized text: Smaller download. Requires the matching .NET runtime.
+    /// Gets the explanation for the smaller runtime-dependent package.
     /// </summary>
     public static string SetupWindowSmallerDownloadRequiresTheMatchingNETRuntime
         => Get(nameof(SetupWindowSmallerDownloadRequiresTheMatchingNETRuntime));
@@ -2149,7 +2149,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowTheGameAndItsSupportFilesAreAdditionalTheir));
 
     /// <summary>
-    /// Gets the localized text: The suggested location installs for your Windows account. Windows may ask for permission if you choose a protected folder.
+    /// Gets the potential Windows elevation notice.
     /// </summary>
     public static string SetupWindowTheSuggestedLocationInstallsForYourWindowsAccountWindows
         => Get(nameof(SetupWindowTheSuggestedLocationInstallsForYourWindowsAccountWindows));
@@ -2161,7 +2161,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowThisFileDiffersFromTheReleasedVersionSetupWill));
 
     /// <summary>
-    /// Gets the localized text: This file or folder prevents installation. Move it out of the way, then return to the installation review and choose Check again.
+    /// Gets the instruction for a blocking file or folder.
     /// </summary>
     public static string SetupWindowThisFileOrFolderPreventsInstallationMoveItOut
         => Get(nameof(SetupWindowThisFileOrFolderPreventsInstallationMoveItOut));
@@ -2181,7 +2181,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowTrackerPackage));
 
     /// <summary>
-    /// Gets the localized text: TRACKER PACKAGE
+    /// Gets the package selection heading.
     /// </summary>
     public static string SetupWindowPackageSection
         => Get(nameof(SetupWindowPackageSection));
@@ -2199,7 +2199,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowYouReReadyToPlay));
 
     /// <summary>
-    /// Gets the localized text: Your game and Ironmon are installed. Future updates and sprite downloads are available in the tracker. You can delete the downloaded Setup after closing this window.
+    /// Gets the completion instructions for Setup.
     /// </summary>
     public static string SetupWindowYourGameAndIronmonAreInstalledFutureUpdatesAnd
         => Get(nameof(SetupWindowYourGameAndIronmonAreInstalledFutureUpdatesAnd));
@@ -2617,6 +2617,18 @@ public static partial class UpdaterText
         => Get(nameof(UpdaterTrustUpdaterTrustContainsInvalidKeyIdentifiers));
 
     /// <summary>
+    /// Gets the badge indicating a retained backup.
+    /// </summary>
+    public static string UpdaterWindowBackupRetained
+        => Get(nameof(UpdaterWindowBackupRetained));
+
+    /// <summary>
+    /// Gets the confirmation that recovery preserved the backups.
+    /// </summary>
+    public static string UpdaterWindowBackupsKept
+        => Get(nameof(UpdaterWindowBackupsKept));
+
+    /// <summary>
     /// Gets the localized text: Cancel
     /// </summary>
     public static string UpdaterWindowCancel
@@ -2629,10 +2641,34 @@ public static partial class UpdaterText
         => Get(nameof(UpdaterWindowCancellationNeedsAttentionYourRecoveryCopiesHaveBeenKept));
 
     /// <summary>
+    /// Gets the status shown during safe cancellation.
+    /// </summary>
+    public static string UpdaterWindowCancelling
+        => Get(nameof(UpdaterWindowCancelling));
+
+    /// <summary>
+    /// Gets the guidance while the updater determines what needs to be restored.
+    /// </summary>
+    public static string UpdaterWindowCancellingDetail
+        => Get(nameof(UpdaterWindowCancellingDetail));
+
+    /// <summary>
     /// Gets the localized text: Cancelling safely. Please wait while any changed files are restored…
     /// </summary>
     public static string UpdaterWindowCancellingSafelyPleaseWaitWhileAnyChangedFilesAre
         => Get(nameof(UpdaterWindowCancellingSafelyPleaseWaitWhileAnyChangedFilesAre));
+
+    /// <summary>
+    /// Gets the heading for recovery backup verification.
+    /// </summary>
+    public static string UpdaterWindowCheckingBackup
+        => Get(nameof(UpdaterWindowCheckingBackup));
+
+    /// <summary>
+    /// Gets the description of the backup verification step.
+    /// </summary>
+    public static string UpdaterWindowCheckingBackupDetail
+        => Get(nameof(UpdaterWindowCheckingBackupDetail));
 
     /// <summary>
     /// Gets the localized text: Checking the interrupted update and its recovery backup…
@@ -2653,6 +2689,15 @@ public static partial class UpdaterText
         => Get(nameof(UpdaterWindowClosingTheTrackerAndWaitingForTheGameTo));
 
     /// <summary>
+    /// Formats the file count for the current operation.
+    /// </summary>
+    /// <param name="completed">The number of files processed.</param>
+    /// <param name="total">The total number of files in the operation.</param>
+    /// <returns>The localized progress count.</returns>
+    public static string UpdaterWindowFiles(long completed, long total)
+        => string.Format(CultureInfo.CurrentCulture, Get(nameof(UpdaterWindowFiles)), completed, total);
+
+    /// <summary>
     /// Gets the localized text: Installing the update and verifying files…
     /// </summary>
     public static string UpdaterWindowInstallingTheUpdateAndVerifyingFiles
@@ -2665,10 +2710,28 @@ public static partial class UpdaterText
         => Get(nameof(UpdaterWindowIronmonUpdate));
 
     /// <summary>
+    /// Gets the instruction to keep both applications closed during recovery.
+    /// </summary>
+    public static string UpdaterWindowKeepClosed
+        => Get(nameof(UpdaterWindowKeepClosed));
+
+    /// <summary>
+    /// Gets the waiting message for ongoing work.
+    /// </summary>
+    public static string UpdaterWindowPleaseWait
+        => Get(nameof(UpdaterWindowPleaseWait));
+
+    /// <summary>
     /// Gets the localized text: Preparing independent recovery…
     /// </summary>
     public static string UpdaterWindowPreparingIndependentRecovery
         => Get(nameof(UpdaterWindowPreparingIndependentRecovery));
+
+    /// <summary>
+    /// Gets the heading for a recovery that requires user action.
+    /// </summary>
+    public static string UpdaterWindowRecoveryAttention
+        => Get(nameof(UpdaterWindowRecoveryAttention));
 
     /// <summary>
     /// Gets the localized text: Recovery needs attention. Your backups have been kept.
@@ -2681,6 +2744,24 @@ public static partial class UpdaterText
     /// </summary>
     public static string UpdaterWindowRecoveryWasCancelledBeforeRestorationYourBackupsHaveBeen
         => Get(nameof(UpdaterWindowRecoveryWasCancelledBeforeRestorationYourBackupsHaveBeen));
+
+    /// <summary>
+    /// Gets the heading for successful restoration.
+    /// </summary>
+    public static string UpdaterWindowRestored
+        => Get(nameof(UpdaterWindowRestored));
+
+    /// <summary>
+    /// Gets the confirmation that the restored installation is ready.
+    /// </summary>
+    public static string UpdaterWindowRestoredDetail
+        => Get(nameof(UpdaterWindowRestoredDetail));
+
+    /// <summary>
+    /// Gets the heading for file restoration.
+    /// </summary>
+    public static string UpdaterWindowRestoringFiles
+        => Get(nameof(UpdaterWindowRestoringFiles));
 
     /// <summary>
     /// Gets the localized text: Restoring the previous installation…
@@ -2717,6 +2798,24 @@ public static partial class UpdaterText
     /// </summary>
     public static string UpdaterWindowTheUpdateWasCancelledYourInstalledGameAndTracker
         => Get(nameof(UpdaterWindowTheUpdateWasCancelledYourInstalledGameAndTracker));
+
+    /// <summary>
+    /// Gets the heading for an update that requires user action.
+    /// </summary>
+    public static string UpdaterWindowUpdateAttention
+        => Get(nameof(UpdaterWindowUpdateAttention));
+
+    /// <summary>
+    /// Gets the confirmation that an update was cancelled.
+    /// </summary>
+    public static string UpdaterWindowUpdateCancelled
+        => Get(nameof(UpdaterWindowUpdateCancelled));
+
+    /// <summary>
+    /// Gets the heading for a completed update.
+    /// </summary>
+    public static string UpdaterWindowUpdateComplete
+        => Get(nameof(UpdaterWindowUpdateComplete));
 
     /// <summary>
     /// Gets the localized text: A destination changed immediately before its planned mutation.
@@ -3314,7 +3413,7 @@ public static partial class UpdaterText
         => Get(nameof(SetupReviewIronmon));
 
     /// <summary>
-    /// Gets the localized review text: Infinite Fusion.
+    /// Gets the game name displayed in the installation summary.
     /// </summary>
     public static string SetupReviewGame
         => Get(nameof(SetupReviewGame));

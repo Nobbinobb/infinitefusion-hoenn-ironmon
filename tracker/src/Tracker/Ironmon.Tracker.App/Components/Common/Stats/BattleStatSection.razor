@@ -1,0 +1,8 @@
+<section class="tracker-base-stat-section" aria-label="@Heading">
+    <div class="tracker-base-stat-heading"><h3 class="tracker-base-label">@Heading</h3>@HeadingActions</div>
+    <div class="tracker-base-stats">@ChildContent</div>
+    @if (Stages is not null && HasStages())
+    {
+        <div class="tracker-base-stages"><span>@Text["Redesign.Stages"]</span><BattleStatStageChips Stages="Stages" /></div>
+    }
+</section>

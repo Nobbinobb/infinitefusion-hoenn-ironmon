@@ -156,7 +156,15 @@ internal sealed class TrackerDiagnosticRequestClient
     /// <returns>The requested page of matching active-run Pokémon with game-owned display and obtainability data.</returns>
     internal Task<PokemonSearchResponsePayload> SearchPokemonAsync(string query, int offset, int limit, bool normalOnly, string? runId, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        if (normalOnly)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+        }
+        else
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, TrackerProtocol.MinimumSearchPageSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, TrackerProtocol.MaximumSearchPageSize);

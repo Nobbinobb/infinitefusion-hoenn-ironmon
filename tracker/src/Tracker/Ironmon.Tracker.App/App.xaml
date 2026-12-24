@@ -4,7 +4,7 @@
              x:Class="Ironmon.Tracker.App.App">
     <Application.Resources>
         <ResourceDictionary>
-            <Color x:Key="WindowBackground">#100E16</Color>
+            <Color x:Key="WindowBackground">#0d1022</Color>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

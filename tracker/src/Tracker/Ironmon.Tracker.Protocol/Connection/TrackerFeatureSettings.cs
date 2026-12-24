@@ -39,4 +39,39 @@ public sealed record TrackerFeatureSettings
     /// Gets whether the saved nonzero starter BST ceiling is enforced.
     /// </summary>
     public bool EnforceBstLimit { get; init; } = true;
+
+    /// <summary>
+    /// Gets whether the live run may apply changes to wild encounters.
+    /// </summary>
+    public bool EncounterControls { get; init; }
+
+    /// <summary>
+    /// Gets whether the game can hold the clock in a selected period.
+    /// </summary>
+    public bool EncounterTime { get; init; }
+
+    /// <summary>
+    /// Gets whether the game can hold the weather on compatible maps.
+    /// </summary>
+    public bool EncounterWeather { get; init; }
+
+    /// <summary>
+    /// Gets whether seen slots or ordered partners can be banned.
+    /// </summary>
+    public bool EncounterBan { get; init; } = true;
+
+    /// <summary>
+    /// Gets whether seen slots or ordered partners can be favored.
+    /// </summary>
+    public bool EncounterBoost { get; init; }
+
+    /// <summary>
+    /// Gets whether the standard same-table roll can be increased.
+    /// </summary>
+    public bool EncounterSame { get; init; }
+
+    /// <summary>
+    /// Gets whether the standard mixed-table roll can be increased.
+    /// </summary>
+    public bool EncounterMixed { get; init; }
 }

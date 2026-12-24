@@ -9,25 +9,25 @@
             <h1>@Text["Generator.Header.Title"]</h1>
             <p class="subtitle">@Text["Generator.Header.Description"]</p>
         </div>
-        <span class="header-context"><ObsidianIcon Kind="ObsidianIconKind.ShieldCheck" />@Text["Generator.Header.Context"]</span>
+        <span class="header-context"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Generator.Header.Context"]</span>
     </header>
 
     <section class="panel signing-key" aria-label="@Text["Generator.SigningKey.Title"]">
-        <span class="key-icon"><ObsidianIcon Kind="ObsidianIconKind.Key" /></span>
+        <span class="key-icon"><UiIcon Kind="UiIconKind.Key" /></span>
         <div class="key-info">
             <strong>@(_signingKey?.SourceName ?? Text["Generator.SigningKey.Empty"])</strong>
             <p>@(_signingKey is null ? Text["Generator.SigningKey.Description"] : Text["Generator.SigningKey.KeyId"] + " · " + _signingKey.KeyId)</p>
         </div>
         @if (_signingKey is not null)
         {
-            <span class="key-status"><ObsidianIcon Kind="ObsidianIconKind.Check" />@Text["Generator.SigningKey.Loaded"]</span>
+            <span class="key-status"><UiIcon Kind="UiIconKind.Check" />@Text["Generator.SigningKey.Loaded"]</span>
         }
-        <button disabled="@_loadingKey" @onclick="LoadSigningKeyAsync">@Text[_signingKey is null ? "Generator.SigningKey.Choose" : "Generator.SigningKey.Change"]<ObsidianIcon Kind="ObsidianIconKind.FolderOpen" /></button>
+        <button disabled="@_loadingKey" @onclick="LoadSigningKeyAsync">@Text[_signingKey is null ? "Generator.SigningKey.Choose" : "Generator.SigningKey.Change"]<UiIcon Kind="UiIconKind.FolderOpen" /></button>
     </section>
 
     <div class="generator-workspace">
         <section class="panel permissions-panel">
-            <h2 class="section-heading"><ObsidianIcon Kind="ObsidianIconKind.Layers" />@Text["Generator.Capabilities.Title"]</h2>
+            <h2 class="section-heading"><UiIcon Kind="UiIconKind.Layers" />@Text["Generator.Capabilities.Title"]</h2>
             <div class="preset">
                 <label class="field">@Text["Generator.Details.Preset"]
                     <select @bind="_presetId" @bind:after="ApplySelectedPreset">
@@ -45,7 +45,7 @@
 
         <aside class="generator-sidebar">
             <section class="panel">
-                <h2 class="section-heading"><ObsidianIcon Kind="ObsidianIconKind.Key" />@Text["Generator.Details.Title"]</h2>
+                <h2 class="section-heading"><UiIcon Kind="UiIconKind.Key" />@Text["Generator.Details.Title"]</h2>
                 <label class="field">@Text["Generator.Details.SupportNote"] · @Text["Generator.Common.Optional"]
                     <textarea value="@_note" @oninput="UpdateNote" maxlength="@DiagnosticAccessTokenConstants.MaximumNoteLength" placeholder="@Text["Generator.Details.SupportNotePlaceholder"]" rows="2"></textarea>
                 </label>
@@ -56,7 +56,7 @@
                 <p class="help">@Text[_neverExpires ? "Generator.Details.LifetimeHint" : "Generator.Details.ExpirationHint"]</p>
             </section>
             <section class="panel">
-                <h2 class="section-heading"><ObsidianIcon Kind="ObsidianIconKind.ShieldCheck" />@Text["Generator.Review.Title"]</h2>
+                <h2 class="section-heading"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Generator.Review.Title"]</h2>
                 <div class="summary-counts">
                     <div><small>@Text["Generator.Review.DirectGrantCount"]</small><strong>@_selection.DirectCapabilities.Count</strong></div>
                     <div><small>@Text["Generator.Review.EffectiveGrantCount"]</small><strong>@_selection.EffectiveCapabilities.Count</strong></div>
@@ -69,11 +69,11 @@
                 {
                     <p class="message error" role="alert">@_errorMessage</p>
                 }
-                <button class="primary review-button" @onclick="ReviewToken">@Text["Generator.Review.Open"]<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button>
+                <button class="primary review-button" @onclick="ReviewToken">@Text["Generator.Review.Open"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             </section>
         </aside>
     </div>
-    <footer><ObsidianIcon Kind="ObsidianIconKind.Lock" />@Text["Generator.Footer.PrivateKey"]</footer>
+    <footer><UiIcon Kind="UiIconKind.Lock" />@Text["Generator.Footer.PrivateKey"]</footer>
 </main>
 
 @if (_showReview)
@@ -91,7 +91,7 @@
         </div>
         <GeneratorGrantList Selection="_selection" Capabilities="@(_reviewEffective ? _selection.EffectiveCapabilities : _selection.DirectCapabilities)" />
         @if (!string.IsNullOrWhiteSpace(_errorMessage)) { <p class="message error" role="alert">@_errorMessage</p> }
-        <div class="dialog-actions"><button @onclick="CloseDialogs">@Text["Generator.Review.Back"]</button><button class="primary" @onclick="GenerateToken"><ObsidianIcon Kind="ObsidianIconKind.Key" />@Text["Generator.Review.Generate"]</button></div>
+        <div class="dialog-actions"><button @onclick="CloseDialogs">@Text["Generator.Review.Back"]</button><button class="primary" @onclick="GenerateToken"><UiIcon Kind="UiIconKind.Key" />@Text["Generator.Review.Generate"]</button></div>
     </GeneratorDialog>
 }
 @if (_showResult && _result is not null)
@@ -100,9 +100,9 @@
         <p class="muted">@Text["Generator.Result.Description"]</p>
         <textarea class="token-output" aria-label="@Text["Generator.Result.Title"]" readonly rows="5">@_result.Token</textarea>
         <p class="help">@Text["Generator.Result.Summary", _result.DirectCapabilities.Count, _result.EffectiveCapabilities.Count] · @GetExpirationSummary()</p>
-        <div class="dialog-actions"><button class="primary" @onclick="CopyTokenAsync"><ObsidianIcon Kind="ObsidianIconKind.Copy" />@Text["Generator.Result.Copy"]</button><button @onclick="SaveTokenAsync"><ObsidianIcon Kind="ObsidianIconKind.FileDown" />@Text["Generator.Result.Save"]</button></div>
+        <div class="dialog-actions"><button class="primary" @onclick="CopyTokenAsync"><UiIcon Kind="UiIconKind.Copy" />@Text["Generator.Result.Copy"]</button><button @onclick="SaveTokenAsync"><UiIcon Kind="UiIconKind.FileDown" />@Text["Generator.Result.Save"]</button></div>
         @if (!string.IsNullOrWhiteSpace(_errorMessage)) { <p class="message error" role="alert">@_errorMessage</p> }
         @if (!string.IsNullOrWhiteSpace(_resultMessage)) { <p class="message success" role="status">@_resultMessage</p> }
-        <div class="dialog-actions"><button class="quiet" @onclick="StartNewToken">@Text["Generator.Result.CreateAnother"]<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button></div>
+        <div class="dialog-actions"><button class="quiet" @onclick="StartNewToken">@Text["Generator.Result.CreateAnother"]<UiIcon Kind="UiIconKind.ArrowRight" /></button></div>
     </GeneratorDialog>
 }

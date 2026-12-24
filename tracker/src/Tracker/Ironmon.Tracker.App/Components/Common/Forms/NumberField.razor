@@ -1,0 +1,5 @@
+<div class="prism-number">
+    <button type="button" disabled="@(Value is null || Value <= Min && !AllowEmpty)" aria-label="@Text["Prism.Decrease", Label]" @onclick="() => StepAsync(-1)"><UiIcon Kind="UiIconKind.Minus" /></button>
+    <input id="@ControlId" type="number" min="@(AllowEmpty ? 0 : Min)" max="@Max" value="@Value" placeholder="@Placeholder" aria-invalid="@(Invalid ? "true" : "false")" @onchange="Changed" />
+    <button type="button" disabled="@(Value >= Max)" aria-label="@Text["Prism.Increase", Label]" @onclick="() => StepAsync(1)"><UiIcon Kind="UiIconKind.Plus" /></button>
+</div>

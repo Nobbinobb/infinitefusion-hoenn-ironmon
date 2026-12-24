@@ -17,43 +17,43 @@ public static class GeneratorCapabilityGroupCatalog
             DiagnosticCapabilities.PokemonCurrentPlayer,
             DiagnosticCapabilities.PokemonCurrentEnemies,
             DiagnosticCapabilities.PokemonAllActive
-        ], ObsidianIconKind.Crosshair),
+        ], UiIconKind.Crosshair),
         new("Generator.CapabilityGroups.PokemonInformation",
         (string[])[
             DiagnosticCapabilities.PokemonOverview,
             DiagnosticCapabilities.PokemonAbilities,
             DiagnosticCapabilities.PokemonBaseStats,
             DiagnosticCapabilities.PokemonMoveAccess
-        ], ObsidianIconKind.Layers),
+        ], UiIconKind.Layers),
         new("Generator.CapabilityGroups.EvolutionInformation",
         (string[])[
             DiagnosticCapabilities.EvolutionResults,
             DiagnosticCapabilities.EvolutionCandidates,
             DiagnosticCapabilities.EvolutionGeneratorDetails
-        ], ObsidianIconKind.Branch),
+        ], UiIconKind.Branch),
         new("Generator.CapabilityGroups.AreaInformation",
         (string[])[
             DiagnosticCapabilities.WorldWildEncounters,
             DiagnosticCapabilities.WorldTrainerParties,
             DiagnosticCapabilities.WorldItems
-        ], ObsidianIconKind.Map),
+        ], UiIconKind.Map),
         new("Generator.CapabilityGroups.FusionInformation",
         (string[])[
             DiagnosticCapabilities.FusionPreviewResults,
             DiagnosticCapabilities.FusionMaterialPairs
-        ], ObsidianIconKind.Merge),
+        ], UiIconKind.Merge),
         new("Generator.CapabilityGroups.RunInformation",
         (string[])[
             DiagnosticCapabilities.RunConfiguration,
             DiagnosticCapabilities.RunSeed,
             DiagnosticCapabilities.RunGeneratorManifests
-        ], ObsidianIconKind.Database),
+        ], UiIconKind.Database),
         new("Generator.CapabilityGroups.TrackerDiagnostics",
         (string[])[
             DiagnosticCapabilities.TrackerProtocolHistory,
             DiagnosticCapabilities.TrackerRawState,
             DiagnosticCapabilities.TrackerPersistedKnowledge
-        ], ObsidianIconKind.Chart),
+        ], UiIconKind.Chart),
         new("Generator.CapabilityGroups.DevelopmentControls",
         (string[])[
             DiagnosticCapabilities.DevelopmentAutoRevive,
@@ -64,6 +64,6 @@ public static class GeneratorCapabilityGroupCatalog
             DiagnosticCapabilities.DevelopmentGiveItem,
             DiagnosticCapabilities.DevelopmentEvolution,
             DiagnosticCapabilities.DevelopmentSwapPokemon
-        ], ObsidianIconKind.Wrench)
+        ], UiIconKind.Wrench)
     ]);
 }

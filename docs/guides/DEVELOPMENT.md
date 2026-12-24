@@ -39,7 +39,7 @@ music playback at several configured speed stages.
 
 ## Tracker builds
 
-Keep `wwwroot/index.html` linked to `obsidian-startup.css` and the URL-safe
+Keep `wwwroot/index.html` linked to `tracker-base-startup.css` and the URL-safe
 `tracker-components.styles.css` bundle. Run `TrackerStylesheetPackagingTests`
 when changing stylesheet packaging.
 
@@ -145,7 +145,7 @@ dotnet test tracker/tests/Ironmon.Tracker.Tests/Ironmon.Tracker.Tests.csproj -c 
 dotnet test tracker/tests/Ironmon.Tracker.App.Tests/Ironmon.Tracker.App.Tests.csproj -c Release --filter FullyQualifiedName~WardrobeViewTests
 ```
 
-The component test also exports production Obsidian markup for compact,
+The component test also exports production wardrobe markup for compact,
 expanded, purchase, profile and disconnected layout inspection. Browser layout
 checks and native transport acceptance do not replace desktop WebView review.
 

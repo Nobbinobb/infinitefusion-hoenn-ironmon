@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Resources;
+using System.Globalization;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using System.Runtime.CompilerServices;
 using Ironmon.Tracker.App.Components.Pages;
 using Ironmon.Tracker.Connection.Areas;
@@ -67,6 +70,7 @@ public sealed class RunManagementViewTests
             services.AddLogging();
             services.AddSingleton<Microsoft.JSInterop.IJSRuntime, SettingsJsRuntime>();
             services.AddSingleton(state);
+            services.AddSingleton<PokemonSpriteDialogService>();
             services.AddSingleton(requests);
             services.AddSingleton<IComponentActivator>(activator);
             services.AddSingleton<IStringLocalizer<TrackerResources>>(new ViewLocalizer());
@@ -75,7 +79,7 @@ public sealed class RunManagementViewTests
             await renderer.Dispatcher.InvokeAsync(async () =>
             {
                 var view = await renderer.RenderComponentAsync<TrackerPlayPage>(ParameterView.Empty);
-                Assert.Contains("Connect the game", view.ToHtmlString());
+                Assert.Contains("Waiting for game", view.ToHtmlString());
                 List<GameSaveSlotPayload> slots = [.. Enumerable.Range(0, 8).Select(index => new GameSaveSlotPayload { Slot = ManualPrefix + (char)('A' + index), Manual = true, Ironmon = index == 0, Occupied = index <= 1, Loadable = true, Trainer = "Trainer", Location = "Littleroot Town", Badges = 2, AttemptNumber = 4, Rules = new(), Revision = "revision" })];
                 slots.Add(new() { Slot = AutoSlot, Ironmon = true, Occupied = true, Loadable = true, Trainer = "Trainer", Location = "Route 101", Rules = new(), Revision = "revision" });
                 Set(activator.Page!, SnapshotField, new GameManagementPayload { State = RunManagementProtocol.MainMenuState, MenuId = "menu", Slots = slots });
@@ -83,7 +87,8 @@ public sealed class RunManagementViewTests
                 Render(activator.Page!);
                 string continueHtml = view.ToHtmlString();
                 Assert.Contains(ManualPrefix + 'A', continueHtml);
-                Assert.Contains(AutoSlot, continueHtml);
+                Assert.DoesNotContain(AutoSlot, continueHtml);
+                Assert.Contains("Run rules", continueHtml);
                 Assert.DoesNotContain(ManualPrefix + 'B', continueHtml);
                 ExportPreview(ContinuePreview, continueHtml);
                 typeof(TrackerPlayPage).GetMethod(BeginNewMethod, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(activator.Page!, null);
@@ -96,16 +101,16 @@ public sealed class RunManagementViewTests
                 ExportPreview(SavePreview, saveHtml);
                 Set(activator.Page!, SelectedField, slots[1]);
                 Render(activator.Page!);
-                Assert.Contains("File B will be replaced", view.ToHtmlString());
+                Assert.Contains("Replace File B?", view.ToHtmlString());
                 ExportPreview(OccupiedPreview, view.ToHtmlString());
                 Set(activator.Page!, StepField, 2);
                 Render(activator.Page!);
                 string rulesHtml = view.ToHtmlString();
-                Assert.Contains("obsidian-help-button", rulesHtml);
-                Assert.Contains("popovertarget", rulesHtml);
+                Assert.Contains("tracker-base-help-button", rulesHtml);
+                Assert.Contains("aria-haspopup=\"dialog\"", rulesHtml);
                 Assert.Contains("Trainer Pokémon", System.Net.WebUtility.HtmlDecode(rulesHtml));
                 Assert.Contains("Starter Pokémon", System.Net.WebUtility.HtmlDecode(rulesHtml));
-                Assert.Contains("run-starter", rulesHtml);
+                Assert.Contains("choice-bar", rulesHtml);
                 Assert.DoesNotContain("Automatic reset", rulesHtml);
                 ExportPreview(RulesPreview, rulesHtml);
                 Set(activator.Page!, StepField, 3);
@@ -125,7 +130,7 @@ public sealed class RunManagementViewTests
                 Assert.Contains("Continue", view.ToHtmlString());
                 Set(activator.Page!, SnapshotField, new GameManagementPayload { State = "gameplay" });
                 Render(activator.Page!);
-                Assert.Contains("Return to the game", view.ToHtmlString());
+                Assert.Contains("Return to the title screen", view.ToHtmlString());
                 Assert.DoesNotContain("Start Ironmon run", view.ToHtmlString());
                 ExportPreview(GameplayPreview, view.ToHtmlString());
             });
@@ -136,6 +141,23 @@ public sealed class RunManagementViewTests
             if (Directory.Exists(root))
                 Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>
+    /// Exports actual rendered markup and built styles for visual inspection.
+    /// </summary>
+    /// <param name="screen">The preview screen name.</param>
+    /// <param name="html">The renderer-produced component markup.</param>
+    /// <param name="sourcePath">The compiler-provided source location.</param>
+    internal static void ExportPreview(string screen, string html, [CallerFilePath] string sourcePath = "")
+    {
+        string project = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourcePath)!, ProjectRelativeRoot));
+        string stylesRoot = Path.Combine(project, StylesRelativePath);
+        string index = File.ReadAllText(Path.Combine(stylesRoot, IndexFileName));
+        string css = string.Join(Environment.NewLine, System.Text.RegularExpressions.Regex.Matches(index, StylePattern).Select(match => File.ReadAllText(match.Groups[1].Value == ScopedStyleFileName ? Path.Combine(AppContext.BaseDirectory, BuiltWebRoot, ScopedStyleFileName) : Path.Combine(stylesRoot, match.Groups[1].Value))));
+        if (Environment.GetEnvironmentVariable("IRONMON_PRISM_CAPTURE") is { } path)
+            File.WriteAllText(Path.Combine(path, $"wizard-{screen}.html"), html);
+        File.WriteAllText(Path.Combine(project, string.Format(PreviewRelativePath, screen)), $"<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>{css}</style></head><body><main class=\"tracker-shell prism tracker-base\">{html}</main></body></html>");
     }
 
     /// <summary>
@@ -153,21 +175,6 @@ public sealed class RunManagementViewTests
     /// <param name="page">The mounted page.</param>
     private static void Render(TrackerPlayPage page)
         => typeof(ComponentBase).GetMethod(RenderMethod, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
-
-    /// <summary>
-    /// Exports actual rendered markup and built styles for visual inspection.
-    /// </summary>
-    /// <param name="screen">The preview screen name.</param>
-    /// <param name="html">The renderer-produced component markup.</param>
-    /// <param name="sourcePath">The compiler-provided source location.</param>
-    internal static void ExportPreview(string screen, string html, [CallerFilePath] string sourcePath = "")
-    {
-        string project = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourcePath)!, ProjectRelativeRoot));
-        string stylesRoot = Path.Combine(project, StylesRelativePath);
-        string index = File.ReadAllText(Path.Combine(stylesRoot, IndexFileName));
-        string css = string.Join(Environment.NewLine, System.Text.RegularExpressions.Regex.Matches(index, StylePattern).Select(match => File.ReadAllText(match.Groups[1].Value == ScopedStyleFileName ? Path.Combine(AppContext.BaseDirectory, BuiltWebRoot, ScopedStyleFileName) : Path.Combine(stylesRoot, match.Groups[1].Value))));
-        File.WriteAllText(Path.Combine(project, string.Format(PreviewRelativePath, screen)), $"<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>{css}</style></head><body><main class=\"tracker-shell obsidian\">{html}</main></body></html>");
-    }
 
     /// <summary>
     /// Captures the mounted page while creating all other components normally.
@@ -199,26 +206,30 @@ public sealed class RunManagementViewTests
     /// </summary>
     private sealed class ViewLocalizer : IStringLocalizer<TrackerResources>
     {
+        private const string _resourceName = "Ironmon.Tracker.App.Resources.Localization.TrackerResources";
+        private static readonly ResourceManager _resources = new(_resourceName, typeof(TrackerResources).Assembly);
+
         /// <summary>
         /// Gets one stable fixture label.
         /// </summary>
         /// <param name="name">The resource key.</param>
         /// <returns>The fixture label.</returns>
-        public LocalizedString this[string name] => new(name, name);
+        public LocalizedString this[string name] => new(name, _resources.GetString(name, CultureInfo.InvariantCulture) ?? name);
 
         /// <summary>
         /// Gets one formatted fixture label.
         /// </summary>
         /// <param name="name">The resource key.</param>
-        /// <param name="arguments">The formatting arguments, which this fixture ignores.</param>
+        /// <param name="arguments">The formatting arguments for the selected label.</param>
         /// <returns>The fixture label.</returns>
-        public LocalizedString this[string name, params object[] arguments] => new(name, name);
+        public LocalizedString this[string name, params object[] arguments] => new(name, string.Format(CultureInfo.InvariantCulture, this[name].Value, arguments));
 
         /// <summary>
         /// Returns the fixture's empty enumeration.
         /// </summary>
         /// <param name="includeParentCultures">Unused culture option.</param>
         /// <returns>No predefined labels.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

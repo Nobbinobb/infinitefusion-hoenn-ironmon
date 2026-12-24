@@ -52,7 +52,15 @@ internal sealed class TrackerCompletedRunRequestClient
     internal async Task<PokemonSearchResponsePayload> SearchPokemonAsync(CompletedRunRecipePayload recipe, string query, int offset, int limit, bool normalOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        if (normalOnly)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+        }
+        else
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, TrackerProtocol.MinimumSearchPageSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, TrackerProtocol.MaximumSearchPageSize);

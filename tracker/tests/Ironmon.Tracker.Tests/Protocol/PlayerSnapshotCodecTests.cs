@@ -129,12 +129,15 @@ public sealed class PlayerSnapshotCodecTests
         {
             Kind = EvolutionRequirementKind.Level,
             Level = 20,
+            Ready = true,
             Requirement = "Level 20"
         };
 
         string json = TrackerJson.SerializePayload(evolution).GetRawText();
 
         Assert.DoesNotContain("species", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"ready\":true", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("item_in_bag", json, StringComparison.Ordinal);
         Assert.Contains("\"requirement\":\"Level 20\"", json, StringComparison.Ordinal);
     }
 

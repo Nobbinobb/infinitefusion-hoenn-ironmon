@@ -125,7 +125,7 @@ internal static class TrackerDefenseDamageProfilePresentation
                     SpecialMin = ToDecimal(specialMin), SpecialMax = ToDecimal(specialMax),
                     TypePhysicalMin = ToDecimal(typePhysicalMin), TypePhysicalMax = ToDecimal(typePhysicalMax),
                     TypeSpecialMin = ToDecimal(typeSpecialMin), TypeSpecialMax = ToDecimal(typeSpecialMax),
-                    Adjustments = adjustments.Snapshots, Exceptions = entry.Exceptions
+                    Adjustments = adjustments.Snapshots, Exceptions = entry.Exceptions, CalculationRules = facts.Rules
                 });
             }
         }
@@ -225,7 +225,7 @@ internal static class TrackerDefenseDamageProfilePresentation
     /// <returns>Whether their mechanics and adjustment snapshots are identical.</returns>
     private static bool SameRule(DefenseDamageRuleFactSnapshot first, DefenseDamageRuleFactSnapshot second)
     {
-        return first.Active == second.Active && first.Category == second.Category && first.Conditional == second.Conditional && first.Global == second.Global
+        return first.Active == second.Active && first.HitCondition == second.HitCondition && first.Category == second.Category && first.Conditional == second.Conditional && first.Global == second.Global
             && first.HasMoves == second.HasMoves && first.Factor == second.Factor && first.Types.SequenceEqual(second.Types)
             && SameFactors(first.TypeFactors, second.TypeFactors) && first.Snapshot.Id == second.Snapshot.Id && first.Snapshot.Source == second.Snapshot.Source
             && first.Snapshot.Description == second.Snapshot.Description && first.Snapshot.Summary == second.Snapshot.Summary && first.Snapshot.Moves.SequenceEqual(second.Snapshot.Moves);

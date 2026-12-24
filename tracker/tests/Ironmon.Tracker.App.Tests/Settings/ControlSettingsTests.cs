@@ -53,12 +53,12 @@ public sealed class ControlSettingsTests
     private const string _pressedInputAttribute = "aria-pressed=\"true\"";
     private const string _legacyListClass = "tracker-controls-list";
     private const string _stylesheetTemplate = "<link rel=\"stylesheet\" href=\"{0}\">";
-    private const string _previewTemplate = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">{0}<style>body{{margin:0;background:#090d12;color:#e7edf7;font:12px 'Segoe UI',sans-serif}}main{{box-sizing:border-box;width:min(486px,100%);padding:16px}}</style></head><body><main class=\"obsidian\">{1}</main></body></html>";
+    private const string _previewTemplate = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">{0}<style>body{{margin:0;background:#090d12;color:#e7edf7;font:12px 'Segoe UI',sans-serif}}main{{box-sizing:border-box;width:min(486px,100%);padding:16px}}</style></head><body><main class=\"tracker-base prism\"><div class=\"tracker-base-settings\">{1}</div></main></body></html>";
     private const string _customPreviewName = "custom-combinations";
     private const string _disabledPreviewName = "disabled-features";
     private const string _disabledRowClass = "tracker-control-disabled";
     private const string _disabledAttribute = " disabled";
-    private static readonly string[] _stylesheets = ["tracker.css", "obsidian-tools.css", "obsidian.css", "tracker-controls.css"];
+    private static readonly string[] _stylesheets = ["tracker.css", "tracker-base-tools.css", "tracker-base.css", "tracker-controls.css", "prism.css", "prism-settings.css"];
 
     /// <summary>
     /// Verifies the real page exposes each action once and renders keyboard and controller layouts and dialogs.
@@ -88,7 +88,9 @@ public sealed class ControlSettingsTests
         Assert.Equal(ControlCatalog.Actions.Count, ControlCatalog.Groups.SelectMany(group => group.Actions).Distinct().Count());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var view = await renderer.RenderComponentAsync<TrackerControlsPage>(ParameterView.Empty);
+            var initial = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(TrackerControlsPage.StartOnBattle)] = true });
+            var view = await renderer.RenderComponentAsync<TrackerControlsPage>(initial);
+            Assert.Contains(ControlCatalog.Actions.Single(action => action.Id == ControlCatalog.BattleRun).Label, view.ToHtmlString());
             TrackerControlsPage page = activator.Page!;
             foreach (string name in new[] { _keyboardProfile, _dualSense, _xbox })
             {
@@ -123,6 +125,7 @@ public sealed class ControlSettingsTests
                 Invoke(page, _captureAction, ControlCatalog.Player, 1);
                 Assert.Contains(_dialogAttribute, view.ToHtmlString());
                 Assert.Contains("Binding 2", view.ToHtmlString());
+                Assert.Contains("Current binding", view.ToHtmlString());
                 if (name != _keyboardProfile)
                 {
                     shortcuts.PreviewController([ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightYNegative]);
@@ -262,7 +265,7 @@ public sealed class ControlSettingsTests
     }
 
     /// <summary>
-    /// Resolves the production text used by common Obsidian components.
+    /// Resolves the production text used by shared controls.
     /// </summary>
     private sealed class ControlsLocalizer : IStringLocalizer<TrackerResources>
     {
@@ -283,6 +286,7 @@ public sealed class ControlSettingsTests
         /// </summary>
         /// <param name="includeParentCultures">Whether to include parent cultures.</param>
         /// <returns>An empty collection because this test resolves resources individually.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

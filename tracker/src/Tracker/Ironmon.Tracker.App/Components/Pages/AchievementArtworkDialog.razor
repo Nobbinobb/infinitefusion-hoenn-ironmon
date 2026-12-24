@@ -1,6 +1,6 @@
 @implements IDisposable
 
-<ObsidianDialog Title="@Achievement.Name" Eyebrow="@Text[AchievementText.Artwork]" Closed="Closed" Class="achievement-artwork-dialog">
+<ModalDialog Title="@Achievement.Name" Eyebrow="@Text[AchievementText.Artwork]" Closed="Closed" Class="achievement-artwork-dialog">
     <div class="achievement-artwork-canvas" aria-busy="@(_loading ? "true" : "false")">
         @if (_loading)
         {
@@ -18,4 +18,8 @@
             </div>
         }
     </div>
-</ObsidianDialog>
+    <footer class="prism-unlock-details">
+        <time>@Text["Prism.UnlockTime", Achievement.UnlockedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture)]</time>
+        <p>@Achievement.Condition</p>
+    </footer>
+</ModalDialog>

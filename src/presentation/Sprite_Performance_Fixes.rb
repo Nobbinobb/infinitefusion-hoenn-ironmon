@@ -214,6 +214,7 @@ module Ironmon
     end
     if resolved_local_path
       path = resolved_local_path.tr("\\", "/")
+      tracker_verify_local_base_credit(pif_sprite, path) if pif_sprite.type == :BASE
       tracker_store_sprite_components(pif_sprite, path)
       return path
     end
@@ -230,6 +231,7 @@ module Ironmon
     ensure_tracker_sprite_cache_folder
     sprite.bitmap.save_to_png(cache_path)
     tracker_record_sprite_credit(cache_path, custom_art) if pif_sprite.type == :CUSTOM
+    tracker_restore_cached_sprite_credit(pif_sprite, cache_path) if pif_sprite.type == :BASE
     tracker_store_sprite_components(pif_sprite, cache_path)
     return cache_path
   rescue Exception => e
@@ -239,10 +241,10 @@ module Ironmon
     sprite.dispose if sprite && !sprite.disposed?
   end
 
-  def self.tracker_record_sprite_credit(path, custom_art)
-    credit_path = path + TRACKER_SPRITE_CREDIT_SUFFIX
+  def self.tracker_record_sprite_credit(path, verified, credit_path = nil)
+    credit_path ||= path + TRACKER_SPRITE_CREDIT_SUFFIX
     temporary_path = "#{credit_path}.#{Process.pid}.tmp"
-    proof = custom_art ? Digest::SHA256.hexdigest(File.binread(path)) : "generated"
+    proof = verified ? Digest::SHA256.hexdigest(File.binread(path)) : "generated"
     File.binwrite(temporary_path, proof)
     File.rename(temporary_path, credit_path)
   rescue StandardError => error
@@ -251,7 +253,47 @@ module Ironmon
     File.delete(temporary_path) if temporary_path && File.file?(temporary_path)
   end
 
+  def self.tracker_verify_local_base_credit(pif_sprite, path)
+    name = "#{pif_sprite.head_id}#{pif_sprite.alt_letter}.png"
+    expected = File.join(Settings::CUSTOM_BASE_SPRITES_FOLDER, name)
+    return unless File.expand_path(expected).casecmp?(File.expand_path(path))
+    ensure_tracker_sprite_cache_folder
+    proof = "#{TRACKER_SPRITE_CACHE_FOLDER}/local-#{name}#{TRACKER_SPRITE_CREDIT_SUFFIX}"
+    tracker_verify_base_credit(pif_sprite, path, proof)
+  rescue StandardError => error
+    echoln "Ironmon tracker local sprite credit failed: #{error.message}"
+  end
+
+  def self.tracker_verify_base_credit(pif_sprite, path, proof)
+    extractor = BaseSpriteExtracter.instance
+    sheet = extractor.getSpritesheetPath(pif_sprite)
+    return unless File.file?(sheet)
+    return if File.file?(proof) && File.mtime(proof) >= [File.mtime(path), File.mtime(sheet)].max
+
+    # The display extractor silently replaces blank variants with the main tile.
+    # Credit only the original requested tile, without a fallback or download.
+    tile = extractor.ironmon_sprite_fix_original_load_bitmap_from_spritesheet(pif_sprite)
+    actual = Bitmap.new(path)
+    if sprite_bitmap_visible?(tile)
+      exact = AnimatedBitmap.from_bitmap(tile)
+      exact.scale_bitmap(extractor.get_resize_scale) if actual.width != tile.width
+      matches = exact.bitmap.width == actual.width &&
+        exact.bitmap.height == actual.height &&
+        exact.bitmap.raw_data.b == actual.raw_data.b
+    end
+    tracker_record_sprite_credit(path, matches, proof)
+  rescue StandardError => error
+    echoln "Ironmon tracker base sprite credit failed: #{error.message}"
+  ensure
+    actual.dispose if actual && !actual.disposed?
+    exact.dispose if exact && !exact.disposed?
+    tile.dispose if tile && !tile.disposed?
+  end
+
   def self.tracker_restore_cached_sprite_credit(pif_sprite, path)
+    if pif_sprite.type == :BASE
+      return tracker_verify_base_credit(pif_sprite, path, path + TRACKER_SPRITE_CREDIT_SUFFIX)
+    end
     return if pif_sprite.type != :CUSTOM
     credit_path = path + TRACKER_SPRITE_CREDIT_SUFFIX
     return if File.file?(credit_path) && File.mtime(credit_path) >= File.mtime(path)
@@ -269,6 +311,13 @@ module Ironmon
   ensure
     custom.dispose if custom && !custom.disposed?
     cached.dispose if cached && !cached.disposed?
+  end
+
+  def self.tracker_component_metadata(number, path)
+    species = GameData::Species.get(number)
+    return { "name" => species.name, "sprite_path" => path,
+             "types" => species.types.map(&:to_s),
+             "base_stat_total" => tracker_base_stat_total(original_base_stats_for(species)) }
   end
 
   def self.tracker_store_sprite_components(pif_sprite, sprite_path)
@@ -296,10 +345,8 @@ module Ironmon
     document = {
       "schema_version" => TRACKER_SPRITE_COMPONENT_SCHEMA,
       "sprite_path" => relative,
-      "head" => { "name" => GameData::Species.get(head).name,
-                  "sprite_path" => head_path },
-      "body" => { "name" => GameData::Species.get(body).name,
-                  "sprite_path" => body_path }
+      "head" => tracker_component_metadata(head, head_path),
+      "body" => tracker_component_metadata(body, body_path)
     }
     ensure_tracker_sprite_cache_folder
     temporary_path = "#{metadata_path}.#{Process.pid}.tmp"
@@ -320,7 +367,10 @@ module Ironmon
   def self.tracker_component_base_sprite_path(number)
     sprite = PIFSprite.new(:BASE, number, nil, "")
     cached = tracker_materialized_sprite_path(sprite)
-    return cached if tracker_cached_sprite_usable?(cached)
+    if tracker_cached_sprite_usable?(cached)
+      tracker_restore_cached_sprite_credit(sprite, cached)
+      return cached
+    end
     loader = BattleSpriteLoader.new
     local = loader.check_for_local_sprite(sprite)
     extractor = loader.get_sprite_extractor_instance(:BASE)

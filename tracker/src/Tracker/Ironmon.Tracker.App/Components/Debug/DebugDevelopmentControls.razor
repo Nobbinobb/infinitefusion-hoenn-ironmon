@@ -1,8 +1,14 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+
 <section class="development-controls" aria-label="@Text["Development.Title"]" aria-busy="@(_loading ? "true" : "false")">
     <header class="tools-page-heading">
         <h3>@Text["Development.Title"]</h3>
-        <button type="button" class="obsidian-button" disabled="@(_loading || _evolutionsLoading)" @onclick="LoadAsync"><ObsidianIcon Kind="ObsidianIconKind.Reset" />@Text["Development.Refresh"]</button>
+        <button type="button" class="tracker-base-button" disabled="@(_loading || _evolutionsLoading)" @onclick="LoadAsync"><UiIcon Kind="UiIconKind.Reset" />@Text["Development.Refresh"]</button>
     </header>
+    @if (InBattle)
+    {
+        <p class="tools-notice">@Text["Prism.Tools.Restricted"]</p>
+    }
     @if (_error is not null)
     {
         <p class="lookup-error" role="alert">@_error</p>
@@ -29,11 +35,11 @@
                     <div class="tools-quick-actions">
                         @if (CanAutoRevive)
                         {
-                            <ObsidianToggle Class="tools-toggle" Label="@Text["Development.AutoRevive.ShortLabel"]" Value="_state.AutoReviveEnabled" ValueChanged="SetAutoReviveAsync" Disabled="_loading" />
+                            <ToggleField Class="tools-toggle" Label="@Text["Development.AutoRevive.ShortLabel"]" Value="_state.AutoReviveEnabled" ValueChanged="SetAutoReviveAsync" Disabled="_loading" />
                         }
                         @if (CanFullHeal)
                         {
-                            <button type="button" class="obsidian-button tools-heal" disabled="@(_loading || _state.Player is null)" @onclick="FullHealAsync"><ObsidianIcon Kind="ObsidianIconKind.Heart" />@Text["Development.FullHeal.CompactAction"]</button>
+                            <button type="button" class="tracker-base-button tools-heal" disabled="@(_loading || _state.Player is null)" @onclick="FullHealAsync"><UiIcon Kind="UiIconKind.Heart" />@Text["Development.FullHeal.CompactAction"]</button>
                         }
                     </div>
                 }
@@ -54,25 +60,24 @@
         }
         @if (CanMoves)
         {
-            <ObsidianSection Title="@Text["Development.Moves.Label"]" Icon="ObsidianIconKind.Swords" Class="tools-panel">
+            <ContentSection Title="@Text["Development.Moves.Label"]" Icon="UiIconKind.Swords" Class="tools-panel">
                 <div class="tools-moves">
-                    @for (int index = 0; index < _moveIds.Length; index++)
+                    @foreach (int index in Enumerable.Range(0, _moveIds.Length))
                     {
-                        int moveIndex = index;
-                        <div><span class="tools-field-label">@Text["Redesign.Tools.MoveSlot", index + 1]</span><DevelopmentCatalogPicker Options="@_state.Moves" SelectedId="@_moveIds[index]" SelectedIdChanged="id => SetMoveSelectionAsync(moveIndex, id)" ClearSelectionOnInput="false" AllowClear="true" ClearLabel="@Text["Redesign.Tools.RemoveMove", index + 1]" Placeholder="@Text["Redesign.Tools.NoMove"]" AriaLabel="@Text["Development.Moves.Slot", index + 1]" EmptyText="@Text["Development.NoMatches"]" Disabled="@(_loading || _state.Player is null)" /></div>
+                        <div><span class="tools-field-label">@Text["Redesign.Tools.MoveSlot", index + 1]</span><DevelopmentCatalogPicker Options="@_state.Moves" SelectedId="@_moveIds[index]" SelectedIdChanged="id => SetMoveSelectionAsync(index, id)" ClearSelectionOnInput="false" AllowClear="true" ClearLabel="@Text["Redesign.Tools.RemoveMove", index + 1]" Placeholder="@Text["Redesign.Tools.NoMove"]" AriaLabel="@Text["Development.Moves.Slot", index + 1]" EmptyText="@Text["Development.NoMatches"]" Disabled="@(_loading || _state.Player is null)" /></div>
                     }
                 </div>
-            </ObsidianSection>
+            </ContentSection>
         }
         @if (CanGiveItem)
         {
-            <ObsidianSection Title="@Text["Development.Item.Title"]" Icon="ObsidianIconKind.PackagePlus" Class="tools-panel">
+            <ContentSection Title="@Text["Development.Item.Title"]" Icon="UiIconKind.PackagePlus" Class="tools-panel">
                 <div class="tools-item-row">
                     <DevelopmentCatalogPicker Options="@_state.Items" SelectedId="@_itemId" SelectedIdChanged="SetItemSelection" Placeholder="@Text["Development.Item.Search"]" AriaLabel="@Text["Development.Item.Title"]" EmptyText="@Text["Development.NoMatches"]" Disabled="@_loading" />
                     <label class="tools-quantity"><span aria-hidden="true">×</span><input type="number" min="1" max="999" @bind="_quantity" aria-label="@Text["Development.Item.Quantity"]" disabled="@_loading" @onkeydown:stopPropagation="true" /></label>
-                    <button type="button" class="obsidian-button obsidian-settings-primary" disabled="@(_loading || string.IsNullOrWhiteSpace(_itemId))" @onclick="GiveItemAsync">@Text["Development.Item.Action"]</button>
+                    <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(_loading || string.IsNullOrWhiteSpace(_itemId))" @onclick="GiveItemAsync">@Text["Development.Item.Action"]</button>
                 </div>
-            </ObsidianSection>
+            </ContentSection>
         }
         @if (CanEvolution && _evolutionsLoading)
         {
@@ -80,7 +85,7 @@
         }
         else if (CanEvolution && _state.Player is not null && (_state.Evolutions.Count > 0 || _state.Devolutions.Count > 0))
         {
-            <ObsidianSection Title="@Text["Redesign.Tools.Evolution"]" Icon="ObsidianIconKind.Branch" Class="tools-panel">
+            <ContentSection Title="@Text["Redesign.Tools.Evolution"]" Icon="UiIconKind.Branch" Class="tools-panel">
                 <div class="tools-evolution-options">
                     @if (_state.Evolutions.Count > 0)
                     {
@@ -91,7 +96,7 @@
                         <div><span class="tools-field-label">@Text["Development.Evolution.DevolveAction"]</span><DevelopmentCatalogPicker Options="@_state.Devolutions" SelectedId="@_devolutionId" SelectedIdChanged="DevolveSelectionAsync" Placeholder="@Text["Development.Evolution.SelectDevolution"]" AriaLabel="@Text["Development.Evolution.DevolveAction"]" EmptyText="@Text["Development.Evolution.None"]" Disabled="@_loading" /></div>
                     }
                 </div>
-            </ObsidianSection>
+            </ContentSection>
         }
     }
 </section>

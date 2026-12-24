@@ -96,6 +96,11 @@ public sealed class MovePowerPresentationSnapshot
     public required string Display { get; init; }
 
     /// <summary>
+    /// Gets or initializes public per-position power values for target-dependent moves.
+    /// </summary>
+    public Dictionary<int, string>? TargetPower { get; init; }
+
+    /// <summary>
     /// Gets or initializes the compact semantic indicator.
     /// </summary>
     public MovePowerIndicator Indicator { get; init; }

@@ -1,6 +1,7 @@
 using System.IO.Pipelines;
 using Ironmon.Tracker.Access;
 using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Evolution;
 using Ironmon.Tracker.Connection.Access;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Connection;
@@ -88,6 +89,16 @@ public sealed partial class ArchiveNavigationTests
                 var route = Assert.Single(graph.Edges);
                 Assert.Equal(_graphPredecessor, route.SourceSpeciesId);
                 Assert.Equal(_graphPartner, route.TargetSpeciesId);
+                Assert.Contains("Fit graph", html());
+                if (target.HasValue)
+                {
+                    Assert.Null(graph.UnavailableEdgeKeys);
+                }
+                else
+                {
+                    Assert.Contains(route.Key, graph.UnavailableEdgeKeys!);
+                    Assert.Contains("evolution-graph-edge-label unavailable", html());
+                }
 
                 link = components.Get<PokemonRelationButton>();
                 Assert.Equal(_graphSource, link.Relation.SpeciesId);
@@ -143,6 +154,13 @@ public sealed partial class ArchiveNavigationTests
                     Identity = new() { SpeciesId = lookup.SpeciesId, SpeciesName = lookup.SpeciesId },
                     Evolutions = new() { CombatPartner = new() { SpeciesId = partnerId, SpeciesName = partnerId, Label = _graphPartnerLabel } }
                 };
+                response = TrackerMessageFactory.CreateResponse(request.RequestId!, result, _firstRun);
+            }
+            else if (!target.HasValue && request.Command == TrackerCommands.PokemonObtainability)
+            {
+                var query = TrackerJson.DeserializePayload<PokemonObtainabilityRequestPayload>(request.Payload);
+                Assert.Single(query.EvolutionEdgeKeys);
+                PokemonObtainabilityResponsePayload result = new() { Complete = true, ObtainableSpeciesIds = [_graphPartner, _graphPredecessor] };
                 response = TrackerMessageFactory.CreateResponse(request.RequestId!, result, _firstRun);
             }
             else

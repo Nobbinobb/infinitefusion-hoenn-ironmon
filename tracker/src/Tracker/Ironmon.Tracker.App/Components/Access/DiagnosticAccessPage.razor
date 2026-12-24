@@ -1,41 +1,39 @@
-<section class="obsidian obsidian-access @GetStateClass()" aria-label="@Text["Access.Page.Title"]">
+<section class="tracker-base tracker-base-access @GetStateClass()" aria-label="@Text["Access.Page.Title"]">
     @if (ShowHeading)
     {
-        <header class="obsidian-settings-heading">
+        <header class="tracker-base-settings-heading">
             <div><p class="card-kicker">@Text["Access.Page.Kicker"]</p><h2>@Text["Access.Page.Title"]</h2></div>
         </header>
     }
-    <div class="obsidian-access-state" role="status">
-        <ObsidianIcon Kind="ObsidianIconKind.ShieldCheck" />
+    <div class="prism-access-scroll">
+    <div class="tracker-base-access-state" role="status">
+        <UiIcon Kind="UiIconKind.ShieldCheck" />
         <div><strong>@GetStateHeading()</strong><p>@GetStateDescription()</p></div>
     </div>
     @if (_snapshot.State == DiagnosticAccessState.None)
     {
-        <ObsidianSection Title="@Text["Access.Input.Paste"]" Icon="ObsidianIconKind.Key">
-            <p class="obsidian-settings-description">@Text["Redesign.Access.InputDescription"]</p>
-            <textarea class="obsidian-seed-token" id="diagnostic-access-token" value="@_token" @oninput="UpdateToken" rows="4" maxlength="@DiagnosticAccessTokenConstants.MaximumTokenLength" placeholder="@Text["Access.Input.Placeholder"]" aria-label="@Text["Access.Input.Paste"]" spellcheck="false" disabled="@_busy"></textarea>
-            <div class="obsidian-settings-actions obsidian-sharing-input-actions">
-                <label class="obsidian-settings-button obsidian-seed-file">
-                    <ObsidianIcon Kind="ObsidianIconKind.FolderOpen" />@Text["Access.Input.ImportFile"]
-                    <InputFile OnChange="ImportTokenFileAsync" accept=".ironmon-access" disabled="@_busy" aria-label="@Text["Access.Input.ImportFile"]" />
-                </label>
-                <button type="button" class="obsidian-settings-button obsidian-settings-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_token))" @onclick="ActivateAsync">@Text["Access.Input.Activate"]<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button>
+        <ContentSection Title="@Text["Access.Input.Paste"]" Icon="UiIconKind.Key">
+            <p class="tracker-base-settings-description">@Text["Redesign.Access.InputDescription"]</p>
+            <textarea class="tracker-base-seed-token" id="diagnostic-access-token" value="@_token" @oninput="UpdateToken" rows="4" maxlength="@DiagnosticAccessTokenConstants.MaximumTokenLength" placeholder="@Text["Access.Input.Placeholder"]" aria-label="@Text["Access.Input.Paste"]" spellcheck="false" disabled="@_busy"></textarea>
+            <div class="tracker-base-settings-actions tracker-base-sharing-input-actions">
+                <button type="button" class="tracker-base-settings-button" disabled="@_busy" @onclick="ImportTokenFileAsync"><UiIcon Kind="UiIconKind.FolderOpen" />@Text["Access.Input.ImportFile"]</button>
+                <button @ref="_activate" type="button" class="tracker-base-settings-button tracker-base-settings-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_token))" @onclick="ActivateAsync">@Text["Access.Input.Activate"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             </div>
-        </ObsidianSection>
+        </ContentSection>
     }
     else
     {
-        <ObsidianSection Title="@GetCurrentTitle()" Icon="ObsidianIconKind.ShieldCheck" Class="obsidian-access-current">
+        <ContentSection Title="@GetCurrentTitle()" Icon="UiIconKind.ShieldCheck" Class="tracker-base-access-current">
             @if (_snapshot.Grant is not null)
             {
-                <dl class="obsidian-access-summary">
+                <dl class="tracker-base-access-summary">
                     <div><dt>@Text["Access.Details.Note"]</dt><dd>@(_snapshot.Grant.Note ?? Text["Access.Details.NoNote"])</dd></div>
                     <div><dt>@Text["Access.Details.Expiration"]</dt><dd>@FormatExpiration(_snapshot.Grant)</dd></div>
                 </dl>
-                <button type="button" class="obsidian-access-identifiers-button" aria-expanded="@(_identifiersOpen ? "true" : "false")" aria-controls="access-identifiers" @onclick="ToggleIdentifiers">@Text["Redesign.Access.Identifiers"]<ObsidianIcon Kind="ObsidianIconKind.Info" /></button>
+                <button type="button" class="tracker-base-access-identifiers-button" aria-expanded="@(_identifiersOpen ? "true" : "false")" aria-controls="access-identifiers" @onclick="ToggleIdentifiers">@Text["Redesign.Access.Identifiers"]<UiIcon Kind="UiIconKind.Info" /></button>
                 @if (_identifiersOpen)
                 {
-                    <dl class="obsidian-access-summary obsidian-access-identifiers" id="access-identifiers">
+                    <dl class="tracker-base-access-summary tracker-base-access-identifiers" id="access-identifiers">
                         <div><dt>@Text["Access.Details.TokenId"]</dt><dd><code>@_snapshot.Grant.TokenId</code></dd></div>
                         <div><dt>@Text["Access.Details.KeyId"]</dt><dd><code>@_snapshot.Grant.KeyId</code></dd></div>
                     </dl>
@@ -43,12 +41,12 @@
             }
             @if (_snapshot.Grant is not null || _snapshot.State == DiagnosticAccessState.DeveloperOverride)
             {
-                <div class="obsidian-access-grants-heading"><h4>@Text[_snapshot.State == DiagnosticAccessState.DeveloperOverride ? "Access.Grants.Developer" : "Access.Grants.Direct"]</h4><span>@DirectCapabilities.Count</span></div>
-                <div class="obsidian-access-grants-scroll" role="region" aria-label="@Text["Access.Grants.Direct"]" tabindex="0">
-                    <DiagnosticCapabilityList Capabilities="DirectCapabilities" />
+                <div class="tracker-base-access-grants-heading"><h4>@Text[_snapshot.State == DiagnosticAccessState.DeveloperOverride ? "Access.Grants.Developer" : "Access.Grants.Direct"]</h4><span>@DirectCapabilities.Count</span></div>
+                <div class="tracker-base-access-grants-scroll" role="region" aria-label="@Text["Access.Grants.Direct"]" tabindex="0">
+                    <DiagnosticCapabilityList Capabilities="DirectCapabilities" Limit="VisibleCount" />
                     @if (_snapshot.UnknownCapabilities.Count > 0)
                     {
-                        <section class="obsidian-access-unknown">
+                        <section class="tracker-base-access-unknown">
                             <h4>@Text["Access.Grants.Unknown"]</h4>
                             <p>@Text["Access.Grants.UnknownDescription"]</p>
                             @foreach (string capability in _snapshot.UnknownCapabilities)
@@ -58,26 +56,34 @@
                         </section>
                     }
                 </div>
-                @if (IncludedCapabilities.Count > 0)
+                @if (IncludedCapabilities.Count > 0 && VisibleCount > DirectCapabilities.Count)
                 {
-                    <section class="obsidian-access-included">
-                        <div class="obsidian-access-grants-heading"><h4>@Text["Access.Grants.Included"]</h4><span>@IncludedCapabilities.Count</span></div>
-                        <DiagnosticCapabilityList Capabilities="IncludedCapabilities" Included="true" />
+                    <section class="tracker-base-access-included">
+                        <div class="tracker-base-access-grants-heading"><h4>@Text["Access.Grants.Included"]</h4><span>@IncludedCapabilities.Count</span></div>
+                        <DiagnosticCapabilityList Capabilities="IncludedCapabilities" Limit="@(VisibleCount - DirectCapabilities.Count)" Included="true" />
                     </section>
+                }
+                @if (PermissionCount > ShowAllThreshold)
+                {
+                    <button class="prism-show-permissions" type="button" aria-expanded="@(_expanded ? "true" : "false")" @onclick="TogglePermissions">
+                        @(_expanded ? Text["Prism.HidePermissions"] : Text["Prism.ShowPermissions", PermissionCount])
+                        <UiIcon Kind="@(_expanded ? UiIconKind.ChevronLeft : UiIconKind.ChevronDown)" />
+                    </button>
                 }
             }
             else
             {
-                <p class="obsidian-settings-description">@Text["Redesign.Access.Untrusted"]</p>
+                <p class="tracker-base-settings-description">@Text["Redesign.Access.Untrusted"]</p>
             }
-        </ObsidianSection>
+        </ContentSection>
     }
     @if (!string.IsNullOrWhiteSpace(_operationMessage))
     {
-        <p class="obsidian-sharing-message @(_operationSucceeded ? "success" : "error")" role="status">@_operationMessage</p>
+        <p class="tracker-base-sharing-message @(_operationSucceeded ? "success" : "error")" role="status">@_operationMessage</p>
     }
+    </div>
     @if (_snapshot.State is not DiagnosticAccessState.None and not DiagnosticAccessState.DeveloperOverride)
     {
-        <button type="button" class="obsidian-access-remove" disabled="@_busy" @onclick="RemoveAccess"><ObsidianIcon Kind="ObsidianIconKind.Trash" />@Text["Access.Remove.Button"]</button>
+        <button type="button" class="tracker-base-access-remove" disabled="@_busy" @onclick="RemoveAccess"><UiIcon Kind="UiIconKind.Trash" />@Text["Access.Remove.Button"]</button>
     }
 </section>

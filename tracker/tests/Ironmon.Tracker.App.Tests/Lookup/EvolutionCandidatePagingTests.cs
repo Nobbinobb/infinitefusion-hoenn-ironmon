@@ -1,5 +1,5 @@
-using Ironmon.Tracker.App.Components.Lookup;
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Sprites;
+using Ironmon.Tracker.App.Components.Lookup.Evolution;
 using Ironmon.Tracker.App.Tests.Settings;
 using Ironmon.Tracker.Connection.Areas;
 using Ironmon.Tracker.Connection.Diagnostics;
@@ -142,14 +142,17 @@ public sealed class EvolutionCandidatePagingTests
     /// </summary>
     /// <param name="speciesId">The source species.</param>
     /// <returns>The component parameters.</returns>
-    private static ParameterView Parameters(string speciesId) => ParameterView.FromDictionary(new Dictionary<string, object?>
+    private static ParameterView Parameters(string speciesId)
     {
-        [nameof(EvolutionCandidateList.SpeciesId)] = speciesId,
-        [nameof(EvolutionCandidateList.Heading)] = _runId,
-        [nameof(EvolutionCandidateList.AriaLabel)] = _runId,
-        [nameof(EvolutionCandidateList.Side)] = EvolutionCandidateSide.Head,
-        [nameof(EvolutionCandidateList.Recipe)] = new CompletedRunRecipePayload { RunId = _runId, Result = _runId, GenerationProfileId = _runId, GameVersion = _runId, IronmonVersion = _runId, Configuration = new() { WildPolicy = _runId, TrainerPolicy = _runId, UnfusionSetting = _runId }, SpeciesGenerator = new() { PoolFingerprint = _runId }, AbilityGenerator = new() { PoolFingerprint = _runId }, PlayerFusionGenerator = new() { PoolFingerprint = _runId } }
-    });
+        return ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(EvolutionCandidateList.SpeciesId)] = speciesId,
+            [nameof(EvolutionCandidateList.Heading)] = _runId,
+            [nameof(EvolutionCandidateList.AriaLabel)] = _runId,
+            [nameof(EvolutionCandidateList.Side)] = EvolutionCandidateSide.Head,
+            [nameof(EvolutionCandidateList.Recipe)] = new CompletedRunRecipePayload { RunId = _runId, Result = _runId, GenerationProfileId = _runId, GameVersion = _runId, IronmonVersion = _runId, Configuration = new() { WildPolicy = _runId, TrainerPolicy = _runId, UnfusionSetting = _runId }, SpeciesGenerator = new() { PoolFingerprint = _runId }, AbilityGenerator = new() { PoolFingerprint = _runId }, PlayerFusionGenerator = new() { PoolFingerprint = _runId } }
+        });
+    }
 
     /// <summary>
     /// Completes one request with a full page whose obtainability is still being calculated.
@@ -218,7 +221,8 @@ public sealed class EvolutionCandidatePagingTests
         /// Waits for the next outgoing request with a bounded test deadline.
         /// </summary>
         /// <returns>The next request.</returns>
-        internal async Task<TrackerMessage> ReadRequestAsync() => await _requests.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        internal async Task<TrackerMessage> ReadRequestAsync()
+            => await _requests.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     /// <summary>
@@ -268,6 +272,7 @@ public sealed class EvolutionCandidatePagingTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent resources are included.</param>
         /// <returns>An empty sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

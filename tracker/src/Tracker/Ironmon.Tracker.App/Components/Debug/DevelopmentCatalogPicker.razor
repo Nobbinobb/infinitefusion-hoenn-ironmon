@@ -16,11 +16,11 @@
            @onkeydown:stopPropagation="true" />
     @if (AllowClear && !string.IsNullOrEmpty(SelectedId))
     {
-        <button type="button" class="tools-picker-clear" aria-label="@ClearLabel" title="@ClearLabel" disabled="@Disabled" @onmousedown:preventDefault="true" @onclick="ClearAsync"><ObsidianIcon Kind="ObsidianIconKind.Close" /></button>
+        <button type="button" class="tools-picker-clear" aria-label="@ClearLabel" title="@ClearLabel" disabled="@Disabled" @onmousedown:preventDefault="true" @onclick="ClearAsync"><UiIcon Kind="UiIconKind.Close" /></button>
     }
     else
     {
-        <span class="tools-picker-chevron"><ObsidianIcon Kind="ObsidianIconKind.ChevronDown" /></span>
+        <span class="tools-picker-chevron"><UiIcon Kind="UiIconKind.ChevronDown" /></span>
     }
     @if (_open && !Disabled)
     {

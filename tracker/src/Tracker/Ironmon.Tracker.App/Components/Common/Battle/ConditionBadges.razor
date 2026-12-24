@@ -1,0 +1,8 @@
+@if (Status is { Length: > 0 } && Status != _healthy)
+{
+    <span class="condition-badge" data-status="@Status">@Text[StatusKey]</span>
+}
+@if (Confused)
+{
+    <span class="condition-badge" data-status="CONFUSION">@Text["Player.Card.Confused"]</span>
+}

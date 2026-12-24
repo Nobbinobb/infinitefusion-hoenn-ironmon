@@ -3,7 +3,7 @@ module Ironmon
   # serialized identifiers participate in deciding which effects apply.
   class DefenseRule
     attr_reader :id, :section, :active, :types, :category, :factor,
-                :conditional, :protections, :recovery, :moves
+                :conditional, :hit_condition, :protections, :recovery, :moves
 
     def initialize(id, definition, active, moves, source = nil)
       @id = id
@@ -13,6 +13,7 @@ module Ironmon
       @category = definition[:category]&.to_sym
       @factor = definition[:factor]
       @conditional = definition.fetch(:conditional, false)
+      @hit_condition = definition[:hit_condition]
       @protections = definition.fetch(:protections, [])
       @recovery = definition[:recovery]
       @moves = moves

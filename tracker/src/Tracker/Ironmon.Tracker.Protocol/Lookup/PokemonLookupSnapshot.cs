@@ -97,6 +97,11 @@ public sealed class PokemonLookupIdentitySnapshot
 public sealed class PokemonLookupOverviewSnapshot
 {
     /// <summary>
+    /// Gets generated species facts when authorized and supplied by the game.
+    /// </summary>
+    public PokemonSpeciesFacts? Facts { get; init; }
+
+    /// <summary>
     /// Gets this species’ reciprocal partner for an Experimental Doubles run.
     /// </summary>
     public PokemonRelationSnapshot? CombatPartner { get; init; }

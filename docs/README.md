@@ -30,7 +30,8 @@ not maintained guides. Their generators are listed in the tools index.
 
 ## Recent releases
 
-- [0.11.0 test release](releases/RELEASE_NOTES_0.11.0.md) introduces Experimental Doubles and a new fusion generator. Start a new save and back up old runs before opening the tracker.
+- [0.12.0 test release](releases/RELEASE_NOTES_0.12.0.md) redesigns the tracker and Setup and adds optional encounter controls.
+- [0.11.0](releases/RELEASE_NOTES_0.11.0.md) introduces Experimental Doubles and a new fusion generator. Start a new save and back up old runs before upgrading from earlier versions.
 - [0.10.2](releases/RELEASE_NOTES_0.10.2.md) updates Hoenn and .NET.
 - [0.10.1](releases/RELEASE_NOTES_0.10.1.md): smoother speed-up, responsive preparation, adjusted fusion stats, and battle fixes.
 - [0.10.0](releases/RELEASE_NOTES_0.10.0.md): fusion generation, wardrobe, achievements, and a native achievement overlay.

@@ -34,6 +34,41 @@ public sealed class GameManagementPayload
 public sealed class GameSaveSlotPayload
 {
     /// <summary>
+    /// Gets or initializes the saved play time in seconds.
+    /// </summary>
+    public long? PlaySeconds { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the file modification time in Unix seconds.
+    /// </summary>
+    public long? ModifiedSeconds { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the saved badge ownership flags in display order.
+    /// </summary>
+    public IReadOnlyList<bool>? BadgeFlags { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the saved lead's visible name.
+    /// </summary>
+    public string? LeadName { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the saved lead's level.
+    /// </summary>
+    public int? LeadLevel { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the saved lead's local sprite path.
+    /// </summary>
+    public string? LeadSpritePath { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the saved lead's visible types.
+    /// </summary>
+    public IReadOnlyList<string> LeadTypes { get; init; } = [];
+
+    /// <summary>
     /// Gets or initializes the game's manual or automatic save-slot identifier.
     /// </summary>
     public string Slot { get; init; } = string.Empty;

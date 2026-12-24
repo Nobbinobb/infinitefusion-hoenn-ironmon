@@ -1,0 +1,7 @@
+<section class="tracker-base-section-card @Class">
+    <header>
+        <h3 aria-label="@Title"><UiIcon Kind="Icon" />@if (Description is not null) { <SettingLabel Label="@Title" Description="@Description" HelpContent="@HelpContent" /> } else { @Title }</h3>
+        @HeadingContent
+    </header>
+    @ChildContent
+</section>

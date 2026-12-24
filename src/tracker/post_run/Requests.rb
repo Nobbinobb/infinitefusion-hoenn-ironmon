@@ -11,7 +11,7 @@ module Ironmon
 
   def self.tracker_pokemon_search_for_recipe(payload, recipe, visibility = nil)
     query = payload["query"].to_s.strip
-    raise TrackerLookupError.new("invalid_query", "Enter a Pokemon name to search.") if query.empty?
+    raise TrackerLookupError.new("invalid_query", "Enter a Pokemon name to search.") if query.empty? && payload["normal_only"] != true
     offset = payload["offset"].to_i
     limit = payload["limit"].to_i
     limit = 20 if limit == 0
@@ -39,6 +39,12 @@ module Ironmon
           respond_to?(:tracker_debug_search_trace)
         species_key = match["species_id"].to_s.split(":", 2)[0]
         match.merge(tracker_obtainability_mark(species_key, recipe))
+      end
+    end
+    if page.length <= 7 && (!visibility || visibility[:overview])
+      page = page.map do |match|
+        species = GameData::Species.try_get(match["species_id"].split(":", 2)[0].to_sym)
+        species ? match.merge("types" => species.types.map(&:to_s)) : match
       end
     end
     tracker_debug_search_trace("annotation_ready") if
@@ -130,6 +136,9 @@ module Ironmon
       "matches" => occurrences.slice(offset, limit) || [],
       "total" => occurrences.length
     }
+    if kind == :wild
+      response["area_total"] = occurrences.map { |row| row["route_name"] }.compact.uniq.length
+    end
     response["trainer_location_index_context_token"] = location_context if
       kind == :trainer && location_context
     return response
@@ -333,6 +342,16 @@ module Ironmon
           ),
         "fusion_materials" => { "matches" => [], "total" => 0 }
       }
+      if !visibility || visibility[:overview]
+        result["overview"]["facts"] = {
+          "category" => species.category.to_s,
+          "height" => species.height,
+          "weight" => species.weight,
+          "catch_rate" => species.catch_rate,
+          "growth_rate" => species.growth_rate.to_s,
+          "egg_groups" => Array(species.egg_groups).map(&:to_s)
+        }
+      end
     when "abilities"
       result["abilities"] = {
         "values" => tracker_lookup_abilities(species, recipe),

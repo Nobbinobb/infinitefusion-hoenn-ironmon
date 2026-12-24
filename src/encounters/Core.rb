@@ -261,8 +261,10 @@ class PokemonEncounters
   end
 
   def ironmon_choose_normal_partner(encounter_type, excluded_species,
-                                    cross_environment)
+                                    cross_environment, source = nil)
     tables = @encounter_tables || {}
+    controls = Ironmon.enabled_encounter_controls if source
+    encounter_type = source[:encounter_type].to_sym if controls
     types = if cross_environment
               tables.keys.select do |candidate|
                 candidate != encounter_type &&
@@ -273,13 +275,18 @@ class PokemonEncounters
               [encounter_type]
             end
     eligible_tables = types.map do |candidate|
+      next if controls && !Ironmon.tracker_area_encounter_table_available?(source[:map_id], candidate)
       entries = (tables[candidate] || []).select do |entry|
-        Ironmon.normal_wild_species?(entry[1]) &&
+        entry[0] > 0 && Ironmon.normal_wild_species?(entry[1]) &&
           GameData::Species.get(entry[1]).id !=
             GameData::Species.get(excluded_species).id
       end
       [candidate, entries] if !entries.empty?
     end.compact
+    if controls && !controls.changes.empty?
+      origin = cross_environment ? :standard_cross : :standard_same
+      eligible_tables = controls.partner_tables(eligible_tables, source[:entry_id], origin)
+    end
     return nil if eligible_tables.empty?
     _selected_type, entries = eligible_tables.sample
     total = entries.inject(0) { |sum, entry| sum + entry[0].to_i }
@@ -328,18 +335,21 @@ def generateWildEncounter(encounter_type)
     if isFusionForced?
       origin = :standard_same
     elsif Ironmon.overworld_encounter_environment?(encounter_type)
+      source = Ironmon.wild_source_for(encounter)
+      controls = Ironmon.enabled_encounter_controls
+      same = controls ? controls.same : Ironmon::WILD_FUSION_STANDARD_SAME_CHANCE
+      mixed = controls ? controls.mixed : Ironmon::WILD_FUSION_STANDARD_CROSS_CHANCE
       roll = rand(100)
-      if roll < Ironmon::WILD_FUSION_STANDARD_SAME_CHANCE
+      if roll < same
         origin = :standard_same
-      elsif roll < Ironmon::WILD_FUSION_STANDARD_SAME_CHANCE +
-                   Ironmon::WILD_FUSION_STANDARD_CROSS_CHANCE
+      elsif roll < same + mixed
         origin = :standard_cross
         cross_environment = true
       end
     end
     if origin
       fused_with = $PokemonEncounters.ironmon_choose_normal_partner(
-        encounter_type, encounter[0], cross_environment
+        encounter_type, encounter[0], cross_environment, source
       )
       Ironmon.fuse_wild_results(encounter, fused_with, origin) if fused_with
     end
@@ -429,6 +439,10 @@ def trigger_overworld_wild_battle
   return if $PokemonTemp.overworld_wild_battle_triggered
   $PokemonTemp.overworld_wild_battle_triggered = true
   participants = $PokemonTemp.overworld_wild_battle_participants
+  Ironmon.record_encounter_sightings(participants.filter_map do |participant|
+    source = Ironmon.wild_source_for(participant.pokemon)
+    source && source[:entry_id]
+  end)
   case participants.length
   when 0
     $PokemonTemp.overworld_wild_battle_triggered = false

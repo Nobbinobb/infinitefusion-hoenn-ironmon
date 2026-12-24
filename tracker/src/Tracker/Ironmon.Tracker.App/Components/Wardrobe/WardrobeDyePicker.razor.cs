@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Components;
 namespace Ironmon.Tracker.App.Components.Wardrobe;
 
 /// <summary>
-/// Selects native hue steps or an exact supported dye value without a continuous color picker.
+/// Selects native hue steps or an exact supported dye value with a continuous slider.
 /// </summary>
 public partial class WardrobeDyePicker
 {
     private const string _swatchPrefix = "--ow-swatch:";
+    private const int _stepDegrees = 10;
+    private static readonly (int Index, int Degrees)[] _swatches = [.. Enumerable.Range(0, 360 / _stepDegrees).Select(index => (index, index * _stepDegrees))];
 
     /// <summary>
     /// Gets or sets the localized dye label.

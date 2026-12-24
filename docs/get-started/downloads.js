@@ -11,6 +11,7 @@ const firstNewRunVersion = "0.11.0";
 const releaseCacheKey = "ironmon-get-started:releases:v1";
 const releaseCacheDuration = 5 * 60_000;
 const zipCompatibility = new Map([
+  ["1.3.4", /^0\.12\.0$/],
   ["1.3.2", /^0\.(?:10\.2|11\.0)$/],
   ["1.2.2", /^0\.(?:10\.[01]|8\.(?:[0-9]|1[0-5]))$/],
   ["6.8.0", /^0\.(?:2\.(?:[1-9]|[1-9][0-9]+)|[3-6]\.\d+|7\.[0-9])$/],
@@ -24,12 +25,11 @@ const requestError = document.querySelector("#request-error");
 const savedReleaseFeed = document.querySelector("#saved-release-feed");
 const retry = document.querySelector("#retry");
 const zipGameVersion = document.querySelector("#zip-game-version");
-const zipMatchResult = document.querySelector("#zip-match-result");
 const zipMatchStatus = document.querySelector("#zip-match-status");
 const zipMatchDownloads = document.querySelector("#zip-match-downloads");
 const zipMatchSetup = document.querySelector("#zip-match-setup");
 const zipFilter = document.querySelector("#zip-filter");
-const zipFilterLabel = document.querySelector("#zip-filter-label");
+const showAllZips = document.querySelector("#show-all-zips");
 let gameReleaseFeed = null;
 
 const game = {
@@ -150,7 +150,7 @@ function renderSetup(releases) {
 
   const setup = document.querySelector("#setup-download");
   setup.href = releaseDownloadUrl(newestInstaller, setupFilename);
-  setup.textContent = "Download Setup";
+  setup.querySelector("span").textContent = "Download Setup";
 }
 
 function showZip(release, container, flavor, filename, accessibleLabel) {
@@ -294,15 +294,17 @@ function renderGameReleases() {
   game.history.querySelector("summary").textContent = `${older.length} older ${older.length === 1 ? "release" : "releases"}`;
   game.history.querySelector("ul").replaceChildren(...older);
 
-  zipFilter.hidden = !gameVersion;
-  zipMatchResult.hidden = !gameVersion;
-  zipMatchDownloads.hidden = !rows.length;
-  zipMatchSetup.hidden = rows.length > 0;
-  if (!gameVersion) return;
+  zipFilter.value = gameVersion;
+  showAllZips.hidden = !gameVersion;
+  zipMatchDownloads.hash = gameVersion ? "#ironmon" : "#releases";
+  zipMatchDownloads.textContent = gameVersion ? "View matching ZIPs →" : "Browse all ZIPs →";
+  zipMatchDownloads.hidden = Boolean(gameVersion) && !rows.length;
+  zipMatchSetup.hidden = !zipMatchDownloads.hidden;
+  if (!gameVersion) {
+    zipMatchStatus.textContent = "Choose your game version to find compatible ZIPs.";
+    return;
+  }
 
-  zipFilterLabel.textContent = gameVersion === "other"
-    ? "Game version not listed"
-    : `Matching ${zipGameVersion.selectedOptions[0].textContent}`;
   const recommended = matches.sort((a, b) =>
     Number(a.release.prerelease) - Number(b.release.prerelease)
     || b.version.localeCompare(a.version, "en", { numeric: true })
@@ -353,11 +355,14 @@ async function refreshReleases() {
     gameReleaseFeed = feed;
     renderSetup(feed.releases);
     zipGameVersion.disabled = false;
+    zipFilter.disabled = false;
     renderGameReleases();
     renderUpdaterHistory(feed.releases);
     savedReleaseFeed.hidden = !feed.saved;
+    document.querySelector("#zip-saved-feed").hidden = !feed.saved;
   } catch {
     requestError.hidden = false;
+    zipMatchStatus.textContent = "The release list is unavailable. Open Releases to try again or visit GitHub.";
     game.status.hidden = true;
     updater.status.hidden = true;
   } finally {
@@ -367,16 +372,79 @@ async function refreshReleases() {
   }
 }
 
-retry.addEventListener("click", refreshReleases);
-zipGameVersion.addEventListener("change", renderGameReleases);
-document.querySelector("#find-matching-zip").addEventListener("click", () => {
-  document.querySelector("#install-paths").open = true;
-  document.querySelector("#install-zip").checked = true;
-  zipGameVersion.focus({ preventScroll: true });
-});
-document.querySelector("#show-all-zips").addEventListener("click", () => {
-  zipGameVersion.value = "";
+function selectGameVersion(version) {
+  zipGameVersion.value = version;
+  game.history.open = false;
   renderGameReleases();
-  document.querySelector("#ironmon-title").focus({ preventScroll: true });
+}
+
+function markCurrentLink(selector, hash, current) {
+  for (const link of document.querySelectorAll(selector)) {
+    if (link.hash === hash) link.setAttribute("aria-current", current);
+    else link.removeAttribute("aria-current");
+  }
+}
+
+function showPage() {
+  const hash = location.hash;
+  const showUpdater = hash === "#standalone-updater";
+  const releaseType = showUpdater || hash === "#ironmon";
+  const showReleases = releaseType || hash === "#releases";
+  const switchingType = releaseType && !document.querySelector(".release-heading").hidden;
+  const page = showReleases ? "releases" : "start";
+  for (const section of document.querySelectorAll("[data-page]")) {
+    section.hidden = section.dataset.page !== page;
+  }
+
+  const pageHash = showReleases ? "#releases" : "#get-started";
+  document.title = showReleases ? "Downloads & releases · Ironmon" : "Get started · Ironmon";
+  document.querySelector(".skip-link").hash = pageHash;
+  markCurrentLink(".site-nav a", pageHash, "page");
+  markCurrentLink(".release-options a", showUpdater ? "#standalone-updater" : "#ironmon", "location");
+  document.querySelector("#ironmon").hidden = showUpdater;
+  document.querySelector("#standalone-updater").hidden = !showUpdater;
+  zipFilter.hidden = showUpdater;
+
+  if (hash === "#releases" && gameReleaseFeed && zipGameVersion.value) selectGameVersion("");
+  if (switchingType) {
+    document.querySelector(".release-options [aria-current]").focus({ preventScroll: true });
+  } else if (showReleases || hash === "#get-started") {
+    window.scrollTo(0, 0);
+    document.querySelector("main").focus({ preventScroll: true });
+  } else if (hash) {
+    showLinkedPanel(hash);
+  }
+}
+
+function showLinkedPanel(hash) {
+  for (const choice of document.querySelectorAll(".choice-picker input")) {
+    if (choice.getAttribute("aria-controls") !== hash.slice(1)) continue;
+    choice.checked = true;
+    choice.closest(".panel").scrollIntoView();
+    const focus = choice.id === "install-zip" && !zipGameVersion.disabled ? zipGameVersion : choice;
+    focus.focus({ preventScroll: true });
+    return;
+  }
+}
+
+for (const option of Array.from(zipGameVersion.options).slice(1)) {
+  zipFilter.append(option.cloneNode(true));
+}
+
+document.querySelector("#windows-warning-button").addEventListener("click", () => {
+  document.querySelector("#windows-warning").showModal();
 });
+retry.addEventListener("click", refreshReleases);
+zipGameVersion.addEventListener("change", () => selectGameVersion(zipGameVersion.value));
+zipFilter.addEventListener("change", () => selectGameVersion(zipFilter.value));
+showAllZips.addEventListener("click", () => {
+  selectGameVersion("");
+  zipFilter.focus();
+});
+zipMatchSetup.addEventListener("click", () => {
+  selectGameVersion("");
+  document.querySelector("#install-new").checked = true;
+});
+window.addEventListener("hashchange", showPage);
+showPage();
 refreshReleases();

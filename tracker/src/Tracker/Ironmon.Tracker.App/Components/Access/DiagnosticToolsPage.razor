@@ -1,10 +1,15 @@
-<section class="diagnostic-tools obsidian" aria-label="@Text["Diagnostics.Page.Title"]">
-    <header class="diagnostic-page-heading">
-        @if (_toolsSelected && ToolsAvailable)
+<section class="diagnostic-tools tracker-base" aria-label="@Text["Diagnostics.Page.Title"]">
+    <header class="diagnostic-page-heading prism-page-heading">
+        @if (BackRequested.HasDelegate)
         {
-            <button type="button" class="diagnostic-page-switch diagnostic-page-back" @onclick="ShowAccess"><ObsidianIcon Kind="ObsidianIconKind.ArrowRight" />@Text["Diagnostics.Page.Access"]<ObsidianIcon Kind="ObsidianIconKind.Key" /></button>
+            <button type="button" class="prism-page-back" aria-label="@Text["Prism.Back"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
+            <h2>@Text[_toolsSelected && ToolsAvailable ? "Diagnostics.Page.Tools" : "Access.Page.Title"]</h2>
+        }
+        else if (_toolsSelected && ToolsAvailable)
+        {
+            <button type="button" class="diagnostic-page-switch diagnostic-page-back" @onclick="ShowAccess"><UiIcon Kind="UiIconKind.ArrowRight" />@Text["Diagnostics.Page.Access"]<UiIcon Kind="UiIconKind.Key" /></button>
             <h2>@Text["Debug.Inspector.IronmonInspector"]</h2>
-            <span class="diagnostic-page-authorized"><ObsidianIcon Kind="ObsidianIconKind.ShieldCheck" />@Text["Debug.Inspector.Authorized"]</span>
+            <span class="diagnostic-page-authorized"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Debug.Inspector.Authorized"]</span>
         }
         else
         {
@@ -12,14 +17,14 @@
             <h2>@Text["Access.Page.Title"]</h2>
             @if (ToolsAvailable)
             {
-                <button type="button" class="diagnostic-page-switch" @onclick="ShowTools"><ObsidianIcon Kind="ObsidianIconKind.Wrench" />@Text["Diagnostics.Page.Tools"]<ObsidianIcon Kind="ObsidianIconKind.ArrowRight" /></button>
+                <button type="button" class="diagnostic-page-switch" @onclick="ShowTools"><UiIcon Kind="UiIconKind.Wrench" />@Text["Diagnostics.Page.Tools"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             }
         }
     </header>
 
     @if (_toolsSelected && ToolsAvailable)
     {
-        <DebugInspector Player="@Player" Enemies="@Enemies" GameRoot="@GameRoot" ShowHeading="false" MemberSelector="@MemberSelector" />
+        <DebugInspector Roster="@Roster" Player="@Player" Enemies="@Enemies" GameRoot="@GameRoot" ShowHeading="false" MemberSelector="@MemberSelector" />
     }
     else
     {

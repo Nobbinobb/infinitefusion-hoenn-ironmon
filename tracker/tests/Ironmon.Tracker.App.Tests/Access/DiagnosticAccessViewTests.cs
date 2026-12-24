@@ -25,10 +25,12 @@ public sealed class DiagnosticAccessViewTests
     private const string _keyId = "access-view-key";
     private const string _unknownCapability = "future.preview_capability";
     private const string _tokenId = "access-view-token";
+    private const string _preview = "access";
     private const string _tokenInput = "id=\"diagnostic-access-token\"";
     private const string _activate = "ActivateAsync";
     private const string _update = "UpdateToken";
     private const string _remove = "RemoveAccess";
+    private const string _permissions = "TogglePermissions";
     private const string _identifiers = "ToggleIdentifiers";
     private const string _snapshotField = "_snapshot";
     private const string _changed = "HandleAccessChanged";
@@ -52,6 +54,8 @@ public sealed class DiagnosticAccessViewTests
             Assert.Equal(DiagnosticAccessState.Active, service.Snapshot.State);
             Assert.DoesNotContain(_tokenInput, html());
             Assert.DoesNotContain(_tokenId, html());
+            Assert.Contains("Show all", html());
+            await InvokeAsync(page, _permissions);
             Assert.Contains("Included grants", html());
             Assert.Contains(_unknownCapability, html());
             Assert.DoesNotContain(_unknownCapability, service.Snapshot.EffectiveCapabilities);
@@ -81,10 +85,15 @@ public sealed class DiagnosticAccessViewTests
     [Fact]
     public async Task DeveloperOverrideListsEveryLocalizedPermission()
     {
-        await RenderAsync(true, (page, html, service, token) =>
+        await RenderAsync(true, async (page, html, service, token) =>
         {
             Assert.DoesNotContain(_tokenInput, html());
             Assert.DoesNotContain("Remove diagnostic access", html());
+            Ironmon.Tracker.App.Tests.Settings.RunManagementViewTests.ExportPreview(_preview, html());
+            Assert.Equal(5, html().Split("<li>").Length - 1);
+            Assert.Contains("Show all", html());
+            await InvokeAsync(page, _permissions);
+            Assert.Contains("Show less", html());
             Localizer text = new();
             foreach (string capability in DiagnosticCapabilityCatalog.KnownIds)
             {
@@ -93,7 +102,8 @@ public sealed class DiagnosticAccessViewTests
                 Assert.Contains(name, System.Net.WebUtility.HtmlDecode(html()));
             }
 
-            return Task.CompletedTask;
+            await InvokeAsync(page, _permissions);
+            Assert.Equal(5, html().Split("<li>").Length - 1);
         });
     }
 
@@ -121,6 +131,7 @@ public sealed class DiagnosticAccessViewTests
             Assert.Contains(expired ? "Diagnostic access expired" : "Stored access is invalid", html());
             if (expired)
             {
+                await InvokeAsync(page, _permissions);
                 Assert.Contains("Auto-revive", html());
             }
             else
@@ -215,7 +226,8 @@ public sealed class DiagnosticAccessViewTests
         /// <param name="identifier">The browser operation, which is ignored.</param>
         /// <param name="args">The operation arguments, which are ignored.</param>
         /// <returns>A completed value task containing the default result.</returns>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+            => ValueTask.FromResult(default(TValue)!);
 
         /// <summary>
         /// Delegates to the immediate no-op implementation without observing cancellation.
@@ -225,7 +237,8 @@ public sealed class DiagnosticAccessViewTests
         /// <param name="cancellationToken">The cancellation token, which is ignored.</param>
         /// <param name="args">The operation arguments, which are ignored.</param>
         /// <returns>A completed value task containing the default result.</returns>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<TValue>(identifier, args);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+            => InvokeAsync<TValue>(identifier, args);
     }
 
     /// <summary>
@@ -276,6 +289,7 @@ public sealed class DiagnosticAccessViewTests
         /// </summary>
         /// <param name="includeParentCultures">Whether to include parent cultures.</param>
         /// <returns>An empty sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

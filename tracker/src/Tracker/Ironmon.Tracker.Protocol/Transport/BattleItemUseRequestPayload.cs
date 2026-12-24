@@ -23,6 +23,11 @@ public sealed class BattleItemUseRequestPayload
     public int? MoveIndex { get; init; }
 
     /// <summary>
+    /// Gets the original party move identity for rejecting a reordered PP target.
+    /// </summary>
+    public string? MoveId { get; init; }
+
+    /// <summary>
     /// Gets or initializes the selected opposing battler position when relevant.
     /// </summary>
     public int? TargetPosition { get; init; }

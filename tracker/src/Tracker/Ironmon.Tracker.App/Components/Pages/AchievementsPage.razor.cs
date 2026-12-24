@@ -37,6 +37,23 @@ public partial class AchievementsPage : IAsyncDisposable
     private bool _loading = true;
     private bool _refreshing;
     private bool _unavailable;
+    private const int PageSize = 5;
+    private int _page;
+
+    /// <summary>
+    /// Gets the filtered page count, retaining one position while no results match.
+    /// </summary>
+    private int PageCount => Math.Max(1, (_visible.Count + PageSize - 1) / PageSize);
+
+    /// <summary>
+    /// Gets the filtered achievements on the selected page.
+    /// </summary>
+    private IEnumerable<UnlockedAchievement> PageAchievements => _visible.Skip(_page * PageSize).Take(PageSize);
+
+    /// <summary>
+    /// Gets the bounded page number window around the current page.
+    /// </summary>
+    private IEnumerable<int> PageNumbers => Enumerable.Range(Math.Clamp(_page - 1, 0, Math.Max(0, PageCount - 3)), Math.Min(3, PageCount));
 
     /// <summary>
     /// Gets or initializes the shared durable collection and achievement service.
@@ -63,6 +80,20 @@ public partial class AchievementsPage : IAsyncDisposable
     }
 
     /// <summary>
+    /// Stops and drains the refresh loop when returning to the tracker.
+    /// </summary>
+    /// <returns>A value task completing after timer and cancellation resources are released.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        _timer.Dispose();
+        if (_refresh is not null)
+            await _refresh;
+
+        _lifetime.Dispose();
+    }
+
+    /// <summary>
     /// Loads only revealed records and starts a bounded refresh loop.
     /// </summary>
     /// <returns>A task completing after the initial earned list has loaded.</returns>
@@ -70,6 +101,22 @@ public partial class AchievementsPage : IAsyncDisposable
     {
         await RefreshAsync();
         _refresh = PollAsync();
+    }
+
+    /// <summary>
+    /// Changes the visible page within the current result set.
+    /// </summary>
+    /// <param name="index">The zero-based page index.</param>
+    private void SelectPage(int index)
+        => _page = Math.Clamp(index, 0, PageCount - 1);
+
+    /// <summary>
+    /// Starts from the first match after a change to the query or sort order.
+    /// </summary>
+    private void ResetResults()
+    {
+        _page = 0;
+        UpdateVisibleAchievements();
     }
 
     /// <summary>
@@ -131,6 +178,7 @@ public partial class AchievementsPage : IAsyncDisposable
         };
 
         _visible = [.. ordered.ThenBy(achievement => achievement.Number)];
+        _page = Math.Min(_page, PageCount - 1);
     }
 
     /// <summary>
@@ -139,7 +187,7 @@ public partial class AchievementsPage : IAsyncDisposable
     private void ClearSearch()
     {
         _query = string.Empty;
-        UpdateVisibleAchievements();
+        ResetResults();
     }
 
     /// <summary>
@@ -199,7 +247,8 @@ public partial class AchievementsPage : IAsyncDisposable
     /// </summary>
     /// <param name="unlockedAt">The original durable unlock time.</param>
     /// <returns>The invariant round-trip timestamp for the HTML time element.</returns>
-    private static string FormatTimestamp(DateTimeOffset unlockedAt) => unlockedAt.ToString(_timestampFormat, CultureInfo.InvariantCulture);
+    private static string FormatTimestamp(DateTimeOffset unlockedAt)
+        => unlockedAt.ToString(_timestampFormat, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Polls the single writer queue without retaining a subscription after navigation.
@@ -221,19 +270,5 @@ public partial class AchievementsPage : IAsyncDisposable
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
         }
-    }
-
-    /// <summary>
-    /// Stops and drains the refresh loop when returning to the tracker.
-    /// </summary>
-    /// <returns>A value task completing after timer and cancellation resources are released.</returns>
-    public async ValueTask DisposeAsync()
-    {
-        await _lifetime.CancelAsync();
-        _timer.Dispose();
-        if (_refresh is not null)
-            await _refresh;
-
-        _lifetime.Dispose();
     }
 }

@@ -3,6 +3,7 @@ module Ironmon
     # Project semantic effects, without reverse-mapping serialized IDs or names.
     def build_compact_effects
       protections = @rules.reject { |rule| rule.active == false }.flat_map do |rule|
+        next [] if rule.hit_condition == "named" && @result["damage_profiles_deferred"]
         effects = rule.protections.flat_map do |effect|
           [effect] + @catalog.fetch(:protection_implications, {}).fetch(effect.to_sym, [])
         end

@@ -4,18 +4,19 @@
 <div class="tracker-controls">
     @if (ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected && ConnectionState.Snapshot.Game?.ControlOverridesSupported != true)
     {
-        <p class="obsidian-setting-error" role="alert">Update the Ironmon game scripts to use game control overrides.</p>
+        <p class="tracker-base-setting-error" role="alert">Update the Ironmon game scripts to use game control overrides.</p>
     }
     @if (Shortcuts.ControllerError is not null)
     {
-        <p class="obsidian-setting-error" role="alert">@Shortcuts.ControllerError</p>
+        <p class="tracker-base-setting-error" role="alert">@Shortcuts.ControllerError</p>
     }
+    <section class="prism-control-profile">
     <div class="tracker-controls-profile-heading">
-        <ObsidianSettingLabel Label="Control profile" ControlId="@_profileControlId" Description="@_profileHelp" />
+        <SettingLabel Label="Control profile" ControlId="@_profileControlId" Description="@_profileHelp" />
         <div class="tracker-controls-profile-tools">
             <span class="tracker-controls-status" data-connected="@(_controllerIdentity is null || IsConnected(_controllerIdentity))">@ProfileStatus</span>
             <button type="button" class="tracker-controls-reset" title="Restore profile defaults" aria-label="Restore profile defaults" @onclick="RestoreDefaults">
-                <ObsidianIcon Kind="ObsidianIconKind.Reset" />
+                <UiIcon Kind="UiIconKind.Reset" /> @Text["Prism.Reset"]
             </button>
         </div>
     </div>
@@ -26,15 +27,16 @@
             <option value="@controller.Identity">@controller.Name</option>
         }
     </select>
+    </section>
     <div class="tracker-controls-categories" role="tablist" aria-label="Control categories">
         @foreach (int category in Enumerable.Range(0, ControlCatalog.Groups.Count))
         {
-            <button id="@CategoryId(category)" type="button" role="tab" aria-controls="@_actionsPanelId" aria-selected="@((_selectedGroup == category).ToString().ToLowerInvariant())" tabindex="@(_selectedGroup == category ? 0 : -1)" @ref="_categoryButtons[category]" @onclick="() => SelectCategory(category)" @onkeydown="args => HandleCategoryKey(args, category)">@ControlCatalog.Groups[category].Label</button>
+            <button id="@CategoryId(category)" type="button" role="tab" aria-controls="@_actionsPanelId" aria-selected="@((_selectedGroup == category).ToString().ToLowerInvariant())" tabindex="@(_selectedGroup == category ? 0 : -1)" @ref="_categoryButtons[category]" @onclick="() => SelectCategory(category)" @onkeydown="args => HandleCategoryKey(args, category)"><UiIcon Kind="CategoryIcons[category]" />@ControlCatalog.Groups[category].Label</button>
         }
     </div>
     @if (_error is not null)
     {
-        <p class="obsidian-setting-error" role="alert">@_error</p>
+        <p class="tracker-base-setting-error" role="alert">@_error</p>
     }
     @if (ExistingConflictWarning is string conflictWarning)
     {
@@ -70,10 +72,18 @@
             </tbody>
         </table>
     </section>
-    @if (Shortcuts.CaptureAction is string actionId)
+    <div class="prism-control-tip"><UiIcon Kind="UiIconKind.Crosshair" />@Text["Prism.Bind"]</div>
+    @if (CaptureAction is { } currentAction)
     {
-        <ObsidianDialog Title="@ControlCatalog.Actions.Single(action => action.Id == actionId).Label" Eyebrow="@CaptureContext" Closed="Shortcuts.CancelCapture" Class="tracker-controls-dialog">
-            <p class="tracker-controls-capture-instruction">Press a key, button, or combination, then release it.</p>
+        <ModalDialog Title="@currentAction.Label" Closed="Shortcuts.CancelCapture" Class="tracker-controls-dialog">
+            <p class="prism-binding-context">@CaptureContext</p>
+            <div class="prism-current-binding">
+                @Text["Prism.CurrentBinding"]
+                <span aria-label="@BindingAccessibleLabel(currentAction, _captureSlot)">
+                    <ControlBindingChip Keyboard="@KeyboardChord(currentAction, _captureSlot)" Controller="@ControllerChord(currentAction, _captureSlot)" PlayStation="@IsPlayStation" />
+                </span>
+            </div>
+            <p class="tracker-controls-capture-instruction">@Text["Prism.PressInput"]</p>
             <div class="tracker-controls-capture-input" tabindex="0" @ref="_captureRoot" @onkeydown="Shortcuts.CaptureKeyDown" @onkeyup="Shortcuts.CaptureKeyUp" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true" @onkeydown:preventDefault="true">
                 @if (Shortcuts.CaptureReady)
                 {
@@ -83,7 +93,7 @@
                 }
                 else
                 {
-                    <span role="status">Waiting for input…</span>
+                    <span role="status">@Text["Prism.WaitInput"]</span>
                 }
             </div>
             @if (SelectedController?.Mapped == true)
@@ -99,17 +109,17 @@
             }
             @if (_error is not null || Shortcuts.BindingError is not null)
             {
-                <p class="obsidian-setting-error" role="alert">@(_error ?? Shortcuts.BindingError)</p>
+                <p class="tracker-base-setting-error" role="alert">@(_error ?? Shortcuts.BindingError)</p>
             }
             @if (Shortcuts.CaptureWarning is string captureWarning)
             {
                 <p class="tracker-controls-warning" role="alert">@captureWarning</p>
             }
             <div class="tracker-controls-dialog-actions">
-                <button type="button" class="obsidian-settings-link" @onclick="ClearCapture">Clear binding</button>
-                <button type="button" class="obsidian-settings-button" @onclick="Shortcuts.CancelCapture">Cancel</button>
-                <button type="button" class="obsidian-settings-button obsidian-settings-primary" @ref="_useBindingButton" disabled="@(!Shortcuts.CaptureReady)" @onclick="UseCapture">Use binding</button>
+                <button type="button" class="tracker-base-settings-link" @onclick="ClearCapture">@Text["Prism.ClearBinding"]</button>
+                <button type="button" class="tracker-base-settings-button" @onclick="Shortcuts.CancelCapture">@Text["Settings.Sprites.Cancel"]</button>
+                <button type="button" class="tracker-base-settings-button tracker-base-settings-primary" @ref="_useBindingButton" disabled="@(!Shortcuts.CaptureReady)" @onclick="UseCapture">@Text["Prism.UseBinding"]</button>
             </div>
-        </ObsidianDialog>
+        </ModalDialog>
     }
 </div>

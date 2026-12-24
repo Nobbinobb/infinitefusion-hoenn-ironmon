@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Resources;
-using Ironmon.Tracker.App.Components.Lookup;
+using Ironmon.Tracker.App.Components.Lookup.Evolution;
 using Ironmon.Tracker.Protocol.Lookup;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -282,6 +282,7 @@ public sealed class EvolutionGraphPresentationTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent resources should be included.</param>
         /// <returns>An empty resource sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

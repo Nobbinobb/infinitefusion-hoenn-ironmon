@@ -9,7 +9,7 @@ module Ironmon
       if @ability_definition[:contact_factor]
         add_rule("contact_#{@ability}", {
           section: :modifiers, factor: @ability_definition[:contact_factor],
-          conditional: true
+          conditional: true, hit_condition: "contact"
         }, @ability_active, source)
       end
     end

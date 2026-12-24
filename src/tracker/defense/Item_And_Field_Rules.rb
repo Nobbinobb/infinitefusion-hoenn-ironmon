@@ -16,7 +16,12 @@ module Ironmon
 
     def field_rules
       return if !@battle
-      [@catalog[:weather].fetch(@weather, []), @catalog[:terrain].fetch(@terrain, [])].flatten.each do |definition|
+      @catalog[:weather].fetch(@weather, []).each { |definition| add_rule(definition[:id], definition) }
+      @catalog[:terrain].fetch(@terrain, []).each do |definition|
+        if definition[:conditional]
+          condition = definition.fetch(:move_names, []).empty? ? "grounded" : "named"
+          definition = definition.merge(hit_condition: condition)
+        end
         add_rule(definition[:id], definition)
       end
       @catalog[:side].each do |effect, definition|

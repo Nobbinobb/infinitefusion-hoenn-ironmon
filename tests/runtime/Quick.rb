@@ -56,7 +56,10 @@ begin
     ["early battle levels", "Early-Balance.rb"],
     ["battle move reordering", "Battle-Move-Swap.rb"],
     ["automatic battle party", "Battle-Party-Selection.rb"],
-    ["feature settings", "Feature-Settings.rb"]
+    ["feature settings", "Feature-Settings.rb"],
+    ["encounter controls", "Encounter-Controls.rb"],
+    ["battle item advice", "Battle-Item-Advice.rb"],
+    ["verified sprite credits", "Sprite-Artist-Credits.rb"]
   ].each do |name, file|
     case_started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     load File.join(source_root, "tests/runtime", file)

@@ -5,57 +5,20 @@ using Microsoft.AspNetCore.Components;
 namespace Ironmon.Tracker.App.Components.Wardrobe;
 
 /// <summary>
-/// Edits a game-issued wardrobe in the approved compact Obsidian dialog.
+/// Edits a game-issued wardrobe in the compact Dusk room.
 /// </summary>
-public partial class WardrobeDialog : IAsyncDisposable
+public partial class WardrobeDialog : IDisposable
 {
-    /// <summary>
-    /// Defines the explicit saved-outfit form operations.
-    /// </summary>
-    private enum ProfileForm
-    {
-        /// <summary>
-        /// Displays no saved-outfit form.
-        /// </summary>
-        None = 0,
-        /// <summary>
-        /// Creates a named saved outfit.
-        /// </summary>
-        New = 1,
-        /// <summary>
-        /// Renames a saved outfit.
-        /// </summary>
-        Rename = 2,
-        /// <summary>
-        /// Explicitly replaces a saved outfit.
-        /// </summary>
-        Replace = 3,
-        /// <summary>
-        /// Confirms saved-outfit removal.
-        /// </summary>
-        Delete = 4
-    }
-
-    /// <summary>
-    /// Defines the small explicit purchase and discard confirmations.
-    /// </summary>
-    private enum Confirmation
-    {
-        /// <summary>
-        /// Displays the ordinary editor.
-        /// </summary>
-        None = 0,
-        /// <summary>
-        /// Confirms one permanent purchase.
-        /// </summary>
-        Purchase = 1,
-        /// <summary>
-        /// Confirms appearance changes being discarded.
-        /// </summary>
-        Discard = 2
-    }
-
-    private const string _swatchPrefix = "--ow-swatch:";
+    private const string _savedLooksKey = "Prism.Wardrobe.Saved";
+    private static readonly (string Category, string Label)[] _categories =
+    [
+        (WardrobeProtocol.Clothes, WardrobeUi.Outfits),
+        (WardrobeProtocol.Hair, WardrobeUi.Hair),
+        (WardrobeProtocol.Hat, WardrobeUi.Extras),
+        (WardrobeUi.ColorsCategory, WardrobeUi.Colors),
+        (WardrobeUi.ProfilesCategory, _savedLooksKey)
+    ];
+    private static readonly int[] _skinTones = [1, 2, 3, 4, 5, 6];
     private const string _editedSuffix = " *";
     private const string _selectedItemClass = "ow-item selected";
     private const string _itemClass = "ow-item";
@@ -69,8 +32,6 @@ public partial class WardrobeDialog : IAsyncDisposable
     private HashSet<string> _owned = new(StringComparer.Ordinal);
     private WardrobeAppearancePayload? _imageAppearance;
     private string? _observedWardrobe;
-    private string? _observedLoadedProfile;
-    private string? _chosenProfile;
     private string? _mainImage;
     private string? _error;
     private string? _previewError;
@@ -82,7 +43,17 @@ public partial class WardrobeDialog : IAsyncDisposable
     private string _view = WardrobeProtocol.Portrait;
     private string _filter = WardrobeUi.AllFilter;
     private string _search = string.Empty;
-    private string _colorTarget = WardrobeProtocol.HairColor;
+    private string _colorTarget = WardrobeProtocol.ClothesColor;
+    private static readonly (string Key, string Label)[] Filters = [(WardrobeUi.AllFilter, AllKey), (WardrobeUi.OwnedFilter, WardrobeUi.Owned), (WardrobeUi.LockedFilter, LockedKey)];
+    private static readonly (string Field, string Label)[] DyeTargets = [(WardrobeProtocol.ClothesColor, OutfitKey), (WardrobeProtocol.HairColor, WardrobeUi.Hair), (WardrobeProtocol.HatColor, ExtraOneKey), (WardrobeProtocol.Hat2Color, ExtraTwoKey), (WardrobeProtocol.BikeColor, WardrobeUi.Bike)];
+    private const string AllKey = "Prism.All";
+    private const string LockedKey = "Prism.Locked";
+    private const string OutfitKey = "Prism.Outfit";
+    private const string ExtraOneKey = "Prism.Extra1";
+    private const string ExtraTwoKey = "Prism.Extra2";
+    private const string PurchaseFailedKey = "Prism.PurchaseFailed";
+    private string? _unconfirmedPiece;
+    private bool _reconcileFailed;
     private IReadOnlyDictionary<int, string> _baseColors = new Dictionary<int, string>();
     private IReadOnlyDictionary<int, string> _skinColors = new Dictionary<int, string>();
     private IReadOnlyList<string> _dyeColors = [];
@@ -90,11 +61,22 @@ public partial class WardrobeDialog : IAsyncDisposable
     private int _imageGeneration;
     private bool _refreshImages;
     private bool _busy;
-    private bool _maximized;
+    private bool _zoomed;
     private bool _disposed;
     private bool _wasConnected;
     private ProfileForm _form;
     private Confirmation _confirmation;
+
+    /// <summary>
+    /// Gets the available base colors of the selected hairstyle, including while editing the color tab.
+    /// </summary>
+    private IReadOnlyList<int> HairVariants => Client.Catalog.FirstOrDefault(item => item.Category == WardrobeProtocol.Hair && item.Id == HairId)?.Variants ?? [];
+
+    /// <summary>
+    /// Gets whether the active dye slot lacks an accessory.
+    /// </summary>
+    private bool EmptyDyeTarget => (_colorTarget == WardrobeProtocol.HatColor && string.IsNullOrEmpty(Appearance.Hat))
+        || (_colorTarget == WardrobeProtocol.Hat2Color && string.IsNullOrEmpty(Appearance.Hat2));
 
     /// <summary>
     /// Gets or sets the last acknowledged game-owned session.
@@ -115,12 +97,6 @@ public partial class WardrobeDialog : IAsyncDisposable
     private TrackerRequestClient Requests { get; set; } = null!;
 
     /// <summary>
-    /// Gets native tracker-window expansion and restoration.
-    /// </summary>
-    [Inject]
-    private TrackerWindowService WindowService { get; set; } = null!;
-
-    /// <summary>
     /// Gets the game-only wardrobe controller.
     /// </summary>
     private TrackerWardrobeClient Client => Requests.Wardrobe;
@@ -128,17 +104,12 @@ public partial class WardrobeDialog : IAsyncDisposable
     /// <summary>
     /// Gets whether mutation controls must be unavailable.
     /// </summary>
-    private bool Disabled => _busy || !Connected;
+    private bool Disabled => _busy || !Connected || _unconfirmedPiece is not null;
 
     /// <summary>
     /// Gets the native draft currently shown by the dialog.
     /// </summary>
     private WardrobeAppearancePayload Appearance => _state.Appearance;
-
-    /// <summary>
-    /// Gets the classes for the compact or expanded dialog.
-    /// </summary>
-    private string DialogClass => _maximized ? WardrobeUi.ExpandedDialogClass : WardrobeUi.NormalDialogClass;
 
     /// <summary>
     /// Gets the display identity of the appearance's save slot.
@@ -199,12 +170,12 @@ public partial class WardrobeDialog : IAsyncDisposable
     /// <summary>
     /// Gets the number of thumbnails shown on one compact page.
     /// </summary>
-    private int PageSize => _category == WardrobeProtocol.Hair ? 3 : 6;
+    private int PageSize => _category == WardrobeUi.ProfilesCategory ? 3 : 6;
 
     /// <summary>
     /// Gets whether the fixed footer should display catalogue or saved-outfit navigation.
     /// </summary>
-    private bool Browsing => _category != WardrobeUi.ColorsCategory && _confirmation == Confirmation.None && _form == ProfileForm.None;
+    private bool Browsing => _category != WardrobeUi.ColorsCategory;
 
     /// <summary>
     /// Gets the filtered item or saved-outfit count for the fixed footer.
@@ -227,6 +198,18 @@ public partial class WardrobeDialog : IAsyncDisposable
     private IReadOnlyList<WardrobeCatalogItemPayload> VisibleItems => [.. FilteredItems.Skip(Math.Min(_page, PageCount - 1) * PageSize).Take(PageSize)];
 
     /// <summary>
+    /// Cancels outstanding preview requests when the game closes this editor.
+    /// </summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        CancelImages();
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
     /// Observes only monotonically accepted parameters and schedules native previews after rendering.
     /// </summary>
     protected override void OnParametersSet()
@@ -238,7 +221,6 @@ public partial class WardrobeDialog : IAsyncDisposable
             _previewCache.Clear();
             _thumbnails.Clear();
             _profileImages.Clear();
-            _chosenProfile = Snapshot.LoadedProfileId;
             _category = WardrobeProtocol.Clothes;
             _page = 0;
         }
@@ -248,11 +230,8 @@ public partial class WardrobeDialog : IAsyncDisposable
 
         _owned = new(_state.OwnedKeys, StringComparer.Ordinal);
         _page = Math.Clamp(_page, 0, PageCount - 1);
-        if (_observedLoadedProfile != _state.LoadedProfileId)
-        {
-            _observedLoadedProfile = _state.LoadedProfileId;
-            _chosenProfile = _state.LoadedProfileId;
-        }
+        if (Connected && !_wasConnected)
+            _reconcileFailed = false;
 
         if (!_busy && Connected && (newSession || !_wasConnected || _imageAppearance != Appearance))
             _refreshImages = true;
@@ -270,6 +249,15 @@ public partial class WardrobeDialog : IAsyncDisposable
     /// <returns>Completion after the current preview job has finished or become obsolete.</returns>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_unconfirmedPiece is not null && !_reconcileFailed && !_busy && Connected && !_disposed)
+        {
+            await ReconcileAsync();
+            if (!_disposed)
+                StateHasChanged();
+
+            return;
+        }
+
         if (_refreshImages && !_busy && Connected && !_disposed)
         {
             _refreshImages = false;
@@ -311,53 +299,80 @@ public partial class WardrobeDialog : IAsyncDisposable
     /// <param name="appearance">The native appearance.</param>
     /// <param name="field">The native hue field.</param>
     /// <returns>The hue in degrees.</returns>
-    private static int DyeValue(WardrobeAppearancePayload appearance, string field) => field switch
+    private static int DyeValue(WardrobeAppearancePayload appearance, string field)
     {
-        WardrobeProtocol.HairColor => appearance.HairColor,
-        WardrobeProtocol.ClothesColor => appearance.ClothesColor,
-        WardrobeProtocol.HatColor => appearance.HatColor,
-        WardrobeProtocol.Hat2Color => appearance.Hat2Color,
-        WardrobeProtocol.BikeColor => appearance.BikeColor,
-        _ => throw new ArgumentException("Invalid wardrobe dye field.", nameof(field))
-    };
+        return field switch
+        {
+            WardrobeProtocol.HairColor => appearance.HairColor,
+            WardrobeProtocol.ClothesColor => appearance.ClothesColor,
+            WardrobeProtocol.HatColor => appearance.HatColor,
+            WardrobeProtocol.Hat2Color => appearance.Hat2Color,
+            WardrobeProtocol.BikeColor => appearance.BikeColor,
+            _ => throw new ArgumentException("Invalid wardrobe dye field.", nameof(field))
+        };
+    }
 
     /// <summary>
     /// Gets the localized label key for one supported hue field.
     /// </summary>
     /// <param name="field">The native hue field.</param>
     /// <returns>The label resource key.</returns>
-    private static string DyeLabel(string field) => field switch
+    private static string DyeLabel(string field)
     {
-        WardrobeProtocol.HairColor => WardrobeUi.HairDye,
-        WardrobeProtocol.ClothesColor => WardrobeUi.ClothesDye,
-        WardrobeProtocol.HatColor => WardrobeUi.HatDye,
-        WardrobeProtocol.Hat2Color => WardrobeUi.Hat2Dye,
-        WardrobeProtocol.BikeColor => WardrobeUi.BikeDye,
-        _ => throw new ArgumentException("Invalid wardrobe dye field.", nameof(field))
-    };
+        return field switch
+        {
+            WardrobeProtocol.HairColor => WardrobeUi.HairDye,
+            WardrobeProtocol.ClothesColor => WardrobeUi.ClothesDye,
+            WardrobeProtocol.HatColor => WardrobeUi.HatDye,
+            WardrobeProtocol.Hat2Color => WardrobeUi.Hat2Dye,
+            WardrobeProtocol.BikeColor => WardrobeUi.BikeDye,
+            _ => throw new ArgumentException("Invalid wardrobe dye field.", nameof(field))
+        };
+    }
 
     /// <summary>
-    /// Creates a native color swatch declaration with a neutral loading fallback.
+    /// Defines the explicit saved-outfit form operations.
     /// </summary>
-    /// <param name="colors">The native indexed swatches.</param>
-    /// <param name="index">The native variant or skin-tone index.</param>
-    /// <returns>The color declaration.</returns>
-    private static string IndexedColor(IReadOnlyDictionary<int, string> colors, int index)
-        => _swatchPrefix + (colors.TryGetValue(index, out string? value) ? value : WardrobeUi.NeutralColor);
+    private enum ProfileForm
+    {
+        /// <summary>
+        /// Displays no saved-outfit form.
+        /// </summary>
+        None = 0,
+        /// <summary>
+        /// Creates a named saved outfit.
+        /// </summary>
+        New = 1,
+        /// <summary>
+        /// Renames a saved outfit.
+        /// </summary>
+        Rename = 2,
+        /// <summary>
+        /// Explicitly replaces a saved outfit.
+        /// </summary>
+        Replace = 3,
+        /// <summary>
+        /// Confirms saved-outfit removal.
+        /// </summary>
+        Delete = 4
+    }
 
     /// <summary>
-    /// Cancels requests and restores native window sizing when the game closes this editor.
+    /// Defines the small explicit purchase and discard confirmations.
     /// </summary>
-    /// <returns>Completion after native compact-window restoration.</returns>
-    public async ValueTask DisposeAsync()
+    private enum Confirmation
     {
-        _disposed = true;
-        CancelImages();
-        _lifetime.Cancel();
-        _lifetime.Dispose();
-        if (_maximized)
-            await WindowService.RestoreAsync();
-
-        GC.SuppressFinalize(this);
+        /// <summary>
+        /// Displays the ordinary editor.
+        /// </summary>
+        None = 0,
+        /// <summary>
+        /// Confirms one permanent purchase.
+        /// </summary>
+        Purchase = 1,
+        /// <summary>
+        /// Confirms appearance changes being discarded.
+        /// </summary>
+        Discard = 2
     }
 }

@@ -1,4 +1,4 @@
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using System.Text.Json;
 
 namespace Ironmon.Tracker.App.Tests.Sprites;

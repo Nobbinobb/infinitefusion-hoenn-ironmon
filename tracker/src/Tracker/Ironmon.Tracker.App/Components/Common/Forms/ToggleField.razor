@@ -1,0 +1,18 @@
+@if (LabelMode == LabelMode.External)
+{
+    <input id="@InputId" class="tracker-base-setting-switch @Class" type="checkbox" role="switch" aria-label="@Label" checked="@Value" disabled="@Disabled" @onchange="HandleChangeAsync" />
+}
+else if (LabelFirst)
+{
+    <div class="tracker-base-toggle @Class">
+        <SettingLabel Label="@Label" ControlId="@InputId" Description="@Description" />
+        <input id="@InputId" class="tracker-base-setting-switch" type="checkbox" role="switch" aria-label="@Label" checked="@Value" disabled="@Disabled" @onchange="HandleChangeAsync" />
+    </div>
+}
+else
+{
+    <label class="tracker-base-toggle @Class">
+        <input id="@InputId" class="tracker-base-setting-switch" type="checkbox" role="switch" aria-label="@Label" checked="@Value" disabled="@Disabled" @onchange="HandleChangeAsync" />
+        <span>@Label</span>
+    </label>
+}

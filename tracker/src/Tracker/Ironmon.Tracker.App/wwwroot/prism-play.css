@@ -1,0 +1,236 @@
+.prism:has(> prism-lake) { padding:0; }
+.prism prism-lake { display:block; position:absolute; inset:0; overflow:hidden; background:#0b1538 url("scenery/lake.webp") center/100% 100%; }
+.asc-stage,.asc-landscape { position:absolute; inset:0; }
+.asc-landscape canvas { position:absolute; top:0; left:0; width:100%; pointer-events:none; }
+.lake-play {
+    position:absolute;
+    inset:69% 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:13px;
+    width:100%;
+    height:13.8%;
+    border:0;
+    background:none;
+    color:white;
+    font:800 28px "Segoe UI",sans-serif;
+    text-shadow:0 2px 6px #030823;
+    isolation:isolate;
+}
+.lake-play:hover { filter:brightness(1.2); }
+.lake-play canvas { position:absolute; width:100%; inset:0; z-index:-1; }
+.asc-stage > p { position:absolute; inset:84% 10% auto; text-align:center; font-size:16px; text-shadow:0 2px 6px #030823; }
+.moon-ball {
+    display:inline-block;
+    width:36px;
+    aspect-ratio:1;
+    border-radius:50%;
+    background:radial-gradient(circle,#fff 8%,#131836 10% 16%,transparent 18%),linear-gradient(transparent 46%,#101630 47% 54%,transparent 55%),linear-gradient(140deg,#64c4ed 0 25%,transparent 26%),linear-gradient(#364569 50%,#f0f3ff 50%);
+    box-shadow:inset 0 2px 3px #ffffff94,inset 0 -7px 10px #10193355,0 0 0 2px #191e3f,0 3px 12px #02071b;
+}
+.starter-road { flex:1; margin:-5px -14px 0; min-height:450px; }
+.road-message,.no-saves {
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    align-items:center;
+    text-align:center;
+}
+.road-message {
+    position:absolute;
+    inset:50% 0 0;
+    padding:0 20px 55px;
+    background:linear-gradient(transparent,#141a36 60%,#0d1022);
+}
+.road-message .moon-ball { width:56px; margin-bottom:32px; outline:7px solid #1d2341dd; }
+.road-message h2,.play-empty h2 { font-size:29px; font-weight:800; letter-spacing:-.7px; margin:0; }
+.road-message p,.play-empty p { font-size:16px; line-height:1.55; color:#d5ddf8; margin:12px 0 0; }
+.prism .ironmon-play {
+    display:flex;
+    flex-direction:column;
+    flex:1;
+    min-height:0;
+    gap:10px;
+    padding:0 6px 20px;
+    margin:0;
+    overflow:visible;
+}
+.prism .play-heading { display:flex; flex:none; margin:0 -6px 0 48px; align-items:center; min-height:44px; }
+.play-heading h2 { margin:0 12px; font-size:24px; }
+.prism .file-arrows { justify-content:space-between; }
+.file-arrows strong { font-size:15px; }
+.file-arrows button {
+    display:grid;
+    place-items:center;
+    border-radius:12px;
+    background:none;
+    color:#e4e6ff;
+    border:none;
+    width:44px;
+    height:42px;
+}
+.file-arrows button:disabled { opacity:.25; }
+.prism .prism-button, .choice-bar button {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:8px 14px;
+    gap:9px;
+    min-height:38px;
+    border-radius:10px;
+    font-weight:650;
+    font-size:14px;
+    color:white;
+}
+.prism .ironmon-play > .prism-button { min-height:56px; font-size:17px; border-radius:15px; }
+.prism .ironmon-play .continue-run {
+    background:linear-gradient(172deg,#5f95bb,#324c8c 46%,#9675c8);
+    border-color:#c4dfff;
+    box-shadow:inset 0 0 14px #c5eeff55,0 3px 18px #535dd142;
+}
+.play-empty { display:flex; flex-direction:column; flex:1; justify-content:center; align-items:center; gap:15px; }
+.play-empty > svg { width:48px; height:48px; color:#ada7ff; }
+.play-empty p { text-align:center; max-width:32ch; }
+.prism .no-saves { justify-content:flex-end; padding:24px; margin:-5px -20px 0; }
+.prism :is(.no-saves,.file-picker,.save-landscape)::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:linear-gradient(transparent 40%,#10142c 89%);
+    z-index:-1;
+}
+.save-card { flex:1; display:flex; flex-direction:column; min-height:400px; padding-bottom:6px; }
+.save-landscape { margin:-5px -20px 0; flex:1; min-height:216px; display:grid; align-items:center; justify-items:end; padding:6px 42px 32px; }
+.save-landscape .pokemon-sprite { background:none; border:none; filter:drop-shadow(0 4px 5px #02091eaa); }
+.prism .save-landscape .show-rules { position:absolute; bottom:10px; left:14px; min-height:34px; background:#111634dd; }
+.prism .save-landscape .run-rule-summary { width:100%; padding:11px 15px; margin:-10px 0 6px; background:#0d142fe8; border:var(--prism-line); border-radius:14px; }
+.prism .save-card h2 { display:flex; justify-content:center; gap:12px; align-items:center; font-size:32px; line-height:1.2; margin:14px 0; font-weight:800; }
+.save-card h2 small { background:#17323f; border:1px solid #245661; font-size:12px; font-weight:650; color:#8bf4d9; padding:5px 10px; border-radius:7px; }
+.save-facts { display:flex; justify-content:center; gap:18px; font-size:15px; font-weight:600; color:#e1e4ff; margin-bottom:36px; }
+.save-facts span { max-width:45%; overflow-wrap:anywhere; }
+.save-lead,.prism-rules { border:var(--prism-line); border-radius:16px; padding:16px 20px; background:var(--prism-glass); }
+.save-lead > div { display:flex; align-items:center; gap:8px; }
+.save-lead > div > strong { flex:1; font-size:18px; overflow-wrap:anywhere; }
+.save-lead .tracker-base-badge-progress { margin-top:14px; padding:12px 0 0; }
+.save-lead .tracker-base-badge-status { display:none; }
+.save-lead .tracker-base-badge-heading { margin:0 0 7px; }
+.prism .run-steps { display:flex; list-style:none; gap:6px; padding:0; }
+.prism .run-steps li { flex:1; padding:0; }
+.prism .run-steps button {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    border:none;
+    color:inherit;
+    background:none;
+    height:42px;
+    font-size:14px;
+    font-weight:650;
+}
+.tracker-shell.prism:has(.wizard-title) > .page-header { display:none; }
+.tracker-shell.prism > .ironmon-play { padding-inline:6px; gap:10px; }
+.prism .play-heading { margin-left:48px; }
+.prism .file-arrows strong, .save-facts span, .saved-heading, .wizard-label, .slot-description small, .empty-files h3, .review-rules header, .draft-rules h3 { display:flex; align-items:center; gap:9px; }
+.save-facts svg, .file-arrows strong svg, .slot-description small svg, .wizard-label svg, .empty-files h3 svg, .draft-rules h3 svg, .save-lead > span svg { width:17px; height:17px; flex:none; color:#bfb5fc; }
+.prism .ironmon-play :is(.save-landscape,.no-saves) { margin:0 -20px; }
+.prism .ironmon-play .save-card { padding-bottom:6px; }
+.prism .ironmon-play .wizard-title { display:grid; grid-template-columns:52px 1fr 52px; height:44px; margin:0 -6px; align-items:center; justify-items:center; }
+.prism .wizard-title h2 { font-size:22px; margin:0; }
+.prism .wizard-title > .prism-button { min-width:44px; min-height:44px; padding:6px; justify-self:start; }
+.prism .wizard-title > strong { color:#c8cff0; font-size:14px; }
+.prism .wizard-title .art-switch { position:static; width:44px; height:44px; justify-self:end; }
+.prism .run-steps { margin:4px 0; align-items:center; justify-content:space-between; }
+.prism .run-steps li { flex:1 1 auto; background:none; border:none; display:flex; align-items:center; gap:8px; }
+.prism .run-steps li::after, .wizard-label::after { content:""; height:1px; background:#495271; flex:1; }
+.prism .run-steps li:last-child { flex:0 0 auto; }
+.prism .run-steps li:last-child::after { display:none; }
+.prism .run-steps button { padding:0 5px; height:38px; color:#acb8d5; }
+.prism .run-steps button span { display:grid; place-items:center; border-radius:50%; width:26px; height:26px; background:#1e2641; border:var(--prism-line); }
+.prism .run-steps .selected button { color:white; }
+.prism .run-steps .selected span { background:linear-gradient(145deg,#b7f9ff,#aaa0ff); box-shadow:0 0 15px #8b9bff66; color:#10142d; }
+.prism .run-steps .complete span { color:var(--positive); border-color:#358878; background:#163135; }
+.prism .ironmon-play > h2 { font-size:25px; margin:0 0 5px; line-height:1.28; letter-spacing:-.7px; }
+.empty-files, .review-save, .saved-slot { border:1px solid #536187; border-radius:16px; }
+.empty-files { flex:1 0 124px; padding:14px 16px 9px; display:flex; flex-direction:column; justify-content:space-between; }
+.empty-files:has(+ .saved-heading) { max-height:152px; }
+.empty-files::before, .review-save::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(144deg,#0d132ecc,transparent 55%),linear-gradient(transparent 35%,#0b112fbf); }
+.empty-files h3 { margin:0; font-size:18px; text-shadow:0 2px 6px #000; }
+.slot-letters { display:flex; flex-wrap:wrap; gap:6px; }
+.prism .slot-letters button { width:clamp(42px,calc((100% - 36px) / 7),60px); height:46px; background:var(--prism-glass); border:1px solid #727fa6; color:white; font-size:19px; font-weight:750; border-radius:12px; }
+.prism .slot-letters[data-count="8"] button { width:calc(25% - 5px); }
+.prism .slot-letters button[aria-pressed=true] { border:2px solid #69ffdf; background:#235065; box-shadow:0 0 12px #80ffe172; text-decoration:underline; text-underline-offset:6px; }
+.wizard-label { text-transform:uppercase; letter-spacing:.8px; font-weight:700; font-size:12px; flex:1; margin:0; color:#d5dcff; }
+.saved-heading { min-height:26px; }
+.prism .saved-heading .prism-button { min-height:33px; padding:4px 10px; border-radius:8px; }
+.prism .saved-heading button[aria-pressed=true] { background:var(--prism-action); border-color:#a6eaff; }
+.saved-rows { display:flex; flex-direction:column; gap:8px; min-height:0; flex:1; }
+.saved-slot { flex:1; min-height:72px; max-height:112px; }
+.prism .saved-slot > button { position:absolute; inset:0; width:100%; padding:0 14px; display:flex; align-items:center; gap:9px; background:linear-gradient(90deg,#101730fa 10%,#10163099 50%,#10163022 85%); color:white; border:0; text-align:left; }
+.prism .saved-slot:has([aria-pressed=true]) { border:2px solid #ffca7e; box-shadow:0 0 12px #eaa55a40; }
+.saved-slot > button > svg { width:22px; height:22px; flex:none; }
+.saved-slot > button[aria-pressed=true] > svg { color:#ffcb83; }
+.slot-description { display:grid; flex:1; min-width:0; gap:3px; font-size:14px; font-weight:600; }
+.slot-description span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.slot-description strong { font-size:18px; padding-right:11px; }
+.slot-description small { font-size:13px; }
+.prism .slot-advice { display:flex; align-items:center; gap:12px; padding:5px 6px; color:var(--positive); font-size:15px; }
+.prism .slot-advice.warning { color:#ffc478; }
+.prism .slot-advice > svg { width:22px; height:22px; flex:none; }
+.slot-advice span { display:block; font-size:14px; color:#e4eaff; margin-top:3px; }
+.draft-rules { display:flex; flex-direction:column; flex:1; gap:10px; }
+.draft-rules .wizard-label { flex:1; min-height:16px; }
+.draft-rules .run-profile-save { display:flex; align-items:stretch; gap:10px; }
+.draft-rules .run-profile-save select { flex:1; min-width:0; min-height:52px; padding:8px 14px; color:white; background:#1c2343; border:var(--prism-line); border-radius:12px; font-size:16px; font-weight:650; }
+.prism .draft-rules .choice-bar { gap:3px; border:var(--prism-line); padding:3px; border-radius:14px; background:#101630; }
+.prism .draft-rules .choice-bar button { flex:1; min-height:51px; background:none; border:none; font-size:16px; }
+.prism .draft-rules .choice-bar button[aria-pressed=true] { background:linear-gradient(164deg,#699dc9,#344879 45%,#7662a9); box-shadow:inset 0 0 0 1px #b1caf7; }
+.prism .prism-rules { padding:0 14px; display:flex; flex-direction:column; height:276px; justify-content:space-evenly; margin-bottom:14px; }
+.prism .prism-rules > div { display:grid; grid-template-columns:105px 1fr; align-items:center; flex:1; }
+.prism .prism-rules > div + div { border-top:var(--prism-line); }
+.prism .prism-rules h3 { font-size:15px; margin:0; }
+.prism .prism-rules .choice-bar button { padding:2px; min-height:42px; font-size:13px; }
+.prism .ironmon-play .run-wizard-actions { margin-top:auto; display:flex; padding:0; }
+.prism .ironmon-play .run-wizard-actions button { flex:1; min-height:56px; font-size:17px; background:linear-gradient(172deg,#5f95bb,#324c8c 46%,#9675c8); border-color:#b3c8ff; }
+.prism .ironmon-play button:disabled:not(.run-steps button) { opacity:.5; }
+.prism .review-save { display:flex; padding:18px; align-items:center; justify-content:space-between; min-height:118px; }
+.review-save strong,.review-save span { display:block; }
+.review-save strong { font-size:21px; margin-bottom:6px; }
+.prism .review-rules { background:var(--prism-card); border:var(--prism-line); border-radius:16px; padding:12px 17px; margin:5px 0 9px; flex:1; display:flex; flex-direction:column; }
+.review-rules header { justify-content:space-between; border-bottom:var(--prism-line); padding-bottom:10px; }
+.review-rules header h3 { font-size:18px; margin:6px 0; }
+.review-rules header button { background:none; border:none; color:#e6e9ff; font-weight:650; }
+.prism .run-rule-summary { flex:1; display:flex; flex-direction:column; justify-content:space-around; margin:0; }
+.prism .run-rule-summary div { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-color:#45537b; font-size:14px; }
+.prism .run-rule-summary dd { color:white; font-weight:650; margin:0; }
+.prism .run-rule-summary dt { color:#bcd3ff; }
+.startup-preparation.inline-preparation[open] {
+    position:fixed;
+    inset:auto 20px 86px;
+    width:min(440px,calc(100vw - 40px));
+    margin:0 auto;
+    padding:9px 18px;
+    max-height:58px;
+    border-radius:14px;
+}
+.startup-preparation.inline-preparation::backdrop { background:none; backdrop-filter:none; }
+.inline-preparation .startup-preparation-content { padding:0; gap:4px; }
+.inline-preparation .startup-preparation-phase { font-size:15px; margin:0; }
+.prism .tracker-base-starters { display:flex; flex-direction:column; flex:1; gap:8px; min-height:0; padding:0 0 12px; }
+.prism .tracker-base-starters .tracker-base-settings-heading { display:flex; align-items:center; gap:9px; margin:0; min-height:44px; }
+.tracker-base-starters .tracker-base-settings-heading h2 { font-size:26px; font-weight:800; letter-spacing:-.7px; }
+.tracker-base-starters .art-switch { order:3; margin-left:auto; }
+.prism .tracker-base-starters .card-kicker { display:none; }
+.prism .starter-instructions { font-size:12px; color:#bfceee; margin:0; }
+.prism .starter-cards { display:grid; grid-template-rows:repeat(3,minmax(0,1fr)); flex:1; gap:12px; min-height:540px; }
+.prism .starter-choice-card { position:relative; border:var(--prism-line); background:var(--prism-card); border-radius:17px; overflow:hidden; padding:0; display:flex; flex-direction:column; gap:0; }
+.prism .starter-choice-members { display:flex; justify-content:space-around; flex:1; gap:6px; padding:4px 8px; }
+.prism .starter-choice-members::before { content:""; position:absolute; inset:0; background:linear-gradient(transparent 35%,#0b1129ef); z-index:-1; }
+.prism .starter-choice-identity, .prism .starter-choice-identity.starter-partner { display:flex; flex-direction:column; min-width:0; align-items:center; justify-content:center; gap:0; text-align:center; background:none; border:0; padding:0; }
+.prism .starter-choice-identity .starter-slot { top:8px; bottom:auto; left:9px; width:26px; line-height:25px; font-size:14px; }
+.prism .starter-choice-identity h3 { font-size:17px; font-weight:800; color:white; }
+.prism .starter-choice-identity .pokemon-sprite { border:0; padding:0; background:none; filter:drop-shadow(0 3px 4px #0008); }
+.prism .starter-choice-card footer { padding:6px 10px; margin:0; min-height:46px; }
+.prism .starter-select-action { border-radius:10px; font-size:15px; min-width:112px; }
+.starter-preview { display:flex; justify-content:space-evenly; }

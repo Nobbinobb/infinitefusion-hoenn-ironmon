@@ -1,3 +1,4 @@
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.History;
 using Ironmon.Tracker.Collection;
 using Ironmon.SpriteLibrary;
@@ -75,7 +76,8 @@ public static class MauiProgram
     /// Registers fonts used by the tracker interface.
     /// </summary>
     /// <param name="fonts">The MAUI font collection.</param>
-    private static void ConfigureFonts(IFontCollection fonts) => fonts.AddFont(TrackerApplicationConstants.FontFile, TrackerApplicationConstants.FontAlias);
+    private static void ConfigureFonts(IFontCollection fonts)
+        => fonts.AddFont(TrackerApplicationConstants.FontFile, TrackerApplicationConstants.FontAlias);
 
     /// <summary>
     /// Creates the production loopback listener and tracker handshake options.

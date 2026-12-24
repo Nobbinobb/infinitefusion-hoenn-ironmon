@@ -1,0 +1,26 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+
+<SettingRow Label="@Text["Encounter.Title"]" Help="@Text["Encounter.Enable.Help"]" ControlId="encounter-controls" Class="encounter-master">
+    <button type="button" class="encounter-configure" @onclick="Configure">@Text["Encounter.Configure"] <UiIcon Kind="UiIconKind.ChevronRight" /></button>
+    <ToggleField Label="@Text["Encounter.Title"]" ControlId="encounter-controls" LabelMode="LabelMode.External" Value="Features.EncounterControls" ValueChanged="SetEnabled" />
+</SettingRow>
+@if (_open)
+{
+    <ModalDialog Title="@Text["Encounter.Title"]" Class="encounter-config" Closed="Close">
+        <SettingRow Label="@Text["Encounter.Enable"]" Help="@Text["Encounter.Enable.Help"]" ControlId="encounter-enable" Class="encounter-enable">
+            <ToggleField Label="@Text["Encounter.Enable"]" ControlId="encounter-enable" LabelMode="LabelMode.External" Value="Features.EncounterControls" ValueChanged="SetEnabled" />
+        </SettingRow>
+        @foreach (var option in Options())
+        {
+            <SettingRow @key="option.Key" Label="@Text[option.Key]" Help="@Text[option.Key + ".Help"]" ControlId="@option.Key">
+                <ToggleField Label="@Text[option.Key]" ControlId="@option.Key" LabelMode="LabelMode.External" Value="option.Value" Disabled="@(!Features.EncounterControls)" ValueChanged="enabled => SetPreference(option.Update, enabled)" />
+            </SettingRow>
+        }
+        @if (Navigation is not null && ConnectionState.Snapshot is { Status: TrackerConnectionStatus.Connected, CurrentState: { IronmonActive: true, CompletedRun: null, RunId: not null } })
+        {
+            <footer>
+                <button class="tracker-base-button" type="button" @onclick="Navigation.OpenLookup">@Text["Encounter.Open"] <UiIcon Kind="UiIconKind.ArrowRight" /></button>
+            </footer>
+        }
+    </ModalDialog>
+}

@@ -1,0 +1,6 @@
+<div class="choice-bar" role="group" aria-label="@Label">
+    @foreach (var option in Choices)
+    {
+        <button type="button" @key="option.Key" disabled="@option.Disabled" aria-pressed="@(Value == option.Key ? "true" : "false")" @onclick="() => ValueChanged.InvokeAsync(option.Key)">@option.Label</button>
+    }
+</div>

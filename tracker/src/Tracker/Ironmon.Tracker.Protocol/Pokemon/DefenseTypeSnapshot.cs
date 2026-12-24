@@ -38,6 +38,12 @@ public sealed class DefenseTypeSnapshot
     public decimal Multiplier { get; init; }
 
     /// <summary>
+    /// Gets the validated public facts retained locally for inspecting individual damage calculations.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<DefenseDamageRuleFactSnapshot> CalculationRules { get; init; } = [];
+
+    /// <summary>
     /// Gets the minimum combined physical damage factor.
     /// </summary>
     public decimal? PhysicalMin { get; init; }

@@ -34,8 +34,6 @@ public partial class Home : IDisposable
     private const string _resourcesPhase = "resources";
     private const string _starterSourcesPhase = "starter_sources";
     private const string _transformationEvolutionsPhase = "transformation_evolutions";
-    private const string _toolClass = "settings-button";
-    private const string _selectedToolClass = "settings-button selected";
     private const string _achievementsRoute = "/achievements";
     private TrackerConnectionSnapshot _connection = new(TrackerConnectionStatus.Stopped, null, null, null);
     private TrackerObtainabilityProgressSnapshot _obtainabilityProgress = TrackerObtainabilityProgressSnapshot.Idle;
@@ -45,7 +43,6 @@ public partial class Home : IDisposable
     private string? _activeRunId;
     private string? _selectedEnemyId;
     private string? _selectedMemberId;
-    private PlayerPokemonSnapshot? _selectedMember => _run.Roster?.Members.FirstOrDefault(member => member.MemberId == _selectedMemberId) ?? _run.Player;
     private string? _lastMoveMenuPokemonId;
     private bool _completedRunNavigationPending;
     private bool _automaticArchiveSelection;
@@ -57,6 +54,8 @@ public partial class Home : IDisposable
     private bool _autoSelectStarter;
     private int? _maximumStarterBaseStatTotal;
     private string? _settingsStatus;
+
+    private PlayerPokemonSnapshot? _selectedMember => _run.Roster?.Members.FirstOrDefault(member => member.MemberId == _selectedMemberId) ?? _run.Player;
 
     /// <summary>
     /// Gets whether startup preparation currently owns tracker interaction.
@@ -111,6 +110,30 @@ public partial class Home : IDisposable
     private TrackerConnectionOptions ConnectionOptions { get; set; } = null!;
 
     /// <summary>
+    /// Gets the native cursor position when it belongs to the runner displayed on the card.
+    /// </summary>
+    private int? MoveTargetPosition =>
+        _run.Roster is not null && _run.MoveMenuPokemonId is string actor && actor != _selectedMember?.MemberId
+            ? null
+            : _run.Battle?.SelectedTargetPosition;
+
+    /// <summary>
+    /// Removes tracker-state subscriptions when the page is disposed.
+    /// </summary>
+    public void Dispose()
+    {
+        DisposePrism();
+        UpdateNavigation?.Unregister(UpdateNavigationKey);
+        ConnectionState.Changed -= HandleConnectionChanged;
+        ConnectionState.StartupPreparation.Changed -= HandleStartupPreparationChanged;
+        TrackerConnection.Requests.ObtainabilityProgress.Changed -= HandleObtainabilityProgressChanged;
+        RunState.Changed -= HandleRunChanged;
+        CompletedRuns.SelectionRequested -= HandleCompletedRunSelectionRequested;
+        ShortcutService.ViewRequested -= HandleGlobalViewRequested;
+        ShortcutService.ControlsChanged -= HandleShortcutControlsChanged;
+    }
+
+    /// <summary>
     /// Subscribes the tracker shell to connection and run-state changes.
     /// </summary>
     protected override void OnInitialized()
@@ -141,6 +164,7 @@ public partial class Home : IDisposable
         ShortcutService.ViewRequested += HandleGlobalViewRequested;
         ShortcutService.ControlsChanged += HandleShortcutControlsChanged;
         InitializeUpdateNavigation();
+        InitializePrism();
     }
 
     /// <summary>
@@ -157,6 +181,15 @@ public partial class Home : IDisposable
     {
         if (IsStartupPreparationVisible || UpdateNavigation?.IsUpdateOpen == true)
             return;
+
+        CloseDrawer();
+        _runDetailsOpen = false;
+        _startOpen = _waitingForGame = _openingRun = false;
+        if (view == TrackerView.Archive && _selectedView != TrackerView.Archive)
+            _lastLiveView = _selectedView;
+
+        if (view != TrackerView.Archive)
+            _lastLiveView = view;
 
         _updateNavigationResuming = false;
         _completedRunNavigationPending = false;
@@ -207,7 +240,8 @@ public partial class Home : IDisposable
         if (IsStartupPreparationVisible)
             return;
 
-        _achievementsOpen = !_achievementsOpen;
+        _achievementsOpen = _drawerOpen || !_achievementsOpen;
+        CloseDrawer();
         _playOpen = false;
         _accessOpen = false;
         _seedsOpen = false;
@@ -223,7 +257,8 @@ public partial class Home : IDisposable
             return;
 
         _achievementsOpen = false;
-        _playOpen = !_playOpen;
+        _playOpen = _drawerOpen || !_playOpen;
+        CloseDrawer();
         _accessOpen = false;
         _settingsOpen = false;
         _seedsOpen = false;
@@ -237,7 +272,8 @@ public partial class Home : IDisposable
         if (IsStartupPreparationVisible)
             return;
 
-        _settingsOpen = !_settingsOpen;
+        _settingsOpen = _drawerOpen || !_settingsOpen;
+        CloseDrawer();
         _achievementsOpen = false;
         _playOpen = false;
         _accessOpen = false;
@@ -255,7 +291,8 @@ public partial class Home : IDisposable
 
         _achievementsOpen = false;
         _playOpen = false;
-        _accessOpen = !_accessOpen;
+        _accessOpen = _drawerOpen || !_accessOpen;
+        CloseDrawer();
         _seedsOpen = false;
         _settingsOpen = false;
     }
@@ -268,33 +305,13 @@ public partial class Home : IDisposable
         if (IsStartupPreparationVisible)
             return;
 
-        _seedsOpen = !_seedsOpen;
+        _seedsOpen = _drawerOpen || !_seedsOpen;
+        CloseDrawer();
         _achievementsOpen = false;
         _playOpen = false;
         _accessOpen = false;
         _settingsOpen = false;
     }
-
-    /// <summary>
-    /// Gets the visual classes for the diagnostic-access button.
-    /// </summary>
-    /// <returns>The access button CSS classes.</returns>
-    private string GetAccessButtonClass()
-        => _accessOpen ? "settings-button selected" : "settings-button";
-
-    /// <summary>
-    /// Gets the visual classes for the seeded-run sharing button.
-    /// </summary>
-    /// <returns>The seeded-run button CSS classes.</returns>
-    private string GetSeedsButtonClass()
-        => _seedsOpen ? "settings-button selected" : "settings-button";
-
-    /// <summary>
-    /// Gets the visual classes for the settings button.
-    /// </summary>
-    /// <returns>The settings button CSS classes.</returns>
-    private string GetSettingsButtonClass()
-        => _settingsOpen ? "settings-button selected" : "settings-button";
 
     /// <summary>
     /// Persists and synchronizes the automatic starter-selection setting.
@@ -469,15 +486,18 @@ public partial class Home : IDisposable
     /// Gets the concise connection state shown in the tracker header.
     /// </summary>
     /// <returns>The connection state label.</returns>
-    private string GetConnectionText() => _connection.Status switch
+    private string GetConnectionText()
     {
-        TrackerConnectionStatus.Waiting => Text["App.Shell.WaitingForGame"],
-        TrackerConnectionStatus.Handshaking => Text["App.Shell.Connecting"],
-        TrackerConnectionStatus.Connected => Text["App.Shell.GameConnected"],
-        TrackerConnectionStatus.Error => Text["App.Shell.ConnectionError"],
-        TrackerConnectionStatus.Stopped => Text["App.Shell.TrackerStopped"],
-        _ => Text["App.Shell.UnknownState"]
-    };
+        return _connection.Status switch
+        {
+            TrackerConnectionStatus.Waiting => Text["App.Shell.WaitingForGame"],
+            TrackerConnectionStatus.Handshaking => Text["App.Shell.Connecting"],
+            TrackerConnectionStatus.Connected => Text["App.Shell.GameConnected"],
+            TrackerConnectionStatus.Error => Text["App.Shell.ConnectionError"],
+            TrackerConnectionStatus.Stopped => Text["App.Shell.TrackerStopped"],
+            _ => Text["App.Shell.UnknownState"]
+        };
+    }
 
     /// <summary>
     /// Gets the detailed connection information shown as a tooltip.
@@ -516,7 +536,9 @@ public partial class Home : IDisposable
     /// <returns>The localized detail, or null before calculation begins.</returns>
     private string? GetObtainabilityProgressDetail()
     {
-        if (_obtainabilityProgress.Status == TrackerObtainabilityProgressStatus.Idle)
+        if (_obtainabilityProgress.Status == TrackerObtainabilityProgressStatus.Idle ||
+            _obtainabilityProgress.Status == TrackerObtainabilityProgressStatus.Complete &&
+            (_connection.CurrentState?.IronmonActive != true || _obtainabilityProgress.Scope == TrackerObtainabilityProgressScope.ArchivedRun))
             return null;
 
         if (_obtainabilityProgress.Status == TrackerObtainabilityProgressStatus.Error)
@@ -548,27 +570,33 @@ public partial class Home : IDisposable
     /// Gets a localized broad phase for the game-owned calculation phase.
     /// </summary>
     /// <returns>The localized phase.</returns>
-    private string GetObtainabilityPhaseText() => _obtainabilityProgress.Phase switch
+    private string GetObtainabilityPhaseText()
     {
-        _prepareGeneratorsPhase or _prepareEncountersPhase => Text[_obtainabilityPhasePreparingResourceKey],
-        _encounterSourcesPhase or _starterSourcesPhase or _authoredSourcesPhase or _resourcesPhase => Text[_obtainabilityPhaseSourcesResourceKey],
-        _normalGraphPhase or _normalEvolutionsPhase or _caughtFusionTransformationsPhase or _transformationEvolutionsPhase => Text[_obtainabilityPhaseEvolutionsResourceKey],
-        _playerFusionsPhase => Text[_obtainabilityPhaseFusionsResourceKey],
-        _completePhase => Text[_obtainabilityPhaseCompleteResourceKey],
-        _ => Text[_obtainabilityPhaseStartingResourceKey]
-    };
+        return _obtainabilityProgress.Phase switch
+        {
+            _prepareGeneratorsPhase or _prepareEncountersPhase => Text[_obtainabilityPhasePreparingResourceKey],
+            _encounterSourcesPhase or _starterSourcesPhase or _authoredSourcesPhase or _resourcesPhase => Text[_obtainabilityPhaseSourcesResourceKey],
+            _normalGraphPhase or _normalEvolutionsPhase or _caughtFusionTransformationsPhase or _transformationEvolutionsPhase => Text[_obtainabilityPhaseEvolutionsResourceKey],
+            _playerFusionsPhase => Text[_obtainabilityPhaseFusionsResourceKey],
+            _completePhase => Text[_obtainabilityPhaseCompleteResourceKey],
+            _ => Text[_obtainabilityPhaseStartingResourceKey]
+        };
+    }
 
     /// <summary>
     /// Gets the CSS classes for the connection state indicator.
     /// </summary>
     /// <returns>The connection indicator CSS classes.</returns>
-    private string GetConnectionDotClass() => _connection.Status switch
+    private string GetConnectionDotClass()
     {
-        TrackerConnectionStatus.Connected => TrackerUiConstants.ConnectedDotCssClass,
-        TrackerConnectionStatus.Error => TrackerUiConstants.ErrorDotCssClass,
-        TrackerConnectionStatus.Handshaking => TrackerUiConstants.HandshakingDotCssClass,
-        _ => TrackerUiConstants.ConnectionDotCssClass
-    };
+        return _connection.Status switch
+        {
+            TrackerConnectionStatus.Connected => TrackerUiConstants.ConnectedDotCssClass,
+            TrackerConnectionStatus.Error => TrackerUiConstants.ErrorDotCssClass,
+            TrackerConnectionStatus.Handshaking => TrackerUiConstants.HandshakingDotCssClass,
+            _ => TrackerUiConstants.ConnectionDotCssClass
+        };
+    }
 
     /// <summary>
     /// Gets the active enemy selected for move-effectiveness calculations.
@@ -579,14 +607,6 @@ public partial class Home : IDisposable
         EnemyPokemonSnapshot? selected = _run.Enemies.FirstOrDefault(enemy => enemy.EnemyId == _selectedEnemyId);
         return selected ?? (_run.Enemies.Count > 0 ? _run.Enemies[0] : null);
     }
-
-    /// <summary>
-    /// Gets the native cursor position when it belongs to the runner displayed on the card.
-    /// </summary>
-    private int? MoveTargetPosition =>
-        _run.Roster is not null && _run.MoveMenuPokemonId is string actor && actor != _selectedMember?.MemberId
-            ? null
-            : _run.Battle?.SelectedTargetPosition;
 
     /// <summary>
     /// Gets the target used for move effectiveness while the native target menu is open.
@@ -621,11 +641,21 @@ public partial class Home : IDisposable
         if (nextRunId is not null && !string.Equals(_activeRunId, nextRunId, StringComparison.Ordinal))
         {
             _activeRunId = nextRunId;
+            _obtainabilityProgress = TrackerObtainabilityProgressSnapshot.Idle;
             _completedRunNavigationPending = false;
         }
 
         _connection = next;
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            if (_waitingForGame && next.Status == TrackerConnectionStatus.Connected)
+                BeginPlay();
+
+            if (_playOpen && next.CurrentState?.IronmonActive == true && !IsStartupPreparationVisible && _openingRun)
+                ReturnToLive();
+
+            StateHasChanged();
+        });
     }
 
     /// <summary>
@@ -638,7 +668,16 @@ public partial class Home : IDisposable
         _ = InvokeAsync(() =>
         {
             if (IsStartupPreparationVisible)
+            {
                 ShortcutService.ClearTrackerKeys();
+            }
+            else if (_openingRun && _connection.CurrentState?.IronmonActive == true)
+            {
+                ReturnToLive();
+            }
+
+            if (ConnectionState.StartupPreparation.Snapshot.Status == TrackerStartupPreparationStatus.Failed)
+                _openingRun = false;
 
             StateHasChanged();
         });
@@ -670,6 +709,9 @@ public partial class Home : IDisposable
             (choice.Id != _run.AdaptiveMachineSets?.Choice?.Id || !CanOpenAdaptiveMachineSets);
         bool adaptiveMachineChoiceClosed = _run.AdaptiveMachineSets?.Choice is not null && next.AdaptiveMachineSets?.Choice is null;
         _run = next;
+        if (starterSelectionAppeared || (_openingRun && next.Player is not null && !IsStartupPreparationVisible))
+            _startOpen = _waitingForGame = _playOpen = _openingRun = false;
+
         if (adaptiveMachineChoiceClosed || !CanOpenAdaptiveMachineSets)
             CloseAdaptiveMachineSets();
 
@@ -731,6 +773,7 @@ public partial class Home : IDisposable
         if (_seedsOpen || _achievementsOpen || UpdateNavigation?.IsUpdateOpen == true)
             return;
 
+        _startOpen = _waitingForGame = _openingRun = false;
         _completedRunNavigationPending = true;
         _automaticArchiveSelection = true;
         _playOpen = false;
@@ -738,20 +781,5 @@ public partial class Home : IDisposable
         _settingsOpen = false;
         _selectedView = TrackerView.Archive;
         _ = InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
-    /// Removes tracker-state subscriptions when the page is disposed.
-    /// </summary>
-    public void Dispose()
-    {
-        UpdateNavigation?.Unregister(UpdateNavigationKey);
-        ConnectionState.Changed -= HandleConnectionChanged;
-        ConnectionState.StartupPreparation.Changed -= HandleStartupPreparationChanged;
-        TrackerConnection.Requests.ObtainabilityProgress.Changed -= HandleObtainabilityProgressChanged;
-        RunState.Changed -= HandleRunChanged;
-        CompletedRuns.SelectionRequested -= HandleCompletedRunSelectionRequested;
-        ShortcutService.ViewRequested -= HandleGlobalViewRequested;
-        ShortcutService.ControlsChanged -= HandleShortcutControlsChanged;
     }
 }

@@ -64,6 +64,32 @@ module IronmonEvolutionPartyRuleTests
     assert(fused.spriteform_head == 2 && fused.species == :B1H470, "cosmetic variation stays available")
   end
 
+  def self.assert_readiness
+    runner = Pokemon.new(:PIKACHU, 15)
+    preview = proc { |method, parameter| Ironmon.tracker_evolution_snapshot(method, parameter, runner) }
+    assert(!preview.call(:Level, 16)["ready"] && preview.call(:Level, 15)["ready"], "level threshold is checked")
+    assert(!preview.call(:Trade, nil).key?("ready"), "unverified methods stay neutral")
+    assert(!Ironmon.tracker_evolution_snapshot(:Item, :THUNDERSTONE).key?("ready"), "lookup has no personal readiness")
+    absent = preview.call(:Item, :THUNDERSTONE)
+    assert(!absent["ready"] && !absent["item_in_bag"], "an absent stone cannot be used")
+    $PokemonBag.pbStoreItem(:THUNDERSTONE)
+    ready = preview.call(:Item, :THUNDERSTONE)
+    assert(ready["ready"] && ready["item_in_bag"], "stone eligibility comes from the game bag")
+    assert(preview.call(:ItemDay, :THUNDERSTONE)["ready"] == PBDayNight.isDay?, "time restriction is checked")
+    runner.item = :EVERSTONE
+    assert(!preview.call(:Level, 15)["ready"] && !preview.call(:Item, :THUNDERSTONE)["ready"], "Everstone overrides otherwise met requirements")
+    runner.item = :THUNDERSTONE
+    held = preview.call(:HoldItem, :THUNDERSTONE)
+    assert(held["ready"] && !held.key?("item_in_bag"), "held items and carried stones stay distinct")
+    assert(runner.hasItem?(:THUNDERSTONE) && $PokemonBag.pbQuantity(:THUNDERSTONE) == 1, "readiness spends nothing")
+    assert(!Ironmon.pending_generated_evolution(runner) && !ready.key?("target_id") && !ready.key?("species_id"), "no generated target is chosen or disclosed")
+    runner.item = nil
+    before = Ironmon.tracker_evolutions(runner)
+    runner.item = :EVERSTONE
+    after = Ironmon.tracker_evolutions(runner)
+    assert(before.any? { |entry| entry["ready"] } && after.none? { |entry| entry["ready"] }, "cached method definitions use fresh readiness")
+  end
+
   def self.run
     saved = [$Trainer, $PokemonGlobal, $PokemonSystem, $PokemonBag, $PokemonTemp,
              $game_temp, $game_switches, $game_variables]
@@ -89,6 +115,7 @@ module IronmonEvolutionPartyRuleTests
     assert_nincada_obtainability
     assert_species_forms
     $PokemonGlobal.ironmon_mode = false
+    assert_readiness
     assert(HiddenMoveHandlers.hasHandler(:RELICSONG), "native field Relic Song remains available outside Ironmon")
     $Trainer.party.first.changeFormSpecies(:U_NECROZMA, :NECROZMA)
     assert($Trainer.party.first.species == :NECROZMA, "the native Ultra reversion still works outside Ironmon")

@@ -86,9 +86,56 @@ public partial class App : Application
         string? errorKey = await _gameLauncher.StartAsync(_startupCancellation.Token);
         if (errorKey is not null && !_startupCancellation.IsCancellationRequested)
         {
+            _gameLauncher.ReportFailure();
             _windowService.Show();
-            await window.Page!.DisplayAlertAsync(_text[TrackerGameLauncher.ErrorTitleKey], _text[errorKey], _text[TrackerGameLauncher.CloseKey]);
+            await ShowLaunchFailureAsync(window, errorKey, _startupCancellation.Token);
         }
+    }
+
+    /// <summary>
+    /// Attaches the native recovery dialog only once WinUI has connected the page to its visual tree.
+    /// </summary>
+    /// <param name="window">The owning tracker window.</param>
+    /// <param name="errorKey">The localized game startup failure key.</param>
+    /// <param name="cancellation">Cancellation on window destruction.</param>
+    /// <returns>Completion after closing the alert or abandoning startup.</returns>
+    private async Task ShowLaunchFailureAsync(Window window, string errorKey, CancellationToken cancellation)
+    {
+        if (window.Page is not { } page)
+            return;
+
+        if (!page.IsLoaded)
+        {
+            TaskCompletionSource loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler handler = (_, _) => loaded.TrySetResult();
+            page.Loaded += handler;
+            try
+            {
+                await loaded.Task.WaitAsync(cancellation);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+            finally
+            {
+                page.Loaded -= handler;
+            }
+        }
+
+        if (cancellation.IsCancellationRequested || window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native ||
+            native.Content?.XamlRoot is not { } root)
+            return;
+
+        Microsoft.UI.Xaml.Controls.ContentDialog alert = new()
+        {
+            XamlRoot = root,
+            RequestedTheme = Microsoft.UI.Xaml.ElementTheme.Dark,
+            Title = _text[TrackerGameLauncher.ErrorTitleKey].Value,
+            Content = _text[errorKey].Value,
+            CloseButtonText = _text[TrackerGameLauncher.CloseKey].Value
+        };
+        await alert.ShowAsync();
     }
 
     /// <summary>

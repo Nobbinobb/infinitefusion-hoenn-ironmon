@@ -50,6 +50,11 @@ public sealed class GameCurrentStatePayload
     public bool IronmonActive { get; }
 
     /// <summary>
+    /// Gets the active run's original settings when supplied by the game.
+    /// </summary>
+    public IronmonRunRules? Rules { get; init; }
+
+    /// <summary>
     /// Gets the current run identifier when one exists.
     /// </summary>
     public string? RunId { get; }
@@ -118,6 +123,11 @@ public sealed class GameCurrentStatePayload
     /// Gets the current overworld encounter option, or null when not reported by the game.
     /// </summary>
     public bool? OverworldEncounters { get; }
+
+    /// <summary>
+    /// Gets the connected map identifier, or null before entering a map or with older games.
+    /// </summary>
+    public int? CurrentMapId { get; init; }
 
     /// <summary>
     /// Gets the individual gym badge flags in trainer-card order, or null when unavailable.

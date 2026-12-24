@@ -7,7 +7,6 @@ using Ironmon.Tracker.Connection.Knowledge;
 using Ironmon.Tracker.Connection.Transport;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using System.Reflection;
 
@@ -79,7 +78,7 @@ public sealed class HistoryMaintenanceSettingsTests
             services.AddSingleton(new CompletedRunArchive(new TrackerKnowledgeOptions(root)));
             services.AddSingleton<IHistoryArchivePicker>(picker);
             services.AddSingleton<IComponentActivator>(activator);
-            services.AddSingleton<IStringLocalizer<TrackerResources>>(new TestLocalizer());
+            services.AddLocalization(options => options.ResourcesPath = TrackerLocalizationConstants.ResourcesPath);
             await using ServiceProvider provider = services.BuildServiceProvider();
             await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
             await renderer.Dispatcher.InvokeAsync(async () =>
@@ -131,6 +130,17 @@ public sealed class HistoryMaintenanceSettingsTests
                 await InvokeAsync(activator.Page!, _executeMethod);
                 Assert.Equal(2, picker.Calls);
                 Assert.Equal(1, picker.ImportCalls);
+                Assert.Contains("Choose archive and import", view.ToHtmlString());
+                picker.ChooseWhileReconnecting = () =>
+                {
+                    connection.Publish(TrackerConnectionStatus.Connected);
+                    connection.Publish(disconnectedStatus);
+                    return Path.Combine(root, _profile);
+                };
+                await InvokeAsync(activator.Page!, _executeMethod);
+                Assert.Equal(2, picker.ImportCalls);
+                Assert.Contains("The game connection changed", view.ToHtmlString());
+                Assert.DoesNotContain("Choose archive and import", view.ToHtmlString());
             });
         }
         finally
@@ -193,6 +203,12 @@ public sealed class HistoryMaintenanceSettingsTests
         /// Gets the number of existing-archive picker requests made by production callbacks.
         /// </summary>
         internal int ImportCalls { get; private set; }
+
+        /// <summary>
+        /// Gets or sets a simulated file choice following an intervening game connection.
+        /// </summary>
+        internal Func<string?>? ChooseWhileReconnecting { get; set; }
+
         /// <summary>
         /// Cancels a destination selection.
         /// </summary>
@@ -210,34 +226,7 @@ public sealed class HistoryMaintenanceSettingsTests
         {
             Calls++;
             ImportCalls++;
-            return Task.FromResult<string?>(null);
+            return Task.FromResult(ChooseWhileReconnecting?.Invoke());
         }
-    }
-
-    /// <summary>
-    /// Supplies deterministic nested labels without reading desktop language preferences.
-    /// </summary>
-    private sealed class TestLocalizer : IStringLocalizer<TrackerResources>
-    {
-        /// <summary>
-        /// Gets one stable label.
-        /// </summary>
-        /// <param name="name">The resource key.</param>
-        /// <returns>The stable label.</returns>
-        public LocalizedString this[string name] => new(name, name);
-        /// <summary>
-        /// Gets one stable formatted label.
-        /// </summary>
-        /// <param name="name">The resource key.</param>
-        /// <param name="arguments">The unused fixture arguments.</param>
-        /// <returns>The stable label.</returns>
-        public LocalizedString this[string name, params object[] arguments] => new(name, name);
-        /// <summary>
-        /// Enumerates no predefined labels.
-        /// </summary>
-        /// <param name="includeParentCultures">The unused culture option.</param>
-        /// <returns>An empty sequence.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
-            => [];
     }
 }

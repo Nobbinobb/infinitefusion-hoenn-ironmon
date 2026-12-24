@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Resources;
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Forms;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Protocol.Transport;
 using Microsoft.AspNetCore.Components;
@@ -216,6 +216,7 @@ public sealed class PokemonSearchFieldTests
         /// </summary>
         /// <param name="includeParentCultures">Whether parent cultures should be included.</param>
         /// <returns>An empty sequence because tests resolve individual keys.</returns>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
 }

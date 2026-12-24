@@ -1,4 +1,5 @@
-using Ironmon.Tracker.App.Components.Common;
+using Ironmon.Tracker.App.Components.Common.Defense;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Enemy;
 using Ironmon.Tracker.App.Components.Player;
 using Ironmon.Tracker.Connection.Knowledge;
@@ -136,18 +137,18 @@ public sealed class DefenseViewTests
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var view = await renderer.RenderComponentAsync<ObsidianEffectList>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            var view = await renderer.RenderComponentAsync<DefenseEffectList>(ParameterView.FromDictionary(new Dictionary<string, object?>
             {
-                [nameof(ObsidianEffectList.Heading)] = "Recovery",
-                [nameof(ObsidianEffectList.Recovery)] = true,
-                [nameof(ObsidianEffectList.Effects)] = new DefenseEffectSnapshot[]
+                [nameof(DefenseEffectList.Heading)] = "Recovery",
+                [nameof(DefenseEffectList.Recovery)] = true,
+                [nameof(DefenseEffectList.Effects)] = new DefenseEffectSnapshot[]
                 {
                     new() { Label = "Turn end", Active = true, HealingAmounts = ["+1/16 HP per turn"] },
                     new() { Label = "Turn end", Active = true, HealingAmounts = ["+1/16 HP per turn", "Status healed"] }
                 }
             }));
 
-            ComponentBase effects = activator.Components[typeof(ObsidianEffectList)];
+            ComponentBase effects = activator.Components[typeof(DefenseEffectList)];
             Assert.DoesNotContain("+1/16 HP per turn", view.ToHtmlString());
             Invoke(effects, _toggleEffectAction, "Turn end");
             string expanded = WebUtility.HtmlDecode(view.ToHtmlString());
@@ -185,7 +186,7 @@ public sealed class DefenseViewTests
             var view = await renderer.RenderComponentAsync(cardType, CardParameters(enemy, _firstId, Example(enemy)));
             ComponentBase card = activator.Card!;
             Assert.DoesNotContain(_viewClass, view.ToHtmlString());
-            Assert.Contains("obsidian-types", view.ToHtmlString());
+            Assert.Contains("tracker-base-types", view.ToHtmlString());
             Assert.DoesNotContain("class=\"defense-link\"", view.ToHtmlString());
             Invoke(card, _openAction);
             string open = WebUtility.HtmlDecode(view.ToHtmlString());
@@ -265,8 +266,8 @@ Assert.Contains("Sound", open);
             Assert.Contains(_hardyNature, html);
             Assert.DoesNotContain(_copiedStatsLabel, html);
             Assert.Contains(_copiedAttackMarkup, html);
-            Assert.DoesNotContain("obsidian-positive", html);
-            Assert.DoesNotContain("obsidian-negative", html);
+            Assert.DoesNotContain("tracker-base-positive", html);
+            Assert.DoesNotContain("tracker-base-negative", html);
 
             PlayerCard card = Assert.IsType<PlayerCard>(activator.Card);
             MethodInfo method = typeof(PlayerCard).GetMethod(_ppItemMovesMethod, BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -289,7 +290,7 @@ Assert.Contains("Sound", open);
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var view = await renderer.RenderComponentAsync<ObsidianDefenseDialog>();
+            var view = await renderer.RenderComponentAsync<DefenseDialog>();
             Assert.Contains("updated Ironmon scripts", view.ToHtmlString());
             Assert.DoesNotContain("Incoming types", view.ToHtmlString());
         });
@@ -312,10 +313,46 @@ Assert.Contains("Sound", open);
     }
 
     /// <summary>
-    /// Verifies combined neutral results disappear and neutral category values are omitted from split rows.
+    /// Checks that terrain affects only its named moves, screens affect only physical attacks,
+    /// and contact omits the non-contact group without disclosing any private state.
     /// </summary>
     [Fact]
-    public async Task CombinedMatchupsHideNeutralTypesAndAllSourceExplanations()
+    public void GroundMoveConditionsAndContactUseIndependentPublicFactors()
+    {
+        const string physical = "physical";
+        const string ground = "GROUND";
+        const string named = "named";
+        const string contact = "contact";
+        const string earthquake = "Earthquake";
+        DefenseTypeSnapshot entry = new()
+        {
+            Name = "Ground", Type = ground, BaseMultiplier = 0.5m, Multiplier = 0.5m,
+            CalculationRules =
+            [
+                new() { Active = true, Factor = 2d / 3d, Category = physical, Global = true },
+                new() { Active = true, Factor = 0.5d, Category = physical, Conditional = true, HitCondition = named,
+                    HasMoves = true, Snapshot = new() { Moves = [earthquake, "Bulldoze", "Magnitude"] }, Types = [ground] },
+                new() { Active = true, Factor = 0.5d, Conditional = true, HitCondition = contact }
+            ]
+        };
+        var hits = DefenseDamageRow.Project(entry, false).ToList();
+        Assert.Equal(2, hits.Count);
+        Assert.Contains(earthquake, hits[0].Moves);
+        Assert.Equal(1m / 6m, hits[0].Physical!.Value.Min, 6);
+        Assert.Null(hits[0].Special);
+        Assert.Equal(1m / 3m, hits[1].Physical!.Value.Max, 6);
+        Assert.Equal(0.5m, hits[1].Special!.Value.Max);
+        var touching = Assert.Single(DefenseDamageRow.Project(entry, true));
+        Assert.Null(touching.Moves);
+        Assert.Equal(0.25m, touching.Special!.Value.Max);
+        Assert.Equal(1m / 6m, touching.Physical!.Value.Max, 6);
+    }
+
+    /// <summary>
+    /// Verifies damage ordering, neutral entries, split columns and initially closed source disclosures.
+    /// </summary>
+    [Fact]
+    public async Task CombinedMatchupsSortAllTypesAndKeepExplanationsClosed()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -342,14 +379,16 @@ Assert.Contains("Sound", open);
         Assert.Equal("Halves Fire and Ice damage.", copy.AbilityDescription);
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var view = await renderer.RenderComponentAsync<ObsidianDefenseDialog>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(ObsidianDefenseDialog.Defense)] = copy }));
+            var view = await renderer.RenderComponentAsync<DefenseDialog>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DefenseDialog.Defense)] = copy }));
             string html = WebUtility.HtmlDecode(view.ToHtmlString());
             Assert.DoesNotContain("Halves Fire and Ice damage.", html);
             Assert.DoesNotContain("Thick Fat", html);
-            Assert.DoesNotContain(">Fire</span>", html);
-            Assert.DoesNotContain(">Normal</span>", html);
+            Assert.Contains(">Fire</span>", html);
+            Assert.Contains(">Normal</span>", html);
+            Assert.True(html.IndexOf(">Water</span>", StringComparison.Ordinal) < html.IndexOf(">Normal</span>", StringComparison.Ordinal));
+            Assert.True(html.IndexOf(">Normal</span>", StringComparison.Ordinal) < html.IndexOf(">Rock</span>", StringComparison.Ordinal));
             Assert.Contains(">Rock</span>", html);
-            Assert.DoesNotContain("<strong>1×</strong> physical", html);
+            Assert.Contains("<strong>1×</strong>", html);
             Assert.Contains("<strong>2×</strong>", html);
             Assert.Contains("category-icon special", html);
             Assert.Contains("–1×", html);
@@ -388,7 +427,7 @@ Assert.Contains("Sound", open);
                 new() { Label = "Next turn end", Active = true, HealingAmounts = ["+1/2 original max HP (once)"] },
                 new() { Label = "Suppressed", Active = false, HealingAmounts = ["+1/4 HP"] }
             ];
-            var view = await renderer.RenderComponentAsync<ObsidianEffectList>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(ObsidianEffectList.Heading)] = "Recovery", [nameof(ObsidianEffectList.Effects)] = effects, [nameof(ObsidianEffectList.Recovery)] = true }));
+            var view = await renderer.RenderComponentAsync<DefenseEffectList>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DefenseEffectList.Heading)] = "Recovery", [nameof(DefenseEffectList.Effects)] = effects, [nameof(DefenseEffectList.Recovery)] = true }));
             string html = WebUtility.HtmlDecode(view.ToHtmlString());
             Assert.Contains("Turn end", html);
             Assert.Contains("Next turn end", html);
@@ -399,7 +438,7 @@ Assert.Contains("Sound", open);
             Assert.Equal(2, merged[0].HealingAmounts.Count);
             Assert.Equal("+1/2 original max HP (once)", merged[1].HealingAmounts.Single());
             Assert.Equal(2, html.Split("aria-expanded=\"false\"", StringSplitOptions.None).Length - 1);
-            var empty = await renderer.RenderComponentAsync<ObsidianEffectList>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(ObsidianEffectList.Heading)] = "Recovery", [nameof(ObsidianEffectList.Effects)] = Array.Empty<DefenseEffectSnapshot>() }));
+            var empty = await renderer.RenderComponentAsync<DefenseEffectList>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DefenseEffectList.Heading)] = "Recovery", [nameof(DefenseEffectList.Effects)] = Array.Empty<DefenseEffectSnapshot>() }));
             Assert.DoesNotContain("Recovery", empty.ToHtmlString());
         });
     }
@@ -460,14 +499,20 @@ Assert.Contains("Sound", open);
     /// <summary>
     /// Builds visible sample data with distinct active, inactive and unknown prerequisites.
     /// </summary>
-    private static DefenseOverviewSnapshot Example(bool enemy) => new()
+    private static DefenseOverviewSnapshot Example(bool enemy)
     {
-        InBattle = true, LimitedInformation = enemy, AbilityName = "Soundproof", AbilityDescription = "Blocks sound moves.",
-        TypeMatchups = [new() { Name = "Rock", Type = _rockType, BaseMultiplier = 8, Multiplier = 8 }, new() { Name = "Grass", Type = _type, BaseMultiplier = 0.125m, Multiplier = 0.125m }],
-        Modifiers = [new() { Source = "Conditional defense", Description = "Requires unknown HP.", Active = null }, new() { Source = "Suppressed defense", Description = "Suppressed.", Active = false }],
-        MoveProtections = [new() { Source = "Soundproof", Description = "Blocks sound moves.", Active = true, Moves = ["Hyper Voice", "Sing"] }],
-        Protections = [new() { Label = "Sound", Active = true, Moves = ["Hyper Voice", "Sing"] }]
-    };
+        return new()
+        {
+            InBattle = true,
+            LimitedInformation = enemy,
+            AbilityName = "Soundproof",
+            AbilityDescription = "Blocks sound moves.",
+            TypeMatchups = [new() { Name = "Rock", Type = _rockType, BaseMultiplier = 8, Multiplier = 8 }, new() { Name = "Grass", Type = _type, BaseMultiplier = 0.125m, Multiplier = 0.125m }],
+            Modifiers = [new() { Source = "Conditional defense", Description = "Requires unknown HP.", Active = null }, new() { Source = "Suppressed defense", Description = "Suppressed.", Active = false }],
+            MoveProtections = [new() { Source = "Soundproof", Description = "Blocks sound moves.", Active = true, Moves = ["Hyper Voice", "Sing"] }],
+            Protections = [new() { Label = "Sound", Active = true, Moves = ["Hyper Voice", "Sing"] }]
+        };
+    }
 
     /// <summary>
     /// Builds legal card parameters for either side.
@@ -543,7 +588,8 @@ Assert.Contains("Sound", open);
         /// <summary>
         /// Returns an empty catalog because the renderer requests individual keys.
         /// </summary>
-        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
+            => [];
     }
     /// <summary>
     /// Rejects browser interop during static HTML rendering, where no browser lifecycle runs.
@@ -558,7 +604,8 @@ Assert.Contains("Sound", open);
         /// <param name="args">The browser function arguments.</param>
         /// <returns>No result because browser interop is invalid during static rendering.</returns>
         /// <exception cref="InvalidOperationException">Thrown when unexpected browser interop is requested.</exception>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => throw new InvalidOperationException(identifier);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+            => throw new InvalidOperationException(identifier);
 
         /// <summary>
         /// Fails unexpected cancellable browser interop in a static rendering test.
@@ -569,7 +616,8 @@ Assert.Contains("Sound", open);
         /// <param name="args">The browser function arguments.</param>
         /// <returns>No result because browser interop is invalid during static rendering.</returns>
         /// <exception cref="InvalidOperationException">Thrown when unexpected browser interop is requested.</exception>
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => throw new InvalidOperationException(identifier);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+            => throw new InvalidOperationException(identifier);
     }
 
 }
