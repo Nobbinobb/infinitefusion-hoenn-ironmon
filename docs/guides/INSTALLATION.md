@@ -1,7 +1,7 @@
 # Installing Ironmon
 
 The **Ironmon 0.12.0 test release** targets **Pokémon Infinite Fusion 2: Hoenn
-1.3.2** (engine 6.9.1) on Windows x64. See the compatibility table for earlier
+1.3.4** (engine 6.9.1) on Windows x64. See the compatibility table for earlier
 versions. Use the game scripts and tracker from the same Ironmon release.
 
 **Back up your game saves and the entire `%LOCALAPPDATA%\IronmonTracker`
@@ -170,7 +170,7 @@ backups; automatic cleanup is not implemented.
 
 | Ironmon | Infinite Fusion 2 |
 | --- | --- |
-| 0.12.0 test release | Hoenn 1.3.2 (engine 6.9.1) |
+| 0.12.0 test release | Hoenn 1.3.4 (engine 6.9.1) |
 | 0.11.0 | Hoenn 1.3.2 (engine 6.9.1) |
 | 0.10.2 | Hoenn 1.3.2 (engine 6.9.1) |
 | 0.10.1 | 6.8.2 |

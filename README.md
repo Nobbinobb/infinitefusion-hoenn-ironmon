@@ -5,7 +5,8 @@ Ironmon is a seeded, fusion-aware challenge mode for **Pokémon Infinite Fusion
 
 > [!IMPORTANT]
 > The [Ironmon 0.12.0 test release](docs/releases/RELEASE_NOTES_0.12.0.md)
-> targets **Pokémon Infinite Fusion 2: Hoenn 1.3.2** (engine 6.9.1).
+> targets **Pokémon Infinite Fusion 2: Hoenn 1.3.4** (engine 6.9.1).
+> Finish your active run before updating from Hoenn 1.3.2.
 > The tracker requires Windows x64. To try this build, expand **Ironmon version**
 > in Setup and select **0.12.0 (Test release)**. Setup defaults to the latest stable release.
 

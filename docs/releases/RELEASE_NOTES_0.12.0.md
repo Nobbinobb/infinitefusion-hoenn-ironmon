@@ -1,7 +1,7 @@
 # Ironmon 0.12.0
 
 This Windows x64 test release brings a redesigned tracker and Setup to
-Pokémon Infinite Fusion 2: Hoenn 1.3.2 (engine 6.9.1). We may replace the
+Pokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1). We may replace the
 downloads during testing without changing the displayed version.
 
 ## What changed
@@ -22,6 +22,10 @@ downloads during testing without changing the displayed version.
   the version of Hoenn you have installed.
 
 ## Before updating
+
+**Finish your active run before updating from Hoenn 1.3.2.** Setup and the
+updater install the matching game version. For manual ZIP installs, use
+Hoenn 1.3.4.
 
 Back up your game saves and `%LOCALAPPDATA%\IronmonTracker`. This release
 keeps the run format introduced in 0.11.0. If you are upgrading from 0.10.2
