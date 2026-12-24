@@ -4,11 +4,10 @@ const repository = "Nobbinobb/infinitefusion-hoenn-ironmon";
 const releasesUrl = `https://github.com/${repository}/releases`;
 const releasesApi = `https://api.github.com/repos/${repository}/releases`;
 const gameTag = /^v(\d+\.\d+\.\d+)$/;
-const updaterTag = /^(?:updater-v|vupdater-)((\d+\.\d+)\.\d+)$/;
+const updaterTag = /^(?:updater-v|vupdater-)(\d+\.\d+\.\d+)$/;
 const setupFilename = "Ironmon-Setup-win-x64.exe";
-const recentLimit = 5;
 const firstNewRunVersion = "0.11.0";
-const releaseCacheKey = "ironmon-get-started:releases:v1";
+const releaseCacheKey = "ironmon-get-started:releases:v2";
 const releaseCacheDuration = 5 * 60_000;
 const zipCompatibility = new Map([
   ["1.3.4", /^0\.12\.0$/],
@@ -20,7 +19,7 @@ const noteElements = new Set("a blockquote br caption code dd del details div dl
 const alertClass = /^markdown-alert(?:-(?:note|tip|important|warning|caution|title))?$/;
 const dateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const rowTemplate = document.querySelector("#release-row");
-const seriesTemplate = document.querySelector("#updater-series");
+
 const requestError = document.querySelector("#request-error");
 const savedReleaseFeed = document.querySelector("#saved-release-feed");
 const retry = document.querySelector("#retry");
@@ -34,7 +33,6 @@ let gameReleaseFeed = null;
 
 const game = {
   list: document.querySelector("#ironmon-releases"),
-  history: document.querySelector("#ironmon-history"),
   status: document.querySelector("#ironmon-status"),
   emptyMessage: "No Ironmon ZIP downloads are published.",
 };
@@ -116,7 +114,7 @@ async function loadReleaseData(signal) {
   } catch (error) {
     let saved = cached;
     if (!saved) {
-      const response = await fetch("release-feed.json", { signal: AbortSignal.timeout(5_000) });
+      const response = await fetch("release-feed.json?v=2", { signal: AbortSignal.timeout(5_000) });
       if (!response.ok) throw error;
       saved = await response.json();
       if (!Array.isArray(saved?.releases)) throw error;
@@ -148,9 +146,7 @@ function renderSetup(releases) {
   ).sort((a, b) => b.tag_name.localeCompare(a.tag_name, "en", { numeric: true }))[0];
   if (!newestInstaller) return;
 
-  const setup = document.querySelector("#setup-download");
-  setup.href = releaseDownloadUrl(newestInstaller, setupFilename);
-  setup.querySelector("span").textContent = "Download Setup";
+  document.querySelector("#setup-download").href = releaseDownloadUrl(newestInstaller, setupFilename);
 }
 
 function showZip(release, container, flavor, filename, accessibleLabel) {
@@ -226,10 +222,10 @@ function createReleaseRow(release, section, version, latestTag) {
   const publishedAt = new Date(release.published_at);
   const isGame = section === game;
   const title = isGame ? `Ironmon ${version}` : `Standalone updater ${version}`;
-  const isLatest = isGame && !release.prerelease && release.tag_name === latestTag;
+  const isLatest = !release.prerelease && release.tag_name === latestTag;
   let channel = "";
-  if (isGame && release.prerelease) channel = "Test release";
-  else if (isLatest) channel = "Latest";
+  if (release.prerelease) channel = "Test release";
+  else if (isLatest) channel = "Latest stable";
 
   name.textContent = `v${version}`;
   enableNotes(row, release, title, channel);
@@ -242,7 +238,7 @@ function createReleaseRow(release, section, version, latestTag) {
     const explanation = row.querySelector(".run-format-note");
     const toggle = row.querySelector(".release-toggle");
     badge.hidden = false;
-    badge.textContent = legacy ? "! Legacy runs" : "! New save required";
+    badge.textContent = legacy ? "Legacy runs" : "New save required";
     explanation.hidden = false;
     explanation.textContent = notice;
     explanation.id = `run-format-${release.tag_name}`;
@@ -257,14 +253,23 @@ function createReleaseRow(release, section, version, latestTag) {
     date.hidden = true;
   }
 
-  if (!isGame) return row;
-
   if (channel) {
     const label = row.querySelector(".channel");
     label.textContent = channel;
     label.classList.toggle("channel-latest", isLatest);
     label.hidden = false;
   }
+  if (!isGame) return row;
+
+  const compatible = Array.from(zipCompatibility).find(([, pattern]) => pattern.test(version));
+  if (compatible) {
+    const label = document.createElement("span");
+    label.className = "compatibility";
+    label.textContent = (compatible[0] === "6.8.0" ? "Engine " : "Hoenn ") + compatible[0];
+    date.after(label);
+  }
+
+  row.querySelector(".release-notes").prepend(date);
   const packages = row.querySelector(".release-packages");
   const zipBase = `Ironmon-v${version}-win-x64`;
   showZip(release, packages, "self-contained", `${zipBase}.zip`, `Download ${title} ZIP with runtime included`);
@@ -285,14 +290,10 @@ function renderGameReleases() {
     if (row) matches.push({ row, release, version });
   }
   const rows = matches.map(({ row }) => row);
-  const older = rows.slice(recentLimit);
   const emptyMessage = gameVersion ? "No published ZIP matches the selected game version." : game.emptyMessage;
   game.status.textContent = rows.length ? "" : emptyMessage;
   game.status.hidden = rows.length > 0;
-  game.list.replaceChildren(...rows.slice(0, recentLimit));
-  game.history.hidden = older.length === 0;
-  game.history.querySelector("summary").textContent = `${older.length} older ${older.length === 1 ? "release" : "releases"}`;
-  game.history.querySelector("ul").replaceChildren(...older);
+  game.list.replaceChildren(...rows);
 
   zipFilter.value = gameVersion;
   showAllZips.hidden = !gameVersion;
@@ -319,25 +320,36 @@ function renderGameReleases() {
 }
 
 function renderUpdaterHistory(releases) {
-  const contents = document.createDocumentFragment();
-  const groups = new Map();
+  const summaries = {
+    "1.0.0": "Fix for the updater closing on launch",
+    "1.0.1": "Simpler installation review",
+    "1.1.0": "Redesigned Windows updater",
+  };
+
+  const workers = [];
   for (const release of releases) {
     const match = updaterTag.exec(release.tag_name);
-    if (!match) continue;
-    const [, version, series] = match;
-    let list = groups.get(series);
-    if (!list) {
-      const group = seriesTemplate.content.cloneNode(true);
-      group.querySelector("h3").textContent = series;
-      list = group.querySelector("ul");
-      groups.set(series, list);
-      contents.append(group);
-    }
-    list.append(createReleaseRow(release, updater, version));
+    if (match) workers.push({ release, version: match[1] });
   }
-  updater.status.textContent = groups.size ? "" : updater.emptyMessage;
-  updater.status.hidden = groups.size > 0;
-  updater.list.replaceChildren(contents);
+
+  // The updater has its own stable channel. GitHub Latest belongs to the game.
+  workers.sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true }));
+  const stable = workers.find(worker => !worker.release.prerelease);
+  const versions = stable ? [stable, ...workers.filter(worker => worker !== stable)] : workers;
+  const rows = versions.map(({ release, version }) => {
+    const row = createReleaseRow(release, updater, version, stable?.release.tag_name);
+    const description = document.createElement("span");
+    description.className = "updater-description";
+    description.textContent = summaries[version] ?? "Updater release notes";
+    row.querySelector(".release-summary").append(description);
+    const toggle = row.querySelector(".release-toggle");
+    toggle.setAttribute("aria-label", toggle.getAttribute("aria-label") + ", " + description.textContent);
+    return row;
+  });
+
+  updater.status.textContent = rows.length ? "" : updater.emptyMessage;
+  updater.status.hidden = rows.length > 0;
+  updater.list.replaceChildren(...rows);
 }
 
 async function refreshReleases() {
@@ -374,66 +386,17 @@ async function refreshReleases() {
 
 function selectGameVersion(version) {
   zipGameVersion.value = version;
-  game.history.open = false;
   renderGameReleases();
 }
 
-function markCurrentLink(selector, hash, current) {
-  for (const link of document.querySelectorAll(selector)) {
-    if (link.hash === hash) link.setAttribute("aria-current", current);
-    else link.removeAttribute("aria-current");
-  }
-}
-
-function showPage() {
-  const hash = location.hash;
-  const showUpdater = hash === "#standalone-updater";
-  const releaseType = showUpdater || hash === "#ironmon";
-  const showReleases = releaseType || hash === "#releases";
-  const switchingType = releaseType && !document.querySelector(".release-heading").hidden;
-  const page = showReleases ? "releases" : "start";
-  for (const section of document.querySelectorAll("[data-page]")) {
-    section.hidden = section.dataset.page !== page;
-  }
-
-  const pageHash = showReleases ? "#releases" : "#get-started";
-  document.title = showReleases ? "Downloads & releases · Ironmon" : "Get started · Ironmon";
-  document.querySelector(".skip-link").hash = pageHash;
-  markCurrentLink(".site-nav a", pageHash, "page");
-  markCurrentLink(".release-options a", showUpdater ? "#standalone-updater" : "#ironmon", "location");
-  document.querySelector("#ironmon").hidden = showUpdater;
-  document.querySelector("#standalone-updater").hidden = !showUpdater;
-  zipFilter.hidden = showUpdater;
-
-  if (hash === "#releases" && gameReleaseFeed && zipGameVersion.value) selectGameVersion("");
-  if (switchingType) {
-    document.querySelector(".release-options [aria-current]").focus({ preventScroll: true });
-  } else if (showReleases || hash === "#get-started") {
-    window.scrollTo(0, 0);
-    document.querySelector("main").focus({ preventScroll: true });
-  } else if (hash) {
-    showLinkedPanel(hash);
-  }
-}
-
-function showLinkedPanel(hash) {
-  for (const choice of document.querySelectorAll(".choice-picker input")) {
-    if (choice.getAttribute("aria-controls") !== hash.slice(1)) continue;
-    choice.checked = true;
-    choice.closest(".panel").scrollIntoView();
-    const focus = choice.id === "install-zip" && !zipGameVersion.disabled ? zipGameVersion : choice;
-    focus.focus({ preventScroll: true });
-    return;
-  }
+function resetReleaseFilter() {
+  if (gameReleaseFeed && zipGameVersion.value) selectGameVersion("");
 }
 
 for (const option of Array.from(zipGameVersion.options).slice(1)) {
   zipFilter.append(option.cloneNode(true));
 }
 
-document.querySelector("#windows-warning-button").addEventListener("click", () => {
-  document.querySelector("#windows-warning").showModal();
-});
 retry.addEventListener("click", refreshReleases);
 zipGameVersion.addEventListener("change", () => selectGameVersion(zipGameVersion.value));
 zipFilter.addEventListener("change", () => selectGameVersion(zipFilter.value));
@@ -443,8 +406,18 @@ showAllZips.addEventListener("click", () => {
 });
 zipMatchSetup.addEventListener("click", () => {
   selectGameVersion("");
-  document.querySelector("#install-new").checked = true;
+  document.querySelector("#install-zip-guide").open = false;
 });
-window.addEventListener("hashchange", showPage);
-showPage();
-refreshReleases();
+for (const link of document.querySelectorAll('a[href="#releases"]')) {
+  link.addEventListener("click", resetReleaseFilter);
+}
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#releases") resetReleaseFilter();
+});
+
+const initialAddress = location.hash;
+refreshReleases().then(() => {
+  if (location.hash === initialAddress && ["#ironmon", "#releases", "#standalone-updater", "#test-updater-guide"].includes(initialAddress)) {
+    document.getElementById(initialAddress.slice(1))?.scrollIntoView();
+  }
+});

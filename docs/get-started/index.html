@@ -4,25 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Get started with Ironmon for Pokémon Infinite Fusion 2: Hoenn. Install with Setup or find the right ZIP for your game version.">
-  <meta name="theme-color" content="#12192f">
+  <meta name="theme-color" content="#0d1022">
   <title>Get started · Ironmon</title>
   <link rel="icon" type="image/png" href="tracker-icon.png">
-  <link rel="stylesheet" href="get-started.css">
-  <link rel="stylesheet" href="downloads.css">
-  <script src="downloads.js" defer></script>
+  <link rel="stylesheet" href="get-started.css?v=2">
+  <link rel="stylesheet" href="downloads.css?v=2">
+  <script src="downloads.js?v=2" defer></script>
+  <script src="controls.js?v=2" defer></script>
+  <script src="navigation.js?v=2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#get-started">Skip to main content</a>
-  <header class="site-header">
-    <nav class="page-width topbar" aria-label="Project">
-      <a class="wordmark" href="./">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"/><path d="M2 12h6m8 0h6"/><circle cx="12" cy="12" r="4" stroke="#f4eeff"/>
-        </svg>
-        Ironmon
-      </a>
+
+  <header class="masthead">
+    <nav class="width" aria-label="Main navigation">
+      <a class="brand" href="#get-started"><svg aria-hidden="true" viewBox="0 0 48 48"><g transform="rotate(-25 24 24)"><circle cx="24" cy="24" r="20" stroke="#bbaaff" stroke-width="4"/><path d="M4 24h12m16 0h12" stroke="#bbaaff" stroke-width="4"/><circle cx="24" cy="24" r="7.5" stroke="#f6f7ff" stroke-width="3.6"/><circle cx="24" cy="24" r="2.7" fill="#8bf4d9" stroke="none"/></g></svg>Ironmon</a>
       <div class="site-nav">
-        <a href="#get-started" aria-current="page">Get started</a>
+        <a class="to-download" href="#get-started"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg> Download</a>
+        <a href="#updates">Updates</a>
+        <a href="#controls">Controls</a>
         <a href="#releases">Releases</a>
       </div>
       <a class="project-link" href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon" aria-label="Ironmon on GitHub">
@@ -35,123 +35,109 @@
     </nav>
   </header>
 
-  <main class="page-width" id="get-started" tabindex="-1">
-    <section class="setup-banner" data-page="start" aria-labelledby="setup-title">
-      <p class="game-name">Pokémon Infinite Fusion 2 · Hoenn</p>
-      <h1 id="setup-title">Ironmon Mod</h1>
-      <div class="setup-actions">
-        <a class="button setup-button" id="setup-download" href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/latest">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
-          <span>Get Setup on GitHub</span>
-        </a>
-        <span class="platform">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4l9-1.4V11H1zm11-1.7L23 .5V11H12zM1 13h9v8.4L1 20zm11 0h11v10.5l-11-1.8z"/></svg>
-          Windows x64
-        </span>
-      </div>
-    </section>
-    <div class="release-heading split-row" data-page="releases" hidden>
-      <h1>Downloads &amp; releases</h1>
-      <a href="#get-started">Back to Setup</a>
-    </div>
-
-    <details class="save-warning">
-      <summary>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3ZM12 9v4m0 4h.01"/></svg>
-        <span><strong>Upgrading from before 0.11.0?</strong> Start a new save. The tracker clears the old Run Archive on first launch.</span>
-        <span class="backup-label">What to back up <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
-      </summary>
-      <p>Back up your saves and tracker data before updating. Keep your old installation to revisit earlier runs. Your gameplay collection, achievements and settings carry over.</p>
-    </details>
-
-    <div class="start-panels" data-page="start">
-      <section class="panel install-guide" id="installation" aria-labelledby="installation-title">
-        <h2 id="installation-title">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2.5 7v10l9.5 5 9.5-5V7L12 2ZM2.5 7l9.5 5 9.5-5M12 12v10M7 4.5l9.5 5"/></svg>
-          Installation guide
-        </h2>
-        <div class="choice-picker" id="install-paths" role="radiogroup" aria-label="Installation method">
-          <input type="radio" name="install-path" id="install-new" aria-controls="install-new-guide" checked>
-          <label for="install-new">New install</label>
-          <input type="radio" name="install-path" id="install-update" aria-controls="install-update-guide">
-          <label for="install-update">Update</label>
-          <input type="radio" name="install-path" id="install-zip" aria-controls="install-zip-guide">
-          <label for="install-zip">Manual ZIP</label>
-          <input type="radio" name="install-path" id="install-test" aria-controls="install-test-guide">
-          <label for="install-test">Test release</label>
+  <main id="get-started" tabindex="-1">
+    <div class="landing">
+      <section class="hero" aria-label="Download Ironmon">
+        <div id="intro">
+          <p class="eyebrow">Pokémon Infinite Fusion 2 <i></i> Hoenn</p>
+          <h1 id="setup-title">Ironmon <span>Mod</span></h1>
+          <p class="lead">One installer for the game, the mod and the tracker.</p>
+          <a id="setup-download" download="Ironmon-Setup-win-x64.exe" href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/latest/download/Ironmon-Setup-win-x64.exe"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Download for Windows</span></a>
+          <p class="system"><svg aria-hidden="true" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M1 4l9-1.4V11H1zm11-1.7L23 .5V11H12zM1 13h9v8.4L1 20zm11 0h11v10.5l-11-1.8z"/></svg> 64-bit Windows <i></i> Stable version selected</p>
         </div>
-
-        <ol class="path-panel install-steps" id="install-new-guide" role="list">
-          <li>
-            <div class="split-row">
-              <h3>Run Setup</h3>
-              <button type="button" class="guide-help" id="windows-warning-button" aria-haspopup="dialog">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.7 2.5c-1.3.8-1.7 1.3-1.7 2.5M12 17h.01"/></svg>
-                Windows warning?
-              </button>
-            </div>
-            <p>Setup selects the latest stable Ironmon release and downloads the matching Hoenn game.</p>
-          </li>
-          <li>
-            <h3>Choose a folder and install</h3>
-            <p>Pick a parent folder. Keep <strong>Runtime included</strong> if you’re unsure. Check the destination, then select <strong>Install</strong>.</p>
-          </li>
-          <li>
-            <h3>Launch Ironmon Tracker.exe</h3>
-            <p>At the game’s title screen or main menu, select <strong>Play</strong> in the tracker. Keep it connected or your run will pause.</p>
-          </li>
-        </ol>
-
-        <div class="path-panel" id="install-update-guide">
-          <h3>Ironmon 0.10.2 or later</h3>
-          <p>Open <strong>Settings → Check for updates</strong> in the tracker, read the release notes and choose <strong>Update</strong>.</p>
-          <h3>Ironmon 0.10.1 or earlier</h3>
-          <p>Back up your saves and run the <a href="#setup-title">current Setup</a> once. Select the existing folder that contains <strong>InfiniteFusion2.exe</strong>.</p>
-          <p class="path-note"><strong>Before installing</strong> · Finish your run if the game version changes. Save your game and review any local file changes.</p>
-        </div>
-
-        <div class="path-panel" id="install-zip-guide">
-          <label for="zip-game-version">Your installed Hoenn version</label>
-          <select id="zip-game-version" aria-describedby="zip-version-help" disabled>
-            <option value="">Choose a version</option>
-            <option value="1.3.4">Hoenn 1.3.4 (engine 6.9.1)</option>
-            <option value="1.3.2">Hoenn 1.3.2 (engine 6.9.1)</option>
-            <option value="1.2.2">Hoenn 1.2.2 (engine 6.8.2)</option>
-            <option value="6.8.0">Legacy engine 6.8.0</option>
-            <option value="other">My version isn’t listed</option>
-          </select>
-          <p class="hint" id="zip-version-help">Look in the top-right corner of the game’s title screen.</p>
-          <div class="path-note">
-            <strong id="zip-saved-feed" hidden>Showing saved releases</strong>
-            <p id="zip-match-status" role="status">Choose your game version to find compatible ZIPs.</p>
-            <a id="zip-match-downloads" href="#releases">Browse all ZIPs →</a>
-            <a id="zip-match-setup" href="#setup-title" hidden>Go to Setup →</a>
+        <div id="handoff" hidden>
+          <p class="eyebrow">Windows setup</p>
+          <h1 id="handoff-title" tabindex="-1">Open the installer</h1>
+          <p class="lead">In your Downloads folder, double-click this file.</p>
+          <div class="filename"><svg aria-hidden="true" viewBox="0 0 44 44"><path d="M10 6q0-2 2-2h14l9 9v9m-25-16v30q0 2 2 2h10M26 5v9h9"/><path class="lit" d="M26 23l14 7-6 2 3 6-4 2-3-6-4 4Z"/><path d="M16 19h8m-8 5h4"/></svg><strong>Ironmon-Setup-win-x64.exe</strong></div>
+          <div class="help-actions">
+            <button type="button" class="guide-help" id="windows-warning-button" aria-haspopup="dialog">Seeing a Windows warning?</button>
+            <button type="button" id="back">Back to download</button>
           </div>
-          <p class="hint">Choose <strong>Runtime included</strong> if you’re unsure. Use <strong>Runtime required</strong> only if the Windows x64 .NET Runtime listed in the release notes is already installed.</p>
-          <p class="hint">Back up your saves and close the game and tracker. Extract the full ZIP beside <strong>InfiniteFusion2.exe</strong>, merge the <strong>Data</strong> folder, then open <strong>Ironmon Tracker.exe</strong>.</p>
         </div>
+      </section>
 
-        <ol class="path-panel install-steps" id="install-test-guide" role="list">
+      <section class="install" id="installation" aria-label="How to install Ironmon">
+        <ol class="sequence width" id="install-new-guide" role="list">
           <li>
-            <h3>Choose a separate folder</h3>
-            <p>Run the <a href="#setup-title">current Setup</a> in a new location to keep your stable installation. Test builds may have regressions.</p>
+            <div class="symbol"><svg aria-hidden="true" viewBox="0 0 44 44"><path d="M10 6q0-2 2-2h14l9 9v9m-25-16v30q0 2 2 2h10M26 5v9h9"/><path class="lit" d="M26 23l14 7-6 2 3 6-4 2-3-6-4 4Z"/><path d="M16 19h8m-8 5h4"/></svg></div>
+            <h2 class="before-download">Open Setup</h2>
+            <p class="before-download">Open the installer from your Downloads folder.</p>
+            <h2 class="after-download">Choose a folder</h2>
+            <p class="after-download">Choose where to install Ironmon, then select <strong>Continue</strong>.</p>
           </li>
           <li>
-            <h3>Choose a test release</h3>
-            <p>Expand <strong>Ironmon version</strong> on the Location screen. Select a version marked <strong>Test release</strong>, then review and install.</p>
+            <div class="symbol"><svg aria-hidden="true" viewBox="0 0 44 44"><path d="M5 33V11q0-3 3-3h10l4 4h13q3 0 3 3v4M8 35h26q3 0 3-3l3-12H11q-3 0-3 3L5 32q0 3 3 3Z"/><path class="lit" d="m18 27 3 3 6-6"/></svg></div>
+            <h2>Install Ironmon</h2>
+            <p class="before-download">Choose a folder. Setup installs everything you need.</p>
+            <p class="after-download">Keep <strong>Runtime included</strong> selected. Choose <strong>Review installation</strong>, then <strong>Install</strong>.</p>
           </li>
           <li>
-            <h3>Check for refreshed builds</h3>
-            <p>Test builds can change without a new version number. Download Setup again and select the same release to refresh it.</p>
+            <div class="symbol"><svg aria-hidden="true" viewBox="0 0 44 44"><rect x="4" y="6" width="36" height="26" rx="4"/><path d="M15 38h14M19 32l-1 6m7-6 1 6"/><path class="lit" fill="#8bf4d9" d="M18 13v12l10-6Z"/></svg></div>
+            <h2>Start playing</h2>
+            <p class="before-download">Open the tracker. It starts the game automatically.</p>
+            <p class="after-download">Select <strong>Open tracker</strong> to start the game. At the title screen, choose <strong>Play</strong> in the tracker.</p>
           </li>
         </ol>
       </section>
+      <p class="returning">Already have Ironmon? <a href="#updates">See how to update <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+    </div>
+
+    <div class="reference width">
+      <section class="return-guide" id="updates" aria-labelledby="updates-title">
+        <h2 id="updates-title">Update Ironmon</h2>
+        <div class="update-layout">
+          <div class="methods" role="radiogroup" aria-label="How to update">
+            <input id="method-tracker" type="radio" name="update-method" aria-controls="tracker-guide" checked>
+            <label id="method-tracker-label" for="method-tracker"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4m-5 0h10m-9-11 3 3 5-6"/></svg><span><b>Update from the tracker</b><small>For most players</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></label>
+            <input id="method-setup" type="radio" name="update-method" aria-controls="install-update-guide" aria-describedby="legacy-warning">
+            <label id="method-setup-label" for="method-setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5q0-2 2-2h6l3 3h6q2 0 2 2v2M5 21h13q2 0 2-2l3-8H7q-2 0-2 2l-2 5q0 3 2 3Z"/></svg><span><b>Update with Setup</b><small>For versions up to 0.10.2 or if the tracker won’t open</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></label>
+            <input id="method-test" type="radio" name="update-method" aria-controls="install-test-guide">
+            <label id="method-test-label" for="method-test"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v7L4 18q-2 3 2 3h12q4 0 2-3l-6-8V3M8 14h8"/><circle cx="13" cy="17.5" r=".65" fill="currentColor"/></svg><span><b>Try a test release</b><small>Preview new features in a separate folder</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></label>
+          </div>
+          <div class="instructions">
+            <section id="tracker-guide" aria-labelledby="method-tracker-label">
+              <ol role="list">
+                <li><h3>Save your game</h3><p>If the update changes your Hoenn version, finish your run first.</p></li>
+                <li><h3>Check for updates</h3><p>In the tracker, open <strong>Settings</strong> and select <strong>Check for updates</strong>. You can also review an update when the tracker starts.</p></li>
+                <li><h3>Install and play</h3><p>Read the release notes and select <strong>Update</strong>. In the updater, review any file changes and choose <strong>Install</strong>, then <strong>Open tracker</strong>.</p></li>
+              </ol>
+            </section>
+            <section id="install-update-guide" aria-labelledby="method-setup-label">
+              <ol role="list">
+                <li><h3>Back up your saves</h3><p>Copy your game saves and <code>%LOCALAPPDATA%\IronmonTracker</code> to a safe place. Keep your old installation if you want to revisit earlier runs.</p></li>
+                <li><h3>Choose your game folder</h3><p><a href="#setup-title">Download Setup</a> and run it. Choose the folder containing <strong>InfiniteFusion2.exe</strong> and select <strong>Continue</strong>.</p></li>
+                <li><h3>Review and install</h3><p>Choose <strong>Review installation</strong>, check the changes, then select <strong>Install</strong>. When it finishes, choose <strong>Open tracker</strong>.</p></li>
+              </ol>
+            </section>
+            <section id="install-test-guide" aria-labelledby="method-test-label">
+              <ol role="list">
+                <li><h3>Keep your regular game separate</h3><p><a href="#setup-title">Download Setup</a> and choose a new folder. Back up your saves and tracker data first. Both folders share the same tracker data.</p></li>
+                <li><h3>Choose a test release</h3><p>Setup selects the stable version by default. Expand <strong>Ironmon version</strong>, pick a <strong>Test release</strong> and continue through installation.</p></li>
+                <li><h3>Get new test builds</h3><p>In the tracker, open <strong>Settings → Check for updates</strong> and enable <strong>Include test releases</strong>. If the version number stays the same, download Setup again and select that version.</p></li>
+              </ol>
+              <p class="related"><a href="#test-updater-guide">How to test the updater itself <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-6-6 6 6 6-6"/></svg></a></p>
+            </section>
+          </div>
+          <div class="legacy-note" role="note" id="legacy-warning">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3ZM12 9v4m0 4h.01"/></svg>
+            <p><strong>Updating from 0.10.2 or earlier?</strong> Start a new save. The first launch clears your old Run Archive. Your collection, achievements and settings carry over.</p>
+          </div>
+        </div>
+        <div class="update-help">
+          <details class="backup-help">
+            <summary>What should I back up?</summary>
+            <p>Save a copy of your game saves and <code>%LOCALAPPDATA%\IronmonTracker</code> outside the game folder. Keep the old installation to revisit earlier runs.</p>
+          </details>
+          <details>
+            <summary>How do I start the game later?</summary>
+            <p>Open <strong>Ironmon Tracker.exe</strong>. It starts the game automatically. At the title screen or main menu, choose <strong>Play</strong> in the tracker. Disconnecting pauses your run.</p>
+          </details>
+        </div>
+      </section>
 
       <section class="panel player-controls" id="controls" aria-labelledby="controls-title">
-        <h2 id="controls-title">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8c3 0 4.2 1.1 5 5l1 6c.6 3.5-2.3 4.9-4.4 2.5L15 16H9l-2.6 2.5C4 21 1 19.5 2 16l1-6c.8-3.9 2-5 5-5ZM6 10h4m-2-2v4m7.5-1.5h.02M18 8.5h.02"/></svg>
-          Controls
-        </h2>
+        <h2 id="controls-title">Controls</h2>
         <div class="choice-picker" role="radiogroup" aria-label="Input device">
           <input type="radio" name="control-device" id="device-keyboard" aria-controls="keyboard-bindings" checked>
           <label id="keyboard-device-label" for="device-keyboard">Keyboard</label>
@@ -159,6 +145,10 @@
           <label id="xbox-device-label" for="device-xbox">Xbox</label>
           <input type="radio" name="control-device" id="device-playstation" aria-controls="playstation-bindings">
           <label id="playstation-device-label" for="device-playstation">PlayStation</label>
+        </div>
+        <div class="device-picture">
+          <div class="diagram" aria-hidden="true"></div>
+          <p class="how-to-highlight">Select a key or action to highlight its match.</p>
         </div>
         <section class="path-panel device-bindings" aria-labelledby="keyboard-device-label" id="keyboard-bindings">
           <dl>
@@ -190,69 +180,87 @@
             <div><dt>Reset attempt</dt><dd><kbd>L2</kbd> + <kbd>R2</kbd> + <kbd>Options</kbd></dd></div>
           </dl>
         </section>
-        <p class="hint">Remap in <strong>Tracker → Settings → Controls</strong>.</p>
+        <p class="hint">Change bindings in the tracker under <strong>Settings → Controls</strong>.</p>
       </section>
-    </div>
 
-    <dialog class="windows-warning" id="windows-warning" aria-labelledby="windows-warning-title">
-      <h2 id="windows-warning-title">If Windows shows a warning</h2>
-      <p>Microsoft Defender SmartScreen may show <strong>Windows protected your PC</strong> when it doesn’t recognize a download. If available, use <strong>More info</strong> to see the app details.</p>
-      <p>Check that you got <strong>Ironmon-Setup-win-x64.exe</strong> using <strong>Download Setup</strong> above. Stop if Windows reports a threat or if you’re unsure where the file came from.</p>
-      <form method="dialog"><button class="button" autofocus>Close</button></form>
-    </dialog>
-
-    <section class="panel release-panel" id="releases" data-page="releases" aria-labelledby="ironmon-title">
-      <div class="split-row">
-        <h2 id="ironmon-title">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2.5 7v10l9.5 5 9.5-5V7L12 2ZM2.5 7l9.5 5 9.5-5M12 12v10M7 4.5l9.5 5"/></svg>
-          Release history
-        </h2>
-        <a class="project-link" href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases">
-          Current releases on GitHub
-          <svg class="external-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
-        </a>
-      </div>
-      <div class="release-feed-status" id="saved-release-feed" hidden>
-        <p role="status">Showing saved releases while the live list is unavailable.</p>
-      </div>
-      <div class="release-feed-status" id="request-error" hidden>
-        <p role="status">The release lists are temporarily unavailable. <a href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases">Open releases on GitHub</a>.</p>
-        <button class="guide-help" id="retry" type="button">Try again</button>
-      </div>
-      <noscript><p class="release-feed-status">Enable JavaScript to load the release lists, or <a href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases">open releases on GitHub</a>.</p></noscript>
-      <div class="release-options split-row">
-        <nav class="choice-picker" aria-label="Release type">
-          <a href="#ironmon" aria-current="location">Ironmon ZIPs</a>
-          <a href="#standalone-updater">Standalone updater</a>
-        </nav>
-        <select id="zip-filter" aria-label="Filter ZIPs by game version" disabled>
-          <option value="">All game versions</option>
-        </select>
-      </div>
-      <div id="ironmon">
-        <div class="split-row">
-          <p class="hint"><a href="#install-zip-guide" id="find-matching-zip">Find ZIPs for your game version</a> or expand a release for notes and .NET requirements.</p>
-          <button type="button" class="guide-help" id="show-all-zips" hidden>Show all versions</button>
+      <section class="release-panel" id="releases" aria-labelledby="ironmon-title">
+        <div class="split-row release-header">
+          <h2 id="ironmon-title">Releases</h2>
+          <a href="#standalone-updater" class="small-link">Updater releases <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-6-6 6 6 6-6"/></svg></a>
         </div>
-        <p class="list-status" id="ironmon-status" role="status" hidden></p>
-        <ul class="release-list" id="ironmon-releases" role="list"></ul>
-        <details class="release-history" id="ironmon-history" hidden>
-          <summary></summary>
-          <ul class="release-list" role="list"></ul>
+        <div class="release-feed-status" id="saved-release-feed" hidden>
+          <p role="status">Showing saved releases while the live list is unavailable.</p>
+        </div>
+        <div class="release-feed-status" id="request-error" hidden>
+          <p role="status">The release lists are temporarily unavailable. <a href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases">Open releases on GitHub</a>.</p>
+          <button class="guide-help" id="retry" type="button">Try again</button>
+        </div>
+        <noscript><p class="release-feed-status">Enable JavaScript to load the release lists, or <a href="https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases">open releases on GitHub</a>.</p></noscript>
+        <p class="release-lead">For manual installs, choose a ZIP that matches your Hoenn version. <a href="#setup-title">Setup</a> matches the game automatically.</p>
+        <details id="install-zip-guide"><summary>How to install a ZIP</summary>
+          <div class="manual">
+            <label for="zip-game-version">Your installed Hoenn version</label>
+            <select id="zip-game-version" aria-describedby="zip-version-help" disabled>
+              <option value="">Choose a version</option>
+              <option value="1.3.4">Hoenn 1.3.4 (engine 6.9.1)</option>
+              <option value="1.3.2">Hoenn 1.3.2 (engine 6.9.1)</option>
+              <option value="1.2.2">Hoenn 1.2.2 (engine 6.8.2)</option>
+              <option value="6.8.0">Legacy engine 6.8.0</option>
+              <option value="other">My version isn’t listed</option>
+            </select>
+            <p class="hint" id="zip-version-help">Look in the top-right corner of the game’s title screen.</p>
+            <div class="path-note">
+              <strong id="zip-saved-feed" hidden>Showing saved releases</strong>
+              <p id="zip-match-status" role="status">Choose your game version to find compatible ZIPs.</p>
+              <a id="zip-match-downloads" href="#ironmon">Browse all ZIPs →</a>
+              <a id="zip-match-setup" href="#setup-title" hidden>Go to Setup →</a>
+            </div>
+            <p class="hint">Choose <strong>Runtime included</strong> if you’re unsure. Use <strong>Runtime required</strong> only if the Windows x64 .NET Runtime listed in the release notes is already installed.</p>
+            <p class="hint">Back up your saves and close the game and tracker. Extract the full ZIP beside <strong>InfiniteFusion2.exe</strong>, merge the <strong>Data</strong> folder, then open <strong>Ironmon Tracker.exe</strong>.</p>
+          </div>
         </details>
-      </div>
-      <div id="standalone-updater">
-        <p class="hint">Ironmon Tracker fetches the updater when you click <strong>Update</strong>.</p>
-        <p class="list-status" id="updater-status" role="status" hidden></p>
-        <div id="updater-releases"></div>
-      </div>
-    </section>
-  </main>
+        <div id="ironmon">
+          <div class="release-options split-row">
+            <h3>Ironmon ZIPs</h3>
+            <button type="button" class="guide-help" id="show-all-zips" hidden>Show all versions</button>
+            <select id="zip-filter" aria-label="Filter ZIPs by game version" disabled>
+              <option value="">All game versions</option>
+            </select>
+          </div>
+          <p class="hint"><a href="#install-zip-guide" id="find-matching-zip">Find a compatible ZIP</a> or select a version for release notes and .NET requirements.</p>
+          <p class="list-status" id="ironmon-status" role="status" hidden></p>
+          <ul class="release-list" id="ironmon-releases" role="list"></ul>
+        </div>
+      </section>
 
-  <footer class="page-width">
-    <p>Ironmon is an independent fan-made add-on with AI-generated code and artwork.<br>The Pokémon Infinite Fusion team develops the base game separately.</p>
-    <a class="project-link" data-page="start" href="#releases">Release history →</a>
-    <a class="project-link" data-page="releases" href="#get-started" hidden>Back to Setup →</a>
+      <section id="standalone-updater" aria-labelledby="updater-title">
+        <div class="updater-explainer">
+          <h2 id="updater-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 16-5l1 2m0-5v5h-5m6 3a9 9 0 0 1-16 5l-1-2m0 5v-5h5"/></svg> Standalone updater</h2>
+          <p>When you choose <strong>Update</strong>, the tracker downloads and verifies the updater for you. No separate download is needed.</p>
+          <a class="small-link" href="#updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m-6 6 6-6 6 6"/></svg> How to update Ironmon</a>
+          <details id="test-updater-guide">
+            <summary>How to test the updater</summary>
+            <p>In the tracker, open <strong>Settings → Check for updates</strong>. Enable <strong>Use test updater builds</strong> before you update. This changes only the updater. <strong>Include test releases</strong> controls the game and tracker.</p>
+          </details>
+        </div>
+        <div class="updater-history">
+          <h3>Updater release notes</h3>
+          <p class="list-status" id="updater-status" role="status" hidden></p>
+          <ul class="release-list" id="updater-releases" role="list"></ul>
+        </div>
+      </section>
+
+      <dialog class="windows-warning" id="windows-warning" aria-labelledby="windows-warning-title">
+        <h2 id="windows-warning-title">If Windows shows a warning</h2>
+        <p>Microsoft Defender SmartScreen may show <strong>Windows protected your PC</strong> when it doesn’t recognize a download. If available, use <strong>More info</strong> to see the app details.</p>
+        <p>Check that you got <strong>Ironmon-Setup-win-x64.exe</strong> using <strong>Download for Windows</strong>. Stop if Windows reports a threat or if you’re unsure where the file came from.</p>
+        <form method="dialog"><button class="button" autofocus>Close</button></form>
+      </dialog>
+    </div>
+  </main>
+  <footer class="width">
+    <p>Ironmon is an independent fan project with AI-generated code and art.<br>The Pokémon Infinite Fusion team develops the base game separately.</p>
+    <a class="project-link" href="#get-started">Back to top ↑</a>
   </footer>
 
   <template id="release-row">
@@ -266,8 +274,8 @@
           </span>
         </button>
         <div class="release-packages" hidden>
-          <a class="button package-link" data-flavor="self-contained" hidden>Runtime included</a>
-          <a class="button package-link" data-flavor="runtime-required" hidden>Runtime required</a>
+          <a class="button package-link" data-flavor="self-contained" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Runtime included</a>
+          <a class="button package-link" data-flavor="runtime-required" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Runtime required</a>
         </div>
       </div>
       <div class="release-notes" hidden>
@@ -276,12 +284,6 @@
         <a class="release-source">View release on GitHub</a>
       </div>
     </li>
-  </template>
-  <template id="updater-series">
-    <div class="updater-series">
-      <h3></h3>
-      <ul class="release-list" role="list"></ul>
-    </div>
   </template>
 </body>
 </html>
