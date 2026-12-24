@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using Ironmon.Setup.Core;
 using Ironmon.SpriteLibrary;
@@ -52,8 +53,9 @@ public sealed class SetupSessionTests
     }
 
     /// <summary>
-    /// Keeps the original prepared transaction while applications are open and commits it without another review or download.
+    /// Shows the entire plan from the first notification and advances through the application wait and verification in order.
     /// </summary>
+    /// <returns>Completion after the original prepared transaction commits without another review or download.</returns>
     [Fact]
     public async Task LauncherClosureContinuesThePreparedInstallation()
     {
@@ -65,6 +67,9 @@ public sealed class SetupSessionTests
         var platform = new Platform { CloseAction = async token => { waiting.TrySetResult(); await closed.Task.WaitAsync(token); } };
         using var session = Create(fixture, sprites, platform);
         await session.ReviewAsync(fixture.Release.Root, null, true);
+        Assert.Null(session.Installation);
+        SetupStep[] expected = [SetupStep.Download, SetupStep.VerifyDownload, SetupStep.PrepareFiles, SetupStep.CloseApplications, SetupStep.InstallFiles, SetupStep.VerifyInstallation];
+        var changes = ObserveInstallation(session);
         var install = session.InstallAsync(false, false, false);
         try
         {
@@ -72,6 +77,11 @@ public sealed class SetupSessionTests
             Assert.True(session.IsBusy);
             Assert.Null(session.Error);
             Assert.False(session.CoreInstalled);
+            var first = changes.First();
+            Assert.Equal<SetupStep>(expected, first.Steps);
+            Assert.Equal(SetupStep.Download, first.Current);
+            Assert.Equal(0d, first.Fraction);
+            Assert.Equal(SetupStep.CloseApplications, session.Installation?.Current);
             Assert.NotNull(UpdateTransaction.ReadActiveId(fixture.Release.Root));
             var requests = fixture.Release.Requests.Count;
             closed.SetResult();
@@ -80,6 +90,27 @@ public sealed class SetupSessionTests
             Assert.Equal(requests, fixture.Release.Requests.Count);
             Assert.Equal(1, platform.Closures);
             Assert.Null(UpdateTransaction.ReadActiveId(fixture.Release.Root));
+
+            var visited = new List<SetupStep>();
+            var fraction = 0d;
+            foreach (var change in changes)
+            {
+                Assert.Equal<SetupStep>(expected, change.Steps);
+                var current = Assert.NotNull(change.Current);
+                var measured = Assert.NotNull(change.Fraction);
+                Assert.InRange(measured, fraction, 1d);
+                if (!change.Committed)
+                    Assert.True(measured < 1d);
+
+                if (visited.Count == 0 || visited[^1] != current)
+                    visited.Add(current);
+
+                fraction = measured;
+            }
+
+            Assert.Equal<SetupStep>(expected, visited);
+            Assert.Contains(changes, change => change.Current == SetupStep.VerifyInstallation && !change.Committed);
+            Assert.Equal(1d, fraction);
         }
         finally
         {
@@ -92,6 +123,7 @@ public sealed class SetupSessionTests
     /// <summary>
     /// Completes preparation cleanup with a live token when the player cancels while waiting for applications to close.
     /// </summary>
+    /// <returns>Completion after a fresh review clears the cancelled installation plan.</returns>
     [Fact]
     public async Task CancellingApplicationWaitReleasesThePreparedTransaction()
     {
@@ -112,9 +144,13 @@ public sealed class SetupSessionTests
             await install.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.False(session.CoreInstalled);
             Assert.True(session.WasCancelled);
+            var cancelled = Assert.IsType<SetupProgress>(session.Installation);
+            Assert.Equal(SetupStep.CloseApplications, cancelled.Current);
+            Assert.True(cancelled.Fraction < 1d);
             Assert.Null(session.Error);
             Assert.Null(UpdateTransaction.ReadActiveId(fixture.Release.Root));
             await session.ReviewAsync(fixture.Release.Root, null, true);
+            Assert.Null(session.Installation);
             Assert.False(session.WasCancelled);
             Assert.True(session.CanInstall, session.Error);
         }
@@ -129,6 +165,7 @@ public sealed class SetupSessionTests
     /// <summary>
     /// Keeps optional downloads opt-in and retries a failed shortcut without reinstalling verified core files.
     /// </summary>
+    /// <returns>Completion after the shortcut-only retry and tracker launch.</returns>
     [Fact]
     public async Task CoreCommitIsIndependentOfOptionalShortcutFailure()
     {
@@ -143,23 +180,42 @@ public sealed class SetupSessionTests
         Assert.Null(session.Error);
         Assert.True(session.CanInstall);
         Assert.Equal(0, handler.Requests);
+        var changes = ObserveInstallation(session);
         await session.InstallAsync(false, true, false);
         Assert.True(session.CoreInstalled, session.Error);
         Assert.True(session.OptionalIncomplete);
+        Assert.Equal(SetupStep.CreateShortcut, changes.First().Steps[^1]);
+        var failed = Assert.IsType<SetupProgress>(session.Installation);
+        Assert.Equal(SetupStep.CreateShortcut, failed.Current);
+        Assert.True(failed.ShortcutFailed);
+        Assert.DoesNotContain(SetupStep.DownloadSprites, failed.Steps);
+        Assert.True(failed.Fraction < 1d);
         Assert.Equal(0, handler.Requests);
         Assert.Equal(1, platform.Closures);
         platform.FailShortcut = false;
+        changes.Clear();
         await session.RetryOptionalAsync();
         Assert.False(session.OptionalIncomplete);
         Assert.Null(session.Error);
         Assert.Equal(1, platform.Closures);
+        Assert.Equal(0d, changes.First().Fraction);
+        Assert.All(changes, progress =>
+        {
+            Assert.Equal(SetupStep.CreateShortcut, Assert.Single(progress.Steps));
+            Assert.Equal(SetupStep.CreateShortcut, progress.Current);
+        });
+        var retried = Assert.IsType<SetupProgress>(session.Installation);
+        Assert.Equal(1d, retried.Fraction);
+        Assert.False(retried.ShortcutFailed);
         await session.OpenTrackerAsync();
+        Assert.Null(session.Installation);
         Assert.Equal(1, platform.Launches);
     }
 
     /// <summary>
     /// Requires explicit prerequisite consent before downloading packages or closing any application.
     /// </summary>
+    /// <returns>Completion after WebView2 is installed in its planned position with consent.</returns>
     [Fact]
     public async Task MissingPrerequisiteDoesNotInstallWithoutConsent()
     {
@@ -180,6 +236,8 @@ public sealed class SetupSessionTests
         await session.InstallAsync(false, false, true);
         Assert.True(session.CoreInstalled, session.Error);
         Assert.Equal(1, platform.PrerequisiteInstalls);
+        var completed = Assert.IsType<SetupProgress>(session.Installation);
+        Assert.Equal<SetupStep>([SetupStep.Download, SetupStep.VerifyDownload, SetupStep.PrepareFiles, SetupStep.InstallWebView, SetupStep.CloseApplications, SetupStep.InstallFiles, SetupStep.VerifyInstallation], completed.Steps);
     }
 
     /// <summary>
@@ -351,6 +409,7 @@ public sealed class SetupSessionTests
     /// <summary>
     /// Preserves core success and completed sheets when Setup is cancelled and discarded, then resumes through the tracker's shared service.
     /// </summary>
+    /// <returns>Completion after the tracker downloads only the remaining sheet.</returns>
     [Fact]
     public async Task DiscardedSetupLeavesSpriteProgressForTheTracker()
     {
@@ -365,10 +424,16 @@ public sealed class SetupSessionTests
             Assert.Null(session.Error);
             var install = session.InstallAsync(true, false, false);
             await handler.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            var downloading = session.Installation?.Current;
             session.Cancel();
             await install.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.True(session.CoreInstalled, session.Error);
             Assert.True(session.OptionalIncomplete);
+            Assert.Equal(SetupStep.DownloadSprites, downloading);
+            var cancelled = Assert.IsType<SetupProgress>(session.Installation);
+            Assert.Equal(SetupStep.DownloadSprites, cancelled.Steps[^1]);
+            Assert.DoesNotContain(SetupStep.CreateShortcut, cancelled.Steps);
+            Assert.True(cancelled.Fraction < 1d);
             Assert.Null(UpdateTransaction.ReadActiveId(fixture.Release.Root));
         }
 
@@ -589,6 +654,22 @@ public sealed class SetupSessionTests
         Assert.Equal(UpdaterText.SetupVersionsReleaseChanged, session.Error);
         Assert.Equal(0, platform.PrerequisiteInstalls);
         Assert.Equal(0, platform.Closures);
+    }
+
+    /// <summary>
+    /// Captures the plan and progress at each notification before the next measurement changes them.
+    /// </summary>
+    /// <param name="session">The session about to start installation.</param>
+    /// <returns>Ordered snapshots with no steps or measurements when the plan is missing.</returns>
+    private static ConcurrentQueue<(SetupStep[] Steps, SetupStep? Current, double? Fraction, bool Committed)> ObserveInstallation(SetupSession session)
+    {
+        var changes = new ConcurrentQueue<(SetupStep[], SetupStep?, double?, bool)>();
+        session.Changed += () =>
+        {
+            var progress = session.Installation;
+            changes.Enqueue((progress is null ? [] : [.. progress.Steps], progress?.Current, progress?.Fraction, session.CoreInstalled));
+        };
+        return changes;
     }
 
     /// <summary>

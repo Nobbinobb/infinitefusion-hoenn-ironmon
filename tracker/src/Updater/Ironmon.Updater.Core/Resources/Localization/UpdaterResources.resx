@@ -1606,7 +1606,7 @@
     <value>Checking game compatibility</value>
   </data>
   <data name="ProgressPreparingGame" xml:space="preserve">
-    <value>Preparing the downloaded game…</value>
+    <value>Preparing game files</value>
   </data>
   <data name="ProgressExtractingFiles" xml:space="preserve">
     <value>Extracting and verifying files</value>
@@ -1873,6 +1873,66 @@
   </data>
   <data name="SetupWindowProgress" xml:space="preserve">
     <value>Installation in progress</value>
+  </data>
+  <data name="SetupWindowDownloadGame" xml:space="preserve">
+    <value>Download the game and Ironmon</value>
+  </data>
+  <data name="SetupWindowDownloadIronmon" xml:space="preserve">
+    <value>Download Ironmon</value>
+  </data>
+  <data name="SetupWindowDownloadUpdate" xml:space="preserve">
+    <value>Download update</value>
+  </data>
+  <data name="SetupWindowVerifyDownload" xml:space="preserve">
+    <value>Verify download</value>
+  </data>
+  <data name="SetupWindowPrepareFiles" xml:space="preserve">
+    <value>Prepare installation files</value>
+  </data>
+  <data name="SetupWindowBackUpFiles" xml:space="preserve">
+    <value>Back up local files</value>
+  </data>
+  <data name="SetupWindowInstallWebView" xml:space="preserve">
+    <value>Install Microsoft WebView2</value>
+  </data>
+  <data name="SetupWindowCloseApplications" xml:space="preserve">
+    <value>Close game and tracker</value>
+  </data>
+  <data name="SetupWindowCheckApplications" xml:space="preserve">
+    <value>Check for running applications</value>
+  </data>
+  <data name="SetupWindowInstallFiles" xml:space="preserve">
+    <value>Install files</value>
+  </data>
+  <data name="SetupWindowInstallGame" xml:space="preserve">
+    <value>Install game files and tracker</value>
+  </data>
+  <data name="SetupWindowVerifyInstallation" xml:space="preserve">
+    <value>Verify installation</value>
+  </data>
+  <data name="SetupWindowInProgress" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="SetupWindowPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="SetupWindowCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="SetupWindowNeedsAttention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="SetupWindowOverallProgress" xml:space="preserve">
+    <value>{0:P0} overall</value>
+  </data>
+  <data name="SetupWindowElapsed" xml:space="preserve">
+    <value>Elapsed {0:hh\:mm\:ss}</value>
+  </data>
+  <data name="SetupWindowFileCount" xml:space="preserve">
+    <value>{0:N0} of {1:N0} files</value>
+  </data>
+  <data name="SetupWindowRecoveryDownload" xml:space="preserve">
+    <value>Downloading recovery tools</value>
   </data>
   <data name="SetupWindowComplete" xml:space="preserve">
     <value>UPDATE COMPLETE</value>

@@ -158,7 +158,8 @@ public sealed class CombinedGamePreparation(MinGitCache cache, RepositoryPolicy 
             // The signed inventory describes Git blob bytes. The copied checkout config can expand LF to CRLF.
             await RequireAsync(git, workspace, [ConfigOption, DisableAutocrlf, Archive, ZipFormat, NoCompression, Output + archive, target.GameCommit], cancellationToken).ConfigureAwait(false);
             var payload = PlainPaths.Child(workspace, PayloadName);
-            await ReleaseArchive.ExtractAsync(archive, await TransactionStorage.ContentAsync(archive, cancellationToken).ConfigureAwait(false), payload, target.Files, cancellationToken).ConfigureAwait(false);
+            var content = await TransactionStorage.ContentAsync(archive, cancellationToken).ConfigureAwait(false);
+            await ReleaseArchive.ExtractAsync(archive, content, payload, target.Files, cancellationToken, InstallationStage.PreparingGame).ConfigureAwait(false);
             InstallationProgressScope.Report(new(InstallationStage.VerifyingGame));
             await RequireAsync(git, workspace, [Config, Autocrlf, True], cancellationToken).ConfigureAwait(false);
             await RequireAsync(git, workspace, [Config, BranchPrefix + _policy.Branch + RemoteSuffix, RepositoryPolicy.Origin], cancellationToken).ConfigureAwait(false);

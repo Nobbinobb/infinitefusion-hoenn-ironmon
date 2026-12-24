@@ -210,6 +210,11 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     public InstallationProgress? Progress { get; private set; }
 
     /// <summary>
+    /// Gets the checklist and overall progress of the current or most recent installation operation.
+    /// </summary>
+    public SetupProgress? Installation { get; private set; }
+
+    /// <summary>
     /// Gets the monotonic start time of the current operation.
     /// </summary>
     public long StartedAt { get; private set; }
@@ -422,6 +427,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
         string[] approvals = [.. _approvals];
         _wantSprites = installSprites;
         _wantShortcut = createShortcut;
+        var installation = new SetupProgress(review, NeedsWebView && installWebView, createShortcut, installSprites);
         return RunAsync(async token =>
         {
             if (SelectedReleaseVersion is not null)
@@ -438,26 +444,21 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
             var applying = false;
             try
             {
-                Status = UpdaterText.SetupSessionDownloadingAndVerifyingYourInstallation;
-                Changed?.Invoke();
                 prepared = await _preparation.PrepareAsync(review, approvals, token).ConfigureAwait(false);
                 if (NeedsWebView)
                 {
                     if (!installWebView)
                         throw new InvalidOperationException(UpdaterText.SetupSessionSelectTheMicrosoftWebView2PrerequisiteBeforeInstallingTheTracker);
 
-                    Status = UpdaterText.SetupSessionInstallingMicrosoftWebView2WindowsMayAskForPermission;
-                    Changed?.Invoke();
+                    BeginStep(SetupStep.InstallWebView, UpdaterText.SetupSessionInstallingMicrosoftWebView2WindowsMayAskForPermission);
                     await _platform.InstallWebViewAsync(token).ConfigureAwait(false);
                     if (NeedsWebView)
                         throw new InvalidOperationException(UpdaterText.SetupSessionMicrosoftWebView2CouldNotBeDetectedAfterInstallationRetry);
                 }
 
-                Status = UpdaterText.SetupSessionClosingTheGameAndTrackerCompleteAnyGameSave;
-                Progress = null;
-                Download = null;
-                Changed?.Invoke();
+                BeginStep(SetupStep.CloseApplications, UpdaterText.SetupSessionClosingTheGameAndTrackerCompleteAnyGameSave);
                 await _platform.CloseInstallationAsync(prepared.InstallationRoot, token).ConfigureAwait(false);
+                BeginStep(SetupStep.InstallFiles, UpdaterText.SetupSessionInstallingAndVerifyingFiles);
                 applying = true;
                 var result = prepared.Elevation is not null
                     ? await ProtectedUpdateClient.ApplyAsync(prepared, token).ConfigureAwait(false)
@@ -492,7 +493,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
             }
 
             await OptionalAsync(token).ConfigureAwait(false);
-        });
+        }, installation);
     }
 
     /// <summary>
@@ -531,7 +532,12 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// </summary>
     /// <returns>The optional outcome without repeating the core transaction.</returns>
     public Task RetryOptionalAsync()
-        => CoreInstalled ? RunAsync(OptionalAsync) : Task.CompletedTask;
+    {
+        if (!CoreInstalled || !_wantShortcut && !_wantSprites)
+            return Task.CompletedTask;
+
+        return RunAsync(OptionalAsync, new SetupProgress(null, false, _wantShortcut, _wantSprites));
+    }
 
     /// <summary>
     /// Launches only after core success; failures remain separate from installation success.
@@ -571,6 +577,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     {
         WasCancelled = false;
         Review = null;
+        Installation = null;
         Error = null;
         WebViewDownloadBytes = null;
         SpriteDownloadEstimate = null;
@@ -590,6 +597,7 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
         OptionalIncomplete = _wantSprites || _wantShortcut;
         if (_wantShortcut)
         {
+            BeginStep(SetupStep.CreateShortcut, UpdaterText.SetupWindowCreateADesktopShortcut);
             try
             {
                 _platform.CreateShortcut(InstallationRoot!);
@@ -597,15 +605,14 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.COMException)
             {
+                Installation!.ShortcutFailed = true;
                 Error = UpdaterText.SetupSessionIronmonIsInstalledButTheDesktopShortcutCouldNot + error.Message;
             }
         }
 
         if (_wantSprites)
         {
-            InstallationProgressScope.Report(new(InstallationStage.DownloadingSprites));
-            Status = UpdaterText.SetupSessionIronmonIsInstalledDownloadingTheOptionalSpriteLibrary;
-            Changed?.Invoke();
+            BeginStep(SetupStep.DownloadSprites, UpdaterText.SetupSessionIronmonIsInstalledDownloadingTheOptionalSpriteLibrary);
             if (_protectedPreparation is null && _protectedUpdates is not null && ProtectedUpdateClient.RequiresElevation(InstallationRoot!))
                 _protectedPreparation = await _protectedUpdates.OpenInstalledAsync(InstallationRoot!, cancellationToken).ConfigureAwait(false);
 
@@ -625,6 +632,35 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
 
         OptionalIncomplete = _wantSprites || _wantShortcut;
         Status = OptionalIncomplete ? UpdaterText.SetupSessionIronmonIsInstalledOptionalWorkIsIncomplete : UpdaterText.SetupSessionIronmonIsInstalledYouCanOpenTheTrackerAnd;
+        if (!OptionalIncomplete)
+            Installation!.Complete();
+    }
+
+    /// <summary>
+    /// Starts work that can run without numeric progress, clearing measurements left by the preceding step.
+    /// </summary>
+    /// <param name="step">The checklist item starting now.</param>
+    /// <param name="status">The instruction to show until the next measurement.</param>
+    private void BeginStep(SetupStep step, string status)
+    {
+        Installation!.Advance(step);
+        Progress = null;
+        Download = null;
+        ProgressAt = Environment.TickCount64;
+        Status = status;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Records every reported stage before the window can coalesce rapid notifications.
+    /// </summary>
+    /// <param name="value">A measurement from the active operation.</param>
+    private void HandleProgress(InstallationProgress value)
+    {
+        Installation?.Report(value);
+        Progress = value;
+        ProgressAt = Environment.TickCount64;
+        Changed?.Invoke();
     }
 
     /// <summary>
@@ -671,8 +707,9 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
     /// Serializes operations and keeps failures visible without losing committed core state.
     /// </summary>
     /// <param name="operation">The cancellable workflow.</param>
+    /// <param name="installation">The selected steps, or null for operations outside installation.</param>
     /// <returns>The complete serialized operation.</returns>
-    private async Task RunAsync(Func<CancellationToken, Task> operation)
+    private async Task RunAsync(Func<CancellationToken, Task> operation, SetupProgress? installation = null)
     {
         if (_disposed || Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
             return;
@@ -684,9 +721,19 @@ public sealed class SetupSession(ReleaseDiscovery discovery, SetupPreparation pr
         }
 
         WasCancelled = false;
+        Installation = installation;
         Progress = null;
+        SpriteProgress = null;
+        Status = installation?.Current switch
+        {
+            SetupStep.Download => UpdaterText.SetupSessionDownloadingAndVerifyingYourInstallation,
+            SetupStep.CreateShortcut => UpdaterText.SetupWindowCreateADesktopShortcut,
+            SetupStep.DownloadSprites => UpdaterText.SetupSessionIronmonIsInstalledDownloadingTheOptionalSpriteLibrary,
+            _ => Status
+        };
+
         StartedAt = ProgressAt = Environment.TickCount64;
-        using var progress = new InstallationProgressScope(value => { Progress = value; ProgressAt = Environment.TickCount64; Changed?.Invoke(); });
+        using var progress = new InstallationProgressScope(HandleProgress);
         using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
         Error = null;

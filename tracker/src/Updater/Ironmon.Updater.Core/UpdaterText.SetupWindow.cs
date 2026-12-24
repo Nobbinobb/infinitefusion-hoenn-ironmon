@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Ironmon.Updater.Core;
 
 /// <summary>
@@ -114,6 +116,108 @@ public static partial class UpdaterText
         => Get(nameof(SetupWindowProgress));
 
     /// <summary>
+    /// Gets the combined game and Ironmon download step.
+    /// </summary>
+    public static string SetupWindowDownloadGame
+        => Get(nameof(SetupWindowDownloadGame));
+
+    /// <summary>
+    /// Gets the package download step for an existing game.
+    /// </summary>
+    public static string SetupWindowDownloadIronmon
+        => Get(nameof(SetupWindowDownloadIronmon));
+
+    /// <summary>
+    /// Gets the download step for a tracker update.
+    /// </summary>
+    public static string SetupWindowDownloadUpdate
+        => Get(nameof(SetupWindowDownloadUpdate));
+
+    /// <summary>
+    /// Gets the package verification step.
+    /// </summary>
+    public static string SetupWindowVerifyDownload
+        => Get(nameof(SetupWindowVerifyDownload));
+
+    /// <summary>
+    /// Gets the staging step for a new installation.
+    /// </summary>
+    public static string SetupWindowPrepareFiles
+        => Get(nameof(SetupWindowPrepareFiles));
+
+    /// <summary>
+    /// Gets the backup step for an existing game.
+    /// </summary>
+    public static string SetupWindowBackUpFiles
+        => Get(nameof(SetupWindowBackUpFiles));
+
+    /// <summary>
+    /// Gets the approved browser runtime step.
+    /// </summary>
+    public static string SetupWindowInstallWebView
+        => Get(nameof(SetupWindowInstallWebView));
+
+    /// <summary>
+    /// Gets the application exit step.
+    /// </summary>
+    public static string SetupWindowCloseApplications
+        => Get(nameof(SetupWindowCloseApplications));
+
+    /// <summary>
+    /// Gets the application check for an empty destination.
+    /// </summary>
+    public static string SetupWindowCheckApplications
+        => Get(nameof(SetupWindowCheckApplications));
+
+    /// <summary>
+    /// Gets the file replacement step.
+    /// </summary>
+    public static string SetupWindowInstallFiles
+        => Get(nameof(SetupWindowInstallFiles));
+
+    /// <summary>
+    /// Gets the combined game and tracker installation step.
+    /// </summary>
+    public static string SetupWindowInstallGame
+        => Get(nameof(SetupWindowInstallGame));
+
+    /// <summary>
+    /// Gets the final installation check.
+    /// </summary>
+    public static string SetupWindowVerifyInstallation
+        => Get(nameof(SetupWindowVerifyInstallation));
+
+    /// <summary>
+    /// Gets the label for the active checklist item.
+    /// </summary>
+    public static string SetupWindowInProgress
+        => Get(nameof(SetupWindowInProgress));
+
+    /// <summary>
+    /// Gets the accessible status of an upcoming item.
+    /// </summary>
+    public static string SetupWindowPending
+        => Get(nameof(SetupWindowPending));
+
+    /// <summary>
+    /// Gets the accessible status of a completed item.
+    /// </summary>
+    public static string SetupWindowCompleted
+        => Get(nameof(SetupWindowCompleted));
+
+    /// <summary>
+    /// Gets the status of an unsuccessful optional step.
+    /// </summary>
+    public static string SetupWindowNeedsAttention
+        => Get(nameof(SetupWindowNeedsAttention));
+
+    /// <summary>
+    /// Gets the description of the recovery tool download during backup preparation.
+    /// </summary>
+    public static string SetupWindowRecoveryDownload
+        => Get(nameof(SetupWindowRecoveryDownload));
+
+    /// <summary>
     /// Gets the completed update banner label.
     /// </summary>
     public static string SetupWindowComplete
@@ -142,4 +246,29 @@ public static partial class UpdaterText
     /// </summary>
     public static string SetupWindowRestore
         => Get(nameof(SetupWindowRestore));
+
+    /// <summary>
+    /// Formats the share of the entire installation completed so far.
+    /// </summary>
+    /// <param name="fraction">The completed share from zero to one.</param>
+    /// <returns>The labeled overall percentage.</returns>
+    public static string SetupWindowOverallProgress(double fraction)
+        => string.Format(CultureInfo.CurrentCulture, Get(nameof(SetupWindowOverallProgress)), fraction);
+
+    /// <summary>
+    /// Formats the duration since the current operation began.
+    /// </summary>
+    /// <param name="milliseconds">The running time of the operation in milliseconds.</param>
+    /// <returns>The labeled elapsed time.</returns>
+    public static string SetupWindowElapsed(long milliseconds)
+        => string.Format(CultureInfo.CurrentCulture, Get(nameof(SetupWindowElapsed)), TimeSpan.FromMilliseconds(milliseconds));
+
+    /// <summary>
+    /// Formats the file counter beneath the overall progress bar.
+    /// </summary>
+    /// <param name="completed">The number of files processed.</param>
+    /// <param name="total">The total number of files in this operation.</param>
+    /// <returns>The localized file count.</returns>
+    public static string SetupWindowFileCount(long completed, long total)
+        => string.Format(CultureInfo.CurrentCulture, Get(nameof(SetupWindowFileCount)), completed, total);
 }
