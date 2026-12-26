@@ -56,6 +56,11 @@ public sealed class LookupPresentationTests
     private const string _longSpeciesName = "Feraligatross";
     private const string _partyChoiceMarkup = "class=\"tracker-base-lookup-party-choice\"";
     private const string _partyLinkMarkup = "class=\"tracker-base-lookup-party-link\"";
+    private const string _slotCount = @">Slots</span>\s*<b><em>2</em>\s*/ 18</b>";
+    private const string _fusionCount = @">Chance fusions</span>\s*<b class=""tracker-base-lookup-fusion-count"">\s*<em>1</em>\s*/ 82</b>";
+    private const string _combinedCount = @"<b><em>3</em>\s*/ 100</b>";
+    private const string _splitCounts = "class=\"tracker-base-lookup-counts\"";
+    private const string _combinedProgress = "class=\"tracker-base-lookup-progress\"";
     private const string _battleMoveMarkup = "class=\"tracker-base-lookup-battle-move ";
     private const string _expandedMarkup = "aria-expanded=\"true\"";
     private const string _waterTypeClass = "type-water";
@@ -310,6 +315,7 @@ public sealed class LookupPresentationTests
     /// Verifies old peers keep a combined total while new peers expose both independent counters.
     /// </summary>
     /// <param name="split">Whether the peer supplies the new count fields.</param>
+    /// <returns>Completion after checking the rendered counts and labels.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -325,13 +331,16 @@ public sealed class LookupPresentationTests
         string html = await RenderAsync<AreaProgressSummary>(new() { [nameof(AreaProgressSummary.Area)] = area, [nameof(AreaProgressSummary.Category)] = AreaContentCategory.Encounter });
         if (split)
         {
-            Assert.Contains("2 / 18", html);
-            Assert.Contains("1 / 82", html);
-            Assert.Contains("Chance fusions", html);
+            Assert.Contains(_splitCounts, html);
+            Assert.Matches(_slotCount, html);
+            Assert.Matches(_fusionCount, html);
+            Assert.DoesNotContain(_combinedProgress, html);
         }
         else
         {
-            Assert.Contains("3 / 100", html);
+            Assert.Contains(_combinedProgress, html);
+            Assert.Matches(_combinedCount, html);
+            Assert.DoesNotContain(_splitCounts, html);
             Assert.DoesNotContain("Chance fusions", html);
         }
     }

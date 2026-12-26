@@ -45,6 +45,7 @@ public sealed partial class TrackerUpdatePanelTests
     private const string KeyHandler = "HandleKeyDown";
     private const string EscapeKey = "Escape";
     private const string LocalModification = "my edited script";
+    private const string ScriptMarkup = "<code>Data/Scripts/997_Ironmon/<strong>main.rb</strong></code>";
     private const string HomeKey = "home";
     private const string AfterRender = "OnAfterRenderAsync";
     private const string SessionProperty = "Session";
@@ -170,6 +171,7 @@ public sealed partial class TrackerUpdatePanelTests
     /// <summary>
     /// Displays real exact file consent and switches to cancellable progress after the single Update action.
     /// </summary>
+    /// <returns>Completion after the cancelled package download leaves the installation untouched.</returns>
     [Fact]
     public async Task ReviewedConflictAndDownloadUseRealSessionTransitions()
     {
@@ -181,9 +183,10 @@ public sealed partial class TrackerUpdatePanelTests
         {
             RunManagementViewTests.ExportPreview(UpdatePreview, html());
             Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.DoesNotContain(ScriptMarkup, html());
             Assert.Contains("Review changed files", html());
             await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(OpenFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
-            Assert.Contains(SignedReleaseFixture.Script, html());
+            Assert.Contains(ScriptMarkup, html());
             Assert.Contains("type=\"checkbox\"", html());
             RunManagementViewTests.ExportPreview(FilesPreview, html());
             var selected = fixture.Session.Review!.Plan.Entries.Single(entry => entry.Path == SignedReleaseFixture.Script);
@@ -194,6 +197,7 @@ public sealed partial class TrackerUpdatePanelTests
             Assert.False(fixture.Session.CanUpdate);
             await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(CancelFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
             Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.DoesNotContain(ScriptMarkup, html());
             Assert.False(fixture.Session.CanUpdate);
             await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(OpenFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
             await (Task)confirm.Invoke(activator.Files, null)!;
@@ -201,6 +205,7 @@ public sealed partial class TrackerUpdatePanelTests
             toggle.Invoke(activator.Files, [selected, true]);
             await (Task)confirm.Invoke(activator.Files, null)!;
             Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.DoesNotContain(ScriptMarkup, html());
             Assert.True(fixture.Session.CanUpdate);
             var update = fixture.Session.UpdateAsync();
             await fixture.ArchiveStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));

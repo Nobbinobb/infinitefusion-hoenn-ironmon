@@ -208,8 +208,12 @@ public sealed class AchievementOverlayTests
                     Assert.True(NativeGameWindow.HasOverlayStyles(overlay.Handle));
                     Assert.Equal((placement.Width, placement.Height), NativeGameWindow.ClientPixels(overlay.Handle));
                     byte[] sharp = Capture(overlay.Frame, placement, _sharpName);
-                    int offset = ((placement.Height / 2) * placement.Width + (int)Math.Round(78 * placement.Scale)) * 4;
-                    Assert.InRange(sharp[offset + 3], 189, 193);
+                    // The right padding exposes the 94% backplate. The gap beside the divider also includes the badge glow.
+                    int middleRow = (placement.Height / 2) * placement.Width;
+                    int backplateX = placement.Width - (int)Math.Round(8 * placement.Scale);
+                    int glowX = (int)Math.Round(78 * placement.Scale);
+                    Assert.InRange(sharp[(middleRow + backplateX) * 4 + 3], 239, 241);
+                    Assert.InRange(sharp[(middleRow + glowX) * 4 + 3], 244, 246);
                     overlay.ShowAligned(artwork, placement, true);
                     byte[] original = Capture(overlay.Frame, placement, _originalName);
                     if (placement.IconPixels == 50)

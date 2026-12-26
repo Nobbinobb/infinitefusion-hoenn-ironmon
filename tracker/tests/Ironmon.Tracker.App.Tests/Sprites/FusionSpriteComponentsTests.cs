@@ -35,6 +35,7 @@ public sealed class FusionSpriteComponentsTests
     private const string _creditList = "Data/sprites/Sprite_Credits.csv";
     private const string _proofSuffix = ".credit-sha256";
     private const string _alternateArtist = "alternate artist & collaborator";
+    private const string _alternateCredit = "<p class=\"tracker-base-sprite-caption\">Sprite by <b>" + _alternateArtist + "</b></p>";
     private const string _mainArtist = "main artist";
     private const string _headPath = "Graphics/head.png";
     private const string _bodyPath = "Graphics/body.png";
@@ -141,15 +142,16 @@ public sealed class FusionSpriteComponentsTests
             Assert.Equal(1, html().Split(_dialogMarkup).Length - 1);
             Assert.Contains(_headAltMarkup, html());
             Assert.Contains($"title=\"Sprite by {_alternateArtist}\"", WebUtility.HtmlDecode(html()));
-            Assert.DoesNotContain($">Sprite by {_alternateArtist}</p>", WebUtility.HtmlDecode(html()));
+            Assert.DoesNotContain(_alternateCredit, WebUtility.HtmlDecode(html()));
             typeof(PokemonSpriteDialogHost).GetMethod(_selectMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(host.Component, [PokemonSpritePart.Body]);
             await host.InvokeRenderAsync();
             Assert.Same(request, service.Current);
             Assert.Equal(1, html().Split(_dialogMarkup).Length - 1);
             Assert.Contains(_bodyAltMarkup, html());
+            Assert.DoesNotContain(_alternateCredit, WebUtility.HtmlDecode(html()));
             typeof(PokemonSpriteDialogHost).GetMethod(_selectMethod, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(host.Component, [PokemonSpritePart.Fusion]);
             await host.InvokeRenderAsync();
-            Assert.Contains($">Sprite by {_alternateArtist}</p>", WebUtility.HtmlDecode(html()));
+            Assert.Contains(_alternateCredit, WebUtility.HtmlDecode(html()));
             Assert.DoesNotContain(_mainArtist, html());
             service.Close();
             await host.InvokeRenderAsync();

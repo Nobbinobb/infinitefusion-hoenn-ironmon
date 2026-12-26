@@ -23,6 +23,7 @@ public sealed partial class StartupPreparationPanelTests
     private const string _foeSprite = _spriteDirectory + "custom-161-7-main.png";
     private const string _fixtureVersion = "1.0.0";
     private const string _fire = "FIRE";
+    private const string _fireNormalLandscape = "src=\"scenery/fire-normal-pixel.avif\"";
     private const string _normal = "NORMAL";
     private const string _paralyzed = "PARALYSIS";
     private const string _opponent = "Sentle";
@@ -91,7 +92,7 @@ public sealed partial class StartupPreparationPanelTests
             string player = markup();
             Assert.Contains("159<small> / 196</small>", player);
             Assert.Contains("HP 159 of 196", player);
-            Assert.Contains("fire-normal-pixel.webp", player);
+            Assert.Contains(_fireNormalLandscape, player);
             Assert.Contains("Stomping Tantrum", player);
             Assert.Contains("gender-icon", player);
             Assert.Contains("Level 16", player);

@@ -34,6 +34,8 @@ public sealed partial class PokemonResearchTests
     private const string _partnerId = "PIDGEOT";
     private const string _partnerName = "Pidgeot";
     private const string _partnerLabel = "Combat partner";
+    private const string _partnerRow = "class=\"lookup-catch-partner\"";
+    private const string _collapsedPartnerLabel = "<span>Partner ·</span>";
     private const string _partnerMachineSourceLabel = "Adaptive Machine";
     private const string _selectRelation = "SelectAsync";
     private const string _abilityId = "SUPERLUCK";
@@ -345,8 +347,11 @@ public sealed partial class PokemonResearchTests
         PokemonRelationSnapshot partner = new() { SpeciesName = "Eevee", SpeciesId = "EEVEE:0", Label = "Combat partner" };
         await RenderAsync<AreaEncounterRow>(new() { [nameof(AreaEncounterRow.Encounter)] = encounter, [nameof(AreaEncounterRow.CatchPartner)] = authorized ? partner : null }, false, (_, html) =>
         {
-            Assert.Equal(revealed && authorized, html().Contains("Partner on catch", StringComparison.Ordinal));
-            Assert.Equal(revealed && authorized, html().Contains(partner.SpeciesName, StringComparison.Ordinal));
+            string row = System.Net.WebUtility.HtmlDecode(html());
+            bool visible = revealed && authorized;
+            Assert.Equal(visible, row.Contains(_partnerRow, StringComparison.Ordinal));
+            Assert.Equal(visible, row.Contains(_collapsedPartnerLabel, StringComparison.Ordinal));
+            Assert.Equal(visible, row.Contains(partner.SpeciesName, StringComparison.Ordinal));
             return Task.CompletedTask;
         });
     }

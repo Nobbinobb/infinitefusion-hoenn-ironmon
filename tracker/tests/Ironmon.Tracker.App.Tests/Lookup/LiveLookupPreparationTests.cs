@@ -34,6 +34,8 @@ public sealed class LiveLookupPreparationTests
     private const string _version = "0.8.5";
     private const string _rootName = "IronmonLookupUiTests";
     private const string _tabRole = "role=\"tablist\"";
+    private const string _backgroundHeading = "<h3>Preparing in the background</h3>";
+    private const string _prioritizeAction = "Prioritize calculation";
     private const string _resourceName = "Ironmon.Tracker.App.Resources.Localization.TrackerResources";
     private const string _movesFrom = "Moves from";
     private const string _firstMember = "lead-12";
@@ -112,11 +114,13 @@ public sealed class LiveLookupPreparationTests
             requests.ObtainabilityProgress.Begin(_runId, TrackerObtainabilityProgressScope.ActiveRun);
             requests.ObtainabilityProgress.Report(_runId, TrackerObtainabilityProgressScope.ActiveRun, new PokemonObtainabilityResponsePayload { Complete = true });
             Assert.DoesNotContain(_tabRole, view.ToHtmlString());
-            Assert.Contains("preparing in the background", view.ToHtmlString());
+            Assert.Contains(_backgroundHeading, view.ToHtmlString());
+            Assert.Contains(_prioritizeAction, view.ToHtmlString());
             Assert.DoesNotContain(_movesFrom, view.ToHtmlString());
 
             requests.ObtainabilityProgress.Fail(_runId, TrackerObtainabilityProgressScope.ActiveRun, "Calculation failed.");
             Assert.Contains("Retry calculation", view.ToHtmlString());
+            Assert.DoesNotContain(_prioritizeAction, view.ToHtmlString());
             Assert.DoesNotContain(_tabRole, view.ToHtmlString());
 
             requests.ObtainabilityProgress.Begin(_runId, TrackerObtainabilityProgressScope.ArchivedRun);
