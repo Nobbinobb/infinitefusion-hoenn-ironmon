@@ -62,13 +62,13 @@ public sealed class ReleaseBuildSequenceTests
     public async Task AllocatesAboveOtherVersionLinesAndVisibleSignedDrafts(bool draft)
     {
         using var fixture = new ReleaseBundleFixture();
-        fixture.Build(TargetVersion, releaseSequence: 15);
+        fixture.Build(TargetVersion, releaseSequence: 33);
         fixture.Sign(TargetVersion);
-        fixture.Build(BridgeVersion, releaseSequence: 19);
+        fixture.Build(BridgeVersion, releaseSequence: 36);
         fixture.Sign(BridgeVersion);
         var result = await AllocateAsync(fixture, [Release(fixture, TargetVersion), Release(fixture, BridgeVersion, draft)]);
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal(20, int.Parse(result.Output.Trim(), CultureInfo.InvariantCulture));
+        Assert.Equal(37, int.Parse(result.Output.Trim(), CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class ReleaseBuildSequenceTests
         using var fixture = new ReleaseBundleFixture();
         var result = await AllocateAsync(fixture, []);
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal(16, int.Parse(result.Output.Trim(), CultureInfo.InvariantCulture));
+        Assert.Equal(33, int.Parse(result.Output.Trim(), CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public sealed class ReleaseBuildSequenceTests
     public async Task UnverifiableHistoryCannotSilentlyResetTheSequence(bool invalidSignature)
     {
         using var fixture = new ReleaseBundleFixture();
-        fixture.Build(BridgeVersion, releaseSequence: 19);
+        fixture.Build(BridgeVersion, releaseSequence: 36);
         fixture.Sign(BridgeVersion);
         if (invalidSignature)
             File.WriteAllBytes(Path.Combine(fixture.DirectoryFor(BridgeVersion), ReleaseProtocol.SignatureName), [0]);
@@ -101,7 +101,7 @@ public sealed class ReleaseBuildSequenceTests
         var result = await AllocateAsync(fixture, [Release(fixture, BridgeVersion, invalidDigest: !invalidSignature)]);
         Assert.NotEqual(0, result.ExitCode);
         Assert.NotEmpty(result.Error);
-        Assert.DoesNotContain(20.ToString(CultureInfo.InvariantCulture), result.Output.Trim());
+        Assert.DoesNotContain(37.ToString(CultureInfo.InvariantCulture), result.Output.Trim());
     }
 
     /// <summary>

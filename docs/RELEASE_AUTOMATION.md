@@ -84,36 +84,37 @@ Unexpected attachments, unauthenticated history, stale sequences, stable release
 or immutable releases stop the operation. A failed upload can resume by rerunning
 its publication job with the original candidate; do not reset signed test history.
 
-Sequence 9 belonged to the withdrawn 0.9.0 test release, and the disposable
-0.8.16 bridge uses sequence 15. The allocator retains a floor of 16 even if these
-temporary releases are deleted or hidden from a read-only build token. A 0.10.0
-target must use a higher signed sequence than the installed bridge; display
-version ordering alone does not authorize an upgrade. Recovery helper identities
-remain distinct for every issued build.
+The allocator reserves sequences through 32, including the withdrawn 0.9.0
+test (9), the 0.8.16 bridge (15), the withdrawn 0.12.0 test (31) and its
+replacement candidate (32). The next build must use at least 33 even when
+those releases are absent from GitHub. A higher display version alone cannot
+authorize an upgrade. Every issued build needs its own recovery helper identity.
 
 ### Publish a mutable test release
 
 Before dispatching a replacement build, repository-admin access must verify that
 the current mutable test tag can move. The separate **Immutable release tags**
-ruleset protects all `refs/tags/v*` refs from updates and deletion. During 0.10
-testing, exclude only `refs/tags/v0.10.0` from that ruleset while keeping it active
-for every other version tag. Repository release immutability and this custom tag
-rule are separate controls; both must permit the mutable testing phase. For a
-future test version, substitute only its exact version tag; never exempt a stable
+ruleset protects version tags from updates and deletion. During 0.12.0
+testing, its only exception is `refs/tags/v0.12.0`. Keep the ruleset active for
+every other version tag. Repository release immutability and this custom tag
+rule are separate controls. Both must permit the mutable testing phase. For a
+future test version, substitute only its exact version tag. Never exempt a stable
 or immutable release.
 
-The 0.10.0 testing phase is complete: that release is stable and immutable,
-repository release immutability is enabled, and **Immutable release tags** has
-no testing exceptions. The temporary 0.8.16 bridge release, tag, and remote branch
-have been removed; its sequence remains reserved. Apply the mutable-publication
-procedure below only to a future, explicitly approved test version.
+If a withdrawn test leaves a tag without a release, the publisher stops.
+Before preparing another build of that version, confirm renewed approval,
+the previous lightweight tag's source, the reserved sequence and the absence
+of a published release or draft. Create an empty, private prerelease draft
+for that tag targeting the approved commit on `main`. Confirm its numeric ID,
+tag and flags. Dispatch `release.yml` for that same commit. The publisher
+updates the tag only after validating the candidate and signing its metadata.
 
 After the preparation workflow succeeds, use authenticated repository-admin
 access to publish the verified draft:
 
 1. Confirm the intended version, approved source, seven asset digests, successful
    candidate gate, and `draft: true`, `prerelease: true`, `immutable: false`.
-2. Disable repository release immutability with
+2. If repository release immutability is still enabled, disable it with
    `DELETE /repos/Nobbinobb/infinitefusion-hoenn-ironmon/immutable-releases`.
 3. Publish that release using `draft: false`, `prerelease: true`, and
    `make_latest: "false"`. Verify `immutable: false` and that latest stable did not
