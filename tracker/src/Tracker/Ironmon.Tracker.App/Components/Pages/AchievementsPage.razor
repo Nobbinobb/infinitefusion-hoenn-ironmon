@@ -4,7 +4,7 @@
             <UiIcon Kind="UiIconKind.ArrowRight" />
         </button>
         <h1 id="achievement-title">@Text[AchievementText.Title]</h1>
-        <div class="achievement-count"><UiIcon Kind="UiIconKind.Award" /><strong>@(_hasSnapshot ? _earned.Count.ToString(CultureInfo.CurrentCulture) : _unknownCount)</strong> / @_totalAchievements</div>
+        <div class="achievement-count"><UiIcon Kind="UiIconKind.Trophy" /><strong>@(_hasSnapshot ? _earned.Count.ToString(CultureInfo.CurrentCulture) : _unknownCount)</strong> / @_totalAchievements</div>
     </header>
     @if (_hasSnapshot)
     {
@@ -23,11 +23,14 @@
                     <button type="button" class="achievement-clear" aria-label="@Text[AchievementText.ClearSearch]" @onclick="ClearSearch"><UiIcon Kind="UiIconKind.Close" /></button>
                 }
             </div>
-            <select class="achievement-sort" aria-label="@Text[AchievementText.Sort]" @bind="_sort" @bind:after="ResetResults">
-                <option value="@_newestSort">@Text[AchievementText.Newest]</option>
-                <option value="@_oldestSort">@Text[AchievementText.Oldest]</option>
-                <option value="@_nameSort">@Text[AchievementText.Name]</option>
-            </select>
+            <div class="achievement-order">
+                <select class="achievement-sort" aria-label="@Text[AchievementText.Sort]" @bind="_sort" @bind:after="ResetResults">
+                    <option value="@_newestSort">@Text[AchievementText.Newest]</option>
+                    <option value="@_oldestSort">@Text[AchievementText.Oldest]</option>
+                    <option value="@_nameSort">@Text[AchievementText.Name]</option>
+                </select>
+                <UiIcon Kind="UiIconKind.ChevronDown" />
+            </div>
         </div>
     }
     @if (_loading)
@@ -42,16 +45,16 @@
     else if (!_hasSnapshot && _unavailable)
     {
         <div class="achievement-empty" role="status">
-            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Star" /></span>
+            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Trophy" /></span>
             <h2>@Text[AchievementText.Unavailable]</h2>
             <p>@Text[AchievementText.TryLater]</p>
-            <button type="button" class="achievement-state-action" @onclick="RetryAsync">@Text[AchievementText.Retry]</button>
+            <button type="button" class="achievement-state-action" @onclick="RetryAsync"><UiIcon Kind="UiIconKind.Reset" />@Text[AchievementText.Retry]</button>
         </div>
     }
     else if (_earned.Count == 0)
     {
         <div class="achievement-empty" role="status">
-            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Star" /></span>
+            <span class="achievement-state-icon"><UiIcon Kind="UiIconKind.Trophy" /></span>
             <h2>@Text[AchievementText.EmptyTitle]</h2>
             <p>@Text[AchievementText.EmptyDescription]</p>
         </div>

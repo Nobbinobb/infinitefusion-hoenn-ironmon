@@ -35,6 +35,7 @@ public sealed partial class TrackerUpdatePanelTests
         [Unsafe link](javascript:alert%281%29) <javascript:alert%281%29>
         ![Remote image](https://example.com/preview.png)
         """;
+    private const string ExpandNotes = "ExpandNotes";
     private const string OpenFiles = "OpenFiles";
     private const string SelectFile = "SelectFile";
     private const string ConfirmFiles = "ConfirmAsync";
@@ -109,6 +110,13 @@ public sealed partial class TrackerUpdatePanelTests
             Assert.Contains("Remote image", html());
             Assert.Contains("Save your game", html());
             Assert.DoesNotContain("Continue", html());
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(ExpandNotes, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
+            Assert.Contains("prism-notes-page", html());
+            Assert.DoesNotContain("tracker-update-release-card", html());
+            Assert.Contains("<h3>Tracker update</h3>", html());
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(KeyHandler, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, [new KeyboardEventArgs { Key = EscapeKey }]))), null);
+            Assert.True(fixture.Session.IsOpen);
+            Assert.Contains("tracker-update-release-card", html());
             typeof(TrackerUpdatePanel).GetMethod(KeyHandler, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, [new KeyboardEventArgs { Key = EscapeKey }]);
             Assert.False(fixture.Session.IsOpen);
             Assert.DoesNotContain("role=\"dialog\"", html());
@@ -220,7 +228,7 @@ public sealed partial class TrackerUpdatePanelTests
         {
             Assert.DoesNotContain("role=\"dialog\"", html());
             await fixture.Session.OpenAsync();
-            Assert.Contains("check for updates", html());
+            Assert.Contains("Can’t reach the update service", System.Net.WebUtility.HtmlDecode(html()));
             Assert.Contains("Check again", html());
             Assert.DoesNotContain("latest available", html());
         });
@@ -505,10 +513,14 @@ public sealed partial class TrackerUpdatePanelTests
             await fixture.Session.OpenAsync();
             await RenderAsync(fixture, async (component, html) =>
             {
+                Assert.Contains("Update available", html());
+                Assert.DoesNotContain("Updates.", html());
                 await InvokeVersionsAsync(component, ToggleVersions);
                 Assert.DoesNotContain("Updates.", html());
-                Assert.Contains("Update available", html());
                 Assert.Contains("Latest stable:", html());
+                Assert.Contains("Ironmon version", html());
+                Assert.DoesNotContain("tracker-update-release-card", html());
+                Assert.Contains("Done", html());
             });
         }
         finally

@@ -107,7 +107,8 @@ public sealed class SeededRunViewTests
             Assert.Contains("Abandon Run 17 on File C?", html());
             Assert.Contains("data-initial-focus", html());
             Assert.Contains(_gameVersion, html());
-            Assert.Contains("This action cannot be undone.", html());
+            Assert.Contains("Your current attempt ends only after the game loads, generates, verifies and saves the shared run.", html());
+            Assert.Contains("You can’t undo this.", System.Net.WebUtility.HtmlDecode(html()));
             await InvokeAsync(page, _close);
             Assert.DoesNotContain(_dialog, html());
             Assert.Contains(token, html());

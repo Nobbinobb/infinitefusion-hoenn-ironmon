@@ -1,3 +1,4 @@
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Microsoft.AspNetCore.Components;
 
 namespace Ironmon.Tracker.App.Components.Lookup.Areas;
@@ -32,6 +33,28 @@ public partial class AreaTrainerRow
     public string? GameRoot { get; set; }
 
     /// <summary>
+    /// Gets trainer artwork when a corresponding local class sprite is available.
+    /// </summary>
+    private string? TrainerPortrait { get; set; }
+
+    /// <summary>
+    /// Gets the local sprite for a disclosed trainer class. Unknown classes use the text-only layout.
+    /// </summary>
+    /// <returns>The game artwork data source, when available.</returns>
+    private string? LoadPortrait()
+    {
+        string key = Trainer.TrainerType switch
+        {
+            "Gym Leader" => $"LEADER_{Trainer.TrainerName}",
+            "Battle Girl" => "CRUSHGIRL",
+            _ => Trainer.TrainerType.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant()
+        };
+        return key.Length > 0 && key.All(character => char.IsAsciiLetterOrDigit(character) || character == '_')
+            ? LocalSpriteLoader.Load(GameRoot, $"Graphics/Trainers/{key}.png")
+            : null;
+    }
+
+    /// <summary>
     /// Gets or sets whether the current source permits ability information.
     /// </summary>
     [Parameter]
@@ -50,6 +73,24 @@ public partial class AreaTrainerRow
     public bool CanLookupPokemon { get; set; }
 
     /// <summary>
+    /// Gets or sets whether this row belongs to an archived run.
+    /// </summary>
+    [Parameter]
+    public bool Archive { get; set; }
+
+    /// <summary>
+    /// Gets or sets the trainer whose battle set is open.
+    /// </summary>
+    [Parameter]
+    public string? SelectedTrainerId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the handler that changes the destination of the back button.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> SelectedTrainerIdChanged { get; set; }
+
+    /// <summary>
     /// Gets or sets navigation to the existing generated Pokemon lookup.
     /// </summary>
     [Parameter]
@@ -60,7 +101,8 @@ public partial class AreaTrainerRow
     /// </summary>
     protected override void OnParametersSet()
     {
-        if (_observedEntryId != Trainer.EntryId || !Trainer.DetailsRevealed || _observedAbilityAccess != CanViewAbilities || _observedMoveAccess != CanViewMoves)
+        if (_observedEntryId != Trainer.EntryId || !Trainer.DetailsRevealed || _observedAbilityAccess != CanViewAbilities || _observedMoveAccess != CanViewMoves
+            || (SelectedTrainerIdChanged.HasDelegate && SelectedTrainerId != Trainer.EntryId))
         {
             _selectedSlot = null;
             _description = null;
@@ -68,7 +110,10 @@ public partial class AreaTrainerRow
 
         _observedEntryId = Trainer.EntryId;
         if (!ReferenceEquals(_observedTrainer, Trainer))
+        {
             _description = null;
+            TrainerPortrait = LoadPortrait();
+        }
 
         _observedTrainer = Trainer;
         _observedAbilityAccess = CanViewAbilities;
@@ -79,10 +124,12 @@ public partial class AreaTrainerRow
     /// Expands one battle set and clears the previously selected effect.
     /// </summary>
     /// <param name="slot">The selected one-based party slot.</param>
-    private void TogglePokemon(int slot)
+    /// <returns>Completion when the lookup has updated its return destination.</returns>
+    private Task TogglePokemon(int slot)
     {
         _selectedSlot = _selectedSlot == slot ? null : slot;
         _description = null;
+        return SelectedTrainerIdChanged.InvokeAsync(_selectedSlot.HasValue ? Trainer.EntryId : null);
     }
 
     /// <summary>

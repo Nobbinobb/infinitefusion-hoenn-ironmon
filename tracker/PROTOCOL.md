@@ -1428,3 +1428,12 @@ currency amount. Active wardrobe snapshots refresh after successful credits.
 The optional `rules` on current state mirrors the active save's run rules. Applications without this field can still render the file, attempt and badges. A starter partner can supply its own visible `types`. The two entries in sprite component metadata may include `types` and the species' original `base_stat_total`. Those fields belong to the displayed component.
 
 Each public damage rule fact can supply `hit_condition` for `contact`, `grounded` or `named`. The last case uses the supplied move names and category. Unrecognized or missing conditions retain the earlier conditional bounds. Publicly visible move-power previews can include `target_power`, indexed by native field position. Highlighting one opponent changes the compact reading while the detailed comparison retains the other eligible targets.
+
+For Grass Knot, Low Kick, Heat Crash and Heavy Slam, the player's move preview
+can also include `target_weight_hg`, a map from native field position to positive
+integer hectograms. Entries refer only to visible, legal targets of that move.
+The value is the weight used in the public power calculation. For opponents it
+includes the species weight and visible battle weight changes, with a minimum
+of one hectogram. It excludes hidden ability and held-item modifiers. For the
+player's own Pokémon it uses the battler's effective weight. Display kilograms
+by dividing by ten. If the map or an entry is absent, show power alone.

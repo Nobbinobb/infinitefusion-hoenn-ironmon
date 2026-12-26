@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 namespace Ironmon.Tracker.App.Components.Updates;
 
 /// <summary>
-/// Shows the observed tracker version alongside a release or recovery target.
+/// Shows the observed tracker version alongside the offered release.
 /// </summary>
 public partial class UpdateVersions
 {
@@ -14,20 +14,20 @@ public partial class UpdateVersions
     public string? Installed { get; set; }
 
     /// <summary>
-    /// Gets or sets the authenticated release or recovery version if known.
+    /// Gets or sets the authenticated release version if known.
     /// </summary>
     [Parameter]
     public string? Target { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the offered release uses the test channel.
+    /// </summary>
+    [Parameter]
+    public bool TestRelease { get; set; }
 
     /// <summary>
     /// Gets or sets whether the running tracker is outside the installation.
     /// </summary>
     [Parameter]
     public bool Standalone { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether the target is a recovery copy.
-    /// </summary>
-    [Parameter]
-    public bool Recovery { get; set; }
 }

@@ -40,6 +40,8 @@ public partial class Home : IDisposable
     private TrackerRunStateSnapshot _run = new(null, null);
     private TrackerView _selectedView = TrackerView.Player;
     private bool _adaptiveMachineSetsOpen;
+    private string? _donorSpritePath;
+    private string? _rosterRunId;
     private string? _activeRunId;
     private string? _selectedEnemyId;
     private string? _selectedMemberId;
@@ -142,6 +144,7 @@ public partial class Home : IDisposable
         _connection = ConnectionState.Snapshot;
         _run = RunState.Snapshot;
         _activeRunId = _connection.CurrentState?.RunId;
+        _rosterRunId = _activeRunId;
         _selectedEnemyId = _run.Enemies.Count > 0 ? _run.Enemies[0].EnemyId : null;
         _lastMoveMenuPokemonId = _run.MoveMenuPokemonId;
         _autoSelectStarter = ConnectionOptions.AutoSelectStarter;
@@ -511,7 +514,7 @@ public partial class Home : IDisposable
         if (_connection.Game is not null)
         {
             string connection = Text["App.Shell.ConnectedGameVersions", _connection.Game.GameVersion, _connection.Game.IronmonVersion];
-            string? obtainability = GetObtainabilityProgressDetail();
+            string? obtainability = ShowLookupSummary ? null : GetObtainabilityProgressDetail();
             return obtainability is null ? connection : connection + Environment.NewLine + obtainability;
         }
 
@@ -638,6 +641,11 @@ public partial class Home : IDisposable
     {
         TrackerConnectionSnapshot next = ConnectionState.Snapshot;
         string? nextRunId = next.CurrentState?.RunId;
+        if (next.Status != TrackerConnectionStatus.Connected || nextRunId is null || nextRunId != _rosterRunId)
+        {
+            _donorSpritePath = null;
+            _rosterRunId = null;
+        }
         if (nextRunId is not null && !string.Equals(_activeRunId, nextRunId, StringComparison.Ordinal))
         {
             _activeRunId = nextRunId;
@@ -708,6 +716,12 @@ public partial class Home : IDisposable
         bool adaptiveMachineChoiceAppeared = next.AdaptiveMachineSets?.Choice is { } choice &&
             (choice.Id != _run.AdaptiveMachineSets?.Choice?.Id || !CanOpenAdaptiveMachineSets);
         bool adaptiveMachineChoiceClosed = _run.AdaptiveMachineSets?.Choice is not null && next.AdaptiveMachineSets?.Choice is null;
+        string? runId = _connection.Status == TrackerConnectionStatus.Connected ? _connection.CurrentState?.RunId : null;
+        _donorSpritePath = runId is null || runId != _rosterRunId || next.AdaptiveMachineSets?.Choice is null
+            ? null
+            : LiveAdaptiveMachineSets.FindDonorSprite(_run.Roster, next.Roster, next.AdaptiveMachineSets.Choice);
+
+        _rosterRunId = runId;
         _run = next;
         if (starterSelectionAppeared || (_openingRun && next.Player is not null && !IsStartupPreparationVisible))
             _startOpen = _waitingForGame = _playOpen = _openingRun = false;

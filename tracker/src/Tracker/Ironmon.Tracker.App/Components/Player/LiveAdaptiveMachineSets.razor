@@ -1,4 +1,5 @@
 @using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
 
 <section class="am-sets" aria-label="@Text["AdaptiveMachines.Title"]" @onkeydown="HandleKeyDown">
     <header class="am-heading">
@@ -16,6 +17,10 @@
     {
         <AdaptiveMachineMoveList @key="_setIndex" Title="@Text["AdaptiveMachines.Set", SetLetter]" MoveIds="@Snapshot.Sets[_setIndex]" Catalog="@Snapshot.Moves" />
         <div class="am-offered-moves">
+            @if (DonorSpritePath is not null)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@DonorSpritePath" Label="@(offer.Donor ?? string.Empty)" Size="38" Interactive="false" FitVisibleBounds="true" CssClass="am-donor" />
+            }
             <AdaptiveMachineMoveList Title="@(offer.DonorMoveCount == offer.OfferedMoves.Count ? Text["AdaptiveMachines.DonorMoves", offer.Donor ?? string.Empty] : Text["AdaptiveMachines.ProposedSet"])"
                                      MoveIds="@offer.OfferedMoves" Catalog="@Snapshot.Moves" />
         </div>
@@ -23,6 +28,7 @@
     @if (Snapshot.Choice is { } choice && Snapshot.Sets.Count > _setIndex)
     {
         <p class="am-confirm-note" role="status">
+            <UiIcon Kind="UiIconKind.Gamepad" />
             @if (choice.SetIndex >= Snapshot.Sets.Count)
             {
                 @Text["Prism.Am.Cancel"]

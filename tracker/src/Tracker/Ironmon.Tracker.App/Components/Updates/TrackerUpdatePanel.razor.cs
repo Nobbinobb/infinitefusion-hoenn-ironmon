@@ -1,4 +1,5 @@
 using System.Globalization;
+using Ironmon.Updater.Core;
 using Ironmon.Updater.Infrastructure;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -15,9 +16,12 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     private const string DetachDialog = "ironmonDialog.detach";
     private const string EscapeKey = "Escape";
     private const string NumberFormat = "N1";
+    private const string TimeFormat = "t";
     private const string DateFormat = "g";
     private const string CaptureScroll = "ironmonUpdateNavigation.capture";
     private const string RestoreScroll = "ironmonUpdateNavigation.restore";
+    private const string DownloadingKey = "Prism.Update.Downloading";
+    private const string AmountKey = "Prism.Update.Amount";
     private ElementReference _root;
     private int? _dialogHandle;
     private bool _disposed;
@@ -46,9 +50,79 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     private TrackerUpdateNavigation Navigation { get; set; } = null!;
 
     /// <summary>
+    /// Formats the most recent check in local time and retains the date for older checks.
+    /// </summary>
+    /// <param name="checkedAt">The timestamp reported by the update session.</param>
+    /// <returns>The localized last check label.</returns>
+    private string CheckedLabel(DateTimeOffset checkedAt)
+    {
+        var local = checkedAt.ToLocalTime();
+        return local.Date == DateTime.Today
+            ? Text["Prism.Update.Today", local.ToString(TimeFormat, CultureInfo.CurrentCulture)].Value
+            : Text[UpdateText.CheckedAt, local.ToString(DateFormat, CultureInfo.CurrentCulture)].Value;
+    }
+
+    /// <summary>
     /// Gets whether the shared dialog shell contains the invitation or full update view.
     /// </summary>
     private bool DialogVisible => Session.IsOpen || Session.ShowStartupPrompt;
+
+    /// <summary>
+    /// Gets whether the catalog currently replaces the release summary in the same dialog.
+    /// </summary>
+    private bool VersionsVisible => _versionsExpanded && Session.CanApplyUpdates && Session.LatestVersion is not null && !Session.NeedsRecovery;
+
+    /// <summary>
+    /// Gets the game version bundled with the latest release, if reported by the catalog.
+    /// </summary>
+    private string? LatestGameVersion => Session.ReleaseChoices.FirstOrDefault(choice => choice.Version == Session.LatestVersion)?.GameVersion;
+
+    /// <summary>
+    /// Gets the explicit catalog options, including the latest release only when selected by version.
+    /// </summary>
+    private IEnumerable<SetupReleaseChoice> ReleaseOptions
+        => Session.ReleaseChoices.Where(choice => choice.Version != Session.LatestVersion || choice.Version == Session.SelectedReleaseVersion);
+
+    /// <summary>
+    /// Gets whether the installed tracker can offer an update or recovery action.
+    /// </summary>
+    private bool HasAction => Session.CanApplyUpdates && (Session.NeedsRecovery || Session.AvailableVersion is not null);
+
+    /// <summary>
+    /// Gets the localized time of the last update check, or null before the first check.
+    /// </summary>
+    private string? LastCheck => Session.CheckedAt is { } checkedAt ? CheckedLabel(checkedAt) : null;
+
+    /// <summary>
+    /// Gets the number of conflicting files, or null when no conflict review is available.
+    /// </summary>
+    private int? ConflictCount
+    {
+        get
+        {
+            if (Session.NeedsRecovery || Session.Review is not { } review)
+                return null;
+
+            int count = review.Plan.Entries.Count(entry => entry.Action == FilePlanAction.Conflict);
+            return count > 0 ? count : null;
+        }
+    }
+
+    /// <summary>
+    /// Gets the current progress label key and whether the installer reports package bytes, or null when idle.
+    /// </summary>
+    private (string StatusKey, bool Package)? BusyProgress
+    {
+        get
+        {
+            if (!Session.IsBusy)
+                return null;
+
+            bool package = Session.Progress is { Stage: InstallationStage.DownloadingPackage, Total: > 0 };
+            bool downloading = package || (Session.Progress is null && Session.Download is not null);
+            return (downloading ? DownloadingKey : UpdateText.PhasePrefix + Session.Phase, package);
+        }
+    }
 
     /// <summary>
     /// Gets a retained explicit selection that disappeared from the refreshed release catalog.
@@ -183,7 +257,7 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
             return;
 
         CancelFiles();
-        foreach (var entry in review.Plan.Entries.Where(entry => entry.Action == Ironmon.Updater.Core.FilePlanAction.Conflict))
+        foreach (var entry in review.Plan.Entries.Where(entry => entry.Action == FilePlanAction.Conflict))
             Session.Approve(entry.Path, true);
     }
 
@@ -269,6 +343,14 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
         {
             Session.Cancel();
         }
+        else if (_notesExpanded)
+        {
+            CollapseNotes();
+        }
+        else if (VersionsVisible)
+        {
+            _versionsExpanded = false;
+        }
         else
         {
             Session.Close();
@@ -289,6 +371,9 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
 
                 if (!DialogVisible || Session.IsBusy)
                     _notesExpanded = false;
+
+                if (!DialogVisible)
+                    _versionsExpanded = false;
 
                 StateHasChanged();
             });
@@ -314,6 +399,15 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
         });
         return result;
     }
+
+    /// <summary>
+    /// Formats a measured download and its expected size in the active language.
+    /// </summary>
+    /// <param name="completed">The number of bytes received.</param>
+    /// <param name="total">The total number of bytes expected.</param>
+    /// <returns>The localized download amount in mebibytes.</returns>
+    private string GetAmountLabel(long completed, long total)
+        => Text[AmountKey, Megabytes(completed), Megabytes(total)];
 
     /// <summary>
     /// Formats actual byte counts using the selected interface culture.

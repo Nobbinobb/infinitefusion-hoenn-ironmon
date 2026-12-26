@@ -5,7 +5,21 @@
 @inject TrackerConnectionState ConnectionState
 
 <section class="ironmon-play" aria-label="@Text["Prism.Main"]" @onkeydown="HandlePlayKey" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true">
-    @if (!CanManageRuns)
+    @if (!CanManageRuns && _snapshot is not null && ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected)
+    {
+        <PlayScene>
+            <DialogFocusScope Closed="BackRequested">
+                <section class="lake-message lake-playing" role="dialog" aria-modal="true" aria-labelledby="playing-title">
+                    <button type="button" class="detail-close" aria-label="@Text["Redesign.Close"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.Close" /></button>
+                    <UiIcon Kind="UiIconKind.Gamepad" />
+                    <h2 id="playing-title">@Text["Prism.InProgress"]</h2>
+                    <p>@Text["Prism.Title"]</p>
+                    <button type="button" class="prism-button primary" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ArrowRight" />@(ReturnLabel ?? Text["Prism.Back"].Value)</button>
+                </section>
+            </DialogFocusScope>
+        </PlayScene>
+    }
+    else if (!CanManageRuns)
     {
         <div class="play-heading"><h2>@Text["Prism.Main"]</h2></div>
         <div class="play-empty">
@@ -26,17 +40,17 @@
             </div>
             <SaveCard Slot="@save" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Latest="@(save.ModifiedSeconds is not null && save == Latest)" @bind-ShowRules="_showRules" />
             <button type="button" class="prism-button primary continue-run" disabled="@_busy" @onclick="() => ContinueAsync(save)">
-                @if (_busy) { @Text["Prism.Opening"] }
-                else { <span aria-hidden="true">▶</span>@Text["Prism.Continue"] }
+                @if (_busy) { <span role="status">@Text["Prism.LoadFile", save.Slot]</span><span class="startup-preparation-track"><span class="startup-preparation-motion"></span></span> }
+                else { <svg class="continue-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3-1.73l13 7a2 2 0 0 1 0 3.46l-13 7A2 2 0 0 1 5 19Z" /></svg>@Text["Prism.Continue"] }
             </button>
         }
         else
         {
             <div class="play-heading"><h2>@Text["Prism.Main"]</h2></div>
-            <SceneFrame Scene="grassland" Class="play-empty no-saves">
+            <SceneFrame Scene="grassland" Class="play-empty no-saves" FullScene="true">
                 <h2>@Text["Prism.NoSaves"]</h2>
                 <p>@Text["Prism.NoSavesHint"]</p>
-                @foreach (var unavailable in Manual.Where(slot => slot.Occupied && !slot.Loadable))
+                @foreach (var unavailable in UnavailableSaves)
                 {
                     <p>@unavailable.Slot · @Text["Prism.Unavailable"]</p>
                 }
@@ -47,9 +61,9 @@
     else
     {
         <div class="wizard-title">
-            <button type="button" class="prism-button" aria-label="@Text["Prism.Back"]" disabled="@_busy" @onclick="Back"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+            <button type="button" class="prism-button" aria-label="@Text["Prism.Back"]" disabled="@_busy" @onclick="Back"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
             <h2>@Text["Prism.New"]</h2>
-            @if (_step == 1) { <ArtworkSwitch /> }
+            @if (_step != 2) { <ArtworkSwitch /> }
             else if (_step == 2) { <strong>@_selected?.Slot</strong> }
         </div>
         <ol class="run-steps" aria-label="@Text["Prism.New"]">
@@ -62,7 +76,7 @@
         </ol>
         @if (_step == 1)
         {
-            <SaveSlotPicker Slots="@Manual.ToArray()" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Selected="@_selected" Busy="@_busy" SelectedChanged="SelectSlot" />
+            <SaveSlotPicker Slots="@ManualSlots" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Selected="@_selected" Busy="@_busy" SelectedChanged="SelectSlot" />
         }
         else if (_step == 2)
         {
@@ -70,20 +84,20 @@
             <div class="draft-rules">
                 <label class="wizard-label" for="run-profile">@Text["Prism.Profile"]</label>
                 <div class="run-profile-save">
-                    <select id="run-profile" value="@_profileIndex" @onchange="SelectProfile">@for (int i = 0; i < _profiles.Count; i++) { <option value="@i">@_profiles[i].Name</option> }</select>
-                    <button type="button" class="prism-button" @onclick="OpenProfile"><UiIcon Kind="UiIconKind.Plus" />@Text["Prism.SaveAs"]</button>
+                    <div class="run-profile-picker"><UiIcon Kind="UiIconKind.Bookmark" /><select id="run-profile" value="@_profileIndex" @onchange="SelectProfile">@for (int i = 0; i < _profiles.Count; i++) { <option value="@i">@_profiles[i].Name</option> }</select><UiIcon Kind="UiIconKind.ChevronDown" /></div>
+                    <button type="button" class="prism-button" @onclick="OpenProfile"><UiIcon Kind="UiIconKind.BookmarkPlus" />@Text["Prism.SaveAs"]…</button>
                 </div>
-                <div class="wizard-label"><SettingLabel Label="@Text["Common.RunFormat.Label"]" Description="@Text["Common.RunFormat.Description"]" /></div>
-                <ChoiceBar Label="@Text["Prism.Format"]" Choices="Formats" @bind-Value="_format" />
+                <div class="wizard-label"><UiIcon Kind="UiIconKind.Swords" /><SettingLabel Label="@Text["Common.RunFormat.Label"]" Description="@Text["Common.RunFormat.Description"]" /></div>
+                <ChoiceBar Label="@Text["Prism.Format"]" Choices="Formats" Icons="_formatIcons" @bind-Value="_format" />
                 <div class="wizard-label">@Text["Prism.SpeciesRules"]</div>
                 <div class="prism-rules">
-                    <div><h3 title="@Text["Prism.Wild"]"><UiIcon Kind="UiIconKind.Sprout" />@Text["Prism.WildShort"]</h3>
+                    <div><h3 title="@Text["Prism.Wild"]"><UiIcon Kind="UiIconKind.Leaf" />@Text["Prism.WildShort"]</h3>
                     <ChoiceBar Label="@Text["Prism.Wild"]" Choices="Policies" @bind-Value="_wild" /></div>
-                    <div><h3 title="@Text["Prism.Trainer"]"><UiIcon Kind="UiIconKind.Swords" />@Text["Prism.TrainerShort"]</h3>
+                    <div><h3 title="@Text["Prism.Trainer"]"><UiIcon Kind="UiIconKind.Person" />@Text["Prism.TrainerShort"]</h3>
                     <ChoiceBar Label="@Text["Prism.Trainer"]" Choices="Policies" @bind-Value="_trainer" /></div>
                     <div><h3 title="@Text["Prism.Starter"]"><UiIcon Kind="UiIconKind.Sparkles" />@Text["Prism.StarterShort"]</h3>
                     <ChoiceBar Label="@Text["Prism.Starter"]" Choices="Policies" @bind-Value="_starter" /></div>
-                    <div><h3><UiIcon Kind="UiIconKind.Branch" />@Text["Prism.Unfusion"]</h3>
+                    <div><h3><UiIcon Kind="UiIconKind.Split" />@Text["Prism.Unfusion"]</h3>
                     <ChoiceBar Label="@Text["Prism.Unfusion"]" Choices="Unfusion" @bind-Value="_unfusion" /></div>
                 </div>
             </div>
@@ -93,21 +107,21 @@
             <h2>@Text["Prism.ReviewHeading"]</h2>
             <SceneFrame Class="review-save" Types="reviewed.LeadTypes" Scene="@(reviewed.Occupied ? null : "grassland")" Switchable="false">
                 <div><strong>@reviewed.Slot</strong><span>@(reviewed.Occupied ? $"{reviewed.Trainer} · {reviewed.Location}" : Text["Prism.EmptyFile"].Value)</span></div>
-                <button type="button" class="prism-button" disabled="@_busy" @onclick="() => SelectStep(1)">@Text["Prism.Edit"]</button>
+                <button type="button" class="prism-button" disabled="@_busy" aria-label="@Text["Prism.Edit"]" @onclick="() => SelectStep(1)"><UiIcon Kind="UiIconKind.Pencil" /></button>
             </SceneFrame>
             <div class="review-rules">
-                <header><h3>@Text["Prism.Rules"]</h3><button type="button" disabled="@_busy" @onclick="() => SelectStep(2)">@Text["Prism.Edit"]</button></header>
+                <header><h3>@Text["Prism.Rules"]</h3><button type="button" disabled="@_busy" @onclick="() => SelectStep(2)"><UiIcon Kind="UiIconKind.Pencil" />@Text["Prism.Edit"]</button></header>
                 <RunRules Rules="Rules()" />
             </div>
         }
         @if (_step != 2)
         {
             <aside class="slot-advice @(_selected?.Occupied != false ? "warning" : null)" role="note">
-                <UiIcon Kind="@(_selected?.Occupied != false ? UiIconKind.Info : UiIconKind.ShieldCheck)" />
+                <UiIcon Kind="@(_selected?.Occupied != false ? UiIconKind.Warning : UiIconKind.ShieldCheck)" />
                 <div>
                     @if (_selected is null) { <strong>@Text["Prism.AllOccupied"]</strong><span>@Text["Prism.SelectOccupied"]</span> }
                     else if (_selected.Occupied) { <strong>@Text["Prism.Replace", _selected.Slot]</strong><span>@_selected.Trainer · @Text["Prism.ConfirmLater"]</span> }
-                    else { <strong>@Text["Prism.NewFile", _selected.Slot]</strong><span>@Text["Prism.KeepExisting"]</span> }
+                    else { <strong>@Text["Prism.NewFile", _selected.Slot]</strong><span>@RetainedSavesDescription</span> }
                 </div>
             </aside>
         }
@@ -118,7 +132,7 @@
             }
             else
             {
-                <button class="prism-button primary" type="button" disabled="@(_selected is null || _busy)" @onclick="RequestStart">@Text["Prism.StartRun"]</button>
+                <button class="prism-button primary" type="button" disabled="@(_selected is null || _busy)" @onclick="RequestStart">@Text["Prism.StartRun"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             }
         </footer>
     }
@@ -126,10 +140,14 @@
 </section>
 @if (_confirm && _selected is not null)
 {
-    <ModalDialog Title="@Text["Prism.Replace", _selected.Slot]" Eyebrow="@Text["Prism.New"]" Class="run-overwrite-dialog" Busy="@_busy" Closed="CancelConfirm">
+    <ModalDialog Title="@Text["Prism.Replace", _selected.Slot]" Class="run-overwrite-dialog" Busy="@_busy" Closed="CancelConfirm">
         <ChildContent>
-            <div class="run-overwrite-save"><strong>@_selected.Trainer</strong><span>@_selected.Location · @_selected.Badges / 8</span></div>
-            <p>@Text["Prism.ReplaceHint"]</p>
+            <p>@_selected.Trainer · @_selected.Location · @Text[_selected.Badges == 1 ? "Prism.Badge" : "Prism.Badges", _selected.Badges]</p>
+            <div class="replace-warning">
+                <UiIcon Kind="UiIconKind.Warning" />
+                <strong>@(_selected.AttemptNumber is int run ? Text["Prism.ReplaceRun", run] : Text["Prism.ReplaceFile", _selected.Slot])</strong>
+                <span>@Text["Prism.BackupNotice"]</span>
+            </div>
             @if (_status is not null) { <p role="alert">@_status</p> }
         </ChildContent>
         <Footer>
@@ -140,10 +158,12 @@
 }
 @if (_profileOpen)
 {
-    <ModalDialog Title="@Text["Prism.SaveAs"]" Closed="CancelProfile">
+    <ModalDialog Class="run-profile-dialog" Title="@Text["Prism.ProfileTitle"]" Closed="CancelProfile">
         <ChildContent>
-            <label for="run-profile-name">@Text["Prism.Name"]</label>
-            <input id="run-profile-name" maxlength="40" @bind="_profileName" @bind:event="oninput" />
+            <p>@Text["Prism.ProfileHint"]</p>
+            <label for="run-profile-name">@Text["Prism.Name"]<output for="run-profile-name">@_profileName.Length / 40</output></label>
+            <input id="run-profile-name" maxlength="40" @bind="_profileName" @bind:event="oninput" aria-describedby="profile-feedback" />
+            <small id="profile-feedback">@Text[Updating ? "Prism.ProfileExists" : string.IsNullOrWhiteSpace(_profileName) ? "Prism.ProfileEmpty" : "Prism.ProfileNew"]</small>
             @if (_status is not null) { <p role="alert">@_status</p> }
         </ChildContent>
         <Footer>

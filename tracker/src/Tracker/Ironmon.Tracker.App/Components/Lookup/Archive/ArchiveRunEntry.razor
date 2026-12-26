@@ -1,14 +1,19 @@
 <span class="archive-run-entry" data-outcome="@Recipe.Result.ToLowerInvariant()">
-    <span class="archive-run-entry-title"><strong>@(Recipe.Statistics is RunStatisticsPayload statistics ? Text["Archive.Navigation.Run", statistics.AttemptNumber] : Text["Redesign.Research.Seed", Recipe.Seed])</strong><span class="archive-run-outcome">@ResultLabel</span></span>
-    @if (Recipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles)
+    <span class="archive-run-entry-title"><strong>@(Recipe.Statistics is RunStatisticsPayload statistics ? Text["Archive.Navigation.Run", statistics.AttemptNumber] : Text["Prism.History.Seed", Recipe.Seed])</strong><span class="archive-run-outcome">@ResultLabel</span>
+        @if (Picker && Recipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles)
+        {
+            <small class="archive-doubles">@Text["Prism.History.Doubles"]</small>
+        }
+    </span>
+    @if (!Picker && Recipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles)
     {
         <small>@Text["Common.RunFormat.ExperimentalDoubles"]</small>
     }
-    @if (Recipe.Statistics is RunStatisticsPayload details)
+    @if (!Summary && Recipe.Statistics is RunStatisticsPayload details)
     {
-        <small>@Text["Archive.Navigation.RunDetails", details.BadgesEarned, FormatDuration(details.ActiveSeconds)]</small>
+        <small>@Text[details.BadgesEarned == 1 ? "Prism.History.OneBadge" : "Archive.Navigation.RunDetails", details.BadgesEarned, FormatDuration(details.ActiveSeconds)]</small>
     }
-    else
+    else if (!Summary)
     {
         <small>@Text["Lookup.Statistics.UnavailableShort"]</small>
     }

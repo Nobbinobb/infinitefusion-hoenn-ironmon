@@ -4,16 +4,16 @@ using Microsoft.AspNetCore.Components;
 namespace Ironmon.Tracker.App.Components.Settings;
 
 /// <summary>
-/// Renders one keyboard or controller control using optically balanced vector symbols.
+/// Renders a key or controller input with a directional label or face-button symbol.
 /// </summary>
 public partial class ControlBindingToken
 {
     private const string _directionCapClass = "tracker-control-direction-cap";
     private const string _menuLabelClass = "tracker-control-menu-label";
-    private const string _upPath = "M12 19V5M5 12l7-7 7 7";
-    private const string _downPath = "M12 5v14M5 12l7 7 7-7";
-    private const string _leftPath = "M19 12H5M12 5l-7 7 7 7";
-    private const string _rightPath = "M5 12h14M12 5l7 7-7 7";
+    private const string _upArrow = "↑";
+    private const string _downArrow = "↓";
+    private const string _leftArrow = "←";
+    private const string _rightArrow = "→";
     private const string _crossPath = "M6 6l12 12M18 6L6 18";
     private const string _circlePath = "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0";
     private const string _squarePath = "M3 3h18v18H3z";
@@ -44,20 +44,20 @@ public partial class ControlBindingToken
     public bool PlayStation { get; set; }
 
     /// <summary>
-    /// Gets the vector path for the directional arrow.
+    /// Gets the arrow for a directional key or controller input.
     /// </summary>
-    private string? DirectionPath => KeyCode switch
+    private string? DirectionArrow => KeyCode switch
     {
-        0x26 => _upPath,
-        0x28 => _downPath,
-        0x25 => _leftPath,
-        0x27 => _rightPath,
+        0x26 => _upArrow,
+        0x28 => _downArrow,
+        0x25 => _leftArrow,
+        0x27 => _rightArrow,
         _ => Token switch
         {
-            ControlInput.LeftYNegative or ControlInput.RightYNegative or ControlInput.DpadUp => _upPath,
-            ControlInput.LeftYPositive or ControlInput.RightYPositive or ControlInput.DpadDown => _downPath,
-            ControlInput.LeftXNegative or ControlInput.RightXNegative or ControlInput.DpadLeft => _leftPath,
-            ControlInput.LeftXPositive or ControlInput.RightXPositive or ControlInput.DpadRight => _rightPath,
+            ControlInput.LeftYNegative or ControlInput.RightYNegative or ControlInput.DpadUp => _upArrow,
+            ControlInput.LeftYPositive or ControlInput.RightYPositive or ControlInput.DpadDown => _downArrow,
+            ControlInput.LeftXNegative or ControlInput.RightXNegative or ControlInput.DpadLeft => _leftArrow,
+            ControlInput.LeftXPositive or ControlInput.RightXPositive or ControlInput.DpadRight => _rightArrow,
             _ => null
         }
     };
@@ -68,9 +68,17 @@ public partial class ControlBindingToken
     private bool IsDirectionalPad => Token is ControlInput.DpadUp or ControlInput.DpadDown or ControlInput.DpadLeft or ControlInput.DpadRight;
 
     /// <summary>
-    /// Gets whether the token represents clicking a stick.
+    /// Keeps the direction and its control name on the same baseline.
     /// </summary>
-    private bool IsStickClick => Token is ControlInput.LeftStick or ControlInput.RightStick;
+    /// <param name="arrow">The glyph for the bound direction.</param>
+    /// <returns>The arrow alone for a keyboard, or its controller label and arrow.</returns>
+    private string DirectionLabel(string arrow)
+    {
+        if (KeyCode.HasValue)
+            return arrow;
+        string prefix = IsDirectionalPad ? Text["Prism.Dpad"].Value : Label;
+        return $"{prefix} {arrow}";
+    }
 
     /// <summary>
     /// Gets whether the token represents the menu button.
@@ -80,12 +88,10 @@ public partial class ControlBindingToken
     /// <summary>
     /// Gets the text accompanying any directional symbol.
     /// </summary>
-    private string Label => KeyCode is int key ? (DirectionPath is null ? ControlNames.Keyboard(key) : string.Empty) : Token switch
+    private string Label => KeyCode is int key ? ControlNames.Keyboard(key) : Token switch
     {
         ControlInput.LeftXNegative or ControlInput.LeftXPositive or ControlInput.LeftYNegative or ControlInput.LeftYPositive => _leftStickLabel,
         ControlInput.RightXNegative or ControlInput.RightXPositive or ControlInput.RightYNegative or ControlInput.RightYPositive => _rightStickLabel,
-        ControlInput.LeftStick when !PlayStation => _leftStickLabel,
-        ControlInput.RightStick when !PlayStation => _rightStickLabel,
         _ => ControlNames.Controller(Token, PlayStation)
     };
 

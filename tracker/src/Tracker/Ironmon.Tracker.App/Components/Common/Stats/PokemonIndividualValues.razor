@@ -1,30 +1,24 @@
 @if (GetValues() is { Count: > 0 } values)
 {
     <section class="pokemon-individual-values" aria-label="@Text["Stats.IVs.Heading"]">
-        <div class="iv-controls">
-            @ChildContent
-            <button class="tracker-base-help-button" type="button" aria-label="@Text["Stats.IVs.RangeHelp"]" aria-describedby="@_helpId" popovertarget="@_helpId" popovertargetaction="show"><span aria-hidden="true">?</span></button>
-            <span id="@_helpId" class="tracker-base-help-tooltip" role="tooltip" popover="auto">@Text["Stats.IVs.Range"]</span>
-        </div>
+        @ChildContent
+        <StatHeading Title="@(string.IsNullOrWhiteSpace(Name) ? Text["Prism.Stats.Individual"].Value : Text["Prism.Stats.Recorded", Name].Value)" HelpTitle="@Text["Prism.Stats.Individual"]" Explanation="@Text["Prism.Stats.Explanation"]" />
         <div class="iv-bars">
+            <div class="iv-labels">
+                <span>@Text["Common.BaseStats.Stat"]</span><span>@Text["Prism.Stats.Raw"]</span><span></span><span>@Text["Stats.IVs.Effective"]</span>
+            </div>
             @foreach (var stat in values)
             {
                 <div class="iv-bar-row">
                     <strong>@stat.Name</strong>
+                    <span class="iv-bar-value">@FormatValue(stat.Raw)</span>
                     <div class="iv-bar-track" aria-hidden="true">
-                        @if (HasAdjustment(stat))
-                        {
-                            <span class="iv-bar-fill effective" style="width: @GetBarWidth(stat.Effective)%"></span>
-                        }
-                        <span class="iv-bar-fill raw" style="width: @GetBarWidth(stat.Raw)%"></span>
+                        <span class="iv-bar-fill" style="width: @GetBarWidth(stat.Effective ?? stat.Raw)%"></span>
                     </div>
-                    <span class="iv-bar-value">@FormatValue(stat.Raw)@if (HasAdjustment(stat)) { <span class="iv-effective-value"> → @FormatValue(stat.Effective)</span> }</span>
+                    <span class="@(HasAdjustment(stat) ? "iv-effective-value" : "iv-bar-value")">@FormatValue(stat.Effective)</span>
                 </div>
             }
         </div>
-        @if (values.Any(HasAdjustment))
-        {
-            <div class="iv-bar-legend"><span class="raw">@Text["Stats.IVs.Raw"]</span><span class="effective">@Text["Stats.IVs.Effective"]</span></div>
-        }
+        <p class="iv-range-note">@Text["Prism.Stats.Range"]</p>
     </section>
 }

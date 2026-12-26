@@ -23,14 +23,7 @@
                     @foreach (var tab in _tabs)
                     {
                         <button @key="tab.View" class="@GetTabClass(tab.View)" type="button" role="tab" data-view="@tab.View" tabindex="@(tab.View == _selectedView ? 0 : -1)" title="@ShortcutService.ShortcutLabel(tab.View)" aria-selected="@(tab.View == _selectedView ? "true" : "false")" @onclick="() => SelectShortcutView(tab.View)">
-                            @if (tab.View == TrackerView.Player)
-                            {
-                                <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="7" r="4.5"/><path d="M4.5 22v-2a7.5 7.5 0 0 1 15 0v2"/></svg>
-                            }
-                            else
-                            {
-                                <UiIcon Kind="tab.Icon" />
-                            }
+                            <UiIcon Kind="tab.Icon" />
                             @Text[tab.Label]
                         </button>
                     }
@@ -44,24 +37,19 @@
     }
     @if (_startOpen)
     {
-        <prism-lake>
-            <div class="asc-stage">
-                <div class="asc-landscape" aria-hidden="true">
-                    <canvas class="asc-air" width="960" height="1020"></canvas>
-                    <canvas class="asc-water" width="960" height="1430"></canvas>
-                    <canvas class="asc-creature" width="960" height="1020"></canvas>
-                    <canvas class="asc-fireflies" width="960" height="1620"></canvas>
-                </div>
-                <button class="lake-play" type="button" @onclick="BeginPlay">
-                    <canvas class="aq-frame" width="960" height="224" aria-hidden="true"></canvas>
-                    <span class="moon-ball" aria-hidden="true"></span>@Text["Prism.Play"]
-                </button>
-                @if (_waitingForGame)
-                {
-                    <p role="status">@GetConnectionText()</p>
-                }
-            </div>
-        </prism-lake>
+        <PlayScene Waiting="_waitingForGame" PlayRequested="BeginPlay">
+            @if (_waitingForGame)
+            {
+                <DialogFocusScope Closed="CancelWaiting">
+                    <section class="lake-message" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+                        <button type="button" class="detail-close" aria-label="@Text["Redesign.Close"]" @onclick="CancelWaiting"><UiIcon Kind="UiIconKind.Close" /></button>
+                        <UiIcon Kind="UiIconKind.Plug" />
+                        <h2 id="connect-title">@Text["Prism.Connect"]</h2>
+                        <p role="status">@Text["Prism.ConnectHint"]</p>
+                    </section>
+                </DialogFocusScope>
+            }
+        </PlayScene>
     }
     else if (_achievementsOpen)
     {
@@ -73,7 +61,7 @@
     }
     else if (_playOpen)
     {
-        <TrackerPlayPage BackRequested="ReturnToLive" Accepted="RunAccepted" />
+        <TrackerPlayPage ReturnLabel="@Text["Prism.Return", Text[_tabs[(int)_lastLiveView].Label]]" BackRequested="ReturnToLive" Accepted="RunAccepted" />
     }
     else if (_seedsOpen)
     {
@@ -91,7 +79,7 @@
         }
         else if (_adaptiveMachineSetsOpen && _run.AdaptiveMachineSets is { } adaptiveMachineSets)
         {
-            <LiveAdaptiveMachineSets Snapshot="@adaptiveMachineSets" Back="CloseAdaptiveMachineSets" SetRequested="RequestAdaptiveMachineSetAsync" />
+            <LiveAdaptiveMachineSets Snapshot="@adaptiveMachineSets" GameRoot="@_connection.Game?.GameRoot" DonorSpritePath="@_donorSpritePath" Back="CloseAdaptiveMachineSets" SetRequested="RequestAdaptiveMachineSetAsync" />
         }
         else
         {
@@ -138,28 +126,45 @@
                     <div class="drawer-connection" role="status">
                         <strong><span class="@GetConnectionDotClass()"></span>@GetConnectionText()</strong>
                         <span>@GetConnectionDetail()</span>
-                        @if (IsCalculating && _obtainabilityProgress.TotalPairs > 0)
+                        @if (ShowLookupSummary)
+                        {
+                            <div class="drawer-lookup">
+                                <div><b>@(_connection.CurrentState?.AttemptStatistics is { } stats ? Text["Prism.LookupRun", stats.AttemptNumber] : Text["Prism.LookupDone"])</b><time>@LookupTime</time></div>
+                                <div><b>@AvailableCount</b>@Text["Prism.PokemonAvailable"]</div>
+                            </div>
+                        }
+                        else if (IsCalculating && _obtainabilityProgress.TotalPairs > 0)
                         {
                             <progress max="@_obtainabilityProgress.TotalPairs" value="@_obtainabilityProgress.ProcessedPairs"></progress>
                         }
                     </div>
                     @if (_connection.CurrentState?.IronmonActive == true)
                     {
-                        <button type="button" @onclick="ShowRunDetails"><UiIcon Kind="UiIconKind.Files" />@Text["Prism.Details"]</button>
+                        <button type="button" @onclick="ShowRunDetails"><UiIcon Kind="UiIconKind.Clipboard" />@Text["Prism.Details"]</button>
                     }
-                    <button type="button" @onclick="TogglePlay"><UiIcon Kind="UiIconKind.FolderOpen" />@Text["Prism.Main"]</button>
-                    <button type="button" @onclick="() => SelectView(TrackerView.Archive)"><UiIcon Kind="UiIconKind.Archive" />@Text["Prism.History"]<small>@ShortcutService.ShortcutLabel(TrackerView.Archive)</small></button>
-                    <button type="button" @onclick="ToggleAchievements"><UiIcon Kind="UiIconKind.Star" />@Text[AchievementText.Title]</button>
-                    <button type="button" @onclick="ToggleSettings"><span class="header-action-icon">&#xE713;</span>@Text["Settings.Page.Settings"]</button>
+                    <button type="button" @onclick="TogglePlay"><UiIcon Kind="UiIconKind.Home" />@Text["Prism.Main"]</button>
+                    <button type="button" @onclick="() => SelectView(TrackerView.Archive)"><UiIcon Kind="UiIconKind.History" />@Text["Prism.History"]<small>@ShortcutService.ShortcutLabel(TrackerView.Archive, compact: true)</small></button>
+                    <button type="button" @onclick="ToggleAchievements"><UiIcon Kind="UiIconKind.Trophy" />@Text[AchievementText.Title]</button>
+                    <button type="button" @onclick="ToggleSettings"><UiIcon Kind="UiIconKind.Gear" />@Text["Settings.Page.Settings"]</button>
                     <hr />
                     <button type="button" @onclick="ToggleSeeds"><UiIcon Kind="UiIconKind.Sprout" />@Text["Seeds.Page.Title"]</button>
-                    <button type="button" @onclick="OpenAccess"><UiIcon Kind="UiIconKind.Key" />@Text["Access.Page.Title"]</button>
+                    <button type="button" aria-current="@(_accessOpen && !_toolsOpen ? "page" : null)" @onclick="OpenAccess"><UiIcon Kind="UiIconKind.Key" />@Text["Access.Page.Title"]</button>
                     @if (ToolsAvailable)
                     {
-                        <button type="button" @onclick="OpenTools"><UiIcon Kind="UiIconKind.Wrench" />@Text["Prism.Tools"]</button>
+                        <button type="button" aria-current="@(_accessOpen && _toolsOpen ? "page" : null)" @onclick="OpenTools"><UiIcon Kind="UiIconKind.Wrench" />@Text["Prism.Tools"]</button>
                     }
-                    <button type="button" class="drawer-return" @onclick="ReturnToLive"><UiIcon Kind="UiIconKind.ArrowRight" />@Text["Prism.Return", Text[_tabs[(int)_lastLiveView].Label]]</button>
-                    <button type="button" @onclick="ShowStart"><UiIcon Kind="UiIconKind.Sparkles" />@Text["Prism.Start"]</button>
+                    <button type="button" class="drawer-return" @onclick="ReturnToLive">
+                        <UiIcon Kind="@_tabs[(int)_lastLiveView].Icon" />
+                        <span>
+                            @if (_connection.CurrentState?.AttemptStatistics is { } current)
+                            {
+                                <small>@current.SaveSlot · @Text["Prism.Run", current.AttemptNumber]</small>
+                            }
+                            @Text["Prism.Return", Text[_tabs[(int)_lastLiveView].Label]]
+                        </span>
+                        <UiIcon Kind="UiIconKind.ArrowRight" />
+                    </button>
+                    <button type="button" @onclick="ShowStart"><UiIcon Kind="UiIconKind.Moon" />@Text["Prism.Start"]</button>
                 </nav>
             </div>
         </DialogFocusScope>

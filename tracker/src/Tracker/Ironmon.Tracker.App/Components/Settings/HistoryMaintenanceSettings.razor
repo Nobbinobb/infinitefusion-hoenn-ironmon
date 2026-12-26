@@ -1,33 +1,35 @@
-<ContentSection Title="@Text["Prism.Archive"]" Icon="UiIconKind.Archive" Class="prism-maintenance">
-    <div class="prism-history-step"><UiIcon Kind="UiIconKind.Files" /><div><strong>@Text["Prism.Archive.Removed"]</strong><p>@Text["Prism.Archive.RemovedInfo"]</p></div></div>
-    <div class="prism-history-step"><UiIcon Kind="UiIconKind.ShieldCheck" /><div><strong>@Text["Prism.Archive.Kept"]</strong><p>@Text["Prism.Archive.KeptInfo"]</p></div></div>
-    <div class="prism-history-step"><UiIcon Kind="UiIconKind.Clock" /><div><strong>@Text["Prism.Archive.Restore"]</strong><p>@Text["Prism.Archive.RestoreInfo"]</p></div></div>
-    <div class="prism-history-warning"><UiIcon Kind="UiIconKind.Info" /><div><strong>@Text["Prism.Archive.Warning"]</strong><p>@Text["Prism.Archive.WarningInfo"]</p></div></div>
+<div class="prism-maintenance">
+    <ContentSection Title="@Text["Prism.Archive"]" Icon="UiIconKind.Archive" Class="prism-history-info">
+        <div class="prism-history-step"><UiIcon Kind="UiIconKind.FileLock" /><div><strong>@Text["Prism.Archive.Removed"]</strong><p>@Text["Prism.Archive.RemovedInfo"]</p></div></div>
+        <div class="prism-history-step"><UiIcon Kind="UiIconKind.ShieldCheck" /><div><strong>@Text["Prism.Archive.Kept"]</strong><p>@Text["Prism.Archive.KeptInfo"]</p></div></div>
+        <div class="prism-history-step"><UiIcon Kind="UiIconKind.History" /><div><strong title="@Text["Prism.Archive.RestoreInfo"]">@Text["Prism.Archive.Restore"]</strong><p>@Text["Prism.Archive.RestoreBrief"]</p></div></div>
+        <div class="prism-history-warning"><svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 2 18q-1 3 2 3h16q3 0 2-3L14 4q-2-3-4 0Z M12 9v5m0 3v.2" /></svg><div><strong>@Text["Prism.Archive.Warning"]</strong><p>@Text["Prism.Archive.WarningInfo"]</p></div></div>
+    </ContentSection>
     @if (!CanMaintain)
     {
-        <p class="tracker-base-settings-caution" role="status">@Text["Prism.Archive.Connected"]</p>
+        <p class="tracker-base-settings-caution" role="status"><UiIcon Kind="UiIconKind.Lock" />@Text["Prism.Archive.Connected"]</p>
     }
     <p class="tracker-base-settings-status" role="status" aria-live="polite" aria-busy="@_busy.ToString().ToLowerInvariant()">@_status</p>
     @if (_review is null && !_importing)
     {
         <div class="prism-history-actions">
-            <button type="button" disabled="@(_busy || !CanMaintain)" @onclick="ReviewAsync"><UiIcon Kind="UiIconKind.FileDown" /><span>@Text["Prism.Archive.Review"]<small>@Text["Prism.Archive.ReviewInfo"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
-            <button type="button" disabled="@(_busy || !CanMaintain)" @onclick="PrepareImport"><UiIcon Kind="UiIconKind.Upload" /><span>@Text["Prism.Archive.Import"]<small>@Text["Prism.Archive.ImportInfo"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+            <button type="button" disabled="@(_busy || !CanMaintain)" @onclick="ReviewAsync"><UiIcon Kind="UiIconKind.FileExport" /><span>@Text["Prism.Archive.Review"]<small>@Text["Prism.Archive.ReviewInfo"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+            <button type="button" disabled="@(_busy || !CanMaintain)" @onclick="PrepareImport"><UiIcon Kind="UiIconKind.FileImport" /><span>@Text["Prism.Archive.Import"]<small>@Text["Prism.Archive.ImportInfo"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
         </div>
     }
     @if (_review is not null || _importing)
     {
-        <div class="history-maintenance-review">
-            <h4><UiIcon Kind="@(_importing ? UiIconKind.Upload : UiIconKind.FileDown)" />@Text[_importing ? "Prism.Archive.Import" : "Prism.Archive.Review"]</h4>
+        <div class="history-maintenance-review" data-import="@(_importing ? "true" : "false")">
+            <h4><UiIcon Kind="@(_importing ? UiIconKind.FileImport : UiIconKind.FileExport)" />@Text[_importing ? "Prism.Archive.Import" : "Prism.Archive.Review"]</h4>
             @if (_review is not null)
             {
-                <div class="prism-archive-metrics">
-                    <div>@Text["Prism.Archive.Freed"]<strong>@Megabytes(_review.EstimatedFreedBytes ?? 0) MB</strong></div>
-                    <div>@Text["Prism.Archive.Size"]<strong>@Megabytes(_review.ArchiveBytes) MB</strong></div>
+                <div class="prism-archive-metrics" title="@Text["Prism.Archive.Estimate"]">
+                    <div title="@Text["Prism.Archive.Freed"]">@Text["Prism.Archive.SpaceFreed"]<strong>@Megabytes(_review.EstimatedFreedBytes ?? 0) <small>MB</small></strong></div>
+                    <div>@Text["Prism.Archive.Size"]<strong>@Megabytes(_review.ArchiveBytes) <small>MB</small></strong></div>
                 </div>
                 @if (_review.EligibleBytes > 0)
                 {
-                    <p>@Text["Prism.Archive.Estimate"]</p>
+                    <p>@Text["Prism.Archive.EstimateBrief"]</p>
                 }
             }
             @if (_importing)
@@ -38,9 +40,9 @@
                 <button type="button" class="tracker-base-settings-link" disabled="@_busy" @onclick="CancelReview">@Text[_review?.EligibleBytes == 0 ? "Prism.Back" : "Settings.Sprites.Cancel"]</button>
                 @if (_importing || _review?.EligibleBytes > 0)
                 {
-                    <button type="button" class="tracker-base-settings-button tracker-base-settings-primary" disabled="@(_busy || !CanMaintain)" @onclick="ExecuteAsync">@Text[_importing ? "Prism.Archive.ChooseImport" : "Prism.Archive.ChooseExport"]</button>
+                    <button type="button" class="tracker-base-settings-button tracker-base-settings-primary" disabled="@(_busy || !CanMaintain)" @onclick="ExecuteAsync"><UiIcon Kind="UiIconKind.FolderOpen" />@Text[_importing ? "Prism.Archive.ChooseImport" : "Prism.Archive.ChooseExport"]</button>
                 }
             </div>
         </div>
     }
-</ContentSection>
+</div>

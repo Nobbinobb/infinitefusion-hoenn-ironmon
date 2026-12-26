@@ -5,7 +5,7 @@
         @foreach (AreaItemIdentityPayload identity in Item.Items)
         {
             <div class="tracker-base-lookup-item-identity">
-                <span class="tracker-base-lookup-item-icon @(Item.Collected ? "collected" : null)" title="@Text[ItemCategoryPresentation.GetLabelKey(identity.Category)]"><UiIcon Kind="@ItemCategoryPresentation.GetIcon(identity.Category)" /></span>
+                <span class="tracker-base-lookup-item-icon" data-category="@ItemCategoryPresentation.GetIcon(identity.Category)" aria-hidden="true"></span>
                 <div><strong>@identity.ItemName</strong><p>@Text[ItemCategoryPresentation.GetLabelKey(identity.Category)]</p></div>
             </div>
         }
@@ -13,11 +13,11 @@
     else
     {
         <div class="tracker-base-lookup-item-identity">
-            <span class="tracker-base-lookup-item-icon"><UiIcon Kind="UiIconKind.Question" /></span>
+            <span class="tracker-base-lookup-item-icon" aria-hidden="true">?</span>
             <div><strong>@Text["Lookup.Areas.UnknownItem"]</strong></div>
         </div>
     }
     </div>
-    <span aria-label="@Text[Item.Hidden ? "Lookup.Areas.HiddenItem" : "Lookup.Areas.GroundItem"]">@Text[Item.Hidden ? "Prism.Lookup.Hidden" : "Prism.Lookup.Ground"]</span>
+    <span data-hidden="@(Item.Hidden ? "true" : "false")" aria-label="@Text[Item.Hidden ? "Lookup.Areas.HiddenItem" : "Lookup.Areas.GroundItem"]">@Text[Item.Hidden ? "Prism.Lookup.Hidden" : "Prism.Lookup.Ground"]</span>
     <CompletionStatus Complete="Item.Collected" Label="@(Item.Collected ? Text["Lookup.Areas.Collected"] : Text["Lookup.Areas.NotCollected"])" />
 </article>

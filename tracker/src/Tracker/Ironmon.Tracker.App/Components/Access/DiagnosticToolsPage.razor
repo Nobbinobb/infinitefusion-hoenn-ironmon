@@ -3,7 +3,11 @@
         @if (BackRequested.HasDelegate)
         {
             <button type="button" class="prism-page-back" aria-label="@Text["Prism.Back"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
-            <h2>@Text[_toolsSelected && ToolsAvailable ? "Diagnostics.Page.Tools" : "Access.Page.Title"]</h2>
+            <h2>@Text[_toolsSelected && ToolsAvailable ? "Debug.Inspector.IronmonInspector" : "Access.Page.Title"]</h2>
+            @if (_toolsSelected && ToolsAvailable)
+            {
+                <span class="diagnostic-page-authorized"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Debug.Inspector.Authorized"]</span>
+            }
         }
         else if (_toolsSelected && ToolsAvailable)
         {
@@ -24,7 +28,7 @@
 
     @if (_toolsSelected && ToolsAvailable)
     {
-        <DebugInspector Roster="@Roster" Player="@Player" Enemies="@Enemies" GameRoot="@GameRoot" ShowHeading="false" MemberSelector="@MemberSelector" />
+        <DebugInspector Roster="@Roster" Player="@Player" Enemies="@Enemies" GameRoot="@GameRoot" ShowHeading="false" MemberSelector="@MemberSelector" AccessRequested="ShowAccess" />
     }
     else
     {

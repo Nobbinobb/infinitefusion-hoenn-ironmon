@@ -146,6 +146,15 @@ internal sealed class PlayerFusionMappingWorkerCatalog
     /// </summary>
     /// <returns>The immutable worker catalog.</returns>
     internal static PlayerFusionMappingWorkerCatalog Load()
+        => _embedded.Value;
+
+    private static readonly Lazy<PlayerFusionMappingWorkerCatalog> _embedded = new(LoadEmbedded);
+
+    /// <summary>
+    /// Reads the immutable built-in catalog once for the lifetime of the tracker.
+    /// </summary>
+    /// <returns>The validated worker catalog.</returns>
+    private static PlayerFusionMappingWorkerCatalog LoadEmbedded()
     {
         Assembly assembly = typeof(PlayerFusionMappingWorkerCatalog).Assembly;
         using Stream stream = assembly.GetManifestResourceStream(ResourceName)

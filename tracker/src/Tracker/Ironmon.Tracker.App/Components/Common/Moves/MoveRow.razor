@@ -1,9 +1,9 @@
 @using Ironmon.Tracker.Core
 
 <button class="move-placeholder live-move @MovePresentation.GetMoveTypeClass(Type)" type="button" @onclick="Selected">
-    <div class="move-name-line">
+    <div class="move-name-line" title="@Type">
         <MoveCategoryIcon Category="@Category" />
-        <strong title="@Name">@Name</strong>
+        <strong title="@Name · @Type">@Name</strong>
         @if (Stab)
         {
             <span class="stab-badge" title="@Text["Common.Move.StabDescription"]">@Text["Common.Move.Stab"]</span>
@@ -30,7 +30,7 @@
             }
             <span class="move-power-value">@if (ShouldShowPowerIndicator() && PowerPresentation!.Indicator == MovePowerIndicator.MultiHit)
                 {
-                    <span class="move-power-multi-hit-mark" title="@GetPowerIndicatorTitle()" aria-label="@GetPowerIndicatorTitle()">x</span>
+                    <span class="move-power-multi-hit-mark" title="@GetPowerIndicatorTitle()" aria-label="@GetPowerIndicatorTitle()">×</span>
                 }@FormatPower()</span>
         </span>
         <span class="@GetPpClass()" title="@GetPpTitle()">@PpText</span>

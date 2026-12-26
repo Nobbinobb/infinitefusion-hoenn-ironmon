@@ -29,11 +29,12 @@ internal sealed class PokemonSpriteDialogService
     /// <param name="spritePath">The displayed sprite's game-relative path, or <see langword="null"/> to omit component lookup.</param>
     /// <param name="types">The displayed Pokémon's public types, if known.</param>
     /// <param name="baseStatTotal">The displayed Pokémon's public base stat total, if known.</param>
+    /// <param name="fromStarter">Whether the viewer was opened from starter selection.</param>
     /// <param name="selectedPart">The initially requested image role; the host shows the complete sprite when that role is unavailable.</param>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="source"/> is empty or contains only white-space characters.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is zero or negative.</exception>
-    public void Open(string source, string label, int size, string? gameRoot = null, string? spritePath = null, PokemonSpritePart selectedPart = PokemonSpritePart.Fusion, IReadOnlyList<string>? types = null, int? baseStatTotal = null)
+    public void Open(string source, string label, int size, string? gameRoot = null, string? spritePath = null, PokemonSpritePart selectedPart = PokemonSpritePart.Fusion, IReadOnlyList<string>? types = null, int? baseStatTotal = null, bool fromStarter = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(size, 0);
@@ -57,7 +58,7 @@ internal sealed class PokemonSpriteDialogService
             }
         }
 
-        Current = new PokemonSpriteDialogRequest(source, label, size, images, selectedPart);
+        Current = new PokemonSpriteDialogRequest(source, label, size, images, selectedPart) { FromStarter = fromStarter };
         Changed?.Invoke();
     }
 
@@ -112,6 +113,11 @@ internal sealed class PokemonSpriteDialogRequest(string source, string label, in
     /// Gets the image role initially requested from the host.
     /// </summary>
     public PokemonSpritePart SelectedPart { get; } = selectedPart;
+
+    /// <summary>
+    /// Gets whether the viewer returns to starter selection.
+    /// </summary>
+    public bool FromStarter { get; init; }
 }
 
 /// <summary>

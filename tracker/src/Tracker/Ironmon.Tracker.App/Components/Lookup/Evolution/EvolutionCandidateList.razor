@@ -1,14 +1,14 @@
 <section class="evolution-targets" aria-busy="@(_loading ? "true" : "false")" aria-label="@AriaLabel">
     <header class="evolution-candidate-heading">
-        <p class="section-label">@Heading</p>
+        <p class="section-label">@CandidateHeading</p>
+        @if (RulesOpened.HasDelegate)
+        {
+            <button type="button" class="evolution-rules" aria-label="@Text["Prism.Candidates.Rules"]" aria-haspopup="dialog" @onclick="RulesOpened"><UiIcon Kind="UiIconKind.Info" /></button>
+        }
         <div class="evolution-candidate-heading-actions">
-            @if (_hasLoadedPage)
-            {
-                <span>@Text["Lookup.Candidates.Total", _total]</span>
-            }
             @if (ShowGraphAction)
             {
-                <button type="button" class="evolution-candidate-graph-action" @onclick="GraphOpened">@Text["Lookup.Graph.OpenShort"]</button>
+                <button type="button" class="evolution-candidate-graph-action" @onclick="GraphOpened"><UiIcon Kind="UiIconKind.Hierarchy" />@Text["Lookup.Graph.OpenShort"]</button>
             }
         </div>
     </header>
@@ -16,7 +16,7 @@
     {
         <div class="lookup-search evolution-candidate-search">
             <input type="search" placeholder="@Text["Lookup.Candidates.Filter"]" aria-label="@Text["Lookup.Candidates.Filter"]" @bind="_query" @bind:event="oninput" @onkeydown="HandleKeyDown" @onkeydown:stopPropagation="true" />
-            <button type="button" disabled="@_loading" @onclick="ApplyFilterAsync">@Text["Lookup.Candidates.FilterButton"]</button>
+            <button type="button" disabled="@_loading" aria-label="@Text["Lookup.Candidates.FilterButton"]" title="@Text["Lookup.Candidates.FilterButton"]" @onclick="ApplyFilterAsync"><UiIcon Kind="UiIconKind.Search" /></button>
         </div>
     }
     <div class="evolution-candidate-status" role="status">
@@ -30,7 +30,16 @@
             <p class="lookup-message">@Text["Lookup.Candidates.Loading"]</p>
         }
     </div>
-    @if (_hasLoadedPage && _matches.Count == 0)
+    @if (IsFinalStage)
+    {
+        <p class="lookup-message candidate-final">
+            <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 6a5 5 0 0 0-5-3H2v15h5q4 0 5 3 1-3 5-3h5V3h-5a5 5 0 0 0-5 3v15" />
+            </svg>
+            @Text["Prism.Candidates.NoEvolution", SourceName ?? SpeciesId]
+        </p>
+    }
+    else if (_hasLoadedPage && _matches.Count == 0)
     {
         <p class="lookup-message">@Text["Lookup.Candidates.NoMatches"]</p>
     }
@@ -42,6 +51,9 @@
                 <EvolutionCandidateButton Disabled="_loading" Candidate="@candidate" GameRoot="@GameRoot" Selected="@Selected" />
             }
         </div>
-        <PagingControls Label="@Text["Lookup.Candidates.Pages"]" RangeText="@GetRangeText()" PreviousDisabled="@(_loading || !_pagination.HasPrevious)" NextDisabled="@(_loading || !_pagination.HasNext(_total, _matches.Count))" Previous="PreviousPageAsync" Next="NextPageAsync" />
+        @if (_pagination.HasPrevious || _pagination.HasNext(_total, _matches.Count))
+        {
+            <PagingControls Label="@Text["Lookup.Candidates.Pages"]" RangeText="@GetRangeText()" PreviousDisabled="@(_loading || !_pagination.HasPrevious)" NextDisabled="@(_loading || !_pagination.HasNext(_total, _matches.Count))" Previous="PreviousPageAsync" Next="NextPageAsync" />
+        }
     }
 </section>

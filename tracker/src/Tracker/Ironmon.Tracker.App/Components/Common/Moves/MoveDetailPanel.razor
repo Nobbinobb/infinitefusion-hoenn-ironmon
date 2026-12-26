@@ -3,7 +3,6 @@
 <ModalDialog Class="prism-move" Title="@Name" Eyebrow="@Text["Common.Move.MoveInformation"]" CloseLabel="@Text["Common.Move.CloseMoveInformation"]" Closed="Close">
     <HeadingContent>
         <div class="detail-title">
-            <MoveCategoryIcon Category="@Category" />
             <div>
                 <p class="card-kicker">@Text["Common.Move.MoveInformation"]</p>
                 <h2 id="move-detail-title" class="@MovePresentation.GetTypeColorClass(Type)">@Name</h2>
@@ -11,10 +10,9 @@
         </div>
     </HeadingContent>
     <ChildContent>
-        <div class="detail-tags">
+        <div class="detail-tags @MovePresentation.GetTypeColorClass(Type)">
             <span class="typing-type @MovePresentation.GetTypeColorClass(Type)">@Type</span>
-            <span>@GetCategoryName()</span>
-            @if (HasOutcomes) { <span>PP <MovePpDisplay Current="@CurrentPp" Total="@TotalPp" Fallback="@PpText" /></span> }
+            <MoveCategoryIcon Category="@Category" />
             @if (Stab)
             {
                 <span class="stab-badge @MovePresentation.GetTypeColorClass(Type)" title="@Text["Common.Move.StabDescription"]">@Text["Common.Move.Stab"]</span>
@@ -26,13 +24,20 @@
                     @Text[MovePresentation.GetEffectivenessLabelKey(Effectiveness)]
                 </span>
             }
+            @if (HasOutcomes) { <span class="move-outcome-pp">PP <MovePpDisplay Current="@CurrentPp" Total="@TotalPp" Fallback="@PpText" /></span> }
         </div>
 
         <dl class="detail-values">
-            @if (!HasOutcomes) { <div><dt>PP</dt><dd><MovePpDisplay Current="@CurrentPp" Total="@TotalPp" Fallback="@PpText" /></dd></div> }
             @if (Targets.Count == 0 || Category == MoveCategory.Status)
             {
                 <div><dt>@Text["Common.Move.Power"]</dt><dd>@GetPowerText()</dd></div>
+            }
+            @if (!HasOutcomes)
+            {
+                <div><dt>@Text[CurrentPp is null && Targets.Count == 0 ? "Prism.Battle.TotalPp" : "Common.Move.PpHeader"]</dt><dd><MovePpDisplay Current="@CurrentPp" Total="@TotalPp" Fallback="@PpText" /></dd></div>
+            }
+            @if (Targets.Count == 0 || Category == MoveCategory.Status)
+            {
                 <div><dt>@Text["Common.Move.Accuracy"]</dt><dd>@GetAccuracyText()</dd></div>
             }
             @if (LearnedLevel is not null)
@@ -44,38 +49,63 @@
         <p class="detail-description">@GetDescription()</p>
         @if (GetPowerColumns() is { Length: > 0 } columns)
         {
-            <div class="choice-bar" role="group" aria-label="@Text["Prism.Chance"]">
-                <button type="button" aria-pressed="@(!_perUse ? "true" : "false")" @onclick="() => SetPerUse(false)">@Text["Prism.OnHit"]</button>
-                <button type="button" aria-pressed="@(_perUse ? "true" : "false")" @onclick="() => SetPerUse(true)">@Text["Prism.PerUse"]</button>
-            </div>
-            <table class="move-power-details">
-                <thead>
-                    <tr>
-                        <th scope="col">@Text["Common.Move.Outcome"]</th>
-                        <th scope="col">@Text[PowerPresentation?.DetailsKind == MovePowerDetailsKind.Range ? "Common.Move.DamageRange" : "Common.Move.CumulativePower"]</th>
-                        @foreach (var column in columns) { <th scope="col" aria-current="@(column.Position is not null && column.Position == HighlightedPosition ? "true" : null)">@column.Name</th> }
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (int index = 0; index < columns[0].Rows.Count; index++)
+            <header class="move-outcomes">
+                <h3>@Text["Prism.Battle.Outcomes"]</h3>
+                <div class="choice-bar" role="group" aria-label="@Text["Prism.Chance"]">
+                    <button type="button" aria-pressed="@(!_perUse ? "true" : "false")" @onclick="() => SetPerUse(false)">@Text["Prism.OnHit"]</button>
+                    <button type="button" aria-pressed="@(_perUse ? "true" : "false")" @onclick="() => SetPerUse(true)">@Text["Prism.PerUse"]</button>
+                </div>
+            </header>
+            @if (ShareOutcomes(columns))
+            {
+                <div class="move-distribution">
+                    @foreach (var row in columns[0].Rows)
                     {
-                        <tr>
-                            <th scope="row">@columns[0].Rows[index].Outcome</th>
-                            <td>@columns[0].Rows[index].Value</td>
-                            @foreach (var column in columns) { <td aria-current="@(column.Position is not null && column.Position == HighlightedPosition ? "true" : null)">@column.Rows[index].Chance</td> }
-                        </tr>
+                        <div class="@(row.Healing ? "move-heals" : null)">
+                            <span>@row.Summary</span>
+                            <span class="move-chance" aria-hidden="true">@if (row.Chance != DashText) { <i style="width:@row.Chance"></i> }</span>
+                            <strong>@row.Chance</strong>
+                        </div>
                     }
-                </tbody>
-            </table>
+                </div>
+            }
+            else
+            {
+                <table class="move-power-details">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Text["Common.Move.Outcome"]</th>
+                            <th scope="col">@Text[PowerPresentation?.DetailsKind == MovePowerDetailsKind.Range ? "Common.Move.DamageRange" : "Common.Move.CumulativePower"]</th>
+                            @foreach (var column in columns) { <th scope="col" aria-current="@(column.Position is not null && column.Position == HighlightedPosition ? "true" : null)">@column.Name</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int index = 0; index < columns[0].Rows.Count; index++)
+                        {
+                            <tr>
+                                <th scope="row">@columns[0].Rows[index].Outcome</th>
+                                <td>@columns[0].Rows[index].Value</td>
+                                @foreach (var column in columns) { <td aria-current="@(column.Position is not null && column.Position == HighlightedPosition ? "true" : null)">@column.Rows[index].Chance</td> }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
         }
         @if (Targets.Count > 0 && Category != MoveCategory.Status)
         {
             <section class="prism-comparison" aria-label="@Text["Common.Move.TypeEffectiveness"]">
-                <header><span>@Text["Common.Move.Matchups"]</span><span>@Text["Common.Move.PowerHeader"]</span><span>@Text["Common.Move.AccuracyHeader"]</span><span>@Text["Common.Move.TypeEffectiveness"]</span></header>
+                <header><span>@Text["Prism.Battle.Target"]</span><span>@Text["Common.Move.Power"]</span><span>@Text["Common.Move.Accuracy"]</span><span>@Text["Prism.Battle.TypeEffect"]</span></header>
                 <MoveMatchupValues Targets="@Targets" GameRoot="@GameRoot" Type="@Type" Category="@Category" ShowNames="true" HighlightedPosition="@HighlightedPosition">
                     <Metrics Context="target">
-                        <strong>@(PowerPresentation?.TargetPower?.GetValueOrDefault(target.Position) ?? GetPowerText())</strong>
-                        <strong>@(Accuracy == MoveDataConstants.AlwaysHitsAccuracy ? Text["Common.Move.Always"].Value : $"{AdjustedAccuracy(target.Evasion)}%")</strong>
+                        <strong>
+                            @(PowerPresentation?.TargetPower?.GetValueOrDefault(target.Position) ?? GetPowerText())
+                            @if (PowerPresentation?.TargetWeightHg?.GetValueOrDefault(target.Position) is int weight && weight > 0)
+                            {
+                                <small class="matchup-weight">@Text["Prism.Battle.TargetWeight", weight / 10m]</small>
+                            }
+                        </strong>
+                        <strong class="@AccuracyClass(target.Evasion)">@(Accuracy == MoveDataConstants.AlwaysHitsAccuracy ? Text["Common.Move.Always"].Value : $"{AdjustedAccuracy(target.Evasion)}%")</strong>
                     </Metrics>
                 </MoveMatchupValues>
             </section>

@@ -10,7 +10,16 @@ public partial class WardrobeDialog
 {
     private const string MissingPieceKey = "Prism.PieceMissing";
     private const string LockedPieceKey = "Prism.PieceLocked";
+    private const string RenameTitleKey = "Prism.Wardrobe.RenameLook";
     private const string _pieceSeparator = " · ";
+
+    /// <summary>
+    /// Checks for pieces that no longer appear in the installed catalog.
+    /// </summary>
+    /// <param name="profile">The saved outfit.</param>
+    /// <returns>Whether a piece is absent or unavailable locally.</returns>
+    private bool IsMissingPiece(WardrobeOutfitProfilePayload profile)
+        => AppearanceKeys(profile.Appearance).Any(key => !Client.Catalog.Any(item => item.Key == key && item.Available));
 
     /// <summary>
     /// Gets the heading for the current saved-look action.
@@ -18,7 +27,7 @@ public partial class WardrobeDialog
     private string ProfileFormTitle => _form switch
     {
         ProfileForm.New => WardrobeUi.SaveCurrent,
-        ProfileForm.Rename => WardrobeUi.Rename,
+        ProfileForm.Rename => RenameTitleKey,
         ProfileForm.Replace => WardrobeUi.ReplaceQuestion,
         _ => WardrobeUi.DeleteQuestion
     };
@@ -64,19 +73,19 @@ public partial class WardrobeDialog
     {
         if (!profile.Available)
         {
+            if (IsMissingPiece(profile))
+                return Text[MissingPieceKey];
+
             foreach (string key in AppearanceKeys(profile.Appearance))
             {
-                if (Client.Catalog.FirstOrDefault(item => item.Key == key) is not { Available: true } item)
-                    return Text[MissingPieceKey];
-
                 if (!_owned.Contains(key))
-                    return Text[LockedPieceKey, item.Name];
+                    return Text[LockedPieceKey, Client.Catalog.First(item => item.Key == key).Name];
             }
 
             return Text[WardrobeUi.Unavailable];
         }
 
-        string hair = profile.Appearance.Hair.Contains('_') ? profile.Appearance.Hair[(profile.Appearance.Hair.IndexOf('_') + 1)..] : string.Empty;
+        string hair = HairStyle(profile.Appearance);
         List<string> names = [ItemName(WardrobeProtocol.Clothes, profile.Appearance.Clothes), ItemName(WardrobeProtocol.Hair, hair)];
         if (profile.Appearance.Hat is { Length: > 0 } hat)
             names.Add(ItemName(WardrobeProtocol.Hat, hat));

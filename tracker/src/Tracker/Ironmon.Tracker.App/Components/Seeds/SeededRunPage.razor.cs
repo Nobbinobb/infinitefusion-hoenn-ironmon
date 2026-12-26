@@ -24,12 +24,18 @@ public partial class SeededRunPage : IDisposable
     private const string _noStatistics = "Prism.Seed.AbandonUnknown";
     private const string _fallback = "Prism.Seed.Attempt";
     private const string _run = "Prism.Run";
+    private const string _importHelp = "Prism.Seed.Import";
 
     /// <summary>
     /// Gets or sets the action that returns to the preceding view.
     /// </summary>
     [Parameter]
     public EventCallback BackRequested { get; set; }
+
+    /// <summary>
+    /// Gets the localized import instructions split at the first file extension, or the full text if absent.
+    /// </summary>
+    private string[] ImportHelp => Text[_importHelp].Value.Split(SeedTokenConstants.FileExtension, 2, StringSplitOptions.None);
 
     /// <summary>
     /// Gets the current run label, using save and attempt data when the game provides them.

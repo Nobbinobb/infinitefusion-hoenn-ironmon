@@ -1,5 +1,6 @@
 using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.Collection;
+using Ironmon.Tracker.Connection.Obtainability;
 using Microsoft.AspNetCore.Components;
 
 namespace Ironmon.Tracker.App.Components.Lookup.Archive;
@@ -32,6 +33,16 @@ public partial class ArchivePokemonHistory : IDisposable
     /// Gets the final recorded Pokémon for each lane in party order.
     /// </summary>
     private IEnumerable<RunPokemonHistoryEntry> LastPokemonByLane => _entries.DistinctBy(entry => entry.RunnerLane).OrderBy(entry => entry.RunnerLane);
+
+    /// <summary>
+    /// Pairs each distinct team member with its recorded species details, in lane order.
+    /// </summary>
+    /// <returns>The first entry and species description for each species on the team.</returns>
+    private IEnumerable<(RunPokemonHistoryEntry Entry, (string Label, IReadOnlyList<string> Types) Species)> GetTeamShortcuts()
+    {
+        foreach (RunPokemonHistoryEntry entry in _entries.OrderBy(item => item.RunnerLane).DistinctBy(item => item.SpeciesId))
+            yield return (entry, RecordedSpecies.Describe(entry.SpeciesId));
+    }
 
     /// <summary>
     /// Gets whether the timeline needs a member selector.

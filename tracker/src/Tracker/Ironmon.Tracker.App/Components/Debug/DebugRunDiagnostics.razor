@@ -1,7 +1,7 @@
 <article class="debug-diagnostics tools-run" aria-label="@Text["Debug.Run.RunDiagnostics"]">
     <header class="tools-page-heading"><h3>@Text["Debug.Run.RunDiagnostics"]</h3></header>
     <section class="debug-data-section tools-panel prism-runtime">
-        <ExpandableSection Title="@Text["Debug.Run.RuntimeHeading"]" InitiallyOpen="true" Icon="UiIconKind.HeartPulse">
+        <ExpandableSection Title="@Text["Debug.Run.RuntimeHeading"]" InitiallyOpen="true" Icon="UiIconKind.Pulse">
         <dl class="debug-data-grid">
             <div><dt>@Text["Debug.Run.Game"]</dt><dd>@Diagnostics.Runtime.GameVersion</dd></div>
             <div><dt>Ironmon</dt><dd>@Diagnostics.Runtime.IronmonVersion</dd></div>
@@ -16,13 +16,13 @@
     @if (Diagnostics.Configuration is { } configuration)
     {
         <section class="debug-data-section tools-panel prism-configuration">
-            <ExpandableSection Title="@Text["Debug.Run.ConfigurationHeading"]" InitiallyOpen="true" Icon="UiIconKind.Wrench">
+            <ExpandableSection Title="@Text["Debug.Run.ConfigurationHeading"]" InitiallyOpen="true" Icon="UiIconKind.Sliders">
             <dl class="debug-data-grid">
-                <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
-                <div><dt>@Text["Debug.Run.Wild"]</dt><dd>@configuration.WildPolicy</dd></div>
-                <div><dt>@Text["Debug.Run.Trainer"]</dt><dd>@configuration.TrainerPolicy</dd></div>
-                <div><dt>@Text["Prism.Tools.Starter"]</dt><dd>@(configuration.StarterPolicy ?? configuration.WildPolicy)</dd></div>
-                <div class="wide"><dt>@Text["Debug.Run.Unfusion"]</dt><dd>@configuration.UnfusionSetting</dd></div>
+                <div><dt><UiIcon Kind="UiIconKind.Swords" />@Text["Common.RunFormat.Label"]</dt><dd>@(configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
+                <div><dt><UiIcon Kind="UiIconKind.Leaf" />@Text["Debug.Run.Wild"]</dt><dd>@configuration.WildPolicy</dd></div>
+                <div><dt><UiIcon Kind="UiIconKind.Person" />@Text["Debug.Run.Trainer"]</dt><dd>@configuration.TrainerPolicy</dd></div>
+                <div><dt><UiIcon Kind="UiIconKind.Sparkles" />@Text["Prism.Tools.Starter"]</dt><dd>@(configuration.StarterPolicy ?? configuration.WildPolicy)</dd></div>
+                <div><dt><UiIcon Kind="UiIconKind.Split" />@Text["Debug.Run.Unfusion"]</dt><dd>@configuration.UnfusionSetting</dd></div>
             </dl>
             </ExpandableSection>
         </section>
@@ -33,18 +33,21 @@
         <section class="tools-panel tools-generators">
             @if (Diagnostics.SpeciesGenerator is { } speciesGenerator && Diagnostics.AbilityGenerator is { } abilityGenerator && Diagnostics.PlayerFusionGenerator is { } playerFusionGenerator && Diagnostics.Mappings is { } mappings)
             {
-                <ExpandableSection Title="@Text["Redesign.Tools.SpeciesAbilitiesMoves"]" InitiallyOpen="true">
-                    <dl class="debug-data-grid">
-                        <div><dt>@Text["Debug.Run.CustomFusions"]</dt><dd>@playerFusionGenerator.PoolSize</dd></div>
-                        <div><dt>@Text["Debug.Run.SpeciesSchema"]</dt><dd>@speciesGenerator.Version</dd></div>
-                        <div><dt>@Text["Debug.Run.AbilitySchema"]</dt><dd>@abilityGenerator.Version</dd></div>
-                        <div><dt>@Text["Debug.Run.BaseStatSchema"]</dt><dd>@(Diagnostics.BaseStatGenerator?.Version.ToString() ?? Text["Debug.Run.Legacy"])</dd></div>
-                        <div><dt>@Text["Debug.Run.MoveSchema"]</dt><dd>@(Diagnostics.MoveAccessGenerator?.Version.ToString() ?? Text["Debug.Run.None"])</dd></div>
+                <ExpandableSection Title="@Text["Redesign.Tools.SpeciesAbilitiesMoves"]" InitiallyOpen="true" Icon="UiIconKind.Layers">
+                    <dl class="debug-data-grid tools-mappings">
+                        <div><dt>@Text["Debug.Run.CustomFusions"]</dt><dd>@playerFusionGenerator.PoolSize.ToString("N0")</dd></div>
                         <div><dt>@Text["Debug.Run.AbilityPool"]</dt><dd>@abilityGenerator.PoolSize</dd></div>
                         <div><dt>@Text["Debug.Run.WildMappings"]</dt><dd>@mappings.Wild</dd></div>
                         <div><dt>@Text["Debug.Run.TrainerMappings"]</dt><dd>@mappings.Trainer</dd></div>
                     </dl>
-                    <ExpandableSection Title="@Text["Redesign.Tools.GeneratorFingerprints"]">
+                    <h4>@Text["Prism.Tools.Schema"]</h4>
+                    <dl class="debug-data-grid tools-schema">
+                        <div><dt>@Text["Prism.Tools.Species"]</dt><dd>@speciesGenerator.Version</dd></div>
+                        <div><dt>@Text["Development.Ability.Label"]</dt><dd>@abilityGenerator.Version</dd></div>
+                        <div><dt>@Text["Prism.Tools.BaseStat"]</dt><dd>@(Diagnostics.BaseStatGenerator?.Version.ToString() ?? Text["Debug.Run.Legacy"])</dd></div>
+                        <div><dt>@Text["Prism.Tools.Move"]</dt><dd>@(Diagnostics.MoveAccessGenerator?.Version.ToString() ?? Text["Debug.Run.None"])</dd></div>
+                    </dl>
+                    <ExpandableSection Title="@Text["Redesign.Tools.GeneratorFingerprints"]" Icon="UiIconKind.Fingerprint">
                         <dl class="debug-data-grid tools-fingerprints">
                             <div class="wide"><dt>@Text["Debug.Run.SpeciesFingerprint"]</dt><dd>@speciesGenerator.PoolFingerprint</dd></div>
                             <div class="wide"><dt>@Text["Debug.Run.FusionFingerprint"]</dt><dd>@playerFusionGenerator.PoolFingerprint</dd></div>
@@ -57,7 +60,7 @@
             }
             @if (Diagnostics.EvolutionGenerator is { } evolutionGenerator)
             {
-                <ExpandableSection Title="@Text["Redesign.Tools.Evolution"]">
+                <ExpandableSection Title="@Text["Redesign.Tools.Evolution"]" Icon="UiIconKind.Branch">
                     <dl class="debug-data-grid tools-fingerprints">
                         <div><dt>@Text["Debug.Run.EvolutionSchema"]</dt><dd>@evolutionGenerator.Version</dd></div>
                         <div class="wide"><dt>@Text["Debug.Run.EvolutionFingerprint"]</dt><dd>@evolutionGenerator.TargetFingerprint</dd></div>
@@ -66,24 +69,21 @@
             }
             @if (Diagnostics.ItemGenerator is { } itemGenerator)
             {
-                <ExpandableSection Title="@Text["Redesign.Tools.ItemsPools"]">
+                <ExpandableSection Title="@Text["Redesign.Tools.ItemsPools"]" Icon="UiIconKind.Package">
                     <dl class="debug-data-grid tools-fingerprints">
                         <div><dt>@Text["Debug.Run.ItemSchema"]</dt><dd>@itemGenerator.Version</dd></div>
                         <div><dt>@Text["Debug.Run.ItemRules"]</dt><dd>@itemGenerator.RulesVersion</dd></div>
                         <div><dt>@Text["Debug.Run.GroundItemPool"]</dt><dd>@itemGenerator.GroundPoolSize</dd></div>
                         @if (itemGenerator.GroundTotalWeight > 0)
                         {
-                            <div><dt>@Text["Debug.Run.GroundItemWeight"]</dt><dd>@itemGenerator.GroundTotalWeight</dd></div>
+                            <div><dt>@Text["Debug.Run.GroundItemWeight"]</dt><dd>@itemGenerator.GroundTotalWeight.ToString("N0")</dd></div>
                         }
                         <div><dt>@Text["Debug.Run.TmGiftPool"]</dt><dd>@itemGenerator.TmPoolSize</dd></div>
                         <div><dt>@Text["Debug.Run.ShopPolicy"]</dt><dd>@itemGenerator.ShopPolicyVersion</dd></div>
-                        <div class="wide"><dt>@Text["Debug.Run.GroundItemFingerprint"]</dt><dd>@itemGenerator.GroundPoolFingerprint</dd></div>
-                        <div class="wide"><dt>@Text["Debug.Run.TmGiftFingerprint"]</dt><dd>@itemGenerator.TmPoolFingerprint</dd></div>
-                        <div class="wide"><dt>@Text["Debug.Run.ItemBanFingerprint"]</dt><dd>@itemGenerator.ResultBanFingerprint</dd></div>
                     </dl>
                     @if (itemGenerator.ResultBans.Count > 0)
                     {
-                        <ExpandableSection Title="@Text["Prism.Tools.Bans", itemGenerator.ResultBans.Count]">
+                        <ExpandableSection Title="@Text["Prism.Tools.Bans", itemGenerator.ResultBans.Count]" Icon="UiIconKind.Ban">
                             <ul class="prism-item-bans">
                                 @foreach (string item in itemGenerator.ResultBans)
                                 {
@@ -92,6 +92,11 @@
                             </ul>
                         </ExpandableSection>
                     }
+                    <dl class="debug-data-grid tools-fingerprints">
+                        <div class="wide"><dt>@Text["Debug.Run.GroundItemFingerprint"]</dt><dd>@itemGenerator.GroundPoolFingerprint</dd></div>
+                        <div class="wide"><dt>@Text["Debug.Run.TmGiftFingerprint"]</dt><dd>@itemGenerator.TmPoolFingerprint</dd></div>
+                        <div class="wide"><dt>@Text["Debug.Run.ItemBanFingerprint"]</dt><dd>@itemGenerator.ResultBanFingerprint</dd></div>
+                    </dl>
                 </ExpandableSection>
             }
             else

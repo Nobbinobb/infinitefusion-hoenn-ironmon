@@ -4,7 +4,7 @@
         <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync"><UiIcon Kind="UiIconKind.Upload" />@(_busy ? Text["Redesign.Seeds.Working"] : Text["Prism.Seed.Exported"])</button>
         @if (!_dialogOpen && !string.IsNullOrWhiteSpace(_message) && !_succeeded)
         {
-            <p class="prism-seed-message error" role="status">@_message</p>
+            <p class="prism-seed-message error" role="status"><UiIcon Kind="UiIconKind.CircleAlert" />@_message</p>
         }
     </div>
 }
@@ -13,19 +13,22 @@ else
     <ContentSection Title="@Title" Icon="UiIconKind.Upload">
         <p>@Description</p>
         <div class="prism-seed-actions">
-            <button type="button" class="primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync"><UiIcon Kind="UiIconKind.Sprout" />@(_busy ? Text["Redesign.Seeds.Working"] : Text["Seeds.Export.Create"])</button>
+            <button type="button" class="primary" disabled="@(Disabled || _busy)" @onclick="CreateAsync"><UiIcon Kind="UiIconKind.Share" />@(_busy ? Text["Redesign.Seeds.Working"] : Text["Seeds.Export.Create"])</button>
         </div>
-        <p class="prism-seed-note"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.Seed.Shared"]</p>
         @if (!_dialogOpen && !string.IsNullOrWhiteSpace(_message) && !_succeeded)
         {
-            <p class="prism-seed-message error" role="status">@_message</p>
+            <p class="prism-seed-message error" role="status"><UiIcon Kind="UiIconKind.CircleAlert" />@_message</p>
+        }
+        else
+        {
+            <p class="prism-seed-note"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.Seed.Shared"]</p>
         }
     </ContentSection>
 }
 @if (_dialogOpen)
 {
     <ModalDialog Class="prism-seed-dialog" Title="@Text["Redesign.Seeds.ShareRun"]" Closed="CloseDialog" Busy="@_busy">
-        <div class="prism-seed-summary"><strong><UiIcon Kind="UiIconKind.Sprout" />@_sourceName</strong><span>@(_runFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</span></div>
+        <div class="prism-seed-summary"><strong><UiIcon Kind="@(Compact ? UiIconKind.History : UiIconKind.Sprout)" />@_sourceName</strong><span>@(_runFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</span></div>
         <p>@Text["Redesign.Seeds.ShareDescription"]</p>
         <textarea class="tracker-base-seed-token" readonly rows="4" spellcheck="false" aria-label="@Text["Seeds.Export.TokenLabel"]">@_token</textarea>
         <div class="prism-seed-actions pair">
@@ -34,7 +37,7 @@ else
         </div>
         @if (!string.IsNullOrWhiteSpace(_message))
         {
-            <p class="prism-seed-message @(_succeeded ? "success" : "error")" role="status">@_message</p>
+            <p class="prism-seed-message @(_succeeded ? "success" : "error")" role="status"><UiIcon Kind="@(_succeeded ? UiIconKind.CheckCircle : UiIconKind.Warning)" />@_message</p>
         }
         <p class="prism-seed-note"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.Seed.Shared"]</p>
     </ModalDialog>

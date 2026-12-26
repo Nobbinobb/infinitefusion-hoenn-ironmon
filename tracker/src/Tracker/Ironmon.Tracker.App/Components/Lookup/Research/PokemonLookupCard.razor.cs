@@ -1,3 +1,4 @@
+using Ironmon.Tracker.Connection.Obtainability;
 using Microsoft.AspNetCore.Components;
 
 namespace Ironmon.Tracker.App.Components.Lookup.Research;
@@ -177,6 +178,42 @@ public partial class PokemonLookupCard
     /// </summary>
     private bool HasEvolutionCandidates
         => !DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.EvolutionCandidates);
+
+    /// <summary>
+    /// Standard evolutions return their native line in place of randomized candidate lists.
+    /// </summary>
+    private bool HasNativeEvolutionLine
+        => HasEvolutionResults && ActivePokemon.Evolutions is { } section
+            && (section.NativeTargets.Count > 0 || section.NativePredecessors.Count > 0);
+
+    /// <summary>
+    /// Enumerates the native evolution line with predecessors first.
+    /// </summary>
+    /// <returns>Each displayed relation and whether it belongs to the predecessor list.</returns>
+    private IEnumerable<(PokemonRelationSnapshot Entry, bool Previous)> GetNativeEvolutions()
+    {
+        PokemonLookupEvolutionsSnapshot section = EvolutionSection;
+        foreach (var entry in section.NativePredecessors.Concat(section.NativeTargets))
+            yield return (entry, section.NativePredecessors.Contains(entry));
+    }
+
+    /// <summary>
+    /// Identifies the fusion component involved in a native evolution when the overview permits it.
+    /// </summary>
+    /// <param name="entry">The related species displayed in the native evolution line.</param>
+    /// <param name="previous">Whether the relation leads to a predecessor.</param>
+    /// <returns>The component role and species name, or null when the side cannot be displayed.</returns>
+    private (bool IsHead, string SpeciesName)? GetEvolutionComponent(PokemonRelationSnapshot entry, bool previous)
+    {
+        if (Pokemon.Overview?.FusionBases is not [var body, var head]
+            || (DebugMode && !Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview))
+            || RecordedSpecies.NativeEvolutionSide(Pokemon.Identity.SpeciesId, entry.SpeciesId, previous) is not { } side)
+        {
+            return null;
+        }
+
+        return side == EvolutionCandidateSide.Head ? (true, head.SpeciesName) : (false, body.SpeciesName);
+    }
 
     /// <summary>
     /// Gets whether evolution-generator metadata is visible.

@@ -10,7 +10,7 @@
                 <span @key="target.Position" class="matchup-heading" role="group" title="@label" aria-label="@label" aria-current="@(HighlightedPosition == target.Position ? "true" : null)">
                     @if (target.SpritePath is not null)
                     {
-                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@target.SpritePath" Types="@target.Types" Label="@target.Name" Size="32" FitVisibleBounds="true" />
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@target.SpritePath" Types="@target.Types" Label="@target.Name" Size="34" FitVisibleBounds="true" />
                     }
                     <span class="matchup-slot">@target.Slot</span>
                 </span>

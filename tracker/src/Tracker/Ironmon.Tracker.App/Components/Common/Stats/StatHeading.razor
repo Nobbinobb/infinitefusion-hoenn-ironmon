@@ -1,0 +1,10 @@
+<header class="stat-panel-heading">
+    <strong>@Title</strong>
+    <button type="button" aria-label="@HelpTitle" aria-haspopup="dialog" @onclick="OpenHelp"><UiIcon Kind="UiIconKind.Info" /></button>
+</header>
+@if (_open)
+{
+    <ModalDialog Title="@HelpTitle" Eyebrow="@Text["Debug.Inspector.Stats"]" Class="stat-help" Closed="CloseHelp">
+        <p>@Explanation</p>
+    </ModalDialog>
+}

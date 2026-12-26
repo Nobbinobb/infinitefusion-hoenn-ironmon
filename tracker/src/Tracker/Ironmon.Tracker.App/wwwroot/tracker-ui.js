@@ -118,15 +118,52 @@ window.ironmonTrackerUi = {
         }
         const { left, top, width, height } = bounds;
         if (width <= 0 || height <= 0) return;
+        const style = getComputedStyle(box);
+        const inset = Number.parseFloat(style.getPropertyValue("--sprite-inset"));
+        const padding = Number.isFinite(inset) ? inset : 2;
+        const align = style.getPropertyValue("--sprite-align").trim();
+        // The three starter rows divide the viewport into fractional tracks.
+        // Reading the unrounded CSS size keeps the visible sprite on its baseline.
+        const starter = box.matches(".starter-choice-sprite, .starter-preview .pokemon-sprite");
+        const boxWidth = starter ? Number.parseFloat(style.width) || box.clientWidth : box.clientWidth;
+        const boxHeight = starter ? Number.parseFloat(style.height) || box.clientHeight : box.clientHeight;
         const scale = box.classList.contains("bag-art")
-            ? Math.min(box.clientWidth / image.naturalWidth, box.clientHeight / image.naturalHeight)
-            : Math.min((box.clientWidth - 4) / width, (box.clientHeight - 4) / height);
+            ? Math.min(boxWidth / image.naturalWidth, boxHeight / image.naturalHeight)
+            : Math.min((boxWidth - padding * 2) / width, (boxHeight - padding * 2) / height);
         if (scale <= 0) return;
+        const framing = style.getPropertyValue("--sprite-frame").trim();
+        const frame = framing === "tight" && CSS.supports("object-view-box", "inset(0px)");
+        if (frame) {
+            const right = image.naturalWidth - left - width;
+            const bottom = image.naturalHeight - top - height;
+            image.style.objectViewBox = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+        } else if (image.style.objectViewBox) {
+            image.style.removeProperty("object-view-box");
+        }
+        // Grid thumbnails share a fixed viewport. Let object-fit center trimmed art.
+        // Scale padded images about the visible top left so the transparent margins
+        // do not introduce a second rounding step on fractional rows.
+        const x = (boxWidth - width * scale) / 2;
+        const y = (boxHeight - height * scale) * (align === 'bottom' ? 1 : .5);
+        if (framing === "contain") {
+            const padded = image.naturalWidth !== width || image.naturalHeight !== height;
+            Object.assign(image.style, {
+                position: "absolute", maxWidth: "none",
+                left: (padded ? x : padding) + "px",
+                top: (padded ? y : padding) + "px",
+                width: (padded ? image.naturalWidth : boxWidth - padding * 2) + "px",
+                height: (padded ? image.naturalHeight : boxHeight - padding * 2) + "px",
+                transformOrigin: padded ? "0 0" : "",
+                transform: padded ? `scale(${scale}) translate(${-left}px,${-top}px)` : "none"
+            });
+            return;
+        }
         Object.assign(image.style, {
             position: "absolute", maxWidth: "none", transform: "none",
-            width: image.naturalWidth * scale + "px", height: image.naturalHeight * scale + "px",
-            left: ((box.clientWidth - width * scale) / 2 - left * scale) + "px",
-            top: ((box.clientHeight - height * scale) / 2 - top * scale) + "px"
+            width: (frame ? width : image.naturalWidth) * scale + "px",
+            height: (frame ? height : image.naturalHeight) * scale + "px",
+            left: (x - (frame ? 0 : left * scale)) + "px",
+            top: (y - (frame ? 0 : top * scale)) + "px"
         });
     },
     shouldOpenPickerUp(element, preferredHeight) {

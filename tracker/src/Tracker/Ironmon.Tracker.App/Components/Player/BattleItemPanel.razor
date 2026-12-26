@@ -25,7 +25,7 @@
                         <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="48" Interactive="false" FitVisibleBounds="true" />
                     </Portrait>
                     <Content Context="member">
-                        <span class="bag-name"><strong title="@MemberName(member)">@MemberName(member)</strong><ConditionBadges Status="@member.Status" Confused="member.Confused" /></span>
+                        <span class="bag-name"><strong title="@MemberName(member)">@MemberName(member)</strong><ConditionBadges Status="@member.Status" Confused="member.Confused" Compact="true" /></span>
                         <span class="bag-hp" style="@PreviewStyle(member)">
                             <small>@member.CurrentHp @if (ProjectedHp(member) is int projected) { <em>→ @projected</em> } / @member.MaximumHp @Text["Player.Roster.Hp"]</small>
                             <HealthBar Reading="" Label="@Text["Player.Items.Health", member.CurrentHp, member.MaximumHp]" Percent="@(100d * member.CurrentHp / Math.Max(1, member.MaximumHp))" />
@@ -37,7 +37,14 @@
 
         @if (Notice is string notice)
         {
-            <p class="bag-notice" role="status"><UiIcon Kind="UiIconKind.Info" />@notice</p>
+            @if (_status is null && IsThrow && SelectedItem?.Unavailable is null && CanAct)
+            {
+                <p class="bag-throw-note" role="status">@notice</p>
+            }
+            else
+            {
+                <p class="bag-notice" role="status"><UiIcon Kind="UiIconKind.Info" />@notice</p>
+            }
         }
         <div @key="_category" class="bag-list">
             @if (!Items.Any())
@@ -54,13 +61,17 @@
                         <span><strong>@item.Name</strong> <b>×@item.Quantity</b></span>
                         <span>@item.Description</span>
                     </span>
-                    @if (CanAct && item.Unavailable is not null)
+                    @if (CanAct && item.Unavailable is not null && item.Unavailable != _trainer)
                     {
                         <b class="bag-hint">@Reason(item)</b>
                     }
                     else if (CanAct && item.RecoveryHp > 0)
                     {
                         <b class="bag-gain">@Text["Player.Items.Restore", item.RecoveryHp]</b>
+                    }
+                    else if (CanAct && StatBoost(item) is int boost)
+                    {
+                        <b class="bag-gain" title="@Text["Prism.Battle.BaseBoost"]">+@boost</b>
                     }
                     else { <span></span> }
                     <span class="bag-check" aria-hidden="true"><UiIcon Kind="UiIconKind.Check" /></span>
@@ -74,7 +85,7 @@
                     {
                         <button @key="(index, move.Id)" type="button" disabled="@(_busy || !CanRestore(ether, index, move))" aria-pressed="@Pressed(SelectedMove == move)" @onclick="e => PickMove(index, move, e)">
                             <span class="@MovePresentation.GetMoveTypeClass(move.Type)"><MoveCategoryIcon Category="@move.Category" /><b>@move.Name</b></span>
-                            <small>@Text["Player.Items.Pp", move.CurrentPp, move.TotalPp]</small>
+                            <small><MovePpDisplay Current="@move.CurrentPp" Total="@move.TotalPp" /> PP</small>
                         </button>
                     }
                 </div>

@@ -1,34 +1,43 @@
-@if (GetVisibleGroups().Count > 1)
+@if (VisibleGroups.Count > 1)
 {
     <nav class="research-group-tabs" aria-label="@Text["Debug.Abilities.InspectedAbilitySlots"]">
-        @foreach (DebugAbilitySlotGroup group in GetVisibleGroups())
+        @foreach (DebugAbilitySlotGroup group in VisibleGroups)
         {
-            <button type="button" aria-pressed="@(SelectedGroup == group ? "true" : "false")" @onclick="() => SelectGroup(group)">@(group == DebugAbilitySlotGroup.FinalFusion ? Text["Redesign.Research.FinalFusion"] : GetGroupName(group))</button>
+            <button type="button" title="@GetGroupName(group)" aria-pressed="@(SelectedGroup == group ? "true" : "false")" @onclick="() => SelectGroup(group)">@GetGroupLabel(group)</button>
         }
     </nav>
 }
 @if (Slots.Count > 0)
 {
-    <ContentSection Title="@GetGroupName(SelectedGroup)" Icon="UiIconKind.Layers" Class="research-abilities">
-        <HeadingContent><button class="tools-text-button" type="button" aria-expanded="@(_details ? "true" : "false")" @onclick="ToggleDetails">@Text["Prism.Research.SlotDetails"] <UiIcon Kind="@(_details ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" /></button></HeadingContent>
+    <ContentSection Title="@SlotTitle" Icon="UiIconKind.Layers" Class="research-abilities">
+        <HeadingContent>
+            <div class="ability-source-controls">
+                @if (ShowDetails)
+                {
+                    <button class="tools-text-button" type="button" aria-expanded="@(_details ? "true" : "false")" @onclick="ToggleDetails">@Text[_details ? "Prism.Research.HideDetails" : "Prism.Research.SlotDetails"] <UiIcon Kind="@(_details ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" /></button>
+                }
+                <button type="button" class="research-source-info" aria-haspopup="dialog" aria-label="@Text["Prism.Research.AbilitySources"]" @onclick="OpenSources"><UiIcon Kind="UiIconKind.Info" /></button>
+            </div>
+        </HeadingContent>
         <ChildContent>
-            @foreach (DebugAbilitySlotSnapshot slot in GetSlots(SelectedGroup))
+            @foreach (DebugAbilitySlotSnapshot slot in SelectedSlots)
             {
-                <article class="research-ability-slot">
-                    <div class="research-slot-heading"><span>@GetSlotName(slot)</span><span>@GetEligibilityName(slot.Eligibility)</span></div>
-                    <button type="button" class="research-ability-name" @onclick="() => SelectSlotAsync(slot)">@slot.AbilityName <span aria-hidden="true">↗</span></button>
+                <article class="research-ability-slot @(slot.Kind == DebugAbilitySlotKind.Hidden ? "hidden-ability-slot" : null)">
+                    <span class="research-slot-heading">@GetSlotName(slot)</span>
+                    <button type="button" class="research-ability-name" @onclick="() => SelectSlotAsync(slot)">@slot.AbilityName</button>
+                    <span class="research-slot-source">@(slot.Source ?? GetEligibilityName(slot.Eligibility))</span>
                     @if (slot.Active)
                     {
                         <span class="research-active">@Text["Debug.Abilities.ActiveHeading"]</span>
                     }
                     <dl hidden="@(!_details)">
+                        @if (slot.Source is not null)
+                        {
+                            <div><dt>@Text["Debug.Abilities.Eligibility"]</dt><dd>@GetEligibilityName(slot.Eligibility)</dd></div>
+                        }
                         @if (slot.OriginalAbilityName is not null)
                         {
                             <div><dt>@Text["Debug.Abilities.Original"]</dt><dd>@slot.OriginalAbilityName</dd></div>
-                        }
-                        @if (slot.Source is not null)
-                        {
-                            <div><dt>@Text["Debug.Abilities.Source"]</dt><dd>@slot.Source</dd></div>
                         }
                         @if (slot.SourceAbilityName is not null)
                         {
@@ -43,4 +52,18 @@
             }
         </ChildContent>
     </ContentSection>
+}
+@if (_showSources)
+{
+    <ModalDialog Title="@Text["Prism.Research.AbilitySources"]" Eyebrow="@DisplaySpecies" Class="research-sources" Closed="CloseSources">
+        <dl>
+            <div><dt>@Text["Prism.Research.NormalSlots"]</dt><dd>@NormalSlotCount</dd></div>
+            <div><dt>@Text["Prism.Research.HiddenSlots"]</dt><dd>@HiddenSlotCount</dd></div>
+            @foreach (DebugAbilitySlotSnapshot slot in SelectedSlots)
+            {
+                <div><dt>@slot.AbilityName</dt><dd>@(slot.Source ?? DisplaySpecies)</dd></div>
+            }
+            <div><dt>@Text["AdaptiveMachines.Replacements"]</dt><dd>@ReplacementLabel</dd></div>
+        </dl>
+    </ModalDialog>
 }

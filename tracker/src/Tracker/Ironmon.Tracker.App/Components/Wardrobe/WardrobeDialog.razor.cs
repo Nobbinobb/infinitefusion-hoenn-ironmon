@@ -124,16 +124,31 @@ public partial class WardrobeDialog : IDisposable
     /// <summary>
     /// Gets the native hairstyle identifier without its color variant.
     /// </summary>
-    private string HairId => Appearance.Hair.Contains('_') ? Appearance.Hair[(Appearance.Hair.IndexOf('_') + 1)..] : string.Empty;
+    private string HairId => HairStyle(Appearance);
+
+    /// <summary>
+    /// Returns the hairstyle identifier without its base color variant.
+    /// </summary>
+    /// <param name="appearance">The equipped or preview appearance.</param>
+    /// <returns>The native hairstyle or an empty identifier.</returns>
+    private static string HairStyle(WardrobeAppearancePayload appearance)
+        => appearance.Hair.Contains('_') ? appearance.Hair[(appearance.Hair.IndexOf('_') + 1)..] : string.Empty;
 
     /// <summary>
     /// Gets the selected category's native item key, or null for an empty accessory.
     /// </summary>
-    private string? SelectedKey => _category switch
+    private string? SelectedKey => CategoryKey(Appearance);
+
+    /// <summary>
+    /// Resolves the piece displayed in the active tab and accessory slot.
+    /// </summary>
+    /// <param name="appearance">The worn or previewed outfit.</param>
+    /// <returns>The native item key or null for a vacant accessory slot.</returns>
+    private string? CategoryKey(WardrobeAppearancePayload appearance) => _category switch
     {
-        WardrobeProtocol.Clothes => WardrobeProtocol.Clothes + ':' + Appearance.Clothes,
-        WardrobeProtocol.Hair => WardrobeProtocol.Hair + ':' + HairId,
-        WardrobeProtocol.Hat => AccessoryKey(_slot == WardrobeProtocol.Hat ? Appearance.Hat : Appearance.Hat2),
+        WardrobeProtocol.Clothes => WardrobeProtocol.Clothes + ':' + appearance.Clothes,
+        WardrobeProtocol.Hair => WardrobeProtocol.Hair + ':' + HairStyle(appearance),
+        WardrobeProtocol.Hat => AccessoryKey(_slot == WardrobeProtocol.Hat ? appearance.Hat : appearance.Hat2),
         _ => null
     };
 
@@ -165,7 +180,11 @@ public partial class WardrobeDialog : IDisposable
     /// <summary>
     /// Gets the category's filtered installed items, retaining missing owned items in the ownership view.
     /// </summary>
-    private IReadOnlyList<WardrobeCatalogItemPayload> FilteredItems => [.. Client.Catalog.Where(item => item.Category == _category && (item.Available || _filter == WardrobeUi.OwnedFilter && _owned.Contains(item.Key)) && (_filter == WardrobeUi.AllFilter || (_filter == WardrobeUi.OwnedFilter ? _owned.Contains(item.Key) : !_owned.Contains(item.Key))) && (item.Name.Contains(_search, StringComparison.CurrentCultureIgnoreCase) || item.Tags.Contains(_search, StringComparison.CurrentCultureIgnoreCase))).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.Id, StringComparer.Ordinal)];
+    private IReadOnlyList<WardrobeCatalogItemPayload> FilteredItems => [.. Client.Catalog.Where(item =>
+        item.Category == _category
+        && (item.Available || _filter == WardrobeUi.OwnedFilter && _owned.Contains(item.Key))
+        && (_filter == WardrobeUi.AllFilter || (_filter == WardrobeUi.OwnedFilter ? _owned.Contains(item.Key) : !_owned.Contains(item.Key)))
+        && (item.Name.Contains(_search, StringComparison.CurrentCultureIgnoreCase) || item.Tags.Contains(_search, StringComparison.CurrentCultureIgnoreCase)))];
 
     /// <summary>
     /// Gets the number of thumbnails shown on one compact page.
@@ -280,7 +299,7 @@ public partial class WardrobeDialog : IDisposable
     /// <returns>The distinct permanent-ownership keys.</returns>
     private static IEnumerable<string> AppearanceKeys(WardrobeAppearancePayload appearance)
     {
-        string style = appearance.Hair.Contains('_') ? appearance.Hair[(appearance.Hair.IndexOf('_') + 1)..] : string.Empty;
+        string style = HairStyle(appearance);
         return new[] { WardrobeProtocol.Clothes + ':' + appearance.Clothes, WardrobeProtocol.Hair + ':' + style, AccessoryKey(appearance.Hat), AccessoryKey(appearance.Hat2) }.OfType<string>().Distinct(StringComparer.Ordinal);
     }
 

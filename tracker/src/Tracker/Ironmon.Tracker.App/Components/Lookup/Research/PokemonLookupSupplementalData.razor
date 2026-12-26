@@ -1,179 +1,226 @@
-@if (Overview.Facts is { } facts && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)))
+@if ((_showWild && CanShowWild) || (_showTrainers && CanShowTrainers))
 {
-    <dl class="prism-species-facts">
-        <div><dt>@Text["Prism.Research.Category"]</dt><dd>@facts.Category</dd></div>
-        <div><dt>@Text["Prism.Research.Height"]</dt><dd>@Text["Prism.Research.Meters", facts.Height / 10m]</dd></div>
-        <div><dt>@Text["Prism.Research.Weight"]</dt><dd>@Text["Prism.Research.Kilos", facts.Weight / 10m]</dd></div>
-        <div><dt>@Text["Prism.Research.Catch"]</dt><dd>@facts.CatchRate</dd></div>
-        <div><dt>@Text["Prism.Research.Growth"]</dt><dd>@facts.GrowthRate</dd></div>
-        <div><dt>@Text["Prism.Research.Groups"]</dt><dd>@string.Join(", ", facts.EggGroups)</dd></div>
-    </dl>
-}
-@if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)) && Overview.FusionBases.Count > 0)
-{
-    <section class="lookup-relations" aria-label="@Text["Lookup.Card.DisplayedFusionComponents"]">
-        <header><p class="section-label">@Text["Redesign.Research.DisplayedComponents"]</p></header>
-        <div class="lookup-relation-grid">
-            @foreach (PokemonRelationSnapshot fusionBase in Overview.FusionBases)
+    <nav class="research-subheading">
+        <button type="button" @onclick="ReturnToOverviewAsync"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Debug.Inspector.Overview"]</button>
+        <strong>@Text[_showWild ? "Redesign.Research.WildLocations" : "Redesign.Research.Trainers"]</strong>
+    </nav>
+    @if (_showWild)
+    {
+        <section class="research-locations" aria-label="@Text["Lookup.Card.WildEncounterLocations"]" aria-busy="@(_loadingWildOccurrences ? "true" : "false")">
+            @foreach (var occurrence in _wildOccurrences.Matches.Skip(_wildOccurrencePagination.Offset - _wildWindowStart).Take(_locationRows))
             {
-                <PokemonRelationButton Relation="@fusionBase" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                <div title="@occurrence.Mode">
+                    <div>
+                        <strong>@FormatWildSlots(occurrence)</strong>
+                        @if (occurrence.SecondarySourceSpeciesId is { Length: > 0 } second)
+                        {
+                            <details class="wild-sources" @key="occurrence">
+                                <summary>@occurrence.RouteName · @WildSourceLabel(occurrence)<UiIcon Kind="UiIconKind.ChevronDown" /></summary>
+                                <small>
+                                    <button type="button" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SourceSpeciesId)">@occurrence.SourceSpeciesName</button>
+                                    <span> + </span>
+                                    <button type="button" @onclick="() => PokemonSelected.InvokeAsync(second)">@(occurrence.SecondarySourceSpeciesName ?? second)</button>
+                                </small>
+                            </details>
+                        }
+                        else
+                        {
+                            <small>@occurrence.RouteName · <button type="button" title="@Text["Prism.Research.Source", occurrence.SourceSpeciesName]" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SourceSpeciesId)">
+                                    @WildSourceLabel(occurrence)@if (IsDirectWildSlot(occurrence))
+                                    {
+                                        <span class="tracker-sr-only"> · @occurrence.SourceSpeciesName</span>
+                                    }
+                                </button>
+                            </small>
+                        }
+                        @if (occurrence.FusionChancePercent is not null)
+                        {
+                            <small>@FormatWildFusionOrigin(occurrence)</small>
+                        }
+                    </div>
+                    <b>@FormatLevelRange(occurrence.MinimumLevel, occurrence.MaximumLevel)</b>
+                    <span>@if (occurrence.ChancePercent is decimal chance) { @FormatChance(chance, occurrence.ChanceIsConditional) }</span>
+                </div>
             }
-        </div>
-    </section>
+        </section>
+        @if (_wildOccurrenceError is not null)
+        {
+            <p class="lookup-error" role="alert">@_wildOccurrenceError</p>
+        }
+        <LookupPager Label="@Text["Lookup.Card.WildEncounterLocations"]" State="@_wildOccurrencePagination" Total="@_wildOccurrences.Total" Disabled="@_loadingWildOccurrences" Selected="LoadWildOccurrencePageAsync" />
+    }
+    else
+    {
+        <section class="research-locations trainer-locations" aria-label="@Text["Lookup.Card.TrainerPartyLocations"]" aria-busy="@(_loadingTrainerOccurrences ? "true" : "false")">
+            @foreach (var occurrence in _trainerOccurrences.Matches.Skip(_trainerOccurrencePagination.Offset - _trainerWindowStart).Take(_locationRows))
+            {
+                <div>
+                    <div>
+                        <strong>@occurrence.TrainerType @occurrence.TrainerName</strong>
+                        <small>@(occurrence.RouteName ?? Text["Lookup.Card.LocationUnavailable"]) · @Text["Lookup.Card.SlotNumber", occurrence.Slot]</small>
+                    </div>
+                    <b>@Text["Lookup.Card.LevelValue", occurrence.Level]</b>
+                    <button class="location-source" type="button" title="@Text[occurrence.GeneratedPartner ? "Lookup.Card.TrainerPartnerOf" : "Prism.Research.Source", occurrence.SourceSpeciesName]" aria-label="@Text[occurrence.GeneratedPartner ? "Lookup.Card.TrainerPartnerOf" : "Prism.Research.Source", occurrence.SourceSpeciesName]" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SourceSpeciesId)"><UiIcon Kind="UiIconKind.ArrowUpRight" /></button>
+                </div>
+            }
+        </section>
+        @if (_trainerOccurrenceError is not null)
+        {
+            <p class="lookup-error" role="alert">@_trainerOccurrenceError</p>
+        }
+        <LookupPager Label="@Text["Lookup.Card.TrainerPartyLocations"]" State="@_trainerOccurrencePagination" Total="@_trainerOccurrences.Total" Disabled="@_loadingTrainerOccurrences" Selected="LoadTrainerOccurrencePageAsync" />
+    }
 }
-
-@if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.FusionMaterialPairs)) && Pokemon.Identity.Fusion)
+else
 {
-    <section class="lookup-relations" aria-label="@Text["Lookup.Card.IronmonFusionMaterials"]">
-        <header><p class="section-label">@Text["Redesign.Research.FusionMaterials"]</p></header>
-        @if (_loadingFusionMaterials)
+    @if (_showPairs || _showFusionSearch)
+    {
+        <nav class="research-subheading">
+            <button type="button" disabled="@_loadingFusionMaterials" @onclick="ReturnToOverviewAsync"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Debug.Inspector.Overview"]</button>
+            <strong>@Text[_showPairs ? "Redesign.Research.FusionMaterials" : "Lookup.Fusion.IronmonFusionsHeading"]</strong>
+        </nav>
+    }
+    @if (!_showPairs && !_showFusionSearch && Overview.Facts is { } facts && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)))
+    {
+        <dl class="prism-species-facts">
+            <div><dt>@Text["Prism.Research.Category"]</dt><dd>@facts.Category</dd></div>
+            <div><dt>@Text["Prism.Research.Height"]</dt><dd>@Text["Prism.Research.Meters", facts.Height / 10m]</dd></div>
+            <div><dt>@Text["Prism.Research.Weight"]</dt><dd>@Text["Prism.Research.Kilos", facts.Weight / 10m]</dd></div>
+            <div><dt>@Text["Prism.Research.Catch"]</dt><dd>@facts.CatchRate</dd></div>
+            <div><dt>@Text["Prism.Research.Growth"]</dt><dd>@facts.GrowthRate</dd></div>
+            <div><dt>@Text["Prism.Research.Groups"]</dt><dd>@string.Join(", ", facts.EggGroups)</dd></div>
+        </dl>
+    }
+    @if (!_showPairs && !_showFusionSearch && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)) && Overview.FusionBases.Count > 0)
+    {
+        <section class="lookup-relations" aria-label="@Text["Lookup.Card.DisplayedFusionComponents"]">
+            <header><p class="section-label">@Text["Redesign.Research.DisplayedComponents"]</p></header>
+            <div class="lookup-relation-grid">
+                @foreach (PokemonRelationSnapshot fusionBase in Overview.FusionBases)
+                {
+                    <PokemonRelationButton Relation="@fusionBase" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                }
+            </div>
+        </section>
+    }
+
+    @if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.FusionMaterialPairs)) && Pokemon.Identity.Fusion)
+    {
+        <section class="lookup-relations" aria-label="@Text["Lookup.Card.IronmonFusionMaterials"]">
+            @if (!_showPairs)
+            {
+                <header>
+                    <p class="section-label">@Text["Redesign.Research.FusionMaterials"]</p>
+                    @if (_fusionMaterials.Total > 1)
+                    {
+                        <button type="button" class="research-all-pairs" @onclick="OpenMaterialPairs">@Text[DebugMode ? "Prism.Research.ViewPairs" : "Prism.Research.FusionDetails"]<UiIcon Kind="UiIconKind.ChevronRight" /></button>
+                    }
+                </header>
+            }
+            @if (_loadingFusionMaterials)
+            {
+                <p class="lookup-empty">@Text["Lookup.Card.LoadingFusionMaterials"]</p>
+            }
+            else if (_fusionMaterialError is not null)
+            {
+                <p class="lookup-error" role="alert">@_fusionMaterialError</p>
+                <button type="button" @onclick="RetryFusionMaterialPageAsync">@Text["Lookup.Graph.Retry"]</button>
+            }
+            else if (_fusionMaterials.Total == 0)
+            {
+                <p class="lookup-empty">@Text["Lookup.Card.NoFusionMaterials"]</p>
+            }
+            else
+            {
+                <div class="lookup-material-list @(_showPairs ? "research-pairs" : null)">
+                    @if (_showPairs && _fusionMaterials.Matches.FirstOrDefault() is { } first)
+                    {
+                        <div class="research-pair-labels"><span>@first.Body.Label</span><span>@first.Head.Label</span></div>
+                    }
+                    @foreach (FusionMaterialPairSnapshot materials in _fusionMaterials.Matches.Take(_showPairs ? _fusionMaterials.Matches.Count : 1))
+                    {
+                        <div class="lookup-material-pair">
+                            <PokemonRelationButton Relation="@materials.Body" Compact="@_showPairs" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                            <span aria-hidden="true">+</span>
+                            <PokemonRelationButton Relation="@materials.Head" Compact="@_showPairs" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                        </div>
+                    }
+                </div>
+                @if (_showPairs && _fusionMaterials.Total > TrackerProtocol.FusionMaterialPageSize)
+                {
+                    <PagingControls Label="@Text["Lookup.Fusion.FusionMaterialSearchPages"]" RangeText="@GetFusionMaterialRangeText()" PreviousDisabled="@(!_fusionMaterialPagination.HasPrevious)" NextDisabled="@(!_fusionMaterialPagination.HasNext(_fusionMaterials.Total, _fusionMaterials.Matches.Count))" Previous="PreviousFusionMaterialPageAsync" Next="NextFusionMaterialPageAsync" />
+                }
+            }
+        </section>
+    }
+
+    @if (!_showPairs && !_showFusionSearch)
+    {
+        @if (!Pokemon.Identity.Fusion && (Overview.ReverseFusion is not null || Overview.CombatPartner is not null) && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)))
         {
-            <p class="lookup-empty">@Text["Lookup.Card.LoadingFusionMaterials"]</p>
+            <h3 class="research-related-title">@Text["Prism.Research.Related"]</h3>
         }
-        else if (_fusionMaterialError is not null)
+        <div class="prism-related">
+            @if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)) && Overview.ReverseFusion is not null)
+            {
+                <section class="lookup-relations" aria-label="@Text["Lookup.Card.IronmonReverseFusion"]">
+                    <div class="lookup-relation-grid">
+                        <PokemonRelationButton Relation="@Overview.ReverseFusion" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                    </div>
+                </section>
+            }
+
+            @if (Overview.CombatPartner is not null && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)))
+            {
+                <PokemonRelationButton Relation="@Overview.CombatPartner" IsCombatPartner="true" PartnerLabel="@(Pokemon.Identity.Obtainability.PartnerOnly && (!DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)) ? Text["Lookup.Graph.AcquirePartner"].Value : null)" GameRoot="@GameRoot" Selected="PokemonSelected" />
+            }
+
+        </div>
+    }
+    @if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.FusionPreviewResults)) && !Pokemon.Identity.Fusion)
+    {
+        @if (_showFusionSearch)
         {
-            <p class="lookup-error" role="alert">@_fusionMaterialError</p>
-            <button type="button" @onclick="RetryFusionMaterialPageAsync">@Text["Lookup.Graph.Retry"]</button>
+            <IronmonFusionSearch @ref="_fusionSearch" Pokemon="@Pokemon" Recipe="@Recipe" DebugMode="@DebugMode" GameRoot="@GameRoot" PokemonSelected="PokemonSelected" />
         }
-        else if (_fusionMaterials.Total == 0)
+        else if (_preview.FirstOrDefault() is { } preview)
         {
-            <p class="lookup-empty">@Text["Lookup.Card.NoFusionMaterials"]</p>
+            <section class="lookup-relations">
+                <header>
+                    <p class="section-label">@Text["Prism.Research.FusionsWith", GetOtherMaterialName(preview)]</p>
+                    <button type="button" class="research-all-pairs" @onclick="OpenFusionSearch">@Text["Prism.Research.FusionDetails"]<UiIcon Kind="UiIconKind.ChevronRight" /></button>
+                </header>
+                <div class="lookup-relation-grid">
+                    @foreach (FusionOutcomeSnapshot outcome in _preview)
+                    {
+                        <PokemonRelationButton Relation="@outcome.Result" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                    }
+                </div>
+            </section>
         }
         else
         {
-            <div class="lookup-material-list">
-                @foreach (FusionMaterialPairSnapshot materials in _fusionMaterials.Matches)
-                {
-                    <div class="lookup-material-pair">
-                        <PokemonRelationButton Relation="@materials.Body" GameRoot="@GameRoot" Selected="PokemonSelected" />
-                        <span aria-hidden="true">+</span>
-                        <PokemonRelationButton Relation="@materials.Head" GameRoot="@GameRoot" Selected="PokemonSelected" />
-                    </div>
-                }
-            </div>
-            @if (_fusionMaterials.Total > TrackerProtocol.FusionMaterialPageSize)
-            {
-                <PagingControls Label="@Text["Lookup.Fusion.FusionMaterialSearchPages"]" RangeText="@GetFusionMaterialRangeText()" PreviousDisabled="@(!_fusionMaterialPagination.HasPrevious)" NextDisabled="@(!_fusionMaterialPagination.HasNext(_fusionMaterials.Total, _fusionMaterials.Matches.Count))" Previous="PreviousFusionMaterialPageAsync" Next="NextFusionMaterialPageAsync" />
-            }
+            <button type="button" class="tracker-base-button research-find-fusion" @onclick="OpenFusionSearch">
+                <UiIcon Kind="UiIconKind.Merge" />@Text["Prism.Research.FindFusion"]<UiIcon Kind="UiIconKind.ChevronRight" />
+            </button>
         }
-    </section>
-}
+    }
 
-<div class="prism-related">
-@if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)) && Overview.ReverseFusion is not null)
-{
-    <section class="lookup-relations" aria-label="@Text["Lookup.Card.IronmonReverseFusion"]">
-        <header><p class="section-label">@Text["Redesign.Research.IronmonReverse"]</p></header>
-        <div class="lookup-relation-grid">
-            <PokemonRelationButton Relation="@Overview.ReverseFusion" GameRoot="@GameRoot" Selected="PokemonSelected" />
+    @if (!_showPairs && !_showFusionSearch)
+    {
+        <div class="prism-occurrence-links">
+            @if (CanShowWild && (_wildOccurrences.Total > 0 || _loadingWildOccurrences || _wildOccurrenceError is not null))
+            {
+                <button class="tracker-base-button prism-occurrence-link" type="button" @onclick="OpenWildLocations">
+                    <UiIcon Kind="UiIconKind.Pin" />@Text["Redesign.Research.WildLocations"] <b>@(_wildOccurrences.AreaTotal ?? _wildOccurrences.Total)</b><UiIcon Kind="UiIconKind.ChevronRight" />
+                </button>
+            }
+            @if (CanShowTrainers && (_trainerOccurrences.Total > 0 || _loadingTrainerOccurrences || _trainerOccurrenceError is not null))
+            {
+                <button class="tracker-base-button prism-occurrence-link" type="button" @onclick="OpenTrainers">
+                    <UiIcon Kind="UiIconKind.Team" />@Text["Redesign.Research.Trainers"] <b>@(_trainerOccurrences.Total)</b><UiIcon Kind="UiIconKind.ChevronRight" />
+                </button>
+            }
         </div>
-    </section>
-}
-
-@if (Overview.CombatPartner is not null && (!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonOverview)))
-{
-    <PokemonRelationButton Relation="@Overview.CombatPartner" IsCombatPartner="true" PartnerLabel="@(Pokemon.Identity.Obtainability.PartnerOnly && (!DebugMode || TrackerDiagnosticCapabilityRules.HasRunObtainability(Connection)) ? Text["Lookup.Graph.AcquirePartner"].Value : null)" GameRoot="@GameRoot" Selected="PokemonSelected" />
-}
-
-</div>
-@if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.FusionPreviewResults)) && !Pokemon.Identity.Fusion)
-{
-    <IronmonFusionSearch Pokemon="@Pokemon"
-                         Recipe="@Recipe"
-                         DebugMode="@DebugMode"
-                         GameRoot="@GameRoot"
-                         PokemonSelected="PokemonSelected" />
-}
-
-<div class="prism-occurrence-links">
-@if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.WorldWildEncounters)) && (_wildOccurrences.Total > 0 || _loadingWildOccurrences || _wildOccurrenceError is not null))
-{
-    <button class="tracker-base-button prism-occurrence-link" type="button" @onclick="() => SetWildVisible(true)">
-        <UiIcon Kind="UiIconKind.Map" />@Text["Redesign.Research.WildLocations"] <b>@(_wildOccurrences.AreaTotal ?? _wildOccurrences.Total)</b><UiIcon Kind="UiIconKind.ChevronRight" />
-    </button>
-    @if (_showWild)
-    {
-        <ModalDialog Title="@Text["Redesign.Research.WildLocations"]" Eyebrow="@Pokemon.Identity.SpeciesName" Closed="() => SetWildVisible(false)">
-            <section class="lookup-occurrences" aria-label="@Text["Lookup.Card.WildEncounterLocations"]">
-                <header><p class="section-label">@Text["Redesign.Research.WildLocations"]</p><span>@Text["Lookup.Card.SlotCount", _wildOccurrences.Total]</span></header>
-                @if (_loadingWildOccurrences)
-                {
-                    <p class="lookup-message">@Text["Lookup.Areas.LoadingDetails"]</p>
-                }
-                <div class="lookup-occurrence-list">
-                    @foreach (WildPokemonOccurrenceSnapshot occurrence in _wildOccurrences.Matches)
-                    {
-                        <div class="lookup-occurrence">
-                            <div>
-                                <strong>@occurrence.RouteName</strong>
-                                <small>@occurrence.Mode · @FormatWildTables(occurrence) · @FormatWildSlots(occurrence) · @FormatLevelRange(occurrence.MinimumLevel, occurrence.MaximumLevel)</small>
-                                @if (occurrence.FusionChancePercent is not null)
-                                {
-                                    <small>@FormatWildFusionOrigin(occurrence)</small>
-                                }
-                            </div>
-                            <button type="button" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SourceSpeciesId)">
-                                Source: @occurrence.SourceSpeciesName
-                            </button>
-                            @if (occurrence.SecondarySourceSpeciesId is not null)
-                            {
-                                <button type="button" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SecondarySourceSpeciesId)">
-                                    + @occurrence.SecondarySourceSpeciesName
-                                </button>
-                            }
-                            @if (occurrence.ChancePercent is not null)
-                            {
-                                <span>@FormatChance(occurrence.ChancePercent.Value, occurrence.ChanceIsConditional)</span>
-                            }
-                        </div>
-                    }
-                </div>
-                @if (_wildOccurrenceError is not null)
-                {
-                    <p class="lookup-error" role="alert">@_wildOccurrenceError</p>
-                }
-                @if (_wildOccurrences.Total > TrackerProtocol.OccurrencePageSize)
-                {
-                    <PagingControls Label="@Text["Lookup.Card.WildEncounterLocations"]" RangeText="@GetOccurrenceRangeText(_wildOccurrencePagination, _wildOccurrences.Matches.Count, _wildOccurrences.Total)" PreviousDisabled="@(_loadingWildOccurrences || !_wildOccurrencePagination.HasPrevious)" NextDisabled="@(_loadingWildOccurrences || !_wildOccurrencePagination.HasNext(_wildOccurrences.Total, _wildOccurrences.Matches.Count))" Previous="PreviousWildOccurrencePageAsync" Next="NextWildOccurrencePageAsync" />
-                }
-            </section>
-        </ModalDialog>
     }
 }
-@if ((!DebugMode || Connection.HasDiagnosticCapability(DiagnosticCapabilities.WorldTrainerParties)) && (_trainerOccurrences.Total > 0 || _loadingTrainerOccurrences || _trainerOccurrenceError is not null))
-{
-    <button class="tracker-base-button prism-occurrence-link" type="button" @onclick="() => SetTrainersVisible(true)">
-        <UiIcon Kind="UiIconKind.Swords" />@Text["Redesign.Research.Trainers"] <b>@(_trainerOccurrences.Total)</b><UiIcon Kind="UiIconKind.ChevronRight" />
-    </button>
-    @if (_showTrainers)
-    {
-        <ModalDialog Title="@Text["Redesign.Research.Trainers"]" Eyebrow="@Pokemon.Identity.SpeciesName" Closed="() => SetTrainersVisible(false)">
-            <section class="lookup-occurrences" aria-label="@Text["Lookup.Card.TrainerPartyLocations"]">
-                <header><p class="section-label">@Text["Redesign.Research.Trainers"]</p><span>@Text["Lookup.Card.SlotCount", _trainerOccurrences.Total]</span></header>
-                <div class="lookup-occurrence-list">
-                    @foreach (TrainerPokemonOccurrenceSnapshot occurrence in _trainerOccurrences.Matches)
-                    {
-                        <div class="lookup-occurrence">
-                            <div>
-                                <strong>@occurrence.TrainerType @occurrence.TrainerName</strong>
-                                <small>@Text["Lookup.Card.TrainerOccurrenceSummary", occurrence.Slot, occurrence.Level, occurrence.RouteName ?? Text["Lookup.Card.LocationUnavailable"]]</small>
-                            </div>
-                            <button type="button" @onclick="() => PokemonSelected.InvokeAsync(occurrence.SourceSpeciesId)">
-                                @(occurrence.GeneratedPartner ? Text["Lookup.Card.TrainerPartnerOf", occurrence.SourceSpeciesName] : $"Source: {occurrence.SourceSpeciesName}")
-                            </button>
-                        </div>
-                    }
-                </div>
-                @if (_trainerOccurrenceError is not null)
-                {
-                    <p class="lookup-error" role="alert">@_trainerOccurrenceError</p>
-                }
-                @if (_trainerOccurrences.Total > TrackerProtocol.OccurrencePageSize)
-                {
-                    <PagingControls Label="@Text["Lookup.Card.TrainerPartyLocations"]" RangeText="@GetOccurrenceRangeText(_trainerOccurrencePagination, _trainerOccurrences.Matches.Count, _trainerOccurrences.Total)" PreviousDisabled="@(_loadingTrainerOccurrences || !_trainerOccurrencePagination.HasPrevious)" NextDisabled="@(_loadingTrainerOccurrences || !_trainerOccurrencePagination.HasNext(_trainerOccurrences.Total, _trainerOccurrences.Matches.Count))" Previous="PreviousTrainerOccurrencePageAsync" Next="NextTrainerOccurrencePageAsync" />
-                }
-            </section>
-        </ModalDialog>
-    }
-}
-</div>

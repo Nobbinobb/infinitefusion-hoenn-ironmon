@@ -9,6 +9,7 @@ using Ironmon.Tracker.Connection.Areas;
 using Ironmon.Tracker.Connection.CompletedRuns;
 using Ironmon.Tracker.Connection.Diagnostics;
 using Ironmon.Tracker.Connection.Knowledge;
+using Ironmon.Tracker.Connection.Obtainability;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Protocol.Pokemon;
@@ -43,6 +44,7 @@ public sealed partial class ArchiveNavigationTests
     private const string _selectRun = "SelectRun";
     private const string _showHistory = "ShowHistory";
     private const string _toggle = "Toggle";
+    private const string _selectFile = "SelectFile";
     private const string _openHistory = "OpenHistoryAsync";
     private const string _keyDown = "HandleKeyDown";
     private const string _selectSlot = "SelectSlot";
@@ -260,6 +262,60 @@ public sealed partial class ArchiveNavigationTests
             await InvokeAsync(picker, _openHistory);
             Assert.Equal(1, historyRequests);
             Assert.DoesNotContain("archive-run-menu", html());
+        });
+    }
+
+    /// <summary>
+    /// Checks the archived team labels without resolving an active run or disclosing unrecorded forms.
+    /// </summary>
+    [Fact]
+    public void RecordedSpeciesUsesDexAndFusionIdentitiesForKnownForms()
+    {
+        var starter = RecordedSpecies.Describe("EEVEE:0");
+        Assert.Equal("#133", starter.Label);
+        Assert.Equal("NORMAL", Assert.Single(starter.Types));
+
+        var fusion = RecordedSpecies.Describe("B296H148:0");
+        Assert.Equal("B296H148", fusion.Label);
+        Assert.Equal(new[] { "DRAGON", "STEEL" }, fusion.Types);
+
+        var unknown = RecordedSpecies.Describe("EEVEE:99");
+        Assert.Equal("EEVEE:99", unknown.Label);
+        Assert.Empty(unknown.Types);
+    }
+
+    /// <summary>
+    /// Opens the active run on its own page and resets paging when browsing other files.
+    /// </summary>
+    /// <returns>The archive picker interaction check.</returns>
+    [Fact]
+    public async Task RunPickerFollowsSelectedFileAndRestoresItsPageWhenReopened()
+    {
+        CompletedRunRecipePayload selected = CreateRecipe(_firstRun, _firstSlot, 31);
+        CompletedRunRecipePayload[] recipes =
+        [
+            .. Enumerable.Range(32, 6).Select(number => CreateRecipe(_firstRun + number, _firstSlot, number)),
+            selected,
+            CreateRecipe(_secondRun, _secondSlot, 42)
+        ];
+        await RenderAsync<ArchiveRunPicker>(new()
+        {
+            [nameof(ArchiveRunPicker.Recipes)] = recipes,
+            [nameof(ArchiveRunPicker.SelectedRecipe)] = selected
+        }, async (components, html) =>
+        {
+            ArchiveRunPicker picker = components.Get<ArchiveRunPicker>();
+            await InvokeAsync(picker, _toggle);
+            Assert.Contains("Page 2 of 2", html());
+            Assert.Contains("Run 31", html());
+            Assert.DoesNotContain("Run 42", html());
+            await InvokeAsync(picker, _selectFile, _secondSlot);
+            Assert.Contains("Run 42", html());
+            Assert.DoesNotContain("archive-pager", html());
+            await InvokeAsync(picker, _keyDown, new KeyboardEventArgs { Key = "Escape" });
+            await InvokeAsync(picker, _toggle);
+            Assert.Contains("Page 2 of 2", html());
+            Assert.DoesNotContain("Run 42", html());
         });
     }
 

@@ -1,17 +1,11 @@
-<article class="debug-overview" aria-label="@Text["Debug.Overview.InspectedPokemonOverview"]">
-
-
-    <section class="debug-data-section tools-panel tools-identity-data">
-        <p class="section-label">@Text["Debug.Overview.IdentityHeading"]</p>
-        <dl class="debug-data-grid">
-            <div><dt>@Text["Debug.Overview.Item"]</dt><dd>@(Pokemon.HeldItemName ?? Text["Debug.Overview.None"])</dd></div>
-            <div><dt>@Text["Debug.Overview.Form"]</dt><dd>@GetFormText()</dd></div>
-
-            <div><dt>@Text["Debug.Overview.PokemonId"]</dt><dd>@Pokemon.PokemonId</dd></div>
-            <div><dt>@Text["Debug.Overview.SpeciesId"]</dt><dd>@Pokemon.SpeciesId</dd></div>
-            <div><dt>@Text["Debug.Overview.AbilitySlot"]</dt><dd>@Pokemon.ActiveAbilitySlot (@Pokemon.ActiveAbilityIndex)</dd></div>
-            <div><dt>@Text["Debug.Overview.Ability"]</dt><dd>@Pokemon.ActiveAbilityName · @Pokemon.ActiveAbilityId</dd></div>
-        </dl>
-    </section>
-
-</article>
+<dl class="research-identity-values" aria-label="@Text["Debug.Overview.InspectedPokemonOverview"]">
+    <div><dt>@Text["Prism.Research.Level"]</dt><dd>@Pokemon.Level</dd></div>
+    <div><dt>@Text["Prism.Research.Gender"]</dt><dd>@GenderLabel</dd></div>
+    <div><dt>@Text["Prism.Research.HeldItem"]</dt><dd>@(Pokemon.HeldItemName ?? Text["Debug.Overview.None"])</dd></div>
+    <div><dt>@Text["Debug.Overview.Form"]</dt><dd>@GetFormText()</dd></div>
+    <div><dt>@Text["Prism.Research.PokemonId"]</dt><dd>@Pokemon.PokemonId</dd></div>
+    <div><dt>@Text["Debug.Overview.SpeciesId"]</dt><dd>@Pokemon.SpeciesId</dd></div>
+    <div><dt>@Text["Debug.Overview.AbilitySlot"]</dt><dd>@Pokemon.ActiveAbilitySlot (@Pokemon.ActiveAbilityIndex)</dd></div>
+    <div><dt>@Text["Prism.Research.CurrentAbility"]</dt><dd>@Pokemon.ActiveAbilityName</dd></div>
+    <div><dt>@Text["Prism.Research.AbilityId"]</dt><dd>@Pokemon.ActiveAbilityId</dd></div>
+</dl>

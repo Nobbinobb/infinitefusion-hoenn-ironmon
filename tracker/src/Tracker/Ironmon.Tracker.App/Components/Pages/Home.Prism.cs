@@ -8,13 +8,15 @@ namespace Ironmon.Tracker.App.Components.Pages;
 /// </summary>
 public partial class Home
 {
+    private const string _elapsedClock = "{0}:{1:00}";
+    private const string _countFormat = "N0";
     private const string _playerKey = "App.Shell.Player";
     private const string _enemyKey = "App.Shell.Enemy";
     private const string _lookupKey = "App.Shell.Lookup";
     private const string _availableKey = "Prism.Available";
     private static readonly (TrackerView View, string Label, UiIconKind Icon)[] _tabs =
     [
-        (TrackerView.Player, _playerKey, UiIconKind.Circle),
+        (TrackerView.Player, _playerKey, UiIconKind.Person),
         (TrackerView.Enemy, _enemyKey, UiIconKind.Swords),
         (TrackerView.Lookup, _lookupKey, UiIconKind.Search)
     ];
@@ -53,7 +55,26 @@ public partial class Home
     private bool ToolsAvailable => TrackerConnection.DebugAuthorized || _access?.Snapshot.IsActive == true;
 
     /// <summary>
-    /// Gets whether the current connection has an active lookup job.
+    /// Gets whether the drawer can present a completed lookup for this active game.
+    /// </summary>
+    private bool ShowLookupSummary => _connection.Status == TrackerConnectionStatus.Connected
+        && _connection.LastError is null
+        && _connection.CurrentState?.IronmonActive == true
+        && _obtainabilityProgress.Status == TrackerObtainabilityProgressStatus.Complete
+        && _obtainabilityProgress.Scope == TrackerObtainabilityProgressScope.ActiveRun;
+
+    /// <summary>
+    /// Gets the elapsed time for the prepared lookup in minutes and seconds.
+    /// </summary>
+    private string LookupTime => string.Format(System.Globalization.CultureInfo.CurrentCulture, _elapsedClock, (long)_obtainabilityProgress.Elapsed.TotalMinutes, _obtainabilityProgress.Elapsed.Seconds);
+
+    /// <summary>
+    /// Gets the current count using the user's digit grouping.
+    /// </summary>
+    private string AvailableCount => _obtainabilityProgress.ObtainableCount.ToString(_countFormat, System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Gets whether the connected game is calculating lookup data.
     /// </summary>
     private bool IsCalculating => _connection.Status == TrackerConnectionStatus.Connected && _obtainabilityProgress.Status == TrackerObtainabilityProgressStatus.Running;
 
@@ -229,6 +250,12 @@ public partial class Home
         ReturnToLive();
         _startOpen = true;
     }
+
+    /// <summary>
+    /// Returns to Play without entering the file picker when the game later connects.
+    /// </summary>
+    private void CancelWaiting()
+        => _waitingForGame = false;
 
     /// <summary>
     /// Waits for the game before mounting the file picker.

@@ -1,6 +1,22 @@
 @using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
 
 <section class="evolution-graph" aria-label="@Text["Lookup.Graph.EvolutionGraph"]">
+    <div class="evolution-graph-controls">
+        <button type="button" title="@Text["Lookup.Graph.ZoomOut"]" aria-label="@Text["Lookup.Graph.ZoomOut"]" @onclick="ZoomOutAsync"><UiIcon Kind="UiIconKind.Minus" /></button>
+        <button class="evolution-graph-zoom" type="button" title="@Text["Prism.Graph.ResetZoom"]" aria-label="@Text["Prism.Graph.ResetZoom"]" @onclick="ResetZoomAsync"><span data-graph-zoom></span></button>
+        <button type="button" title="@Text["Lookup.Graph.ZoomIn"]" aria-label="@Text["Lookup.Graph.ZoomIn"]" @onclick="ZoomInAsync"><UiIcon Kind="UiIconKind.Plus" /></button>
+        <button type="button" title="@Text["Prism.Graph.Fit"]" aria-label="@Text["Prism.Graph.Fit"]" @onclick="FitGraphAsync">
+            <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2" />
+            </svg>
+        </button>
+        <button type="button" title="@Text["Lookup.Graph.ResetView"]" aria-label="@Text["Lookup.Graph.ResetView"]" @onclick="ResetViewAsync">
+            <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M2 12h2m16 0h2M12 2v2m0 16v2" />
+            </svg>
+        </button>
+    </div>
     <div class="evolution-graph-viewport" tabindex="0" role="group" aria-label="@Text["Lookup.Graph.EvolutionGraph"]" @ref="_viewport">
         <div class="evolution-graph-canvas" style="@CanvasStyle">
             @foreach ((int Level, double Top, double Height) band in _levelBands)
@@ -77,10 +93,7 @@
                             {
                                 <small data-side="@edge.ComponentSide" aria-label="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]" title="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]">@(edge.ComponentSide == EvolutionCandidateSide.Head ? "H" : "B")</small>
                             }
-                            @foreach (string method in edge.EffectiveMethods)
-                            {
-                                <span>@method</span>
-                            }
+                            <span>@string.Join(Environment.NewLine, edge.EffectiveMethods)</span>
                         }
                     </button>
                 }
@@ -98,12 +111,6 @@
             }
         </div>
 
-        <div class="evolution-graph-controls">
-            <button type="button" title="@Text["Prism.Graph.Fit"]" aria-label="@Text["Prism.Graph.Fit"]" @onclick="FitGraphAsync"><UiIcon Kind="UiIconKind.Expand" /></button>
-            <button type="button" title="@Text["Lookup.Graph.ZoomOut"]" aria-label="@Text["Lookup.Graph.ZoomOut"]" @onclick="ZoomOutAsync"><UiIcon Kind="UiIconKind.Minus" /></button>
-            <button class="evolution-graph-zoom" type="button" title="@Text["Lookup.Graph.ResetView"]" aria-label="@Text["Lookup.Graph.ResetView"]" @onclick="ResetViewAsync"><UiIcon Kind="UiIconKind.Crosshair" /><span data-graph-zoom></span></button>
-            <button type="button" title="@Text["Lookup.Graph.ZoomIn"]" aria-label="@Text["Lookup.Graph.ZoomIn"]" @onclick="ZoomInAsync"><UiIcon Kind="UiIconKind.Plus" /></button>
-        </div>
     </div>
     <div class="graph-selection">
         <div class="prism-graph-focus">
@@ -120,30 +127,44 @@
             <strong>@Edges.Count(IsActive)</strong>
             <UiIcon Kind="UiIconKind.ChevronRight" />
         </button>
-        @if (FocusedNode.CombatPartner is { } partner)
+        @if (FocusedNode.CombatPartner is not null || PartnerFinder is not null)
         {
-            <PokemonRelationButton Relation="@partner" IsCombatPartner="true" PartnerLabel="@(FocusedNode.PartnerOnly ? Text["Lookup.Graph.AcquirePartner"].Value : null)"
-                                   GameRoot="@GameRoot" Disabled="@(!PartnerSelected.HasDelegate)" Selected="@(_ => PartnerSelected.InvokeAsync(partner))" />
+            <div class="graph-partner-actions">
+                @if (FocusedNode.CombatPartner is { } partner)
+                {
+                    <PokemonRelationButton Relation="@partner" IsCombatPartner="true" PartnerLabel="@(FocusedNode.PartnerOnly ? Text["Lookup.Graph.AcquirePartner"].Value : null)"
+                                           GameRoot="@GameRoot" Disabled="@(!PartnerSelected.HasDelegate)" Selected="@(_ => PartnerSelected.InvokeAsync(partner))" />
+                }
+                @PartnerFinder
+            </div>
         }
     </div>
 </section>
 @if (_routesOpen)
 {
-    <ModalDialog Eyebrow="@Text["Redesign.Graph.Routes"]" Title="@FocusedNode.SpeciesName" Closed="CloseRoutes">
+    <ModalDialog Title="@Text["Redesign.Graph.Routes"]" Class="graph-route-dialog" Closed="CloseRoutes">
+        <HeadingContent>
+            <PokemonSprite GameRoot="@GameRoot" SpritePath="@FocusedNode.SpritePath" Label="@FocusedNode.SpeciesName" Size="60" FitVisibleBounds="true" Interactive="false" />
+            <div><p class="card-kicker">@FocusedNode.SpeciesName</p><h2>@Text["Redesign.Graph.Routes"]</h2></div>
+        </HeadingContent>
+        <ChildContent>
         <div class="graph-routes">
             @foreach (bool incoming in new[] { true, false })
             {
                 @if (GetFocusedRoutes(incoming) is { Count: > 0 } routes)
                 {
-                    <p class="graph-route-heading">@Text[incoming ? "Redesign.Graph.Incoming" : "Redesign.Graph.Outgoing"]</p>
+                    <p class="graph-route-heading">@Text[incoming ? "Redesign.Graph.Incoming" : "Redesign.Graph.Outgoing"] <b>@routes.Count</b></p>
                     @foreach (EvolutionGraphEdge edge in routes)
                     {
-                        <div class="graph-route" @key="edge.Key">
-                            <EvolutionTargetButton Target="@GetRouteTarget(edge, incoming)" GameRoot="@GameRoot" Selected="SelectRouteAsync" />
+                        <div class="graph-route" @key="edge.Key" data-unavailable="@(UnavailableEdgeKeys?.Contains(edge.Key) == true ? "true" : null)">
+                            <EvolutionTargetButton Target="@GetRouteTarget(edge, incoming)" GameRoot="@GameRoot" Selected="SelectRouteAsync" SpriteSize="52" />
                             <div class="graph-route-methods">
                                 @if (edge.ComponentSide != EvolutionCandidateSide.Normal)
                                 {
-                                    <small data-side="@edge.ComponentSide" aria-label="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]" title="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]">@(edge.ComponentSide == EvolutionCandidateSide.Head ? "H" : "B")</small>
+                                    <span class="graph-route-origin">
+                                        <small data-side="@edge.ComponentSide" aria-label="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]" title="@Text[edge.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]">@(edge.ComponentSide == EvolutionCandidateSide.Head ? "H" : "B")</small>
+                                        @GetRouteComponentName(edge)
+                                    </span>
                                 }
                                 @foreach (string method in edge.EffectiveMethods)
                                 {
@@ -154,6 +175,7 @@
                                     <small class="graph-unavailable">@Text["Prism.Graph.Unavailable"]</small>
                                 }
                             </div>
+                            <UiIcon Kind="UiIconKind.ChevronRight" />
                         </div>
                     }
                 }
@@ -163,5 +185,6 @@
                 <p>@Text["Redesign.Graph.NoRoutes"]</p>
             }
         </div>
+        </ChildContent>
     </ModalDialog>
 }

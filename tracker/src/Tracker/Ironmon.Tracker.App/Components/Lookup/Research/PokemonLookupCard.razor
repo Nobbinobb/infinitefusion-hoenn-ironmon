@@ -2,24 +2,25 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 @using Ironmon.Tracker.App.Components.Common.Stats
 @using Ironmon.Tracker.App.Components.Lookup.Evolution
+@using Ironmon.Tracker.App.Components.Debug
 
     <article @key="Pokemon.Identity.SpeciesId" class="lookup-pokemon tracker-base tracker-base-research" aria-label="@Text["Lookup.Card.GeneratedPokemonInformation"]">
         <header class="research-identity @(Pokemon.Identity.Types.FirstOrDefault() is string primaryType ? MovePresentation.GetTypeColorClass(primaryType) : null)">
-            <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Pokemon.Identity.SpritePath" Label="@Pokemon.Identity.SpeciesName" Size="84" />
+            <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Pokemon.Identity.SpritePath" Label="@Pokemon.Identity.SpeciesName" Size="102" />
             <div class="research-identity-copy">
                 <div class="research-name-line">
-                    <h2>@(Inspector?.Identity.Nickname ?? Pokemon.Identity.SpeciesName)</h2>
-                    @if (Inspector is not null)
+                    <h2>@Pokemon.Identity.SpeciesName</h2>
+                    @if (Inspector is not null && DebugEnemyPosition is null)
                     {
                         <span class="research-instance"><GenderIcon Gender="@Inspector.Identity.Gender" /><span>@Text["Debug.Overview.LevelValue", Inspector.Identity.Level]</span></span>
                     }
                 </div>
                 <div class="research-details-line">
-                    @if (Inspector is not null)
+                    @if (Inspector is not null && Inspector.Identity.Nickname != Pokemon.Identity.SpeciesName)
                     {
-                        <span class="research-species-name">@Pokemon.Identity.SpeciesName</span>
+                        <span class="research-species-name">@Inspector.Identity.Nickname</span>
                     }
-                    <small class="research-species-id">@Pokemon.Identity.SpeciesId</small>
+                    <small class="research-species-id">@(Pokemon.Identity.NumericSpeciesId is int number && !Pokemon.Identity.Fusion ? $"#{number}" : Pokemon.Identity.SpeciesId)</small>
                     <div class="research-types">
                         @foreach (string type in Pokemon.Identity.Types)
                         {
@@ -34,11 +35,19 @@
             </div>
             @if (Inspector is not null)
             {
-                <button type="button" class="tracker-base-button research-identity-action" @onclick="() => SetIdentityVisible(true)">@Text["Prism.Research.Identity"]</button>
-            }
-            @if (ShowDevelopmentActions)
-            {
-                <button type="button" class="tracker-base-button research-swap" disabled="@_developmentLoading" @onclick="() => RequestDevelopmentAction(DebugDevelopmentAction.SwapPokemon)"><UiIcon Kind="UiIconKind.Merge" />@Text["Development.Lookup.Swap"]</button>
+                <div class="research-instance-actions">
+                    @if (DebugEnemyPosition is int position)
+                    {
+                        <span>@Text["Debug.Inspector.EnemyNumber", DebugTargetIds.GetDisplayPosition(position)] · @Text["Debug.Overview.LevelValue", Inspector.Identity.Level]</span>
+                    }
+                    <button type="button" class="tracker-base-button research-identity-action" @onclick="() => SetIdentityVisible(true)">
+                        <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2" y="4" width="20" height="16" rx="2" />
+                            <circle cx="8" cy="10" r="2" /><path d="M5 16q3-5 6 0M14 9h5m-5 4h5" />
+                        </svg>
+                        @Text["Prism.Research.Identity"]
+                    </button>
+                </div>
             }
         </header>
 
@@ -53,6 +62,14 @@
         </nav>
 
         <div class="research-page" aria-busy="@(_loadingPage == _selectedPage ? "true" : "false")">
+            @if (ShowDevelopmentActions && DebugPlayer is { } runner)
+            {
+                <div class="research-runner">
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@runner.SpritePath" Label="@runner.SpeciesName" Size="46" FitVisibleBounds="true" Interactive="false" />
+                    <div><small>@Text["Prism.Research.Runner"]</small><strong>@runner.Nickname · @Text["Debug.Overview.LevelValue", runner.Level]</strong></div>
+                    <button type="button" class="tracker-base-button research-swap" disabled="@_developmentLoading" @onclick="() => RequestDevelopmentAction(DebugDevelopmentAction.SwapPokemon)">@Text["Development.Lookup.Swap"]</button>
+                </div>
+            }
             @if (_selectedPage == PokemonInformationPage.Overview)
             {
                 <PokemonLookupSupplementalData Pokemon="@ActivePokemon"
@@ -73,7 +90,7 @@
             }
             else if (_selectedPage == PokemonInformationPage.Abilities)
             {
-                <DebugAbilitySlots Slots="@GetAbilitySlots()" Abilities="@AbilitySection.Values" Selected="SelectAbility" />
+                <DebugAbilitySlots ShowDetails="@(DebugMode || Inspector is not null || AbilitySection.Generator.Enabled)" Slots="@GetAbilitySlots()" SpeciesName="@Pokemon.Identity.SpeciesName" Abilities="@AbilitySection.Values" Selected="SelectAbility" />
 
                 @if (GetAbilitySlots().Count == 0)
                 {
@@ -116,15 +133,18 @@
             }
             else if (_selectedPage == PokemonInformationPage.Moves)
             {
-                <MoveAccessTabs @key="Pokemon.Identity.SpeciesId" Access="@MovesSection.Access" />
+                <MoveAccessTabs @key="Pokemon.Identity.SpeciesId" Access="@MovesSection.Access" SpeciesName="@Pokemon.Identity.SpeciesName" FusionBases="@Pokemon.Overview?.FusionBases" />
                 <GeneratorDiagnostics Heading="@Text["Redesign.Research.MoveGenerator"]"
                                       Diagnostics="@MovesSection.Generator" />
             }
             else if (_selectedPage == PokemonInformationPage.Evolutions)
             {
-                @if (HasEvolutionCandidates)
+                @if (HasEvolutionCandidates && !HasNativeEvolutionLine)
                 {
                     <EvolutionCandidateLists SpeciesId="@ActivePokemon.Identity.SpeciesId"
+                                             SpeciesName="@ActivePokemon.Identity.SpeciesName"
+                                             Rules="@(HasEvolutionResults ? ActivePokemon.Evolutions : null)"
+                                             FusionBases="@Pokemon.Overview?.FusionBases"
                                              HasNormal="@(!IsFusion())"
                                              HasHead="@IsFusion()"
                                              HasBody="@IsFusion()"
@@ -140,27 +160,33 @@
 
                 @if (HasEvolutionResults && ActivePokemon.Evolutions is not null)
                 {
-                    @if (EvolutionSection.NativeTargets.Count > 0)
+                    @if (HasNativeEvolutionLine)
                     {
-                        <section class="lookup-relations" aria-label="@Text["Lookup.Card.EvolutionDestinations"]">
-                            <header><p class="section-label">@Text["Lookup.Card.CurrentEvolutionsHeading"]</p></header>
-                            <div class="lookup-relation-grid">
-                                @foreach (PokemonRelationSnapshot evolution in EvolutionSection.NativeTargets)
+                        <section class="native-evolutions">
+                            <h3>@Text["Prism.Research.Line"]</h3>
+                            <div>
+                                @foreach (var (entry, previous) in GetNativeEvolutions())
                                 {
-                                    <PokemonRelationButton Relation="@evolution" GameRoot="@GameRoot" Selected="PokemonSelected" />
-                                }
-                            </div>
-                        </section>
-                    }
-
-                    @if (EvolutionSection.NativePredecessors.Count > 0)
-                    {
-                        <section class="lookup-relations" aria-label="@Text["Lookup.Card.PreviousEvolutions"]">
-                            <header><p class="section-label">@Text["Lookup.Card.PreviousEvolutionHeading"]</p></header>
-                            <div class="lookup-relation-grid">
-                                @foreach (PokemonRelationSnapshot previousEvolution in EvolutionSection.NativePredecessors)
-                                {
-                                    <PokemonRelationButton Relation="@previousEvolution" GameRoot="@GameRoot" Selected="PokemonSelected" />
+                                    <div class="native-evolution">
+                                        @if (entry.SpritePath is not null)
+                                        {
+                                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@entry.SpritePath" Label="@entry.SpeciesName" Size="46" FitVisibleBounds="true" />
+                                        }
+                                        <button type="button" @onclick="() => PokemonSelected.InvokeAsync(entry.SpeciesId)" disabled="@(!PokemonSelected.HasDelegate)">
+                                            <span>
+                                                <small>
+                                                    @Text[previous ? "Prism.Research.From" : "Prism.Research.Into"]
+                                                    @if (GetEvolutionComponent(entry, previous) is { } component)
+                                                    {
+                                                        <text> · </text><span class="@(component.IsHead ? "evolution-head" : "evolution-body")">@Text[component.IsHead ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]</span><text> (@component.SpeciesName)</text>
+                                                    }
+                                                </small>
+                                                <strong>@entry.SpeciesName</strong>
+                                            </span>
+                                            <PokemonObtainabilityMark Status="@entry.ObtainabilityStatus" PartnerOnly="@entry.PartnerOnly" />
+                                            <span>@entry.Label</span>
+                                        </button>
+                                    </div>
                                 }
                             </div>
                         </section>
@@ -183,8 +209,7 @@
 
 @if (_identityOpen && Inspector is not null)
 {
-    <ModalDialog Title="@Text["Prism.Research.Identity"]" Eyebrow="@Inspector.Identity.SpeciesName" Closed="() => SetIdentityVisible(false)">
-        <h3>@Inspector.Identity.Nickname · @Text["Debug.Overview.LevelValue", Inspector.Identity.Level] <GenderIcon Gender="@Inspector.Identity.Gender" /></h3>
+    <ModalDialog Class="research-identity-dialog" Title="@Inspector.Identity.Nickname" Eyebrow="@Text["Prism.Research.IdentityHeading", Inspector.Identity.SpeciesName]" Closed="() => SetIdentityVisible(false)">
         <DebugPokemonOverview Pokemon="@Inspector.Identity" />
     </ModalDialog>
 }

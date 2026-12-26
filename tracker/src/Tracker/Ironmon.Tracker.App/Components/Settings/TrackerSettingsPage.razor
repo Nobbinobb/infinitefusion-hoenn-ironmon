@@ -32,7 +32,7 @@
                 <button class="tracker-base-settings-button prism-manage" id="settings-manage-favorites" type="button" @onclick="OpenFavorites">@Text["Redesign.Settings.Manage"] <span class="tracker-base-settings-count">@_favorites.Count</span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
             </SettingRow>
         </ContentSection>
-        <ContentSection Title="@Text["Settings.EvolutionGraph.Group"]" Icon="UiIconKind.Branch">
+        <ContentSection Title="@Text["Settings.EvolutionGraph.Group"]" Icon="UiIconKind.Hierarchy">
             <SettingRow Label="@Text["Settings.EvolutionGraph.ExpansionDepth"]" ControlId="@ExpansionDepthControlId" Help="@Text["Redesign.Settings.ExpansionDepthDescription"]" Summary="@Text["Prism.Range", EvolutionGraphSettings.MinimumExpansionDepth, EvolutionGraphSettings.MaximumExpansionDepth]" Error="@_graphDepthError">
                 <NumberField ControlId="@ExpansionDepthControlId" Label="@Text["Settings.EvolutionGraph.ExpansionDepth"]" Min="EvolutionGraphSettings.MinimumExpansionDepth" Max="EvolutionGraphSettings.MaximumExpansionDepth" Value="EvolutionGraphSettings.ExpansionDepth" Invalid="@(_graphDepthError is not null)" Changed="HandleExpansionDepthChanged" />
             </SettingRow>
@@ -49,25 +49,25 @@
             </HelpContent>
             <HeadingContent>
                 <div role="group" aria-label="@Text["Prism.Scenery"]">
-                    <button type="button" aria-pressed="@(!_painted ? "true" : "false")" @onclick="() => SelectSceneryAsync(false)"><UiIcon Kind="UiIconKind.Images" />@Text["Prism.Pixel"]</button>
-                    <button type="button" aria-pressed="@(_painted ? "true" : "false")" @onclick="() => SelectSceneryAsync(true)"><UiIcon Kind="UiIconKind.Sparkles" />@Text["Prism.Painted"]</button>
+                    <button type="button" aria-pressed="@(!_painted ? "true" : "false")" @onclick="() => SelectSceneryAsync(false)"><UiIcon Kind="UiIconKind.PixelArt" />@Text["Prism.Pixel"]</button>
+                    <button type="button" aria-pressed="@(_painted ? "true" : "false")" @onclick="() => SelectSceneryAsync(true)"><UiIcon Kind="UiIconKind.Palette" />@Text["Prism.Painted"]</button>
                 </div>
             </HeadingContent>
         </ContentSection>
         <ContentSection Title="@Text["Settings.Sprites.Group"]" Icon="UiIconKind.Images" Description="@SpriteLibraryDescription" Class="prism-sprites">
             <p>@Text["Prism.SpriteSummary"]</p>
             <div class="tracker-base-settings-actions">
-                <button class="tracker-base-settings-button tracker-base-settings-primary" type="button" disabled="@_spriteInstallPreparing" aria-busy="@((_spriteInstallPreparing && !_spriteReviewIncludesUnavailable).ToString().ToLowerInvariant())" @onclick="OpenSpriteReviewAsync">@(_spriteInstallPreparing && !_spriteReviewIncludesUnavailable ? Text["Settings.Sprites.Preparing"] : _spriteInstallRunning ? Text["Redesign.Settings.ViewProgress"] : Text["Settings.Sprites.Review"]) <span aria-hidden="true">↗</span></button>
+                <button class="tracker-base-settings-button tracker-base-settings-primary" type="button" disabled="@_spriteInstallPreparing" aria-busy="@((_spriteInstallPreparing && !_spriteReviewIncludesUnavailable).ToString().ToLowerInvariant())" @onclick="OpenSpriteReviewAsync"><UiIcon Kind="UiIconKind.Refresh" />@(_spriteInstallPreparing && !_spriteReviewIncludesUnavailable ? Text["Settings.Sprites.Preparing"] : _spriteInstallRunning ? Text["Redesign.Settings.ViewProgress"] : Text["Settings.Sprites.Review"])</button>
                 <button class="tracker-base-settings-link" type="button" disabled="@(_spriteInstallRunning || _spriteInstallPreparing)" aria-busy="@((_spriteInstallPreparing && _spriteReviewIncludesUnavailable).ToString().ToLowerInvariant())" @onclick="ReviewUnavailableSpritesAsync">@(_spriteInstallPreparing && _spriteReviewIncludesUnavailable ? Text["Settings.Sprites.Preparing"] : Text["Settings.Sprites.RecheckUnavailable"])</button>
             </div>
         </ContentSection>
     }
     else if (_settingsTab == SettingsTab.Features)
     {
-        <FeatureGroup Title="@Text["Prism.Group.Overworld"]" Icon="UiIconKind.Sprout" Features="@OverworldFeatures" Changed="ApplyFeatureAsync" />
+        <FeatureGroup Title="@Text["Prism.Group.Overworld"]" Icon="UiIconKind.Trees" Features="@OverworldFeatures" Changed="ApplyFeatureAsync" />
         <FeatureGroup Title="@Text["Prism.Group.Battle"]" Icon="UiIconKind.Swords" Features="@BattleFeatures" ShowBindings="() => OpenControls(true)" Changed="ApplyFeatureAsync" />
         <FeatureGroup Title="@Text["Prism.Group.Starter"]" Icon="UiIconKind.Shuffle" Features="@StarterFeatures" Changed="ApplyFeatureAsync" />
-        <FeatureGroup Title="@Text["Prism.Group.Session"]" Icon="UiIconKind.Plug" Features="@SessionFeatures" Changed="ApplyFeatureAsync">
+        <FeatureGroup Title="@Text["Prism.Group.Session"]" Icon="UiIconKind.Power" Features="@SessionFeatures" Changed="ApplyFeatureAsync">
             <EncounterControlSettings Features="ConnectionOptions.Features" FeaturesChanged="HandleFeaturesChanged" />
         </FeatureGroup>
     }
@@ -77,7 +77,16 @@
     </div>
     @if (_settingsTab is SettingsTab.Features or SettingsTab.General)
     {
-        <span class="tracker-base-settings-saved" role="status" aria-live="polite"><span data-result="@SaveIcon"><UiIcon Kind="SaveIcon" /></span>@SaveFeedback</span>
+        <span class="tracker-base-settings-saved" role="status" aria-live="polite">
+            @if (_settingsTab == SettingsTab.General && (_maximumBstError ?? _graphDepthError ?? _nodesPerRowError) is not null)
+            {
+                <span class="prism-input-warning"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.InvalidSettings"]</span>
+            }
+            else
+            {
+                <span data-result="@SaveIcon"><UiIcon Kind="SaveIcon" /></span>@SaveFeedback
+            }
+        </span>
     }
 </section>
 
@@ -102,7 +111,7 @@
                 </div>
                 @if (FavoritePageCount > 1)
                 {
-                    <PagingControls Label="@Text["Settings.Favorites.Pages"]" RangeText="@Text["Settings.Favorites.Page", _favoritePage + 1, FavoritePageCount]" PreviousDisabled="@(_favoritePage == 0)" NextDisabled="@(_favoritePage + 1 >= FavoritePageCount)" Previous="PreviousFavoritePage" Next="NextFavoritePage" />
+                    <PagingControls Label="@Text["Settings.Favorites.Pages"]" RangeText="@Text["Prism.FavoritePage", _favoritePage + 1, FavoritePageCount]" PreviousDisabled="@(_favoritePage == 0)" NextDisabled="@(_favoritePage + 1 >= FavoritePageCount)" Previous="PreviousFavoritePage" Next="NextFavoritePage" />
                 }
             }
         </div>
@@ -115,25 +124,25 @@
         <div class="tracker-base-settings-dialog">
             @if (_spriteInstallRunning && _spriteInstallProgress is not null)
             {
-                <p>@Text["Settings.Sprites.DownloadDescription"]</p>
+                <p>@Text["Prism.Synchronizing"]</p>
                 <progress aria-label="@Text["Redesign.Settings.SheetsChecked"]" max="@Math.Max(1, _spriteInstallProgress.TotalSheetCount)" value="@_spriteInstallProgress.CompletedSheetCount"></progress>
                 <div class="tracker-base-settings-metric"><span>@Text["Redesign.Settings.SheetsChecked"]</span><strong>@_spriteInstallProgress.CompletedSheetCount / @_spriteInstallProgress.TotalSheetCount</strong></div>
                 <div class="tracker-base-settings-metric"><span>@Text["Redesign.Settings.Downloaded"]</span><strong>@FormatBytes(_spriteInstallProgress.DownloadedBytes)</strong></div>
-                <div class="tracker-base-settings-metric"><span>@Text["Redesign.Settings.FailedUnavailable"]</span><strong>@_spriteInstallProgress.FailedSheetCount · @_spriteInstallProgress.UnavailableSheetCount</strong></div>
-                <p class="tracker-base-settings-note">@Text["Redesign.Settings.KeepGameClosed"]</p>
-                <div class="tracker-base-settings-actions"><button class="tracker-base-settings-button" type="button" @onclick="CancelSpriteInstall">@Text["Settings.Sprites.Cancel"]</button></div>
+                <div class="tracker-base-settings-metric"><span>@Text["Prism.SheetsFailed"]</span><strong>@_spriteInstallProgress.FailedSheetCount</strong></div>
+                <div class="tracker-base-settings-metric"><span>@Text["Prism.SheetsUnavailable"]</span><strong>@_spriteInstallProgress.UnavailableSheetCount</strong></div>
+                <div class="tracker-base-settings-actions">
+                    <button class="tracker-base-settings-button prism-cancel-sync" type="button" @onclick="CancelSpriteInstall">@Text["Prism.CancelSync"]</button>
+                    <button class="tracker-base-settings-link" type="button" @onclick="CloseSpriteDialog">@Text["Prism.Synchronization.Close"]</button>
+                </div>
             }
             else if (_showSpriteInstallConfirmation && _spriteInstallPlan is not null)
             {
-                <p>@Text["Settings.Sprites.Confirmation", _spriteInstallPlan.PendingSheetCount, _spriteInstallPlan.ExistingSheetCount, _spriteInstallPlan.TotalSheetCount]</p>
-                <div class="tracker-base-settings-metric"><span>@Text["Redesign.Settings.Installed"]</span><strong>@_spriteInstallPlan.ExistingSheetCount / @_spriteInstallPlan.TotalSheetCount</strong></div>
+                <p title="@Text["Settings.Sprites.Confirmation", _spriteInstallPlan.PendingSheetCount, _spriteInstallPlan.ExistingSheetCount, _spriteInstallPlan.TotalSheetCount]">@Text["Prism.SpriteChanges"]</p>
+                <div class="tracker-base-settings-metric"><span>@Text["Redesign.Settings.Installed"]</span><strong>@_spriteInstallPlan.ExistingSheetCount</strong></div>
                 <div class="tracker-base-settings-metric"><span>@Text["Redesign.Settings.SheetsToCheck"]</span><strong>@_spriteInstallPlan.PendingSheetCount</strong></div>
-                @if (_spriteInstallPlan.UnavailableSheetCount > 0)
-                {
-                    <p class="tracker-base-settings-note">@Text["Settings.Sprites.SkippedUnavailable", _spriteInstallPlan.UnavailableSheetCount]</p>
-                }
-                <p class="tracker-base-settings-note">@Text["Settings.Sprites.RecheckDescription"]</p>
-                <p class="tracker-base-settings-caution">@Text["Settings.Sprites.DownloadWarning"]</p>
+                <div class="tracker-base-settings-metric"><span>@Text["Prism.SheetsSkipped"]</span><strong>@_spriteInstallPlan.UnavailableSheetCount</strong></div>
+                <div class="tracker-base-settings-metric" title="@Text["Prism.DownloadAssumption", EstimatedSheetMegabytes]"><span>@Text["Prism.EstimatedDownload"]</span><strong>@Text["Prism.DownloadEstimate", _spriteInstallPlan.PendingSheetCount * EstimatedSheetMegabytes]</strong></div>
+                <p class="tracker-base-settings-caution"><UiIcon Kind="UiIconKind.Info" />@Text["Settings.Sprites.DownloadWarning"]</p>
                 <div class="tracker-base-settings-actions">
                     <button class="tracker-base-settings-button" type="button" @onclick="CancelSpriteReview" data-initial-focus>@Text["Settings.Sprites.Cancel"]</button>
                     <button class="tracker-base-settings-button tracker-base-settings-primary" type="button" @onclick="StartSpriteInstallAsync">@Text["Settings.Sprites.Start"]</button>

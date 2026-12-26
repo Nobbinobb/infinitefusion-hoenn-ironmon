@@ -1,6 +1,8 @@
 :root, .tracker-base, .tracker-base-access-shell {
     --background:#0d1022;
-    --text:#f6f7ff;
+    --text:#f7f7ff;
+    --prism-display-font:"Segoe UI Variable Display","Segoe UI",sans-serif;
+    --prism-text-font:"Segoe UI Variable Text","Segoe UI",sans-serif;
     --muted:#a9b5d3;
     --muted-strong:#d1d9ee;
     --border:#394565;
@@ -15,7 +17,18 @@
     --tracker-base-background:var(--background);
     --prism-card:linear-gradient(120deg,#222d50,#171e3b 80%);
     --prism-action:linear-gradient(118deg,#426698,#695f9f);
-    --prism-glass:linear-gradient(172deg,#39466d 0%,#202744 48%,#171c37 80%,#282945);
+    --prism-sheen:radial-gradient(ellipse 85% 155% at 36% -114%,#ffffff66 33%,#e9f2ff18 98%,transparent 100%);
+    --prism-glass:var(--prism-sheen),linear-gradient(165deg,#364467,#1b2240 52%,#20213f 75%,#403a6a);
+    --prism-cta:
+        radial-gradient(ellipse 25% 5px at 20% 1px,#f9ffffac,transparent),
+        radial-gradient(ellipse 24% 4px at 79% 100%,#e2ddff93,transparent),
+        radial-gradient(ellipse 85% 155% at 36% -114%,#ffffff76 33%,#e9f2ff1d 98.4%,transparent 100%),
+        radial-gradient(ellipse 67% 39% at 49% 114%,#b6ceff7f,transparent),
+        linear-gradient(180deg,#d9e7ff29,transparent 22%,transparent 72%,#b5abff2a),
+        radial-gradient(ellipse 45% 99% at 7% 117%,#8be2ff61,transparent),
+        radial-gradient(ellipse 44% 108% at 89% 109%,#ba97fe73,transparent),
+        linear-gradient(114deg,#3970a0 2%,#474a93 54%,#7a61b6);
+    --prism-cta-light:inset 0 2px 3px #f1faff75,inset 0 0 0 1px #e1edff4d,inset 0 -2px 5px #c1ccff8c,inset 0 0 11px #c4dfff4d,0 3px 18px #535dd142;
     --prism-line:1px solid #485781;
     --prism-light:inset 0 1px 5px #b2ccff26;
     --positive:#75e1c7;
@@ -29,6 +42,7 @@ body:has(.prism) { background:#0d1022; }
     position:relative;
     display:flex;
     flex-direction:column;
+    justify-content:flex-start;
     width:100%;
     max-width:480px;
     min-height:0;
@@ -36,7 +50,7 @@ body:has(.prism) { background:#0d1022; }
     padding:8px 14px 0;
     gap:10px;
     color:var(--text);
-    background:radial-gradient(ellipse at -10% 12%,#353b62,transparent 58%),linear-gradient(#161832,#0d1022);
+    background:var(--prism-local-bg);
     overflow:auto;
     scrollbar-width:thin;
     scrollbar-color:#526991 transparent;
@@ -89,45 +103,52 @@ body:has(.prism) { background:#0d1022; }
     border-radius:50%;
 }
 .prism .prism-menu .connection-work-spinner { border-color:#6471a8; border-top-color:#92f2db; }
-.prism .connection-dot.connected { background:#75e1c7; }
+.prism .connection-dot.connected { background:#69f1ca; }
 .prism .connection-dot.error { background:#ff829d; }
 .prism .connection-dot.handshaking { background:#ffe269; }
+.prism .prism-menu, .prism .tracker-header .view-tabs {
+    border:0;
+    background:linear-gradient(165deg,#515d8c,#252b4c 39%,#1d2241 70%,#2c2d50);
+    box-shadow:inset 0 0 0 1px #b4c2ed73,inset 0 2px 6px #b4c8f437,0 4px 10px #06091b66;
+    color:#f1f3ff;
+}
+.prism .prism-menu > svg { width:23px; height:23px; stroke-width:1.75; }
+.prism .prism-menu .connection-dot { width:9px; height:9px; bottom:4px; right:4px; border:0; box-shadow:0 0 0 2px #191e3b; }
 .prism .tracker-header .view-tabs {
     display:flex;
     flex:1;
     height:44px;
-    padding:3px;
+    padding:0 3px;
+    gap:2px;
     margin:0;
-    gap:4px;
     min-width:0;
+    background:linear-gradient(175deg,#383e66,#1b203e 60%,#222646);
 }
 .prism .tracker-header .view-tab {
-    display:flex;
-    flex:1;
-    justify-content:center;
-    align-items:center;
-    gap:9px;
-    font-size:15px;
-    font-weight:600;
-    color:#d5dcf2;
-    border:1px solid transparent;
-    height:36px;
-    min-height:0;
-    background:transparent;
-    border-radius:9px;
-    padding:0;
+    display:flex; flex:1; position:relative; isolation:isolate; justify-content:center; align-items:center;
+    gap:8px; padding:0; border:0; border-radius:9px; background:none; color:#d5dcf4;
+    font:620 15px/1 "Segoe UI Variable Text","Segoe UI",sans-serif;
+    min-height:44px; height:44px;
 }
-.prism .view-tab svg, .prism-drawer svg, .art-switch svg, .prism-button svg { width:18px; height:18px; flex:none; }
+.prism-drawer svg,.art-switch svg,.prism-button svg { width:18px; height:18px; flex:none; }
+.prism .tracker-header .view-tab svg { width:17px; height:17px; flex:none; stroke-width:1.75; }
 .prism .view-tabs .view-tab::after { display:none; }
-.prism .tracker-header .view-tab[aria-selected="true"], .prism .choice-bar [aria-pressed="true"] {
-    background:var(--prism-action);
-    color:white;
-    border-color:#94b1e0;
-    box-shadow:inset 0 1px 4px #b7d5ff52;
+.prism .tracker-header .view-tab[aria-selected="true"] { color:white; box-shadow:none; }
+.prism .tracker-header .view-tab[aria-selected="true"]::before {
+    content:""; position:absolute; inset:4px 1px; border-radius:9px; z-index:-1;
+    background:linear-gradient(120deg,#406899,#695fa6);
+    box-shadow:inset 0 1px 5px #b7e5ff66,inset 0 0 0 1px #b3cefc99,0 3px 6px #05092155;
 }
-.prism .tracker-header [data-view="Enemy"][aria-selected="true"] {
-    background:linear-gradient(120deg,#884258,#67507f);
-    border-color:#d6a5d6;
+.prism .tracker-header .view-tab[data-view="Enemy"][aria-selected="true"]::before {
+    background:linear-gradient(115deg,#81435e,#6d507e);
+    box-shadow:inset 0 0 0 1px #ffb1d1b8,inset 0 2px 6px #e1ccff30;
+}
+.prism .choice-bar [aria-pressed="true"] {
+    background:var(--prism-action); color:white; border-color:#94b1e0; box-shadow:inset 0 1px 4px #b7d5ff52;
+}
+@media (max-width:360px) {
+    .prism .tracker-header .view-tab { font-size:13px; gap:4px; }
+    .prism .tracker-header .view-tab svg { width:14px; height:14px; }
 }
 .prism :is(.prism-menu,.prism-button,.view-tab):not(:disabled):hover, .art-switch:hover { filter:brightness(1.23); }
 .prism-curtain, .tracker-base .detail-overlay {
@@ -140,13 +161,17 @@ body:has(.prism) { background:#0d1022; }
 .prism-drawer {
     display:flex;
     flex-direction:column;
-    gap:4px;
+    gap:5px;
     width:min(308px,92vw);
     height:100%;
     padding:8px 14px 14px;
-    background:#181c30;
-    border-right:1px solid #4d5678;
+    background:#171b30;
+    font:400 14px/1.35 "Segoe UI",sans-serif;
+    border-right:1px solid #363955;
     overflow:auto;
+    letter-spacing:normal;
+    color:#f7f7ff;
+    box-shadow:#06071872 16px 0 60px 0;
 }
 .prism-drawer header, .prism-drawer button, .prism-drawer strong {
     display:flex;
@@ -157,8 +182,8 @@ body:has(.prism) { background:#0d1022; }
 .prism-drawer button {
     border:0;
     background:none;
-    color:#d6dff4;
-    min-height:50px;
+    color:#dce1f6;
+    min-height:51px;
     padding:0 14px;
     font-size:15px;
     font-weight:600;
@@ -167,9 +192,9 @@ body:has(.prism) { background:#0d1022; }
 }
 .prism-drawer hr { width:90%; border:0; border-top:var(--prism-line); }
 .prism-drawer button:hover, .prism-drawer header button { background:#292f4d; }
-.prism-drawer header button { min-height:44px; }
+.prism-drawer header button { min-height:44px; width:44px; padding:0; justify-content:center; background:#242842; color:#e2e4ff; border-radius:12px; }
 .prism-drawer button small { margin-left:auto; }
-.prism-drawer svg, .prism-drawer .header-action-icon { color:#b5a9ff; }
+.prism-drawer svg { color:#b5a4ff; stroke-width:1.75; }
 .prism-drawer .drawer-return, .drawer-connection {
     margin-top:auto;
     background:var(--prism-card);
@@ -177,9 +202,50 @@ body:has(.prism) { background:#0d1022; }
     border-radius:13px;
     padding:14px;
 }
-.drawer-connection { display:grid; gap:7px; margin:6px 0; white-space:pre-line; overflow-wrap:anywhere; color:#c6d3ee; }
-.drawer-connection strong { color:#85e6d3; font-size:15px; }
+.prism-drawer .drawer-return { min-height:70px; padding:9px; gap:10px; background:#232844; border-color:#353858; border-radius:12px; }
+.prism-drawer .drawer-return > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.prism-drawer .drawer-return small { display:block; font-size:12px; font-weight:500; line-height:18px; color:#b2b9d7; margin:0 0 3px; }
+.prism-drawer .drawer-return svg:first-child { width:36px; height:36px; padding:7px; border-radius:11px; background:#38436c; color:#b3d2ff; }
+.prism-drawer .drawer-return:hover { background:#303957; }
+.prism-drawer h2 { font:650 20px/1.35 "Segoe UI",sans-serif; color:#f7f7ff; letter-spacing:-0.45px; }
+.prism-drawer button { font:600 15px/1.35 "Segoe UI",sans-serif; letter-spacing:-0.12px; color:#e3e7fb; border-radius:12px; min-height:52px; }
+.prism-drawer button > svg { width:20px; height:20px; }
+.prism-drawer header button svg { color:#e2e4ff; width:23px; height:23px; }
+.prism-drawer button > small { color:#b2b9d7; font:400 12px "Cascadia Mono",Consolas,monospace; }
+.prism-drawer .drawer-return + button { color:#b2b9d7; font:600 14px/1.35 "Segoe UI",sans-serif; letter-spacing:-0.12px; }
+.prism-drawer hr { margin-block:10px; border-color:#303754; width:calc(100% - 24px); }
+.prism-drawer button[aria-current=page] { background:#53517e; color:white; }
+.prism-drawer button[aria-current=page] svg { color:inherit; }
+.prism-drawer:has(> button:nth-of-type(10)) > button:not(.drawer-return,.drawer-return + button) { min-height:46px; }
+.prism-drawer:has(> button:nth-of-type(10)) hr { margin-block:8px; }
+.drawer-connection {
+    display:grid;
+    border:0;
+    padding:13px 15px 14px;
+    margin:5px 0 6px;
+    background:linear-gradient(155deg,#2c3457,#1f2440);
+    box-shadow:inset 0 0 0 1px #98aff53a;
+    color:#cbd2ed;
+    font-size:13px;
+    white-space:pre-line;
+    overflow-wrap:anywhere;
+}
+.drawer-connection strong { color:#69f1ca; gap:10px; font:650 15px/1.35 var(--prism-text-font); letter-spacing:normal; }
+.drawer-connection > span { margin-top:4px; line-height:1.5; font:450 13px/1.5 var(--prism-text-font); letter-spacing:normal; color:#cbd2ed; }
+.drawer-connection .connection-dot { width:9px; height:9px; box-shadow:0 0 0 2px #191e3b; }
+.drawer-connection strong:has(.error) { color:var(--negative); }
+.drawer-connection strong:has(.handshaking) { color:#abc0e4; }
+.drawer-connection strong:has(.connection-dot:not(.connected,.error,.handshaking)) { color:#ffda99; }
+.drawer-lookup { white-space:normal; border-top:1px solid #97a1de38; margin-top:10px; padding-top:10px; font-variant-numeric:tabular-nums; }
+.drawer-lookup > div { display:flex; align-items:baseline; gap:7px; color:#dce3fd; }
+.drawer-lookup > div:first-child { justify-content:space-between; font:400 13px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#dfebff; }
+.drawer-lookup > div:last-child { margin-top:3px; font:500 14px/1.35 var(--prism-text-font); letter-spacing:normal; color:#dce3fd; }
+.drawer-lookup b { font-weight:600; }
+.drawer-lookup > div:last-child b { font-weight:700; font-size:21px; letter-spacing:-.4px; color:#7ceacf; }
 .drawer-connection progress { width:100%; accent-color:var(--positive); }
+.prism-curtain { background:#020519ad; }
+.prism-drawer .drawer-return svg:last-child { width:16px; height:16px; }
+.drawer-lookup time { font:400 13px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#cbd2ed; }
 .scene-frame { position:relative; isolation:isolate; overflow:hidden; }
 .scene-landscape { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; z-index:-2; }
 .scene-frame[data-art="pixel"] .scene-landscape { image-rendering:pixelated; }
@@ -193,7 +259,7 @@ body:has(.prism) { background:#0d1022; }
     background:linear-gradient(#424b72eb,#161e38eb);
     border-radius:10px;
 }
-.tracker-base .detail-panel, .startup-preparation[open], #blazor-error-ui {
+.tracker-base .detail-panel, .startup-preparation[open] {
     background:linear-gradient(135deg,#242d50,#151b35 78%);
     border:1px solid #596895;
     border-radius:18px;
@@ -203,8 +269,12 @@ body:has(.prism) { background:#0d1022; }
     max-height:94dvh;
     overflow:auto;
 }
-.tracker-base .detail-panel-header { border-color:var(--border); }
-.tracker-base .detail-close { color:var(--text); border-radius:10px; background:#323d5e; }
+.tracker-base .detail-overlay { padding:16px; }
+.tracker-base .detail-panel { width:min(100%,398px); padding:19px; font-size:15px; }
+.tracker-base .detail-panel-header { border-color:var(--border); margin-bottom:14px; }
+.tracker-base .detail-panel-header h2 { font-size:21px; font-weight:710; overflow-wrap:anywhere; }
+.tracker-base .detail-panel-header .card-kicker:empty { display:none; }
+.tracker-base .detail-close { flex:none; width:44px; height:44px; color:var(--text); border:var(--prism-line); border-radius:10px; background:#283655; font:500 22px/1 "Segoe UI",sans-serif; }
 .tracker-base .detail-description { color:#e4e9fb; line-height:1.55; }
 .tracker-base .dialog-actions, .choice-bar { display:flex; gap:7px; align-items:center; }
 .prism .tracker-base-settings-button.tracker-base-settings-primary, .prism-button.primary, .tracker-base .starter-select-action {
@@ -242,13 +312,19 @@ body:has(.prism) { background:#0d1022; }
 .type-dark { --move-type:#624d4e; --type-ink:#c7aaa3; }
 .type-fairy { --move-type:#ef70ef; --type-ink:#ffa9ef; }
 
-.tracker-shell.prism.missing-view { align-items:center; justify-content:center; text-align:center; gap:20px; }
-.missing-view > svg { width:72px; height:72px; padding:18px; border-radius:50%; background:var(--prism-card); color:#c8b3ff; border:var(--prism-line); }
+.tracker-shell.prism.tracker-base.missing-view { align-items:center; justify-content:safe center; text-align:center; gap:14px; padding:24px; background:radial-gradient(ellipse at 9% -14%,#393b69,transparent 58%),linear-gradient(#151b36,#0c1025); }
+.missing-view > svg { width:72px; height:72px; padding:18px; margin-bottom:8px; border-radius:50%; background:linear-gradient(130deg,#253157,#192140 86%); color:#cbbaff; stroke-width:1.55; box-shadow:inset 0 0 0 1px #98afe94a,inset 0 2px 6px #b5c5ff0d,0 6px 21px #04061b66; }
 .missing-view h1, .missing-view p { margin:0; }
-.missing-view h1 { font-size:26px; }
-.prism.missing-view a.prism-button, #blazor-error-ui .reload { background:#214b5a; border:1px solid #52c5bb; text-decoration:none; padding:11px 18px; color:white; border-radius:11px; font-size:15px; font-weight:650; }
-#blazor-error-ui { inset:auto 0 0; border-radius:0; padding:8px 12px; color:white; background:#39253e; border:0; border-top:1px solid #cb699b; z-index:9999; }
+.missing-view h1 { font:690 26px/1.25 "Segoe UI Variable Display","Segoe UI",sans-serif; letter-spacing:-.4px; color:#f7faff; }
+.missing-view p { font:480 16px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif; color:#d6e2fc; }
+.prism.missing-view a.prism-button, #blazor-error-ui .reload, #blazor-error-ui .dismiss { display:inline-flex; gap:9px; align-items:center; justify-content:center; background:linear-gradient(110deg,#26565e,#224558); border:0; text-decoration:none; padding:0 20px; min-height:46px; color:#b1ffed; border-radius:11px; font:640 15px/1.35 "Segoe UI Variable Text","Segoe UI",sans-serif; box-shadow:inset 0 0 0 1px #74edcf98; }
+.prism.missing-view a.prism-button { margin-top:8px; }
+.missing-view a svg { width:16px; height:16px; }
+.interface-failure svg { width:17px; height:17px; flex:none; }
+.interface-failure > svg { width:21px; height:21px; color:#ffabb8; }
+#blazor-error-ui .reload { min-height:42px; margin:0; padding:0 16px; }
+#blazor-error-ui { inset:auto 0 0; border-radius:0; padding:8px 10px 8px 17px; color:#ffe4ec; background:#38243e; border:0; border-top:1px solid #e397ab91; box-shadow:none; z-index:9999; }
 .interface-failure { display:flex; align-items:center; gap:12px; font-size:16px; }
-.interface-failure strong { margin-right:auto; }
-.interface-failure strong::before { content:"!"; display:inline-grid; place-items:center; color:#ffb1c9; margin-right:12px; border:1px solid; border-radius:50%; width:18px; height:18px; font-size:13px; }
-#blazor-error-ui .dismiss { position:static; color:white; background:#214b5a; border:1px solid #52c5bb; border-radius:11px; width:42px; height:42px; font-size:22px; }
+.interface-failure strong { display:flex; align-items:center; margin-right:auto; font:650 16px/1.25 "Segoe UI Variable Text","Segoe UI",sans-serif; }
+#blazor-error-ui .dismiss { position:static; padding:0; width:42px; min-height:42px; }
+.prism.missing-view a.prism-button:hover, #blazor-error-ui :is(.reload,.dismiss):hover { filter:brightness(1.15); }

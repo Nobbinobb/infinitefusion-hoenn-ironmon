@@ -8,15 +8,46 @@ namespace Ironmon.Tracker.App.Components.Common.Moves;
 /// </summary>
 public partial class MoveAccessTabs
 {
-    private const int _pageSize = 15;
+    private const int _pageSize = 8;
+    private const int _filteredPageSize = 7;
     private const string _scrollPage = "ironmonTrackerUi.scrollMoveAccess";
-    private readonly PaginationState _pagination = new(_pageSize);
+    private readonly Dictionary<string, PaginationState> _pages = new(StringComparer.Ordinal)
+    {
+        [MoveAccessTabIds.Learnset] = new(_pageSize),
+        [MoveAccessTabIds.Egg] = new(_pageSize),
+        [MoveAccessTabIds.Machine] = new(_pageSize),
+        [MoveAccessTabIds.Tutor] = new(_pageSize),
+        [MoveAccessTabIds.PartnerMachine] = new(_filteredPageSize)
+    };
     private ElementReference _element;
     private bool _scrollToTop;
+    private bool _showSources;
+
+    /// <summary>
+    /// Gets or sets the name shown above the move source counts.
+    /// </summary>
+    [Parameter]
+    public string? SpeciesName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the displayed fusion components, when supplied with the overview.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<PokemonRelationSnapshot>? FusionBases { get; set; }
     private string _partnerMachineQuery = string.Empty;
     private IReadOnlyList<MoveAccessEntrySnapshot> _matchingPartnerMachines = [];
     private string _selectedTab = MoveAccessTabIds.Learnset;
     private MoveAccessEntrySnapshot? _selectedMove;
+
+    /// <summary>
+    /// Gets the page retained for the current channel of this species.
+    /// </summary>
+    private PaginationState CurrentPage => _pages[_selectedTab];
+
+    /// <summary>
+    /// Gets whether this channel has a visible source column with at least one label.
+    /// </summary>
+    private bool ShowSourceHeading => _selectedTab != MoveAccessTabIds.PartnerMachine && GetRows().Any(move => !string.IsNullOrWhiteSpace(move.SourceLabel));
 
     /// <summary>
     /// Gets the browser runtime used to reveal the start of each move page.
@@ -39,7 +70,7 @@ public partial class MoveAccessTabs
             SelectTab(MoveAccessTabIds.Learnset);
 
         UpdateMatchingPartnerMachines();
-        _pagination.Clamp(GetRows().Count);
+        CurrentPage.Clamp(GetRows().Count);
     }
 
     /// <summary>
@@ -63,6 +94,12 @@ public partial class MoveAccessTabs
     }
 
     /// <summary>
+    /// Clears the compatibility search and returns to the first results page.
+    /// </summary>
+    private void ClearPartnerMachineFilter()
+        => FilterPartnerMachines(new ChangeEventArgs());
+
+    /// <summary>
     /// Filters Adaptive Machine compatibility by machine number, move name, type, or damage category.
     /// </summary>
     /// <param name="args">The search input.</param>
@@ -70,7 +107,7 @@ public partial class MoveAccessTabs
     {
         _partnerMachineQuery = args.Value?.ToString() ?? string.Empty;
         UpdateMatchingPartnerMachines();
-        _pagination.Reset();
+        _pages[MoveAccessTabIds.PartnerMachine].Reset();
     }
 
     /// <summary>
@@ -101,21 +138,12 @@ public partial class MoveAccessTabs
     }
 
     /// <summary>
-    /// Opens the preceding page of moves.
+    /// Displays a page without changing the saved positions in other channels.
     /// </summary>
-    private void PreviousPage()
+    /// <param name="index">The requested zero-based page index.</param>
+    private void SelectPage(int index)
     {
-        _pagination.Previous();
-        _selectedMove = null;
-        _scrollToTop = true;
-    }
-
-    /// <summary>
-    /// Opens the following page without passing the final move.
-    /// </summary>
-    private void NextPage()
-    {
-        _pagination.Next(GetRows().Count);
+        CurrentPage.Select(Math.Clamp(index, 0, CurrentPage.GetMaximumPage(GetRows().Count)));
         _selectedMove = null;
         _scrollToTop = true;
     }
@@ -128,7 +156,7 @@ public partial class MoveAccessTabs
     {
         _selectedTab = tab;
         _selectedMove = null;
-        _pagination.Reset();
+        CurrentPage.Clamp(GetRows().Count);
         _scrollToTop = true;
     }
 
@@ -164,7 +192,7 @@ public partial class MoveAccessTabs
     {
         return _selectedTab switch
         {
-            MoveAccessTabIds.PartnerMachine => Text["Common.MoveAccess.PartnerMachines"],
+            MoveAccessTabIds.PartnerMachine => Text["Common.MoveAccess.TmTrCompatibilityHeading"],
             MoveAccessTabIds.Egg => Text["Common.MoveAccess.EggMovesHeading"],
             MoveAccessTabIds.Machine => Text["Common.MoveAccess.TmTrCompatibilityHeading"],
             MoveAccessTabIds.Tutor => Text["Common.MoveAccess.SupportedTutorMovesHeading"],
@@ -188,8 +216,20 @@ public partial class MoveAccessTabs
         if (!string.IsNullOrWhiteSpace(move.TutorName))
             return move.TutorName;
 
-        return Text["Common.MoveAccess.EggMove"];
+        return Text["Common.MoveAccess.Egg"];
     }
+
+    /// <summary>
+    /// Opens the move source breakdown for the displayed species.
+    /// </summary>
+    private void OpenSources()
+        => _showSources = true;
+
+    /// <summary>
+    /// Dismisses the breakdown without changing the selected move channel.
+    /// </summary>
+    private void CloseSources()
+        => _showSources = false;
 
     /// <summary>
     /// Opens full information for one generated move.

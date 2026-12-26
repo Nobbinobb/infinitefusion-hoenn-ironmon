@@ -1,14 +1,7 @@
 <section class="lookup-relations fusion-search" aria-label="@Text["Lookup.Fusion.IronmonFusionSearch"]">
-    <header>
-        <div>
-            <p class="section-label">@Text["Lookup.Fusion.IronmonFusionsHeading"]</p>
-            <span>@Text["Lookup.Fusion.FusionSearchDescription"]</span>
-        </div>
-    </header>
-
     <SpeciesSearchField @bind-Value="_query" @bind-Value:after="QueryChangedAsync" Disabled="@_loading"
-                        Placeholder="@Text["Lookup.Fusion.SearchSecondMaterial"]" Label="@Text["Lookup.Fusion.SecondFusionMaterial"]"
-                        ActionLabel="@Text[string.IsNullOrWhiteSpace(_query) ? "Prism.Research.Browse" : "Lookup.Fusion.Search"]" Search="SearchAsync" />
+                        Placeholder="@(_materialTotal > 0 ? Text["Prism.Research.SearchAllMaterials", _materialTotal] : Text["Lookup.Fusion.SearchSecondMaterial"])" Label="@Text["Lookup.Fusion.SecondFusionMaterial"]"
+                        ActionLabel="@Text["Lookup.Fusion.Search"]" Search="SearchAsync" />
 
     @if (_error is not null)
     {
@@ -25,13 +18,38 @@
 
     @if (_matches.Count > 0 && _outcomes.Count == 0)
     {
+        <p class="research-search-caption">
+            @Text["Prism.Research.ChooseUnfused"]
+            <span>
+                @if (string.IsNullOrWhiteSpace(_query))
+                {
+                    @Text["Prism.Research.AllMaterials", _matchTotal]
+                }
+                else if (_materialTotal > 0)
+                {
+                    @Text["Prism.Research.MaterialMatches", _matchTotal, _materialTotal]
+                }
+                else
+                {
+                    @Text["Prism.Research.MatchCount", _matchTotal]
+                }
+            </span>
+        </p>
         <SpeciesResults Matches="_matches" Total="_matchTotal" MaterialPicker="true" GameRoot="@GameRoot" Disabled="@_loading" Selected="SelectMaterialAsync" />
-        <PageNavigator State="_searchPagination" Total="_matchTotal" Label="@Text["Lookup.Fusion.FusionMaterialSearchPages"]" Previous="PreviousPageAsync" Next="NextPageAsync" Disabled="@_loading" />
+        @if (_matchTotal > _searchPagination.PageSize)
+        {
+            <PagingControls Label="@Text["Lookup.Fusion.FusionMaterialSearchPages"]" RangeText="@MaterialPageRange"
+                            PreviousDisabled="@(_loading || !_searchPagination.HasPrevious)" NextDisabled="@(_loading || !_searchPagination.HasNext(_matchTotal, _matches.Count))"
+                            Previous="() => SearchPageAsync(_searchPagination.PageIndex - 1)" Next="() => SearchPageAsync(_searchPagination.PageIndex + 1)" />
+        }
     }
 
     @if (_outcomes.Count > 0)
     {
-        <button type="button" class="tracker-base-button" @onclick="ChangeMaterial">@Text["Prism.Research.ChangeMaterial"]</button>
+        <header>
+            <strong>@Text["Lookup.Fusion.IronmonFusionResults"]</strong>
+            <button type="button" class="research-all-pairs" @onclick="ChangeMaterial">@Text["Prism.Research.ChangeMaterial"]</button>
+        </header>
         <div class="fusion-outcomes" aria-label="@Text["Lookup.Fusion.IronmonFusionResults"]">
             @foreach (FusionOutcomeSnapshot outcome in _outcomes)
             {

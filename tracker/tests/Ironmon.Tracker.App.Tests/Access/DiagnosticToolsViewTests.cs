@@ -32,6 +32,9 @@ public sealed class DiagnosticToolsViewTests
     private const string _resourceName = "Ironmon.Tracker.App.Resources.Localization.TrackerResources";
     private const string _applyState = "ApplyState";
     private const string _clear = "ClearAsync";
+    private const string _open = "Open";
+    private const string _handleInput = "HandleInput";
+    private const string _handleKeyDown = "HandleKeyDown";
     private const string _changeMove = "SetMoveSelectionAsync";
     private const string _clearHistory = "ClearHistory";
     private const string _moveId = "SHADOWBALL";
@@ -158,6 +161,44 @@ public sealed class DiagnosticToolsViewTests
     }
 
     /// <summary>
+    /// Browses the complete catalog, cancels a search without side effects, and commits only a match.
+    /// </summary>
+    /// <returns>A task representing the catalog interactions.</returns>
+    [Fact]
+    public async Task CatalogPickerBrowsesAndFiltersWithoutChangingTheSelectionUntilCommit()
+    {
+        DebugDevelopmentCatalogEntry[] options = [new() { Id = _moveId, Name = _moveName },
+            .. Enumerable.Range(1, 10).Select(index => new DebugDevelopmentCatalogEntry { Id = $"MOVE{index}", Name = $"Move {index}" })];
+        string? selected = _moveId;
+        await RenderAsync<DevelopmentCatalogPicker>(new()
+        {
+            [nameof(DevelopmentCatalogPicker.Options)] = options,
+            [nameof(DevelopmentCatalogPicker.SelectedId)] = selected,
+            [nameof(DevelopmentCatalogPicker.ClearSelectionOnInput)] = false,
+            [nameof(DevelopmentCatalogPicker.AriaLabel)] = "Move 1",
+            [nameof(DevelopmentCatalogPicker.Placeholder)] = "Find a move",
+            [nameof(DevelopmentCatalogPicker.SelectedIdChanged)] = EventCallback.Factory.Create<string?>(this, value => { selected = value; })
+        }, false, async (component, html) =>
+        {
+            await InvokeAsync(component, _open);
+            Assert.Contains("aria-selected=\"true\"", html());
+            Assert.Contains(">Move 10<", html());
+            await InvokeAsync(component, _handleInput, new ChangeEventArgs { Value = "move10" });
+            Assert.DoesNotContain("aria-selected=\"true\"", html());
+            Assert.Contains(">Move 10<", html());
+            await InvokeAsync(component, _handleKeyDown, new KeyboardEventArgs { Key = "Escape" });
+            Assert.Equal(_moveId, selected);
+            Assert.Contains("value=\"Shadow Ball\"", html());
+            Assert.DoesNotContain("role=\"listbox\"", html());
+            await InvokeAsync(component, _open);
+            await InvokeAsync(component, _handleInput, new ChangeEventArgs { Value = "move 10" });
+            await InvokeAsync(component, _handleKeyDown, new KeyboardEventArgs { Key = "Enter" });
+            Assert.Equal("MOVE10", selected);
+            Assert.DoesNotContain("role=\"listbox\"", html());
+        });
+    }
+
+    /// <summary>
     /// Emits one null selection from an explicit clear action while respecting disabled state.
     /// </summary>
     /// <param name="disabled">Whether the picker is disabled during a request.</param>
@@ -197,7 +238,7 @@ public sealed class DiagnosticToolsViewTests
     {
         await RenderAsync<DebugProtocolDiagnostics>([], authorized, async (component, html) =>
         {
-            Assert.Equal(authorized, html().Contains("Current connection state", StringComparison.Ordinal));
+            Assert.Equal(authorized, html().Contains("Connection state", StringComparison.Ordinal));
             Assert.Equal(authorized, html().Contains(_entryValue, StringComparison.Ordinal));
             Assert.Equal(authorized, html().Contains("Export report", StringComparison.Ordinal));
             if (!authorized)
@@ -206,7 +247,7 @@ public sealed class DiagnosticToolsViewTests
             Assert.Contains("1 retained", html());
             await InvokeAsync(component, _clearHistory);
             Assert.Contains("0 retained", html());
-            Assert.Contains("Current connection state", html());
+            Assert.Contains("Connection state", html());
             Assert.DoesNotContain(_entryValue, html());
         });
     }

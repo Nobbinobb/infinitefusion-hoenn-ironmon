@@ -2,7 +2,11 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 
 <article class="tracker-base-lookup-trainer" data-lookup-anchor="@Trainer.EntryId">
-    <header><strong>@Trainer.TrainerType @Trainer.TrainerName</strong><CompletionStatus Complete="Trainer.Defeated" Label="@(Trainer.Defeated ? Text["Lookup.Areas.Defeated"] : Text["Lookup.Areas.NotDefeated"])" /></header>
+    @if (TrainerPortrait is not null)
+    {
+        <img class="lookup-trainer-portrait" src="@TrainerPortrait" alt="" />
+    }
+    <header><strong><span>@Trainer.TrainerType</span> @Trainer.TrainerName</strong><CompletionStatus Complete="Trainer.Defeated" Label="@(Trainer.Defeated ? Text["Lookup.Areas.Defeated"] : Text["Lookup.Areas.NotDefeated"])" /></header>
     @if (Trainer.DetailsRevealed && Trainer.Party.Count > 0)
     {
         <div class="tracker-base-lookup-party">
@@ -18,14 +22,28 @@
                         </button>
                         @if (CanLookupPokemon)
                         {
-                            <button type="button" class="tracker-base-lookup-party-link" aria-label="@Text["Lookup.Trainer.OpenPokemon", pokemon.SpeciesName]" @onclick="() => OpenPokemonAsync(pokemon)"><UiIcon Kind="UiIconKind.ArrowUpRight" /></button>
+                            <button type="button" class="tracker-base-lookup-party-link" title="@Text["Lookup.Trainer.OpenPokemon", pokemon.SpeciesName]" aria-label="@Text["Lookup.Trainer.OpenPokemon", pokemon.SpeciesName]" @onclick="() => OpenPokemonAsync(pokemon)"></button>
                         }
                     </div>
                 }
                 @if (members.FirstOrDefault(pokemon => pokemon.Slot == _selectedSlot) is AreaTrainerPokemonPayload selected)
                 {
                     <section class="tracker-base-lookup-battle-set" aria-label="@Text["Lookup.Trainer.BattleSet", selected.SpeciesName]">
-                        <header><strong>@Text["Lookup.Trainer.BattleSet", selected.SpeciesName]</strong><small>@Text["Lookup.Areas.Level", selected.Level]</small></header>
+                        <header>
+                            @if (CanLookupPokemon && !Archive)
+                            {
+                                <button type="button" class="trainer-species-name" title="@Text["Lookup.Trainer.OpenPokemon", selected.SpeciesName]" aria-label="@Text["Lookup.Trainer.OpenPokemon", selected.SpeciesName]" @onclick="() => OpenPokemonAsync(selected)"><strong>@selected.SpeciesName</strong></button>
+                            }
+                            else
+                            {
+                                <strong>@selected.SpeciesName</strong>
+                            }
+                            <small>@Text["Lookup.Areas.Level", selected.Level]</small>
+                            @if (CanLookupPokemon && Archive)
+                            {
+                                <button type="button" class="tracker-base-button tracker-base-lookup-set-link" @onclick="() => OpenPokemonAsync(selected)">@Text["Prism.Research.Details"]<UiIcon Kind="UiIconKind.ArrowUpRight" /></button>
+                            }
+                        </header>
                         @if (CanViewAbilities && selected.AbilitiesRevealed)
                         {
                             <div class="tracker-base-lookup-battle-ability"><span>@Text[selected.Abilities.Count > 1 ? "Lookup.Trainer.PossibleAbilities" : "Debug.Overview.Ability"]</span>
@@ -42,6 +60,7 @@
                         }
                         @if (CanViewMoves && selected.MovesRevealed)
                         {
+                            <div class="encounter-move-heading">@Text["Prism.Lookup.EquippedMoves"]</div>
                             <div class="tracker-base-lookup-battle-moves">
                                 @foreach (AreaTrainerMovePayload move in selected.Moves)
                                 {
@@ -58,7 +77,6 @@
                         {
                             <p class="tracker-base-lookup-set-effect" role="status">@_description</p>
                         }
-                        <button type="button" class="tracker-base-button tracker-base-lookup-set-link" disabled="@(!CanLookupPokemon)" @onclick="() => OpenPokemonAsync(selected)">@Text[CanLookupPokemon ? "Lookup.Trainer.PokemonLookup" : "Lookup.Trainer.LookupRestricted"]<UiIcon Kind="UiIconKind.ArrowUpRight" /></button>
                     </section>
                 }
             }
@@ -66,13 +84,13 @@
     }
     else
     {
-        <p class="tracker-base-lookup-party-count">@Text["Lookup.Areas.PokemonCount", Trainer.PartySize]</p>
+        <p class="tracker-base-lookup-party-count tracker-sr-only">@Text["Lookup.Areas.PokemonCount", Trainer.PartySize]</p>
         <div class="tracker-base-lookup-party">
             @foreach (int slot in Enumerable.Range(1, Trainer.PartySize))
             {
                 <div class="tracker-base-lookup-party-member">
                     <span class="tracker-base-lookup-mystery" aria-hidden="true">?</span>
-                    <div><strong>@Text["Lookup.Areas.UnknownPokemon"]</strong><small>@Text["Lookup.Areas.Slot", slot]</small></div>
+                    <div><strong class="tracker-sr-only">@Text["Lookup.Areas.UnknownPokemon"]</strong><small>@Text["Lookup.Areas.Slot", slot]</small></div>
                 </div>
             }
         </div>

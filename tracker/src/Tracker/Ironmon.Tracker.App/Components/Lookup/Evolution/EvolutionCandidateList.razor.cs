@@ -26,7 +26,28 @@ public partial class EvolutionCandidateList : IDisposable
     /// <summary>
     /// Gets whether the name filter should be visible for the current list.
     /// </summary>
-    private bool ShowFilter => AlwaysShowFilter || _unfilteredTotal >= TrackerProtocol.EvolutionCandidatePageSize;
+    private bool ShowFilter => !IsFinalStage && (AlwaysShowFilter || _unfilteredTotal >= 7);
+
+    /// <summary>
+    /// Gets the visible match count, retaining the original size of a filtered list.
+    /// </summary>
+    private string CandidateHeading => !_hasLoadedPage ? Heading
+        : IsFinalStage ? Text["Prism.Candidates.Final"].Value
+        : _appliedQuery.Length > 0 && _unfilteredTotal > _total
+            ? Text["Prism.Candidates.Filtered", _total, _unfilteredTotal].Value
+            : _total == 1 ? Text["Prism.Candidates.One"].Value : Text["Prism.Candidates.Count", _total].Value;
+
+    /// <summary>
+    /// A successful unfiltered response with no targets is distinct from a search with no matches.
+    /// </summary>
+    private bool IsFinalStage
+        => _hasLoadedPage && !_loading && _error is null && _total == 0 && _appliedQuery.Length == 0;
+
+    /// <summary>
+    /// Gets or sets the displayed source species for the final-stage message.
+    /// </summary>
+    [Parameter]
+    public string? SourceName { get; set; }
 
     /// <summary>
     /// Gets or initializes the active game request client.
@@ -105,6 +126,12 @@ public partial class EvolutionCandidateList : IDisposable
     /// </summary>
     [Parameter]
     public EventCallback GraphOpened { get; set; }
+
+    /// <summary>
+    /// Gets or sets the action that presents the current species' evolution rules.
+    /// </summary>
+    [Parameter]
+    public EventCallback RulesOpened { get; set; }
 
     /// <summary>
     /// Gets or sets the callback invoked when a candidate is selected.

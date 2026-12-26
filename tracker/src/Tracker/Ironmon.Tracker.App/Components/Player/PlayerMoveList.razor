@@ -15,7 +15,7 @@
                      PowerPresentation="@move.PowerPresentation"
                      Accuracy="@move.Accuracy"
                      AccuracyStage="@(Player?.StatStages.Accuracy ?? 0)"
-                     TargetEvasionStage="@TargetEvasionStage"
+                     TargetEvasionStage="@MovePresentation.EffectiveEvasion(move.Id, TargetEvasionStage)"
                      Selected="() => SelectMove(move)" />
     </Row>
 </BattleMoveList>
@@ -25,6 +25,7 @@
 
     <MoveDetailPanel HighlightedPosition="@HighlightedPosition" Stab="@MovePresentation.HasStab(_selectedMove.Type, _selectedMove.Category, Player?.Types)" Name="@_selectedMove.Name"
                      Type="@_selectedMove.Type"
+                     MoveId="@_selectedMove.Id"
                      Targets="@(DetailTargets ?? Targets)"
                      CurrentPp="@_selectedMove.CurrentPp" TotalPp="@_selectedMove.TotalPp"
                      GameRoot="@GameRoot"

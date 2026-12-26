@@ -15,6 +15,8 @@ public partial class DebugInspector : IDisposable
     private DebugRunDiagnosticsSnapshot? _diagnostics;
     private IReadOnlyList<DebugInspectorPage> _visiblePages = [];
     private string _selectedTarget = DebugTargetIds.Player;
+    private readonly NavigationHistory<string> _inspectionHistory = new();
+    private string? _lastInspectedTarget;
     private string? _requestedLookupSpeciesId;
     private string? _error;
     private bool _loading;
@@ -34,6 +36,12 @@ public partial class DebugInspector : IDisposable
     /// </summary>
     [Parameter]
     public bool ShowHeading { get; set; } = true;
+
+    /// <summary>
+    /// Returns to diagnostic access when the active grant has no inspector pages.
+    /// </summary>
+    [Parameter]
+    public EventCallback AccessRequested { get; set; }
 
     /// <summary>
     /// Gets the selected Development runner while its saved roster identity exists.
@@ -189,6 +197,12 @@ public partial class DebugInspector : IDisposable
         }
 
         bool targetChanged = EnsureSelectedTargetAvailable();
+        if (targetChanged || (_inspectionHistory.TryPeekBack(out string? back) && !IsTargetAvailable(back))
+            || (_inspectionHistory.TryPeekForward(out string? forward) && !IsTargetAvailable(forward)))
+        {
+            ClearInspectionHistory();
+        }
+
         bool selectedChanged = targetChanged || SelectedSnapshotChanged();
         _observedPlayer = InspectedPlayer;
         _observedEnemies = Enemies;
@@ -310,17 +324,67 @@ public partial class DebugInspector : IDisposable
     /// <returns>A task representing the inspection and lookup requests.</returns>
     private async Task SelectTarget(string selectedTarget)
     {
-        if (_loading || !CanShowCurrentPokemon)
+        string? previous = _lastInspectedTarget;
+        if (!await LoadTargetAsync(selectedTarget))
             return;
 
+        if (previous is not null && previous != selectedTarget && IsTargetAvailable(previous))
+            _inspectionHistory.RecordNavigation(previous);
+
+        _lastInspectedTarget = selectedTarget;
+    }
+
+    /// <summary>
+    /// Revisits an inspected party member or battle position using current, authorized data.
+    /// </summary>
+    /// <param name="forward">Whether to visit the next target instead of the previous one.</param>
+    /// <returns>A task representing the fresh inspection request.</returns>
+    private async Task RevisitTargetAsync(bool forward)
+    {
+        bool found = forward ? _inspectionHistory.TryPeekForward(out string? target) : _inspectionHistory.TryPeekBack(out target);
+        string previous = _selectedTarget;
+        if (!found || target is null || !await LoadTargetAsync(target))
+            return;
+
+        if (forward && _inspectionHistory.CanGoForward)
+        {
+            _inspectionHistory.CommitForward(previous);
+        }
+        else if (!forward && _inspectionHistory.CanGoBack)
+        {
+            _inspectionHistory.CommitBack(previous);
+        }
+
+        _lastInspectedTarget = target;
+    }
+
+    /// <summary>
+    /// Forgets the visited positions when the battle, roster or access changes.
+    /// </summary>
+    private void ClearInspectionHistory()
+    {
+        _inspectionHistory.Clear();
+        _lastInspectedTarget = null;
+    }
+
+    /// <summary>
+    /// Opens a live inspection and checks that its result still belongs to the selected position.
+    /// </summary>
+    /// <param name="selectedTarget">The current party member or enemy position to inspect.</param>
+    /// <returns>Whether both parts of the inspection are available.</returns>
+    private async Task<bool> LoadTargetAsync(string selectedTarget)
+    {
+        if (_loading || !CanShowCurrentPokemon || !IsTargetAvailable(selectedTarget))
+            return false;
+
+        long revision = _accessRevision;
         _selectedTarget = selectedTarget;
-        if (!IsSelectedTargetAvailable())
-            return;
-
         _selectedPage = DebugInspectorPage.Pokemon;
         _observedPlayer = InspectedPlayer;
         _selectedPokemonPage = GetFirstAuthorizedPokemonPage();
         await InspectSelectedAsync();
+        return revision == _accessRevision && _selectedPage == DebugInspectorPage.Pokemon && _selectedTarget == selectedTarget
+            && _error is null && _pokemon is not null && _lookup is not null;
     }
 
     /// <summary>
@@ -500,10 +564,19 @@ public partial class DebugInspector : IDisposable
     /// </summary>
     /// <returns><see langword="true"/> when the selected target can be inspected.</returns>
     private bool IsSelectedTargetAvailable()
+        => IsTargetAvailable(_selectedTarget);
+
+    /// <summary>
+    /// Checks the live roster and current access grant before following an inspection link.
+    /// </summary>
+    /// <param name="target">The position requested by the selector or the history controls.</param>
+    /// <returns>Whether that position can still be inspected.</returns>
+    private bool IsTargetAvailable(string target)
     {
-        string[] parts = _selectedTarget.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
+        string[] parts = target.Split(DebugTargetIds.Separator, DebugTargetIds.EnemySegmentCount);
         if (parts[0] == DebugTargetIds.Player)
-            return InspectedPlayer is not null && CanInspectPlayer;
+            return CanInspectPlayer && (target == DebugTargetIds.Player ? Player is not null
+                : Roster?.Members.Any(member => DebugTargetIds.CreatePlayer(member) == target) == true);
 
         return parts[0] == DebugTargetIds.Enemy
             && Connection.HasDiagnosticCapability(DiagnosticCapabilities.PokemonCurrentEnemies)
@@ -598,6 +671,7 @@ public partial class DebugInspector : IDisposable
         }
 
         _accessRevision++;
+        ClearInspectionHistory();
         _inspectionCancellation?.Cancel();
         _pokemon = null;
         _lookup = null;

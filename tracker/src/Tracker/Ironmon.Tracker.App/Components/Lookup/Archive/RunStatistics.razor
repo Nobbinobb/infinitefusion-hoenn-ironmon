@@ -1,11 +1,7 @@
 <section class="tracker-base-archive-surface tracker-base-archive-stats" aria-label="@Text["Lookup.Statistics.Heading"]">
     <div class="tracker-base-archive-section-heading">
         <h3>@Text["Lookup.Statistics.Heading"]</h3>
-        @if (Statistics is null)
-        {
-            <small>@Text["Lookup.Statistics.UnavailableShort"]</small>
-        }
-        else
+        @if (Statistics is not null)
         {
             <nav class="tracker-base-archive-stat-tabs" role="tablist" aria-label="@Text["Lookup.Statistics.Sections"]">
                 @foreach (RunStatisticsSection section in Enum.GetValues<RunStatisticsSection>())
@@ -17,7 +13,7 @@
     </div>
     @if (Statistics is null)
     {
-        <div class="tracker-base-archive-empty"><h3>@Text["Lookup.Statistics.Unavailable"]</h3><p>@Text["Lookup.Statistics.UnavailableDescription"]</p></div>
+        <p class="archive-no-stats">@Text["Prism.History.NoStats"]</p>
     }
     else
     {
@@ -41,16 +37,16 @@
         <div role="tabpanel" hidden="@(_selectedSection != RunStatisticsSection.Items)">
             <div class="tracker-base-archive-items-totals">
                 <div><strong>@Statistics.ItemsUsed</strong><small>@Text["Lookup.Statistics.ItemsUsed"]</small></div>
-                <div><strong>@Statistics.TotalItemHealing</strong><small>@Text["Lookup.Statistics.TotalHealing"]</small></div>
-                <div><strong>@Statistics.WastedItemHealing</strong><small>@Text["Lookup.Statistics.WastedHealing"]</small></div>
+                <div><strong>@Text["Prism.History.Hp", Statistics.TotalItemHealing]</strong><small>@Text["Lookup.Statistics.TotalHealing"]</small></div>
+                <div><strong>@Text["Prism.History.Hp", Statistics.WastedItemHealing]</strong><small>@Text["Lookup.Statistics.WastedHealing"]</small></div>
             </div>
             <ul class="tracker-base-archive-item-usage" aria-label="@Text["Redesign.Archive.ItemUsage"]">
                 @foreach (ArchivedItemUsage item in _items.GetPage(_usage))
                 {
-                    <li class="tracker-base-archive-used-item"><span class="tracker-base-archive-used-item-icon" title="@Text[ItemCategoryPresentation.GetLabelKey(item.Category)]"><UiIcon Kind="@ItemCategoryPresentation.GetIcon(item.Category)" /></span><span class="tracker-base-archive-used-item-name">@item.Name</span><strong class="tracker-base-archive-used-item-count">@item.Count</strong></li>
+                    <li class="tracker-base-archive-used-item"><span class="tracker-base-archive-used-item-icon" data-category="@ItemCategoryPresentation.GetIcon(item.Category)" title="@Text[ItemCategoryPresentation.GetLabelKey(item.Category)]"><UiIcon Kind="@ItemCategoryPresentation.GetIcon(item.Category)" /></span><span class="tracker-base-archive-used-item-name">@item.Name</span><strong class="tracker-base-archive-used-item-count">×@item.Count</strong></li>
                 }
             </ul>
-            <PageNavigator State="_items" Total="_usage.Count" Label="@Text["Redesign.Archive.ItemUsage"]" Previous="_items.Previous" Next="() => _items.Next(_usage.Count)" />
+            <ArchivePager State="_items" Total="_usage.Count" Compact="true" Label="@Text["Redesign.Archive.ItemUsage"]" Changed="StateHasChanged" />
             @if (_usage.Count == 0)
             {
                 <p class="tracker-base-archive-note">@Text["Lookup.Statistics.None"]</p>

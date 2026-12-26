@@ -366,6 +366,7 @@ Assert.Contains("Sound", open);
             TypeMatchups =
             [
                 new() { Type = _fireType, Name = "Fire", BaseMultiplier = 2, Multiplier = 2, PhysicalMin = 1, PhysicalMax = 1, SpecialMin = 1, SpecialMax = 1 },
+                new() { Type = "ICE", Name = "Ice", BaseMultiplier = 2, Multiplier = 2, PhysicalMin = 1, PhysicalMax = 1, SpecialMin = 1, SpecialMax = 1 },
                 new() { Type = _normalType, Name = "Normal", BaseMultiplier = 1, Multiplier = 1 },
                 new() { Type = _rockType, Name = "Rock", BaseMultiplier = 2, Multiplier = 2, PhysicalMin = 1, PhysicalMax = 1, SpecialMin = 2, SpecialMax = 2 },
                 new() { Type = _waterType, Name = "Water", BaseMultiplier = 1, Multiplier = 1, PhysicalMin = 0.5m, PhysicalMax = 1, SpecialMin = 0.5m, SpecialMax = 1 }
@@ -383,7 +384,10 @@ Assert.Contains("Sound", open);
             string html = WebUtility.HtmlDecode(view.ToHtmlString());
             Assert.DoesNotContain("Halves Fire and Ice damage.", html);
             Assert.DoesNotContain("Thick Fat", html);
-            Assert.Contains(">Fire</span>", html);
+            string fireRow = Assert.Single(html.Split("</tr>"), row => row.Contains(">Fire</span>", StringComparison.Ordinal));
+            Assert.Contains(">Ice</span>", fireRow);
+            Assert.DoesNotContain(">Normal</span>", fireRow);
+            Assert.DoesNotContain(">Rock</span>", fireRow);
             Assert.Contains(">Normal</span>", html);
             Assert.True(html.IndexOf(">Water</span>", StringComparison.Ordinal) < html.IndexOf(">Normal</span>", StringComparison.Ordinal));
             Assert.True(html.IndexOf(">Normal</span>", StringComparison.Ordinal) < html.IndexOf(">Rock</span>", StringComparison.Ordinal));

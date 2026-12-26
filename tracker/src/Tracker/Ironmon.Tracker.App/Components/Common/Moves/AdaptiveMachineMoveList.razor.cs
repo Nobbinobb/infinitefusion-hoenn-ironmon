@@ -10,6 +10,12 @@ public partial class AdaptiveMachineMoveList
     private MoveAccessEntrySnapshot? _selectedMove;
 
     /// <summary>
+    /// Gets or sets whether to show the set disc alongside the heading.
+    /// </summary>
+    [Parameter]
+    public bool ShowDisc { get; set; }
+
+    /// <summary>
     /// Gets or sets the localized move table heading.
     /// </summary>
     [Parameter, EditorRequired]

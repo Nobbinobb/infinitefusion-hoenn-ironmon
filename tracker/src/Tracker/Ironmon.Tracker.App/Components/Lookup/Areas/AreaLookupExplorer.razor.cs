@@ -37,6 +37,7 @@ public partial class AreaLookupExplorer : IDisposable
     private string? _error;
     private bool _loadingSummaries;
     private string? _selectedPokemonId;
+    private string? _selectedTrainerId;
     private string? _returnEntryId;
     private AreaEncounterSpecies? _selectedEncounter;
     private long _observedAbilityRevision;
@@ -309,6 +310,13 @@ public partial class AreaLookupExplorer : IDisposable
     /// <returns>A task representing optional detail loading.</returns>
     private async Task ToggleAreaAsync(string areaId)
     {
+        if (_selectedTrainerId is not null && _expandedAreas.Contains(areaId))
+        {
+            _pendingScrollKey = _selectedTrainerId;
+            _selectedTrainerId = null;
+            return;
+        }
+
         ClearControls();
         if (!_expandedAreas.Contains(areaId))
             _expandedAreas.Clear();
@@ -440,6 +448,7 @@ public partial class AreaLookupExplorer : IDisposable
     private void ResetAreaNavigation()
     {
         ClearControls();
+        _selectedTrainerId = null;
         _selectedPokemonId = null;
         _returnEntryId = null;
         _selectedEncounter = null;
@@ -565,6 +574,30 @@ public partial class AreaLookupExplorer : IDisposable
     }
 
     /// <summary>
+    /// Resolves the location and reciprocal partner for the current observation.
+    /// </summary>
+    /// <returns>The selected species with its available labels, or null when no observation is open.</returns>
+    private (AreaEncounterSpecies Member, string? Location, string? PartnerName)? GetSelectedObservation()
+    {
+        if (_selectedEncounter is not { } member)
+            return null;
+
+        var source = GetDirectoryRows().FirstOrDefault(row => row.Expanded && row.SelectedEnvironment is not null);
+        string? location = source.SelectedEnvironment is { } environment
+            ? $"{source.Summary.Name} · {GetEnvironmentName(environment.Key)}"
+            : null;
+        string? partnerName = source.Page?.CatchPartners.GetValueOrDefault(member.SpeciesId)?.SpeciesName;
+        if (member.Partner && source.Page is { } page && _returnEntryId is { } entryId)
+        {
+            var encounter = page.Encounters.FirstOrDefault(entry => entry.EntryId == entryId);
+            var fusion = page.EncounterFusions.FirstOrDefault(entry => entry.EntryId == entryId);
+            partnerName = AreaEncounterSpecies.From(encounter, fusion, null)?.Name;
+        }
+
+        return (member, location, partnerName);
+    }
+
+    /// <summary>
     /// Resolves the selected environment and its cached page for each displayed area.
     /// </summary>
     /// <returns>Directory rows with the expansion and loading context for the current page.</returns>
@@ -606,6 +639,77 @@ public partial class AreaLookupExplorer : IDisposable
         => _expandedAreas.Count > 0 ? [.. areas.Where(area => IsExpanded(area.AreaId))] : _areaPagination.GetPage(areas);
 
     /// <summary>
+    /// Selects the visible trainer cards and keeps the area pager within the available pages.
+    /// </summary>
+    /// <param name="areaId">The directory entry owning the pager.</param>
+    /// <param name="detail">The loaded details for this area.</param>
+    /// <returns>The trainer page and its navigation state, or null for a different category.</returns>
+    private (IReadOnlyList<AreaTrainerEntryPayload> Entries, PaginationState Pagination, int PageCount)? GetTrainerPage(string areaId, AreaLookupDetailResponsePayload detail)
+    {
+        if (_selectedCategory != AreaContentCategory.Trainer)
+            return null;
+
+        var pages = GetTrainerPages(detail.Trainers);
+        PaginationState pagination = GetDetailPagination(areaId);
+        pagination.Clamp(pages.Count);
+        return (pages[pagination.PageIndex], pagination, pages.Count);
+    }
+
+    /// <summary>
+    /// Groups complete trainer cards by the number of two-column party rows that fit in the viewport.
+    /// </summary>
+    /// <param name="trainers">The trainers in the selected area, in display order.</param>
+    /// <returns>Pages of intact parties, including one empty page when the area has no trainers.</returns>
+    private List<List<AreaTrainerEntryPayload>> GetTrainerPages(IReadOnlyList<AreaTrainerEntryPayload> trainers)
+    {
+        const int cardGap = 10;
+        const int pagerHeight = 53;
+        int available = Recipe is null ? 572 : 518;
+        int totalHeight = -cardGap;
+        int pageHeight = -cardGap;
+        List<List<AreaTrainerEntryPayload>> pages = [[]];
+        foreach (AreaTrainerEntryPayload trainer in trainers)
+        {
+            int height = GetTrainerCardHeight(trainer) + cardGap;
+            totalHeight += height;
+            if (pageHeight + height > available && pages[^1].Count > 0)
+            {
+                pages.Add([]);
+                pageHeight = -cardGap;
+            }
+            pages[^1].Add(trainer);
+            pageHeight += height;
+        }
+
+        if (pages.Count > 1 && totalHeight <= available + pagerHeight)
+            return [[.. trainers]];
+
+        if (pages.Count > 1 && pages[^1].Count == 1 && pages[^2].Count > 2)
+        {
+            AreaTrainerEntryPayload previous = pages[^2][^1];
+            if (pageHeight + GetTrainerCardHeight(previous) + cardGap <= available)
+            {
+                pages[^2].RemoveAt(pages[^2].Count - 1);
+                pages[^1].Insert(0, previous);
+            }
+        }
+        return pages;
+    }
+
+    /// <summary>
+    /// Estimates the height of a trainer card at the standard two-column width.
+    /// </summary>
+    /// <param name="trainer">The trainer whose party will be displayed.</param>
+    /// <returns>The height of the heading and party rows in logical pixels.</returns>
+    private static int GetTrainerCardHeight(AreaTrainerEntryPayload trainer)
+    {
+        const int rowHeight = 76;
+        const int headingHeight = 55;
+        int size = trainer.DetailsRevealed && trainer.Party.Count > 0 ? trainer.Party.Count : trainer.PartySize;
+        return headingHeight + rowHeight * Math.Max(1, (size + 1) / 2);
+    }
+
+    /// <summary>
     /// Gets the current detail page for one expanded area.
     /// </summary>
     /// <typeparam name="T">The area-entry type.</typeparam>
@@ -618,67 +722,37 @@ public partial class AreaLookupExplorer : IDisposable
     }
 
     /// <summary>
-    /// Selects the previous area-summary page.
+    /// Selects an area summary page and returns to the top of the list.
     /// </summary>
-    private void PreviousAreaPage()
+    /// <param name="index">The zero-based page index.</param>
+    private void SelectAreaPage(int index)
     {
-        _areaPagination.Previous();
+        _areaPagination.Select(index);
         _pendingScrollKey = string.Empty;
     }
 
     /// <summary>
-    /// Selects the next area-summary page.
-    /// </summary>
-    /// <param name="areaCount">The total visible area count.</param>
-    private void NextAreaPage(int areaCount)
-    {
-        _areaPagination.Next(areaCount);
-        _pendingScrollKey = string.Empty;
-    }
-
-    /// <summary>
-    /// Selects the previous entry page for one expanded area.
+    /// Selects a local entry page or requests a page of encounters for an expanded area.
     /// </summary>
     /// <param name="areaId">The stable logical area identifier.</param>
+    /// <param name="index">The zero-based page index.</param>
     /// <param name="encounterEnvironment">The encounter environment being paged, or null for a local category page.</param>
-    private async Task PreviousDetailPage(string areaId, string? encounterEnvironment = null)
+    /// <returns>A task representing the page change.</returns>
+    private async Task SelectDetailPage(string areaId, int index, string? encounterEnvironment = null)
     {
         string key = GetDetailKey(areaId, encounterEnvironment);
         PaginationState pagination = GetDetailPagination(areaId, encounterEnvironment);
-        if (_loadingDetails.Contains(key) || !pagination.HasPrevious)
+        if (_loadingDetails.Contains(key) || index == pagination.PageIndex)
             return;
 
         if (_selectedCategory == AreaContentCategory.Encounter)
         {
-            await LoadAreaDetailsAsync(areaId, false, encounterEnvironment, pagination.PageIndex - 1);
+            await LoadAreaDetailsAsync(areaId, false, encounterEnvironment, index);
         }
         else
         {
-            pagination.Previous();
-            _pendingScrollKey = key;
-        }
-    }
-
-    /// <summary>
-    /// Selects the next entry page for one expanded area.
-    /// </summary>
-    /// <param name="areaId">The stable logical area identifier.</param>
-    /// <param name="entryCount">The total entry count.</param>
-    /// <param name="encounterEnvironment">The encounter environment being paged, or null for a local category page.</param>
-    private async Task NextDetailPage(string areaId, int entryCount, string? encounterEnvironment = null)
-    {
-        string key = GetDetailKey(areaId, encounterEnvironment);
-        PaginationState pagination = GetDetailPagination(areaId, encounterEnvironment);
-        if (_loadingDetails.Contains(key) || !pagination.HasNext(entryCount))
-            return;
-
-        if (_selectedCategory == AreaContentCategory.Encounter)
-        {
-            await LoadAreaDetailsAsync(areaId, false, encounterEnvironment, pagination.PageIndex + 1);
-        }
-        else
-        {
-            pagination.Next(entryCount);
+            _selectedTrainerId = null;
+            pagination.Select(index);
             _pendingScrollKey = key;
         }
     }
@@ -700,7 +774,7 @@ public partial class AreaLookupExplorer : IDisposable
         pagination = new PaginationState(_selectedCategory switch
         {
             AreaContentCategory.Item => 7,
-            AreaContentCategory.Trainer => 2,
+            AreaContentCategory.Trainer => 1,
             AreaContentCategory.Encounter => _encounterPageSize,
             _ => _pageSize
         });

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ec-trails" viewBox="0 0 240 302" preserveAspectRatio="none" fill="none">
+        <defs>
+          <linearGradient id="ec-drift" x1="0" y1=".9" x2=".28" y2=".28">
+            <stop stop-color="#5575ef" stop-opacity="0"/><stop offset=".48" stop-color="#92b9ff" stop-opacity=".48"/>
+            <stop offset="1" stop-color="#c5a1f7" stop-opacity=".05"/>
+          </linearGradient>
+          <linearGradient id="ec-trail" x1="0" y1="1" x2=".89" y2="0">
+            <stop stop-color="#72dbf8" stop-opacity=".15"/><stop offset=".32" stop-color="#a1b7ff"/>
+            <stop offset=".78" stop-color="#eda6dc"/><stop offset="1" stop-color="#9479df" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="M-20 240C65 212 112 283 188 85Q211 29 262 7L264 63C164 85 194 290-16 305Z" fill="url(#ec-drift)" opacity=".6"/>
+        <path d="M-24 174C75 94 102 118 155 79S228-7 246-32L95-12C85 67 21 81-24 86Z" fill="url(#ec-drift)" opacity=".36"/>
+        <g stroke="url(#ec-trail)" stroke-width=".8">
+          <path d="M-21 245C70 209 110 288 188 85Q211 29 262 7" opacity=".66"/>
+          <path d="M-8 255C68 218 124 290 191 94Q218 32 258 26" opacity=".24"/>
+          <path d="M-35 178C54 95 92 126 155 79S228-7 246-32" opacity=".56"/>
+          <path d="M-26 144C60 85 119 130 208-24" opacity=".22"/>
+        </g>
+      </svg>

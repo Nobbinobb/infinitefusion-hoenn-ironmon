@@ -1,7 +1,7 @@
 <div class="evolution-candidate-lists">
     @if (HasNormal)
     {
-        <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Normal" Heading="@Text["Redesign.Research.EvolutionCandidates"].Value" AriaLabel="@Text["Lookup.Card.EvolutionCandidates"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
+        <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Normal" Heading="@Text["Redesign.Research.EvolutionCandidates"].Value" AriaLabel="@Text["Lookup.Card.EvolutionCandidates"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" RulesOpened="OpenRules" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
     }
     @if (HasHead || HasBody)
     {
@@ -9,18 +9,56 @@
             @if (HasHead && HasBody)
             {
                 <nav class="evolution-candidate-side-tabs" aria-label="@Text["Lookup.Card.EvolutionCandidates"]" role="tablist">
-                    <button type="button" role="tab" aria-selected="@(_selectedFusionSide == EvolutionCandidateSide.Head ? "true" : "false")" class="@GetSideTabClass(EvolutionCandidateSide.Head)" @onclick="() => SelectFusionSide(EvolutionCandidateSide.Head)">@Text["Redesign.Research.HeadCandidates"]</button>
-                    <button type="button" role="tab" aria-selected="@(_selectedFusionSide == EvolutionCandidateSide.Body ? "true" : "false")" class="@GetSideTabClass(EvolutionCandidateSide.Body)" @onclick="() => SelectFusionSide(EvolutionCandidateSide.Body)">@Text["Redesign.Research.BodyCandidates"]</button>
+                    @foreach (var tab in GetSideTabs())
+                    {
+                        <button type="button" role="tab" aria-selected="@(_selectedFusionSide == tab.Side ? "true" : "false")" class="@GetSideTabClass(tab.Side)" @onclick="() => SelectFusionSide(tab.Side)">
+                            @if (tab.Role is not null)
+                            {
+                                <span>@tab.Prefix<span data-side="@tab.Side">@tab.Role</span>@tab.Suffix</span>
+                            }
+                            else
+                            {
+                                @tab.Prefix
+                            }
+                        </button>
+                    }
                 </nav>
             }
             @if (_selectedFusionSide == EvolutionCandidateSide.Head && HasHead)
             {
-                <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Head" AlwaysShowFilter="true" Heading="@Text["Redesign.Research.HeadEvolutions"].Value" AriaLabel="@Text["Lookup.Card.HeadEvolutionTargets"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
+                <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Head" SourceName="@SideName(EvolutionCandidateSide.Head)" AlwaysShowFilter="true" Heading="@Text["Redesign.Research.HeadEvolutions"].Value" AriaLabel="@Text["Lookup.Card.HeadEvolutionTargets"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" RulesOpened="OpenRules" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
             }
             else if (HasBody)
             {
-                <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Body" AlwaysShowFilter="true" Heading="@Text["Redesign.Research.BodyEvolutions"].Value" AriaLabel="@Text["Lookup.Card.BodyEvolutionTargets"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
+                <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Body" SourceName="@SideName(EvolutionCandidateSide.Body)" AlwaysShowFilter="true" Heading="@Text["Redesign.Research.BodyEvolutions"].Value" AriaLabel="@Text["Lookup.Card.BodyEvolutionTargets"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" RulesOpened="OpenRules" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
             }
         </section>
     }
 </div>
+
+@if (_showRules)
+{
+    <ModalDialog Title="@Text["Prism.Candidates.Rules"]" Class="evolution-rules-dialog" Eyebrow="@SpeciesName" Closed="CloseRules">
+        @if (Rules is not null)
+        {
+            <dl>
+                @if (HasNormal)
+                {
+                    <dt>@(SpeciesName ?? SpeciesId)</dt>
+                    <dd>@DescribeMethods(Rules.GeneratedTargets)</dd>
+                }
+                @if (HasHead)
+                {
+                    <dt>@SideLabel(EvolutionCandidateSide.Head).Label</dt>
+                    <dd>@DescribeMethods(Rules.HeadTargets)</dd>
+                }
+                @if (HasBody)
+                {
+                    <dt>@SideLabel(EvolutionCandidateSide.Body).Label</dt>
+                    <dd>@DescribeMethods(Rules.BodyTargets)</dd>
+                }
+            </dl>
+        }
+        <p>@Text["Prism.Candidates.Hint"]</p>
+    </ModalDialog>
+}

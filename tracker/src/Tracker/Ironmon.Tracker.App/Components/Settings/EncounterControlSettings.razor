@@ -16,11 +16,15 @@
                 <ToggleField Label="@Text[option.Key]" ControlId="@option.Key" LabelMode="LabelMode.External" Value="option.Value" Disabled="@(!Features.EncounterControls)" ValueChanged="enabled => SetPreference(option.Update, enabled)" />
             </SettingRow>
         }
-        @if (Navigation is not null && ConnectionState.Snapshot is { Status: TrackerConnectionStatus.Connected, CurrentState: { IronmonActive: true, CompletedRun: null, RunId: not null } })
-        {
-            <footer>
+        <footer>
+            @if (Navigation is not null && ConnectionState.Snapshot is { Status: TrackerConnectionStatus.Connected, CurrentState: { IronmonActive: true, CompletedRun: null, RunId: not null } })
+            {
                 <button class="tracker-base-button" type="button" @onclick="Navigation.OpenLookup">@Text["Encounter.Open"] <UiIcon Kind="UiIconKind.ArrowRight" /></button>
-            </footer>
-        }
+            }
+            else
+            {
+                <button class="tracker-base-button" type="button" disabled>@Text["Encounter.Open"] <UiIcon Kind="UiIconKind.ArrowRight" /></button>
+            }
+        </footer>
     </ModalDialog>
 }

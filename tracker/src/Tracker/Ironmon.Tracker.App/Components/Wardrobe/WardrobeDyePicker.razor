@@ -1,12 +1,10 @@
 <div class="ow-dye">
-    @BaseColorOptions
-    <div class="ow-section-heading"><strong>@Title</strong><button class="ow-link" type="button" disabled="@(Disabled || Value == 0)" @onclick="() => Changed.InvokeAsync(0)"><UiIcon Kind="UiIconKind.Reset" />@Text[WardrobeUi.Original]</button></div>
+    <div class="ow-section-heading"><strong>@Text["Prism.Dye"]</strong><button class="ow-link" type="button" disabled="@(Disabled || Value == 0)" @onclick="() => Changed.InvokeAsync(0)"><UiIcon Kind="UiIconKind.Reset" />@Text[WardrobeUi.Original]</button></div>
     <div class="ow-swatches">
         @foreach ((int index, int degrees) in _swatches)
         {
-            <button type="button" disabled="@Disabled" aria-pressed="@(Value == degrees)" aria-label="@($"{Title} {Text[WardrobeUi.ColorValue, degrees]}")" title="@Text[WardrobeUi.ColorValue, degrees]" @onclick="() => Changed.InvokeAsync(degrees)">
+            <button type="button" disabled="@Disabled" aria-pressed="@(Value == degrees ? "true" : "false")" aria-label="@($"{Title} {Text[WardrobeUi.ColorValue, degrees]}")" title="@Text[WardrobeUi.ColorValue, degrees]" @onclick="() => Changed.InvokeAsync(degrees)">
                 <span class="ow-dot" style="@ColorStyle(index)"></span>
-                @if (Value == degrees) { <span class="ow-mark" aria-hidden="true">✓</span> }
             </button>
         }
     </div>

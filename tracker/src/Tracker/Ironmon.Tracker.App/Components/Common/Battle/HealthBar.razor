@@ -1,5 +1,5 @@
 <div class="tracker-base-hp-caption">
-    <span>HP</span>@ChildContent<strong>@Reading</strong>
+    <span>HP</span>@ChildContent<strong>@Reading@if (MaximumHp is int maximum) { <small> / @maximum</small> }</strong>
 </div>
 <div class="tracker-base-hp-track" role="img" aria-label="@Label" data-band="@Band">
     @if (FillStyle is { } style)

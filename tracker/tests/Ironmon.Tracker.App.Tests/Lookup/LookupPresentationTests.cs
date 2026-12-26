@@ -1,6 +1,8 @@
 using Ironmon.Tracker.App.Components.Common.Sprites;
+using Ironmon.Tracker.App.Components.Lookup;
 using Ironmon.Tracker.App.Components.Lookup.Archive;
 using Ironmon.Tracker.App.Components.Lookup.Areas;
+using Ironmon.Tracker.Core;
 using Ironmon.Tracker.Protocol.Lookup;
 using Ironmon.Tracker.Protocol.Pokemon;
 using Microsoft.AspNetCore.Components;
@@ -355,6 +357,34 @@ public sealed class LookupPresentationTests
         Assert.DoesNotContain(_speciesName, html);
         Assert.DoesNotContain("Most encountered", html);
         Assert.DoesNotContain("Items by source", html);
+    }
+
+    /// <summary>
+    /// Keeps the current page visible in a bounded window without mutating the loaded page.
+    /// </summary>
+    /// <param name="selected">The loaded zero-based page index.</param>
+    /// <param name="first">The first visible one-based page number.</param>
+    /// <returns>Completion after rendering the navigation control.</returns>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(5, 4)]
+    [InlineData(9, 6)]
+    public async Task LookupPagerWindowsLargeResultSets(int selected, int first)
+    {
+        PaginationState state = new(10);
+        state.Select(selected);
+        string html = await RenderAsync<LookupPager>(new()
+        {
+            [nameof(LookupPager.State)] = state,
+            [nameof(LookupPager.Total)] = 94,
+            [nameof(LookupPager.Label)] = _areaName
+        });
+
+        Assert.Equal(7, html.Split("</button>").Length - 1);
+        Assert.Contains($"aria-current=\"page\" aria-label=\"Page {selected + 1} of 10\"", html);
+        foreach (int number in Enumerable.Range(first, 5))
+            Assert.Contains($">{number}</button>", html);
+        Assert.Equal(selected, state.PageIndex);
     }
 
     /// <summary>

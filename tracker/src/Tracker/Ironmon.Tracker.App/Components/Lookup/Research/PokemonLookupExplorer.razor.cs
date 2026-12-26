@@ -639,20 +639,6 @@ public partial class PokemonLookupExplorer : IDisposable
     }
 
     /// <summary>
-    /// Loads the previous search page.
-    /// </summary>
-    /// <returns>A task representing the search.</returns>
-    private Task PreviousSearchPageAsync()
-        => SearchPageAsync(_searchPagination.PageIndex - 1);
-
-    /// <summary>
-    /// Loads the next search page.
-    /// </summary>
-    /// <returns>A task representing the search.</returns>
-    private Task NextSearchPageAsync()
-        => SearchPageAsync(_searchPagination.PageIndex + 1);
-
-    /// <summary>
     /// Gets whether an exception represents an expected request failure.
     /// </summary>
     /// <param name="exception">The request exception.</param>

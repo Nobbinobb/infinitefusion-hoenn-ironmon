@@ -11,4 +11,4 @@
 {
     <p class="lookup-message">@Text["Archive.NoCompletedRun"]</p>
 }
-<PageNavigator State="Page" Total="Recipes.Count" Label="@Text["Redesign.Archive.ArchivedRuns"]" Previous="Page.Previous" Next="() => Page.Next(Recipes.Count)" />
+<ArchivePager State="Page" Total="Recipes.Count" Changed="StateHasChanged" />

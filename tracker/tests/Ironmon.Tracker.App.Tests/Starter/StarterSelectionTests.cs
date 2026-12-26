@@ -103,8 +103,8 @@ public sealed class StarterSelectionTests
             Assert.DoesNotContain(hiddenPartner, html());
             Assert.DoesNotContain(hiddenStarter, html());
             await InvokeAsync(component, _request, selection.Choices[1]);
-            Assert.Contains("Pikachu and Lapras will be your starting pair.", html());
-            Assert.DoesNotContain("Cyndaquil and Eevee will be your starting pair.", html());
+            Assert.Contains("Pikachu & Lapras will be your starting pair.", System.Net.WebUtility.HtmlDecode(html()));
+            Assert.DoesNotContain("Cyndaquil & Eevee will be your starting pair.", System.Net.WebUtility.HtmlDecode(html()));
         });
     }
 

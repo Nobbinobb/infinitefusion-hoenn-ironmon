@@ -14,6 +14,12 @@ public partial class EncounterSpeciesActions
     public required AreaEncounterSpecies Member { get; set; }
 
     /// <summary>
+    /// Gets or sets the catch relationship shown beside an expanded partner's name.
+    /// </summary>
+    [Parameter]
+    public string? Caption { get; set; }
+
+    /// <summary>
     /// Gets or sets whether to offer full research instead of observed details.
     /// </summary>
     [Parameter]

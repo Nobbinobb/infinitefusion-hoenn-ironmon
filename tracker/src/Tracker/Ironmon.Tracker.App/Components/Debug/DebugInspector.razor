@@ -11,20 +11,34 @@
         </header>
     }
 
-    <DebugInspectorTabs Pages="@_visiblePages" SelectedPage="@(_selectedPage == DebugInspectorPage.Pokemon ? DebugInspectorPage.Lookup : _selectedPage)" SelectedPageChanged="SelectPageAsync" />
+    @if (HasAnyPage && _selectedPage == DebugInspectorPage.Pokemon)
+    {
+        <nav class="research-breadcrumb">
+            <button type="button" @onclick="() => SelectPageAsync(DebugInspectorPage.Lookup)"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Prism.Back"]</button>
+            <strong>@Text["Prism.Research.Details"]</strong>
+            <span class="inspection-history" role="group" aria-label="@Text["Lookup.Search.PokemonLookupHistory"]">
+                <button type="button" aria-label="@Text["Lookup.Search.Back"]" disabled="@(_loading || !_inspectionHistory.CanGoBack)" @onclick="() => RevisitTargetAsync(false)"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
+                <button type="button" aria-label="@Text["Lookup.Search.Forward"]" disabled="@(_loading || !_inspectionHistory.CanGoForward)" @onclick="() => RevisitTargetAsync(true)"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
+            </span>
+        </nav>
+    }
+
+    @if (HasAnyPage)
+    {
+        <DebugInspectorTabs Pages="@_visiblePages" SelectedPage="@(_selectedPage == DebugInspectorPage.Pokemon ? DebugInspectorPage.Lookup : _selectedPage)" SelectedPageChanged="SelectPageAsync" />
+    }
 
     @if (!HasAnyPage)
     {
-        <div class="lookup-empty">
+        <div class="lookup-empty tools-unauthorized">
+            <UiIcon Kind="UiIconKind.ShieldAlert" />
             <strong>@Text["Debug.Inspector.NoAuthorizedPages"]</strong>
             <p>@Text["Debug.Inspector.NoAuthorizedPagesDescription"]</p>
+            @if (AccessRequested.HasDelegate)
+            {
+                <button type="button" @onclick="AccessRequested"><UiIcon Kind="UiIconKind.ArrowRight" />@Text["Access.Page.Title"]</button>
+            }
         </div>
-    }
-    else if (_selectedPage == DebugInspectorPage.Pokemon)
-    {
-        <nav class="research-breadcrumb">
-            <button type="button" @onclick="() => SelectPageAsync(DebugInspectorPage.Lookup)"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Debug.Inspector.Lookup"]</button>
-        </nav>
     }
     else if (_selectedPage == DebugInspectorPage.Development)
     {
@@ -34,7 +48,7 @@
         }
         else
         {
-            <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@DevelopmentMemberId" SelectedMemberIdChanged="SelectDevelopmentMember" />
+            <DevelopmentMemberPicker GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@DevelopmentMemberId" SelectedMemberIdChanged="SelectDevelopmentMember" />
         }
     }
 
@@ -61,7 +75,7 @@
     }
     else if (HasAnyPage && _selectedPage == DebugInspectorPage.Development)
     {
-        <DebugDevelopmentControls @key="(DevelopmentMemberId, InBattle)" MemberId="@DevelopmentMemberId" InBattle="InBattle" />
+        <DebugDevelopmentControls @key="(DevelopmentMemberId, InBattle)" MemberId="@DevelopmentMemberId" InBattle="InBattle" GameRoot="@GameRoot" Runners="@(Roster?.Members ?? (Player is null ? [] : [Player]))" />
     }
     else if (HasAnyPage && _error is not null)
     {

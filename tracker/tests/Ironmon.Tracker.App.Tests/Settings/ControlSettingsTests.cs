@@ -30,6 +30,7 @@ public sealed class ControlSettingsTests
     private const string _xbox = "Xbox Controller";
     private const string _categoryAction = "SelectCategory";
     private const string _profileAction = "SelectProfile";
+    private const string _openProfilesAction = "OpenProfiles";
     private const string _captureAction = "BeginCapture";
     private const string _useAction = "UseCapture";
     private const string _clearAction = "ClearCapture";
@@ -100,7 +101,16 @@ public sealed class ControlSettingsTests
                     typeof(TrackerGlobalShortcutService).GetField(_controllerField, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(shortcuts, (IReadOnlyList<ControllerReading>)[new(_deviceIdentity, name, true, new HashSet<string>())]);
                 }
 
+                Invoke(page, _openProfilesAction);
+                string choices = view.ToHtmlString();
+                Assert.Contains(_dialogAttribute, choices);
+                Assert.Contains("Keyboard", choices);
+                Assert.Single(System.Text.RegularExpressions.Regex.Matches(choices, _pressedInputAttribute));
+                if (name != _keyboardProfile)
+                    Assert.Contains(name, choices);
+
                 Invoke(page, _profileAction, new ChangeEventArgs { Value = name == _keyboardProfile ? _keyboardProfile : _deviceIdentity });
+                Assert.DoesNotContain(_dialogAttribute, view.ToHtmlString());
                 for (int category = 0; category < ControlCatalog.Groups.Count; category++)
                 {
                     Invoke(page, _categoryAction, category);

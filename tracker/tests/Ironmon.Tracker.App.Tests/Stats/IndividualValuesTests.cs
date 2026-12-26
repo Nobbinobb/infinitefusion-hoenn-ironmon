@@ -31,7 +31,7 @@ public sealed class IndividualValuesTests
     private const string _perfectCell = "iv-bar-value\">31";
     private const string _effectiveHeading = "Effective";
     private const string _effectiveValue = "class=\"iv-effective-value\"";
-    private const string _rangeHint = "popover=\"auto\">Each IV ranges from 0 to 31.</span>";
+    private const string _rangeHint = "Effective IVs range from 0 to 31.";
     private const string _table = "<table";
     private const string _attemptId = "11111111111111111111111111111111";
     private const string _otherAttemptId = "22222222222222222222222222222222";
@@ -52,11 +52,11 @@ public sealed class IndividualValuesTests
     private const string _speciesName = "Pikachu";
     private const string _renderPathVariable = "IRONMON_IV_RENDER_PATH";
     private const string _hpLabel = "HP";
-    private const string _specialAttackLabel = "SPA";
-    private const string _specialDefenseLabel = "SPD";
-    private const string _attackLabel = "ATK";
-    private const string _defenseLabel = "DEF";
-    private const string _speedLabel = "SPE";
+    private const string _specialAttackLabel = "Sp. Atk";
+    private const string _specialDefenseLabel = "Sp. Def";
+    private const string _attackLabel = "Attack";
+    private const string _defenseLabel = "Defense";
+    private const string _speedLabel = "Speed";
     private const string _statCellPrefix = ">";
     private const string _statCellSuffix = "</strong>";
     private const string _emptyWidth = "width: 0%";
@@ -130,7 +130,8 @@ public sealed class IndividualValuesTests
             Assert.False(PokemonIndividualValues.HasKnownValues(new() { Hp = -1, Attack = 32 }));
             Assert.True(PokemonIndividualValues.HasKnownValues(new() { Hp = 0 }));
             var ordinary = await renderer.RenderComponentAsync<PokemonIndividualValues>(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(PokemonIndividualValues.Ivs)] = record.Ivs, [nameof(PokemonIndividualValues.EffectiveIvs)] = record.Ivs }));
-            Assert.DoesNotContain(_effectiveHeading, ordinary.ToHtmlString());
+            Assert.Contains(_effectiveHeading, ordinary.ToHtmlString());
+            Assert.DoesNotContain(_effectiveValue, ordinary.ToHtmlString());
         });
     }
 

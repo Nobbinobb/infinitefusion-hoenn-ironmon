@@ -10,7 +10,8 @@ public partial class TrackerSettingsPage
     private const string SwitchPrefix = "Prism.Switch.";
     private const string HelpPrefix = "Prism.Help.";
     private const string CountKey = "Prism.SavedCount";
-    private const string NoLimitKey = "Prism.NoLimit";
+    private const string NoLimitKey = "Prism.Starter.NoLimit";
+    private const string LimitKey = "Prism.Starter.Limit";
     private const string ScenerySavedKey = "Prism.Scenery.Saved";
     private const string SceneryLocalKey = "Prism.Scenery.Local";
     private const string SavedKey = "Redesign.Settings.SavedLocally";
@@ -87,7 +88,7 @@ public partial class TrackerSettingsPage
     private IReadOnlyList<FeatureOption> StarterFeatures =>
     [
         CreateOption(nameof(ConnectionOptions.Features.FavoriteClause), ConnectionOptions.Features.FavoriteClause, enabled => HandleFeaturesChanged(ConnectionOptions.Features with { FavoriteClause = enabled }), Text[CountKey, _favorites.Count]),
-        CreateOption(nameof(ConnectionOptions.Features.EnforceBstLimit), ConnectionOptions.Features.EnforceBstLimit, enabled => HandleFeaturesChanged(ConnectionOptions.Features with { EnforceBstLimit = enabled }), MaximumStarterBaseStatTotal?.ToString() ?? Text[NoLimitKey]),
+        CreateOption(nameof(ConnectionOptions.Features.EnforceBstLimit), ConnectionOptions.Features.EnforceBstLimit, enabled => HandleFeaturesChanged(ConnectionOptions.Features with { EnforceBstLimit = enabled }), MaximumStarterBaseStatTotal is int limit ? Text[LimitKey, limit] : Text[NoLimitKey]),
         new(nameof(AutoSelectStarter), Text[AutoSelectKey], Text[AutoSelectDescription], AutoSelectStarter, HandleAutoSelectChanged)
     ];
 

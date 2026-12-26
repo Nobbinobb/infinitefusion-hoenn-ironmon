@@ -55,6 +55,10 @@ public sealed class DiagnosticAccessViewTests
             Assert.DoesNotContain(_tokenInput, html());
             Assert.DoesNotContain(_tokenId, html());
             Assert.Contains("Show all", html());
+            Assert.Equal(5, html().Split("<li>").Length - 1);
+            Assert.Contains("Included grants", html());
+            Assert.Contains("Current enemies", html());
+            Assert.Contains("Current player", html());
             await InvokeAsync(page, _permissions);
             Assert.Contains("Included grants", html());
             Assert.Contains(_unknownCapability, html());

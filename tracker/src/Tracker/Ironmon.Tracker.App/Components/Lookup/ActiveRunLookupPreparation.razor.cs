@@ -30,6 +30,11 @@ public partial class ActiveRunLookupPreparation : IDisposable
     public TrackerObtainabilityProgressSnapshot Progress { get; set; } = TrackerObtainabilityProgressSnapshot.Idle;
 
     /// <summary>
+    /// Gets whether automatic preparation is running without a foreground request.
+    /// </summary>
+    private bool IsPreparingInBackground => Progress.Status == TrackerObtainabilityProgressStatus.Running && !_calculating;
+
+    /// <summary>
     /// Prioritizes the existing full calculation until it finishes or this run's view is closed.
     /// </summary>
     /// <returns>The foreground preparation task.</returns>

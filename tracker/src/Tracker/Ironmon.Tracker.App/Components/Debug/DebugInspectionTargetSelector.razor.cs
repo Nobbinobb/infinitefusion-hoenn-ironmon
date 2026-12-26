@@ -79,6 +79,14 @@ public partial class DebugInspectionTargetSelector
         => Members.Select(member => (DebugTargetIds.CreatePlayer(member), member));
 
     /// <summary>
+    /// Returns the active player's one-based position in the displayed roster.
+    /// </summary>
+    /// <param name="member">The current inspection target.</param>
+    /// <returns>The displayed roster position.</returns>
+    private int PlayerNumber(PlayerPokemonSnapshot member)
+        => Members.TakeWhile(other => other != member).Count() + 1;
+
+    /// <summary>
     /// Gets the opposing battlers paired with their position identifiers.
     /// </summary>
     private IEnumerable<(string Key, EnemyPokemonSnapshot Enemy)> EnemyTargets

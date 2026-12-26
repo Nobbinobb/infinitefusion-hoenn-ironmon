@@ -10,7 +10,7 @@ namespace Ironmon.Tracker.App.Components.Settings;
 /// </summary>
 public partial class TrackerControlsPage
 {
-    private static readonly UiIconKind[] CategoryIcons = [UiIconKind.Crosshair, UiIconKind.Sprout, UiIconKind.Layers, UiIconKind.Swords, UiIconKind.Images, UiIconKind.Wrench];
+    private static readonly UiIconKind[] CategoryIcons = [UiIconKind.Move, UiIconKind.Footprints, UiIconKind.Panels, UiIconKind.Swords, UiIconKind.Monitor, UiIconKind.Sliders];
     private const string _profileControlId = "settings-control-profile";
     private const string _keyboardProfile = "keyboard";
     private const string _actionsPanelId = "settings-control-actions";
@@ -26,6 +26,7 @@ public partial class TrackerControlsPage
     private const string _endKey = "End";
     private const string _profileHelp = "Tracker bindings take priority while the tracker is connected and the game is active. Closing the tracker restores the game's own controls. Select a connected controller to edit its bindings. F1, F12, and Alt+Enter remain reserved by the game.";
     private string? _controllerIdentity;
+    private bool _profilesOpen;
     private string? _error;
     private int _selectedGroup = 1;
     private int _captureSlot;
@@ -73,6 +74,12 @@ public partial class TrackerControlsPage
     private ControllerProfile? SelectedController => Profiles.Controllers.FirstOrDefault(controller => controller.Identity == _controllerIdentity);
 
     /// <summary>
+    /// Gets the remembered profiles in picker order with their current selection state.
+    /// </summary>
+    private IEnumerable<(ControllerProfile Profile, bool Current)> ControllerChoices
+        => Profiles.Controllers.Select(profile => (Profile: profile, Current: _controllerIdentity == profile.Identity));
+
+    /// <summary>
     /// Gets whether the selected controller uses PlayStation labels.
     /// </summary>
     private bool IsPlayStation => ControlNames.IsPlayStation(SelectedController?.Name);
@@ -107,11 +114,6 @@ public partial class TrackerControlsPage
     /// Gets the action being rebound, or null when no input is being captured.
     /// </summary>
     private ControlAction? CaptureAction => Shortcuts.CaptureAction is string id ? ControlCatalog.Actions.Single(action => action.Id == id) : null;
-
-    /// <summary>
-    /// Gets the profile's current connection label.
-    /// </summary>
-    private string ProfileStatus => _controllerIdentity is null ? "Keyboard" : IsConnected(_controllerIdentity) ? "Connected" : "Disconnected";
 
     /// <summary>
     /// Gets the binding dialog's selected profile and slot.
@@ -249,11 +251,31 @@ public partial class TrackerControlsPage
     }
 
     /// <summary>
+    /// Opens the keyboard and remembered controller picker.
+    /// </summary>
+    private void OpenProfiles()
+        => _profilesOpen = true;
+
+    /// <summary>
+    /// Dismisses the picker without switching profiles.
+    /// </summary>
+    private void CloseProfiles()
+        => _profilesOpen = false;
+
+    /// <summary>
+    /// Forwards a button selection to the profile change handler.
+    /// </summary>
+    /// <param name="identity">The keyboard identifier or the selected controller's persistent identity.</param>
+    private void ChooseProfile(string identity)
+        => SelectProfile(new ChangeEventArgs { Value = identity });
+
+    /// <summary>
     /// Selects the keyboard or a saved controller profile.
     /// </summary>
     /// <param name="args">The profile selector's change event.</param>
     private void SelectProfile(ChangeEventArgs args)
     {
+        _profilesOpen = false;
         Shortcuts.CancelCapture();
         string? value = args.Value?.ToString();
         _controllerIdentity = value == _keyboardProfile ? null : value;

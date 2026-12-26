@@ -1,0 +1,19 @@
+@if (Total > State.PageSize)
+{
+    <nav class="lookup-pager" aria-label="@Label">
+        <button type="button" class="tracker-base-button" aria-label="@Text["Lookup.Search.Previous"]" disabled="@(Disabled || !State.HasPrevious)" @onclick="() => Selected.InvokeAsync(State.PageIndex - 1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+        @if (Compact)
+        {
+            <span aria-current="page">@(State.PageIndex + 1) / @PageCount</span>
+        }
+        else
+        {
+            @foreach (int index in VisiblePageIndices)
+            {
+                <button type="button" aria-current="@(State.PageIndex == index ? "page" : null)" aria-label="@Text["Prism.History.Page", index + 1, PageCount]" disabled="@(Disabled || State.PageIndex == index)" @onclick="() => Selected.InvokeAsync(index)">@(index + 1)</button>
+            }
+        }
+        <button type="button" class="tracker-base-button" aria-label="@Text["Lookup.Search.Next"]" disabled="@(Disabled || !State.HasNext(Total))" @onclick="() => Selected.InvokeAsync(State.PageIndex + 1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+        <span class="tracker-sr-only" aria-live="polite">@ResultRange</span>
+    </nav>
+}

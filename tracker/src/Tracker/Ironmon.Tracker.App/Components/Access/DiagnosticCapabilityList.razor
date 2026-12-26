@@ -1,6 +1,6 @@
 <ul class="tracker-base-capabilities @(Included ? "included" : null)">
     @foreach (string capability in Capabilities.Take(Limit))
     {
-        <li @key="capability"><UiIcon Kind="@(Included ? UiIconKind.Included : UiIconKind.Check)" /><span>@Text[TrackerDiagnosticAccessLocalizationKeys.GetCapabilityName(capability)]</span></li>
+        <li @key="capability"><UiIcon Kind="@(Included ? UiIconKind.Included : Expired ? UiIconKind.Minus : UiIconKind.Check)" /><span>@Text[TrackerDiagnosticAccessLocalizationKeys.GetCapabilityName(capability)]</span></li>
     }
 </ul>

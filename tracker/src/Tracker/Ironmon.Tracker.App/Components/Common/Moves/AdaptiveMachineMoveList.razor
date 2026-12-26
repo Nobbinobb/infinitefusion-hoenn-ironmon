@@ -1,5 +1,10 @@
 <div class="move-list" aria-label="@Title">
-    <MoveTableHeading Title="@Title" />
+    <MoveTableHeading Title="@Title">
+        @if (ShowDisc)
+        {
+            <AdaptiveMachineDisc Moves="@MoveIds" Catalog="@Catalog" />
+        }
+    </MoveTableHeading>
     @foreach (string id in MoveIds)
     {
         @if (Catalog.TryGetValue(id, out MoveAccessEntrySnapshot? move))

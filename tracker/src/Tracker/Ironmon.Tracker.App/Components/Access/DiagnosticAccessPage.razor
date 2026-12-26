@@ -5,82 +5,103 @@
             <div><p class="card-kicker">@Text["Access.Page.Kicker"]</p><h2>@Text["Access.Page.Title"]</h2></div>
         </header>
     }
-    <div class="prism-access-scroll">
-    <div class="tracker-base-access-state" role="status">
-        <UiIcon Kind="UiIconKind.ShieldCheck" />
-        <div><strong>@GetStateHeading()</strong><p>@GetStateDescription()</p></div>
-    </div>
-    @if (_snapshot.State == DiagnosticAccessState.None)
-    {
-        <ContentSection Title="@Text["Access.Input.Paste"]" Icon="UiIconKind.Key">
-            <p class="tracker-base-settings-description">@Text["Redesign.Access.InputDescription"]</p>
-            <textarea class="tracker-base-seed-token" id="diagnostic-access-token" value="@_token" @oninput="UpdateToken" rows="4" maxlength="@DiagnosticAccessTokenConstants.MaximumTokenLength" placeholder="@Text["Access.Input.Placeholder"]" aria-label="@Text["Access.Input.Paste"]" spellcheck="false" disabled="@_busy"></textarea>
-            <div class="tracker-base-settings-actions tracker-base-sharing-input-actions">
-                <button type="button" class="tracker-base-settings-button" disabled="@_busy" @onclick="ImportTokenFileAsync"><UiIcon Kind="UiIconKind.FolderOpen" />@Text["Access.Input.ImportFile"]</button>
-                <button @ref="_activate" type="button" class="tracker-base-settings-button tracker-base-settings-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_token))" @onclick="ActivateAsync">@Text["Access.Input.Activate"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
-            </div>
-        </ContentSection>
-    }
-    else
-    {
-        <ContentSection Title="@GetCurrentTitle()" Icon="UiIconKind.ShieldCheck" Class="tracker-base-access-current">
+    <div class="prism-access-scroll" data-state="@_snapshot.State">
+        <div class="tracker-base-access-state" role="status" aria-label="@GetStateHeading()">
+            @if (_snapshot.State == DiagnosticAccessState.DeveloperOverride)
+            {
+                <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 8-4 4 4 4m12-8 4 4-4 4M15 3 9 21" /></svg>
+            }
+            else if (_snapshot.State == DiagnosticAccessState.None)
+            {
+                <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c2 2 5 3 8 3v8c0 4-4 8-8 9-4-1-8-5-8-9V5c3 0 6-1 8-3Z" /></svg>
+            }
+            else
+            {
+                <UiIcon Kind="@(_snapshot.State == DiagnosticAccessState.Expired ? UiIconKind.Clock : _snapshot.State == DiagnosticAccessState.Invalid ? UiIconKind.Info : UiIconKind.ShieldCheck)" />
+            }
+            <div><strong>@(_snapshot.State == DiagnosticAccessState.Expired ? Text["Prism.AccessExpired"].Value : GetStateHeading())</strong><p>@GetStateDescription()</p></div>
+        </div>
+        @if (_snapshot.State == DiagnosticAccessState.None)
+        {
+            <ContentSection Title="@Text["Access.Input.Paste"]" Icon="UiIconKind.Key">
+                <textarea class="tracker-base-seed-token" id="diagnostic-access-token" value="@_token" @oninput="UpdateToken" rows="4" maxlength="@DiagnosticAccessTokenConstants.MaximumTokenLength" placeholder="@Text["Access.Input.Placeholder"]" aria-label="@Text["Access.Input.Paste"]" spellcheck="false" disabled="@_busy"></textarea>
+                <div class="tracker-base-settings-actions tracker-base-sharing-input-actions">
+                    <button type="button" class="tracker-base-settings-button" disabled="@_busy" @onclick="ImportTokenFileAsync"><UiIcon Kind="UiIconKind.FolderOpen" />@Text["Access.Input.ImportFile"]</button>
+                    <button @ref="_activate" type="button" class="tracker-base-settings-button tracker-base-settings-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_token))" @onclick="ActivateAsync"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Access.Input.Activate"]</button>
+                </div>
+            </ContentSection>
+        }
+        else
+        {
             @if (_snapshot.Grant is not null)
             {
-                <dl class="tracker-base-access-summary">
-                    <div><dt>@Text["Access.Details.Note"]</dt><dd>@(_snapshot.Grant.Note ?? Text["Access.Details.NoNote"])</dd></div>
-                    <div><dt>@Text["Access.Details.Expiration"]</dt><dd>@FormatExpiration(_snapshot.Grant)</dd></div>
-                </dl>
-                <button type="button" class="tracker-base-access-identifiers-button" aria-expanded="@(_identifiersOpen ? "true" : "false")" aria-controls="access-identifiers" @onclick="ToggleIdentifiers">@Text["Redesign.Access.Identifiers"]<UiIcon Kind="UiIconKind.Info" /></button>
-                @if (_identifiersOpen)
-                {
-                    <dl class="tracker-base-access-summary tracker-base-access-identifiers" id="access-identifiers">
-                        <div><dt>@Text["Access.Details.TokenId"]</dt><dd><code>@_snapshot.Grant.TokenId</code></dd></div>
-                        <div><dt>@Text["Access.Details.KeyId"]</dt><dd><code>@_snapshot.Grant.KeyId</code></dd></div>
+                <section class="tracker-base-section-card tracker-base-access-current" aria-label="@GetCurrentTitle()">
+                    <dl class="tracker-base-access-summary">
+                        <div><dt>@Text["Access.Details.Note"]</dt><dd>@(_snapshot.Grant.Note ?? Text["Access.Details.NoNote"])</dd></div>
                     </dl>
-                }
+                    <button type="button" class="tracker-base-access-identifiers-button" aria-expanded="@(_identifiersOpen ? "true" : "false")" aria-controls="access-identifiers" @onclick="ToggleIdentifiers">
+                        <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12a10 10 0 0 1 19-4m1 4v3M5 6a10 10 0 0 1 2-2m-5 12v-1m4-2a6 6 0 0 1 12-1v6m-12-2-1 4m5 1 1-3v-6a1 1 0 0 1 2 0v1m0 4-1 5m5-1 1-3" /></svg>
+                        @Text["Redesign.Access.Identifiers"]<UiIcon Kind="@(_identifiersOpen ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" />
+                    </button>
+                    @if (_identifiersOpen)
+                    {
+                        <dl class="tracker-base-access-summary tracker-base-access-identifiers" id="access-identifiers">
+                            <div><dt>@Text["Access.Details.TokenId"]</dt><dd><code>@_snapshot.Grant.TokenId</code></dd></div>
+                            <div><dt>@Text["Access.Details.KeyId"]</dt><dd><code>@_snapshot.Grant.KeyId</code></dd></div>
+                        </dl>
+                    }
+                </section>
             }
             @if (_snapshot.Grant is not null || _snapshot.State == DiagnosticAccessState.DeveloperOverride)
             {
-                <div class="tracker-base-access-grants-heading"><h4>@Text[_snapshot.State == DiagnosticAccessState.DeveloperOverride ? "Access.Grants.Developer" : "Access.Grants.Direct"]</h4><span>@DirectCapabilities.Count</span></div>
-                <div class="tracker-base-access-grants-scroll" role="region" aria-label="@Text["Access.Grants.Direct"]" tabindex="0">
-                    <DiagnosticCapabilityList Capabilities="DirectCapabilities" Limit="VisibleCount" />
-                    @if (_snapshot.UnknownCapabilities.Count > 0)
-                    {
-                        <section class="tracker-base-access-unknown">
-                            <h4>@Text["Access.Grants.Unknown"]</h4>
-                            <p>@Text["Access.Grants.UnknownDescription"]</p>
-                            @foreach (string capability in _snapshot.UnknownCapabilities)
-                            {
-                                <code>@capability</code>
-                            }
-                        </section>
-                    }
-                </div>
-                @if (IncludedCapabilities.Count > 0 && VisibleCount > DirectCapabilities.Count)
+                <section class="tracker-base-section-card prism-direct-grants">
+                    <div class="tracker-base-access-grants-heading">
+                        <h4 id="access-permissions">@Text[_snapshot.State == DiagnosticAccessState.DeveloperOverride ? "Access.Grants.Developer" : "Access.Grants.Direct"]</h4>
+                        <span>@DirectCapabilities.Count</span>
+                        @if (PermissionCount > ShowAllThreshold)
+                        {
+                            <button class="prism-show-permissions" type="button" aria-controls="access-grants" aria-expanded="@(_expanded ? "true" : "false")" @onclick="TogglePermissions">
+                                @Text[_expanded ? "Prism.HidePermissions" : "Prism.ShowPermissions"]
+                                <UiIcon Kind="@(_expanded ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" />
+                            </button>
+                        }
+                    </div>
+                    <div class="tracker-base-access-grants-scroll" id="access-grants" role="region" aria-labelledby="access-permissions" tabindex="@(_expanded || _snapshot.UnknownCapabilities.Count > 0 ? 0 : -1)">
+                        <DiagnosticCapabilityList Capabilities="DirectCapabilities" Limit="VisibleDirectCount" Expired="@(_snapshot.State == DiagnosticAccessState.Expired)" />
+                        @if (_snapshot.UnknownCapabilities.Count > 0)
+                        {
+                            <section class="tracker-base-access-unknown">
+                                <h4>@Text["Access.Grants.Unknown"]</h4>
+                                <p>@Text["Access.Grants.UnknownDescription"]</p>
+                                @foreach (string capability in _snapshot.UnknownCapabilities)
+                                {
+                                    <code>@capability</code>
+                                }
+                            </section>
+                        }
+                    </div>
+                </section>
+                @if (IncludedCapabilities.Count > 0)
                 {
-                    <section class="tracker-base-access-included">
-                        <div class="tracker-base-access-grants-heading"><h4>@Text["Access.Grants.Included"]</h4><span>@IncludedCapabilities.Count</span></div>
-                        <DiagnosticCapabilityList Capabilities="IncludedCapabilities" Limit="@(VisibleCount - DirectCapabilities.Count)" Included="true" />
+                    <section class="tracker-base-section-card tracker-base-access-included" aria-label="@Text["Access.Grants.Included"]">
+                        <div class="tracker-base-access-grants-heading"><h4>@Text["Prism.IncludedPermissions"]</h4><span>@IncludedCapabilities.Count</span></div>
+                        @if (DirectCapabilities.Contains(DiagnosticCapabilities.PokemonAllActive))
+                        {
+                            <p>@Text["Prism.IncludedFrom", Text[TrackerDiagnosticAccessLocalizationKeys.GetCapabilityName(DiagnosticCapabilities.PokemonAllActive)]]</p>
+                        }
+                        <DiagnosticCapabilityList Capabilities="IncludedCapabilities" Limit="@(VisibleCount - VisibleDirectCount)" Included="true" />
                     </section>
-                }
-                @if (PermissionCount > ShowAllThreshold)
-                {
-                    <button class="prism-show-permissions" type="button" aria-expanded="@(_expanded ? "true" : "false")" @onclick="TogglePermissions">
-                        @(_expanded ? Text["Prism.HidePermissions"] : Text["Prism.ShowPermissions", PermissionCount])
-                        <UiIcon Kind="@(_expanded ? UiIconKind.ChevronLeft : UiIconKind.ChevronDown)" />
-                    </button>
                 }
             }
             else
             {
                 <p class="tracker-base-settings-description">@Text["Redesign.Access.Untrusted"]</p>
             }
-        </ContentSection>
-    }
-    @if (!string.IsNullOrWhiteSpace(_operationMessage))
-    {
-        <p class="tracker-base-sharing-message @(_operationSucceeded ? "success" : "error")" role="status">@_operationMessage</p>
-    }
+        }
+        @if (!string.IsNullOrWhiteSpace(_operationMessage))
+        {
+            <p class="tracker-base-sharing-message @(_operationSucceeded ? "success" : "error")" role="status">@_operationMessage</p>
+        }
     </div>
     @if (_snapshot.State is not DiagnosticAccessState.None and not DiagnosticAccessState.DeveloperOverride)
     {

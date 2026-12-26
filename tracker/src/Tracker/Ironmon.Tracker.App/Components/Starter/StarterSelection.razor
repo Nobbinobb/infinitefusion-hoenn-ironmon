@@ -1,14 +1,19 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 
 <section class="tracker-base tracker-base-starters" role="tabpanel" aria-label="@Text["Starter.Selection.StarterSelection"]">
-    <header class="tracker-base-settings-heading">
-        <div><p class="card-kicker">@Text[Selection.AutoSelect ? "Starter.Selection.AutoHeading" : "Starter.Selection.ManualHeading"]</p><h2>@Text[Selection.Choices.Any(choice => choice.Partner is not null) ? "Prism.Pair" : "Starter.Selection.ChooseStarter"]</h2></div>
+    <header class="starter-heading">
+        <div>
+            <h2>@SelectionTitle</h2>
+            @if (SelectionInstructions is { } instructions)
+            {
+                <p class="starter-instructions">@instructions</p>
+            }
+        </div>
         <ArtworkSwitch />
         @if (Selection.MaximumBaseStatTotal is int ceiling) { <span class="starter-limit">@Text["Starter.Selection.Ceiling"] <strong>@ceiling</strong></span> }
     </header>
-    <p class="starter-instructions">@Text[Selection.AutoSelect ? Selection.Choices.Any(choice => choice.CanSelect) ? "Starter.Selection.FavoriteInstructions" : "Starter.Selection.AutomaticInstructions" : "Starter.Selection.ManualInstructions"]</p>
     <div class="starter-cards">
-        @foreach (StarterChoiceSnapshot choice in Selection.Choices.OrderBy(choice => choice.Index))
+        @foreach (StarterChoiceSnapshot choice in OrderedChoices)
         {
             <StarterChoiceCard @key="choice.Index" Choice="choice" RandomPick="@(Selection.RandomPickIndex == choice.Index)" Ceiling="Selection.MaximumBaseStatTotal" AutoSelect="Selection.AutoSelect" GameRoot="@GameRoot" CanSelect="CanChoose(choice)" Selected="() => RequestChoice(choice)" />
         }
@@ -17,18 +22,23 @@
 </section>
 @if (PendingConfirmation is { } pending)
 {
-    <ModalDialog Title="@Text["Starter.Selection.ConfirmTitle", pending.Name]" Eyebrow="@Text["Starter.Selection.StarterSelection"]" Closed="CancelChoice" Busy="@_busy">
-        <div class="starter-preview">
-            <PokemonSprite GameRoot="@GameRoot" SpritePath="@pending.Choice.SpritePath" Types="@pending.Choice.Types" BaseStatTotal="@pending.Choice.BaseStatTotal" Label="@(pending.Choice.SpeciesName ?? string.Empty)" Size="120" FitVisibleBounds="true" />
+    <ModalDialog Class="starter-confirm" Title="@Text["Starter.Selection.ConfirmTitle", pending.Name]" Closed="CancelChoice" Busy="@_busy">
+        <SceneFrame Class="starter-preview" Scene="@StarterChoiceCard.Landscape(pending.Choice.Index)" Switchable="false">
+            <PokemonSprite FromStarter="true" GameRoot="@GameRoot" SpritePath="@pending.Choice.SpritePath" Types="@pending.Choice.Types" BaseStatTotal="@pending.Choice.BaseStatTotal" Label="@(pending.Choice.SpeciesName ?? string.Empty)" Size="174" FitVisibleBounds="true" />
             @if (pending.Choice.Partner is { } partner)
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Types="@partner.Types" BaseStatTotal="@partner.BaseStatTotal" Label="@partner.SpeciesName" Size="120" FitVisibleBounds="true" />
+                <PokemonSprite FromStarter="true" GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Types="@partner.Types" BaseStatTotal="@partner.BaseStatTotal" Label="@partner.SpeciesName" Size="174" FitVisibleBounds="true" />
             }
-        </div>
-        <p>@Text[pending.Choice.Partner is null ? "Starter.Selection.ConfirmDescription" : "Starter.Selection.ConfirmPair", pending.Name]</p>
+        </SceneFrame>
+        <p class="tracker-sr-only">@Text[pending.Choice.Partner is null ? "Starter.Selection.ConfirmDescription" : "Starter.Selection.ConfirmPair", pending.Name]</p>
+        <StarterIdentity GameRoot="@GameRoot" SpritePath="@pending.Choice.SpritePath" Name="@pending.Choice.SpeciesName" BaseStatTotal="@pending.Choice.BaseStatTotal" />
+        @if (pending.Choice.Partner is { } companion)
+        {
+            <StarterIdentity GameRoot="@GameRoot" SpritePath="@companion.SpritePath" Name="@companion.SpeciesName" BaseStatTotal="@companion.BaseStatTotal" />
+        }
         <div class="starter-confirm-actions">
-            <button type="button" class="tracker-base-button" disabled="@_busy" @onclick="CancelChoice">@Text["Development.Cancel"]</button>
-            <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(!CanChoose(pending.Choice))" @onclick="ConfirmChoiceAsync">@Text["Starter.Selection.ChooseNamed", pending.Name]</button>
+            <button type="button" class="prism-button" disabled="@_busy" @onclick="CancelChoice">@Text["Development.Cancel"]</button>
+            <button type="button" class="prism-button primary" disabled="@(!CanChoose(pending.Choice))" @onclick="ConfirmChoiceAsync">@Text["Development.Confirm"]</button>
         </div>
     </ModalDialog>
 }

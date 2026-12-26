@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
+using Caption = (string Before, string? Emphasis, string After);
 
 namespace Ironmon.Tracker.App.Components.Common.Sprites;
 
@@ -11,6 +12,8 @@ public partial class PokemonSpriteDialogHost : IDisposable
     private const string _headResourceKey = "Common.BaseStats.Head";
     private const string _bodyResourceKey = "Common.BaseStats.Body";
     private const string _fusionResourceKey = "PokemonSprite.Fusion";
+    private const string _componentResourceKey = "Prism.Battle.Component";
+    private const string _artistResourceKey = "PokemonSprite.ArtistCredit";
     private PokemonSpritePart _selectedPart;
 
     /// <summary>
@@ -68,6 +71,43 @@ public partial class PokemonSpriteDialogHost : IDisposable
     {
         if (Dialog.Current?.Images.Any(image => image.Part == part) == true)
             _selectedPart = part;
+    }
+
+    /// <summary>
+    /// Formats a component caption with its head or body role marked for emphasis.
+    /// </summary>
+    /// <param name="part">The displayed sprite part.</param>
+    /// <param name="label">The name of the complete Pokémon.</param>
+    /// <returns>The component caption, or null when the full sprite is selected.</returns>
+    private Caption? GetComponentCaption(PokemonSpritePart part, string label)
+    {
+        if (part == PokemonSpritePart.Fusion)
+            return null;
+
+        string role = GetPartLabel(part);
+        return SplitCaption(Text[_componentResourceKey, role, label], role);
+    }
+
+    /// <summary>
+    /// Formats the credit with the artist's name marked for emphasis.
+    /// </summary>
+    /// <param name="artist">The artist's name, if supplied with this sprite.</param>
+    /// <returns>The localized credit, or null when the artist is unknown.</returns>
+    private Caption? GetArtistCredit(string? artist)
+        => artist is null ? null : SplitCaption(Text[_artistResourceKey, artist], artist);
+
+    /// <summary>
+    /// Splits a translated caption around the first exact occurrence of its emphasized text.
+    /// </summary>
+    /// <param name="caption">The complete translated caption.</param>
+    /// <param name="emphasis">The inserted text to highlight.</param>
+    /// <returns>The surrounding text and highlight, or the complete caption without a highlight if absent.</returns>
+    private static Caption SplitCaption(string caption, string emphasis)
+    {
+        int index = caption.IndexOf(emphasis, StringComparison.Ordinal);
+        return index < 0
+            ? (caption, null, string.Empty)
+            : (caption[..index], emphasis, caption[(index + emphasis.Length)..]);
     }
 
     /// <summary>

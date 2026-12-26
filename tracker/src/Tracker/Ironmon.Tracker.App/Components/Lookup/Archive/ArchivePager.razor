@@ -1,0 +1,16 @@
+@if (Total > State.PageSize)
+{
+    <nav class="archive-pager @(Compact ? "compact" : null)" aria-label="@(Label ?? Text["Redesign.Archive.ArchivedRuns"].Value)">
+        @if (!Compact)
+        {
+            <button type="button" aria-label="@Text["Prism.History.First"]" disabled="@(!State.HasPrevious)" @onclick="() => GoTo(0)"><UiIcon Kind="UiIconKind.ChevronLeft" /><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+        }
+        <button type="button" aria-label="@Text["Prism.History.Previous"]" disabled="@(!State.HasPrevious)" @onclick="() => GoTo(State.PageIndex - 1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+        <span aria-live="polite">@Text[Compact ? "Prism.History.Position" : "Prism.History.Page", State.PageIndex + 1, State.GetMaximumPage(Total) + 1]</span>
+        <button type="button" aria-label="@Text["Prism.History.Next"]" disabled="@(!State.HasNext(Total))" @onclick="() => GoTo(State.PageIndex + 1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+        @if (!Compact)
+        {
+            <button type="button" aria-label="@Text["Prism.History.Last"]" disabled="@(!State.HasNext(Total))" @onclick="() => GoTo(State.GetMaximumPage(Total))"><UiIcon Kind="UiIconKind.ChevronRight" /><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+        }
+    </nav>
+}

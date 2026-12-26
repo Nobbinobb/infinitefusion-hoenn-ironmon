@@ -1,4 +1,5 @@
 using System.Globalization;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -9,6 +10,12 @@ namespace Ironmon.Tracker.App.Components.Lookup.Evolution;
 /// </summary>
 public partial class EvolutionGraph : IAsyncDisposable
 {
+    /// <summary>
+    /// Gets or sets the authorized partner navigation for the focused graph.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? PartnerFinder { get; set; }
+
     private const string _unavailableConnection = "unavailable";
     private const string _activeConnection = "active";
     private const string _faintConnection = "faint";
@@ -37,6 +44,7 @@ public partial class EvolutionGraph : IAsyncDisposable
     private readonly Dictionary<string, EvolutionTargetSnapshot> _nodeLookup = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(int Level, int PageIndex), int> _portalCounts = [];
     private readonly Dictionary<string, (double X, double Y)> _positions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, double> _incomingOffsets = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(int Level, int PageIndex), (double X, double Y)> _rangePositions = [];
     private readonly Dictionary<(int Level, int PageIndex), string> _rangeLabels = [];
     private readonly Dictionary<(int Level, int PageIndex), string> _rangeTitles = [];
@@ -261,6 +269,17 @@ public partial class EvolutionGraph : IAsyncDisposable
         => !ReachabilityViewActive || ReachableSpeciesIds.Contains(speciesId);
 
     /// <summary>
+    /// Looks up the source component responsible for a displayed fusion route.
+    /// </summary>
+    /// <param name="edge">The head or body evolution route.</param>
+    /// <returns>The component name, or null when the source sprite has no available component data.</returns>
+    private string? GetRouteComponentName(EvolutionGraphEdge edge)
+    {
+        var components = LocalSpriteComponentsLoader.Load(GameRoot, _nodeLookup.GetValueOrDefault(edge.SourceSpeciesId)?.SpritePath);
+        return edge.ComponentSide == EvolutionCandidateSide.Head ? components?.Head.Name : components?.Body.Name;
+    }
+
+    /// <summary>
     /// Gets whether one relationship belongs to the focused branch.
     /// </summary>
     /// <param name="edge">The graph relationship.</param>
@@ -415,11 +434,21 @@ public partial class EvolutionGraph : IAsyncDisposable
         (double sourceX, double sourceY) = _positions[edge.SourceSpeciesId];
         (double targetX, double targetY) = _positions[edge.TargetSpeciesId];
         double startX = sourceX + (_nodeWidth / 2);
-        double endX = targetX + (_nodeWidth / 2);
+        double endX = targetX + (_nodeWidth / 2) + _incomingOffsets.GetValueOrDefault(edge.Key);
         bool downward = targetY >= sourceY;
         double startY = sourceY + (downward ? _nodeHeight : 0);
         double endY = targetY + (downward ? -5 : _nodeHeight + 5);
         double middleY = (startY + endY) / 2;
+        if (sourceX == targetX && Math.Abs(targetY - sourceY) > _nodeHeight + _rowGap
+            && _positions.Values.Any(point => point.X == sourceX && point.Y > Math.Min(sourceY, targetY) && point.Y < Math.Max(sourceY, targetY)))
+        {
+            // Leave room for the intermediate node and its method label.
+            double bypassX = sourceX - 24;
+            double approachY = (startY + middleY) / 2;
+            double departureY = (middleY + endY) / 2;
+            string approach = FormatPath(startX, startY, startX, approachY, bypassX, approachY, bypassX, middleY);
+            return string.Create(CultureInfo.InvariantCulture, $"{approach} S {endX:0.##} {departureY:0.##}, {endX:0.##} {endY:0.##}");
+        }
         return FormatPath(startX, startY, startX, middleY, endX, middleY, endX, endY);
     }
 
@@ -453,7 +482,7 @@ public partial class EvolutionGraph : IAsyncDisposable
         foreach (EvolutionGraphEdge edge in _visibleEdges)
         {
             bool available = UnavailableEdgeKeys?.Contains(edge.Key) != true;
-            yield return (edge, available && IsActive(edge), available);
+            yield return (edge, IsActive(edge), available);
         }
     }
 
@@ -464,7 +493,15 @@ public partial class EvolutionGraph : IAsyncDisposable
     /// <param name="available">Whether the connection is usable or still being checked.</param>
     /// <returns>The line's CSS class.</returns>
     private static string GetConnectionClass(bool active, bool available)
-        => !available ? _unavailableConnection : active ? _activeConnection : _faintConnection;
+    {
+        return (active, available) switch
+        {
+            (true, false) => _unavailableConnection,
+            (false, false) => _unavailableConnection + " " + _faintConnection,
+            (true, true) => _activeConnection,
+            _ => _faintConnection
+        };
+    }
 
     /// <summary>
     /// Gets the marker reference for one relationship treatment.
@@ -505,11 +542,17 @@ public partial class EvolutionGraph : IAsyncDisposable
         => ZoomAsync(1 / _zoomStep);
 
     /// <summary>
+    /// Returns to the graph's natural scale around the viewport center.
+    /// </summary>
+    /// <returns>A task representing the browser transform.</returns>
+    private Task ResetZoomAsync() => ZoomAsync(null);
+
+    /// <summary>
     /// Applies a relative zoom to the rendered graph.
     /// </summary>
-    /// <param name="factor">The multiplier for the current magnification.</param>
+    /// <param name="factor">The multiplier for the current magnification, or null for 100 percent.</param>
     /// <returns>A task representing the browser transform.</returns>
-    private async Task ZoomAsync(double factor)
+    private async Task ZoomAsync(double? factor)
     {
         const string zoomFunction = "ironmonEvolutionGraph.zoom";
         try

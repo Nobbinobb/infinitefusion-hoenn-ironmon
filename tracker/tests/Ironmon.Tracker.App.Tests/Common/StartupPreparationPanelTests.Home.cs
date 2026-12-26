@@ -336,6 +336,9 @@ public sealed partial class StartupPreparationPanelTests
                 return Home;
             }
 
+            if (componentType == typeof(Components.Pages.PlayScene))
+                return new Components.Pages.PlayScene();
+
             if (componentType == typeof(StartupPreparationPanel))
             {
                 Panel = new StartupPreparationPanel();

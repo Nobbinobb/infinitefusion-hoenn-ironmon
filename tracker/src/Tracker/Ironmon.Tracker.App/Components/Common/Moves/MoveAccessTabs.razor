@@ -10,46 +10,80 @@
         }
     </nav>
 
-    <header class="move-access-heading">
-        <div>
-            <p class="section-label">@GetHeading()</p>
-            @if (_selectedTab == MoveAccessTabIds.Tutor)
-            {
-                <small>@Text["Common.MoveAccess.TutorSupportedSummary", Access.OrdinaryTutorSupportedCount, Access.OrdinaryTutorAbstractCount]</small>
-            }
-        </div>
-        <span>@Text["Common.MoveAccess.MoveCount", GetRows().Count]</span>
-    </header>
-
+    @if (_selectedTab == MoveAccessTabIds.Tutor)
+    {
+        <small class="move-access-tutor-summary">@Text["Common.MoveAccess.TutorSupportedSummary", Access.OrdinaryTutorSupportedCount, Access.OrdinaryTutorAbstractCount]</small>
+    }
     @if (_selectedTab == MoveAccessTabIds.PartnerMachine)
     {
-        <input type="search" class="pm-lookup-search" aria-label="@Text["Common.MoveAccess.FilterPM"]"
-               placeholder="@Text["Common.MoveAccess.FilterPM"]" value="@_partnerMachineQuery" @oninput="FilterPartnerMachines" />
-    }
-
-    @if (GetRows().Count == 0)
-    {
-        <p class="move-access-empty">@Text[_selectedTab == MoveAccessTabIds.PartnerMachine && _partnerMachineQuery.Length > 0 ? "Common.MoveAccess.NoMatchingPM" : "Common.MoveAccess.NoSupportedMoves"]</p>
-    }
-    else
-    {
-        <div class="move-list">
-            @foreach (MoveAccessEntrySnapshot move in _pagination.GetPage(GetRows()))
+        <div class="move-access-filter">
+            <UiIcon Kind="UiIconKind.Search" />
+            <input type="search" class="pm-lookup-search" aria-label="@Text["Common.MoveAccess.FilterPM"]"
+                   placeholder="@Text["Common.MoveAccess.FilterPM"]" value="@_partnerMachineQuery" @oninput="FilterPartnerMachines" />
+            @if (_partnerMachineQuery.Length > 0)
             {
-                <button class="move-access-row @MovePresentation.GetTypeColorClass(move.Type)" type="button" @onclick="() => SelectMove(move)">
-                    <strong class="move-access-acquisition">@GetPrimaryLabel(move)</strong>
-                    <span class="lookup-move-name"><MoveCategoryIcon Category="@move.Category" /><strong>@move.Name</strong></span>
-                    @if (_selectedTab != MoveAccessTabIds.PartnerMachine)
-                    {
-                        <small class="move-access-origin">@move.SourceLabel</small>
-                    }
-                </button>
+                <button type="button" aria-label="@Text["Prism.Research.ClearSearch"]" @onclick="ClearPartnerMachineFilter"><UiIcon Kind="UiIconKind.Close" /></button>
             }
         </div>
-        <PageNavigator State="_pagination" Total="GetRows().Count" Label="@Text["Common.MoveAccess.GeneratedMoveAccess"]" Previous="PreviousPage" Next="NextPage" />
+    }
+    <div class="move-access-table">
+        <header class="move-access-heading">
+            <span>@GetHeading()</span>
+            <span>@Text["Common.MoveAccess.MoveCount", GetRows().Count]</span>
+            @if (ShowSourceHeading)
+            {
+                <span>@Text["Common.MoveAccess.From"]</span>
+            }
+            <button type="button" class="research-source-info" aria-haspopup="dialog" aria-label="@Text["Prism.Research.MoveSources"]" @onclick="OpenSources"><UiIcon Kind="UiIconKind.Info" /></button>
+        </header>
+
+        @if (GetRows().Count == 0)
+        {
+            <p class="move-access-empty">@Text[_selectedTab == MoveAccessTabIds.PartnerMachine && _partnerMachineQuery.Length > 0 ? "Common.MoveAccess.NoMatchingPM" : "Common.MoveAccess.NoSupportedMoves"]</p>
+        }
+        else
+        {
+            <div class="move-list">
+                @foreach (MoveAccessEntrySnapshot move in CurrentPage.GetPage(GetRows()))
+                {
+                    <button class="move-access-row @MovePresentation.GetTypeColorClass(move.Type)" type="button" aria-haspopup="dialog" @onclick="() => SelectMove(move)">
+                        <strong class="move-access-acquisition">@GetPrimaryLabel(move)</strong>
+                        <span class="lookup-move-name"><MoveCategoryIcon Category="@move.Category" /><strong>@move.Name</strong></span>
+                        @if (_selectedTab != MoveAccessTabIds.PartnerMachine)
+                        {
+                            <small class="move-access-origin">@move.SourceLabel</small>
+                        }
+                        <UiIcon Kind="UiIconKind.ChevronRight" />
+                    </button>
+                }
+            </div>
+        }
+    </div>
+    @if (GetRows().Count > 0)
+    {
+        <LookupPager State="CurrentPage" Total="GetRows().Count" Label="@Text["Common.MoveAccess.GeneratedMoveAccess"]" Selected="SelectPage" />
     }
 </section>
 
+@if (_showSources)
+{
+    <ModalDialog Title="@Text["Prism.Research.MoveSources"]" Eyebrow="@SpeciesName" Class="research-sources" Closed="CloseSources">
+        <dl>
+            <div><dt>@Text["Common.MoveAccess.Learnset"]</dt><dd>@Access.Learnset.Count</dd></div>
+            <div><dt>@Text["Common.MoveAccess.Egg"]</dt><dd>@Access.EggMoves.Count</dd></div>
+            <div><dt>TM</dt><dd>@Access.MachineMoves.Count</dd></div>
+            <div><dt>@Text["Common.MoveAccess.Tutor"]</dt><dd>@Access.TutorMoves.Count</dd></div>
+            @if (Access.PartnerMachineMoves is { } machines)
+            {
+                <div><dt>@Text["Common.MoveAccess.PartnerMachines"]</dt><dd>@machines.Count</dd></div>
+            }
+            @foreach (var component in FusionBases ?? [])
+            {
+                <div><dt>@Text["Prism.Research.DisplayedPart", component.Label]</dt><dd>@component.SpeciesName</dd></div>
+            }
+        </dl>
+    </ModalDialog>
+}
 @if (_selectedMove is not null)
 {
         <MoveDetailPanel Name="@_selectedMove.Name"
@@ -58,7 +92,7 @@
                          Description="@_selectedMove.Description"
                          Power="@_selectedMove.Power"
                          Accuracy="@_selectedMove.Accuracy"
-                         PpText="@($"{_selectedMove.TotalPp} PP")"
+                         PpText="@_selectedMove.TotalPp.ToString(CultureInfo.InvariantCulture)"
                          LearnedLevel="@_selectedMove.LearnedLevel"
                          Closed="CloseMove" />
 }

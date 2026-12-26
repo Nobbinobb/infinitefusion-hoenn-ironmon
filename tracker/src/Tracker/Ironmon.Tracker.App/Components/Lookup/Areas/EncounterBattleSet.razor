@@ -1,8 +1,12 @@
 @using Ironmon.Tracker.App.Components.Common.Moves
 
+@if (ObservedHeader is not null)
+{
+    @ObservedHeader(ObservedRunId is null ? 0 : Knowledge.GetHighestLevel(Pokemon.SpeciesId, ObservedRunId))
+}
 <section class="tracker-base-lookup-battle-set" aria-label="@Text["Lookup.Trainer.BattleSet", Pokemon.Name]">
     <header><strong>@Text["Lookup.Trainer.BattleSet", Pokemon.Name]</strong><small>@(Pokemon.MinimumLevel == Pokemon.MaximumLevel ? Text["Lookup.Areas.Level", Pokemon.MinimumLevel] : Text["Lookup.Areas.LevelRange", Pokemon.MinimumLevel, Pokemon.MaximumLevel])</small></header>
-    @if (ObservedRunId is not null && Knowledge.GetHighestLevel(Pokemon.SpeciesId, ObservedRunId) is > 0 and var highestLevel)
+    @if (ObservedHeader is null && ObservedRunId is not null && Knowledge.GetHighestLevel(Pokemon.SpeciesId, ObservedRunId) is > 0 and var highestLevel)
     {
         <p class="tracker-base-lookup-set-note">@Text["Lookup.Areas.HighestObservedLevel", highestLevel]</p>
     }
@@ -12,7 +16,13 @@
             <span>@Text[Pokemon.Partner ? "Lookup.Trainer.PossibleAbilities" : "Lookup.Areas.SpeciesAbilities"]</span>
             @foreach (AbilitySnapshot ability in set.Abilities)
             {
-                <button type="button" @onclick="() => SelectDescription(ability.Description)">@(set.HiddenAbilityIds.Contains(ability.Id) ? Text["Lookup.Areas.HiddenAbility", ability.Name] : ability.Name)</button>
+                <button type="button" @onclick="() => SelectDescription(ability.Description)">
+                    @ability.Name
+                    @if (set.HiddenAbilityIds.Contains(ability.Id))
+                    {
+                        <small>@Text["Prism.Lookup.Hidden"]</small>
+                    }
+                </button>
             }
             @foreach (int slot in Enumerable.Range(0, set.UnrevealedAbilityCount))
             {

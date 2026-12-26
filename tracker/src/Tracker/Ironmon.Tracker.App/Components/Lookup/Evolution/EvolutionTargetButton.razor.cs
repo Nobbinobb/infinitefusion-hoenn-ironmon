@@ -8,6 +8,12 @@ namespace Ironmon.Tracker.App.Components.Lookup.Evolution;
 public partial class EvolutionTargetButton
 {
     /// <summary>
+    /// Gets or sets the image size for a compact canvas node or a full route row.
+    /// </summary>
+    [Parameter]
+    public int SpriteSize { get; set; } = 38;
+
+    /// <summary>
     /// Gets or sets the generated destination.
     /// </summary>
     [Parameter]

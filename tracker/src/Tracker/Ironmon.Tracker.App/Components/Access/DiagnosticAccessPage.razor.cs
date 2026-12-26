@@ -12,7 +12,7 @@ public partial class DiagnosticAccessPage : IDisposable
     private const string _activeClass = "active";
     private const string _problemClass = "problem";
     private const string _noneClass = "none";
-    private const string _expirationFormat = "g";
+    private const string _expirationFormat = "MMM d, yyyy 'at' HH:mm";
     private DiagnosticAccessSnapshot _snapshot = DiagnosticAccessSnapshot.None();
     private string _token = string.Empty;
     private string? _operationMessage;
@@ -25,9 +25,20 @@ public partial class DiagnosticAccessPage : IDisposable
     private bool _focusActivate;
     private ElementReference _activate;
 
+    /// <summary>
+    /// Gets the total number of distinct known permissions.
+    /// </summary>
     private int PermissionCount => DirectCapabilities.Count + IncludedCapabilities.Count;
 
+    /// <summary>
+    /// Gets the number of permission names to show in both sections.
+    /// </summary>
     private int VisibleCount => PermissionCount <= ShowAllThreshold || _expanded ? PermissionCount : PreviewCount;
+
+    /// <summary>
+    /// Gets the preview slots remaining after reserving space for included permissions.
+    /// </summary>
+    private int VisibleDirectCount => Math.Min(DirectCapabilities.Count, Math.Max(1, VisibleCount - IncludedCapabilities.Count));
 
     /// <summary>
     /// Gets or sets whether this page supplies its own heading when hosted independently.
@@ -51,7 +62,31 @@ public partial class DiagnosticAccessPage : IDisposable
     /// Gets direct signed capabilities or every supported capability in developer mode.
     /// </summary>
     private IReadOnlyList<string> DirectCapabilities
-        => _snapshot.State == DiagnosticAccessState.DeveloperOverride ? _snapshot.EffectiveCapabilities : _snapshot.Grant?.DirectCapabilities ?? [];
+    {
+        get
+        {
+            IReadOnlyList<string> direct = _snapshot.State == DiagnosticAccessState.DeveloperOverride ? _snapshot.EffectiveCapabilities : _snapshot.Grant?.DirectCapabilities ?? [];
+            return [.. direct.Where(DiagnosticCapabilityCatalog.IsKnown).OrderBy(PreviewOrder)];
+        }
+    }
+
+    /// <summary>
+    /// Keeps the Pokémon inspection permissions together at the start of the preview.
+    /// </summary>
+    /// <param name="capability">The signed or locally granted capability identifier.</param>
+    /// <returns>The display order, preserving catalog order for other permissions.</returns>
+    private static int PreviewOrder(string capability)
+    {
+        return capability switch
+        {
+            DiagnosticCapabilities.PokemonAllActive => 0,
+            DiagnosticCapabilities.PokemonOverview => 1,
+            DiagnosticCapabilities.PokemonAbilities => 2,
+            DiagnosticCapabilities.PokemonBaseStats => 3,
+            DiagnosticCapabilities.PokemonMoveAccess => 4,
+            _ => 5
+        };
+    }
 
     /// <summary>
     /// Removes the lifecycle subscription when the page closes.
@@ -263,7 +298,8 @@ public partial class DiagnosticAccessPage : IDisposable
         return _snapshot.State switch
         {
             DiagnosticAccessState.Active when _snapshot.IsLifetime => Text["Access.State.LifetimeDescription"],
-            DiagnosticAccessState.Active => Text["Access.State.ActiveDescription"],
+            DiagnosticAccessState.Active when _snapshot.Grant is { } grant => Text["Access.State.ActiveDescription", FormatExpiration(grant)],
+            DiagnosticAccessState.Expired when _snapshot.Grant is { ExpiresAt: not null } grant => Text["Prism.ExpiredOn", FormatExpiration(grant)],
             DiagnosticAccessState.Expired => Text["Access.State.ExpiredDescription"],
             DiagnosticAccessState.Invalid => Text["Access.State.InvalidDescription"],
             DiagnosticAccessState.DeveloperOverride => Text["Access.State.DeveloperDescription"],

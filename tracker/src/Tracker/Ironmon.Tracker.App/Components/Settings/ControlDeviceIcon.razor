@@ -1,0 +1,17 @@
+<svg class="prism-device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @if (Profile is { Mapped: false })
+    {
+        <circle cx="12" cy="5.5" r="3.5" />
+        <path d="M12 9v7M4 13h3" />
+        <rect x="2" y="16" width="20" height="6" rx="2" />
+    }
+    else if (Profile is not null)
+    {
+        <path d="M7 5h10c3 0 4 4 5 10 1 5-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3C3 9 4 5 7 5Z M5 11h5 M7.5 8.5v5 M15 12h.2 M18 9h.2" />
+    }
+    else
+    {
+        <rect x="1.5" y="4" width="21" height="16" rx="2" />
+        <path d="M5 8h.1 M9.6 8h.1 M14.3 8h.1 M19 8h.1 M5 12h.1 M9.6 12h.1 M14.3 12h.1 M19 12h.1 M7 16h10" />
+    }
+</svg>

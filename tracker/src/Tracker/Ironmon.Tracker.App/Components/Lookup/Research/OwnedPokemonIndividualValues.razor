@@ -13,13 +13,13 @@
     <IndividualValuesContent>
         @if (Selected is not null)
         {
-            <PokemonIndividualValues Ivs="@Selected.Ivs" EffectiveIvs="@Selected.EffectiveIvs">
+            <PokemonIndividualValues Name="@(string.IsNullOrWhiteSpace(Selected.Nickname) ? SpeciesName : Selected.Nickname)" Ivs="@Selected.Ivs" EffectiveIvs="@Selected.EffectiveIvs">
                 @if (_records.Count > 1)
                 {
                     <select class="iv-individual-picker" @bind="_selectedIndex" aria-label="@Text["Stats.IVs.OwnedPokemon"]">
-                        @for (int index = 0; index < _records.Count; index++)
+                        @foreach (var (index, record) in _records.Index())
                         {
-                            <option value="@index">@RecordLabel(_records[index], index)</option>
+                            <option value="@index">@RecordLabel(record, index)</option>
                         }
                     </select>
                 }

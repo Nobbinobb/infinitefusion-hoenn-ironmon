@@ -14,6 +14,12 @@ public partial class ChoiceBar
     public IReadOnlyList<(string Key, string Label, bool Disabled)> Choices { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the optional icons keyed by choice identifier.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, UiIconKind>? Icons { get; set; }
+
+    /// <summary>
     /// Gets or sets the group label.
     /// </summary>
     [Parameter]

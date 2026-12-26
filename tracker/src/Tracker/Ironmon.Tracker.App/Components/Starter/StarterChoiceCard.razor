@@ -1,36 +1,39 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 
 <article class="starter-choice-card @(RandomPick ? "starter-choice-random" : null)">
-    <SceneFrame Types="@(Choice.Revealed ? Choice.Types : [])" Switchable="false" Class="starter-choice-members">
+    <SceneFrame Scene="@Landscape(Choice.Index)" Switchable="false" Class="starter-choice-members">
         <div class="starter-choice-identity">
             <span class="starter-slot" aria-label="@Text["Starter.Selection.Slot", Choice.Index + 1]">@(Choice.Index + 1)</span>
             @if (Choice.Revealed)
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Choice.SpritePath" Types="@Choice.Types" BaseStatTotal="@Choice.BaseStatTotal" Label="@(Choice.SpeciesName ?? string.Empty)" Size="108" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
+                <PokemonSprite FromStarter="true" GameRoot="@GameRoot" SpritePath="@Choice.SpritePath" Types="@Choice.Types" BaseStatTotal="@Choice.BaseStatTotal" Label="@(Choice.SpeciesName ?? string.Empty)" Size="108" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
                 <div><h3>@Choice.SpeciesName</h3><span class="starter-bst">BST <strong>@Choice.BaseStatTotal</strong></span></div>
             }
             else
             {
-                <span class="starter-hidden-sprite" aria-hidden="true">?</span><h3 class="starter-hidden-name">@Text["Starter.Selection.Hidden"]</h3>
+                <span class="moon-ball" aria-hidden="true"></span>
             }
         </div>
         @if (Choice.Revealed && Choice.Partner is { } partner)
         {
             <div class="starter-choice-identity starter-partner">
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Types="@partner.Types" BaseStatTotal="@partner.BaseStatTotal" Label="@partner.SpeciesName" Size="108" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
+                <PokemonSprite FromStarter="true" GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Types="@partner.Types" BaseStatTotal="@partner.BaseStatTotal" Label="@partner.SpeciesName" Size="108" FitVisibleBounds="true" CssClass="starter-choice-sprite" />
                 <div><h3>@partner.SpeciesName</h3><span class="starter-bst">BST <strong>@partner.BaseStatTotal</strong></span></div>
             </div>
         }
     </SceneFrame>
     <footer>
-        @if (!Choice.Revealed) { <span>@Text["Starter.Selection.OpenBall"]</span> }
-        else
+        @if (RandomPick) { <span class="starter-random-mark"><UiIcon Kind="UiIconKind.Dice" />@Text["Prism.Battle.Random"]</span> }
+        @if (!Choice.Revealed && !RandomPick)
         {
-            @if (RandomPick) { <span class="starter-random-mark"><UiIcon Kind="UiIconKind.Dice" />@Text["Starter.Selection.RandomPick"]</span> }
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3l18 18M9 5C16 3 21 9 23 12l-3 4M6 6Q3 8 1 12q7 11 17 6M10 10a3 3 0 0 0 4 4" /></svg>@Text["Prism.Battle.Hidden"]</span>
+        }
+        @if (Choice.Revealed)
+        {
             @if (Choice.Favorite) { <span class="starter-favorite-mark"><UiIcon Kind="UiIconKind.Star" />@Text["Starter.Selection.Favorite"]</span> }
             @if (Ceiling is not null && !Choice.BstEligible) { <span class="starter-over-ceiling"><UiIcon Kind="UiIconKind.Close" />@Text["Starter.Selection.Ineligible"]</span> }
             else if (AutoSelect && !RandomPick && !Choice.Favorite) { <span><UiIcon Kind="UiIconKind.Lock" />@Text["Starter.Selection.Restricted"]</span> }
-            else if (Ceiling is not null) { <span class="starter-eligible"><UiIcon Kind="UiIconKind.Check" />@Text["Starter.Selection.Eligible"]</span> }
+            else if (!RandomPick && !Choice.Favorite && CanSelect) { <span class="starter-eligible"><UiIcon Kind="UiIconKind.CheckCircle" />@Text[Ceiling is null ? "Prism.Battle.Available" : "Starter.Selection.Eligible"]</span> }
         }
         @if (CanSelect)
         {

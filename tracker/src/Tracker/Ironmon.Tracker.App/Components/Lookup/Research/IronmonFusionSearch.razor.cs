@@ -7,17 +7,37 @@ namespace Ironmon.Tracker.App.Components.Lookup.Research;
 /// </summary>
 public partial class IronmonFusionSearch : IDisposable
 {
+    private const string _materialRangeKey = "Lookup.Fusion.ResultRange";
     private static readonly TimeSpan _obtainabilityRefreshInterval = TimeSpan.FromMilliseconds(500);
     private readonly PaginationState _searchPagination = new(14);
     private IReadOnlyList<PokemonSearchMatch> _matches = [];
     private IReadOnlyList<FusionOutcomeSnapshot> _outcomes = [];
+
+    /// <summary>
+    /// Gets the visible material outcomes when returning to the species overview.
+    /// </summary>
+    internal IReadOnlyList<FusionOutcomeSnapshot> Outcomes => _outcomes;
     private CancellationTokenSource? _obtainabilityRefreshCancellation;
     private string _query = string.Empty;
     private string? _error;
     private string? _pokemonKey;
     private int _matchTotal;
+    private int _materialTotal;
+    private bool _browseOnDisplay;
     private bool _loading;
     private bool _searched;
+
+    /// <summary>
+    /// Gets the localized result range for the current page of matching fusion materials.
+    /// </summary>
+    private string MaterialPageRange
+    {
+        get
+        {
+            (int first, int last) = _searchPagination.GetRange(_matchTotal, _matches.Count);
+            return Text[_materialRangeKey, first, last, _matchTotal];
+        }
+    }
 
     /// <summary>
     /// Gets or initializes the active game request client.
@@ -68,7 +88,7 @@ public partial class IronmonFusionSearch : IDisposable
         => CancelObtainabilityRefresh();
 
     /// <summary>
-    /// Clears search state when the primary material changes.
+    /// Resets the material picker when the primary species changes.
     /// </summary>
     protected override void OnParametersSet()
     {
@@ -83,7 +103,26 @@ public partial class IronmonFusionSearch : IDisposable
         _error = null;
         _searchPagination.Reset();
         _matchTotal = 0;
+        _materialTotal = 0;
         _searched = false;
+        _browseOnDisplay = true;
+    }
+
+    /// <summary>
+    /// Loads the unfiltered first page only after the interactive picker is visible.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the component's initial interactive render.</param>
+    /// <returns>Completion when the initial results or an error are displayed.</returns>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_browseOnDisplay || !ForegroundPreparation)
+            return;
+
+        _browseOnDisplay = false;
+        Task search = SearchAsync();
+        StateHasChanged();
+        await search;
+        StateHasChanged();
     }
 
     /// <summary>
@@ -92,6 +131,7 @@ public partial class IronmonFusionSearch : IDisposable
     /// <returns>Completion when unfiltered materials are available or a query is ready for submission.</returns>
     private Task QueryChangedAsync()
     {
+        _browseOnDisplay = false;
         CancelObtainabilityRefresh();
         _matches = [];
         _outcomes = [];
@@ -137,6 +177,9 @@ public partial class IronmonFusionSearch : IDisposable
             _matches = response.Matches;
             _searchPagination.Select(pageIndex);
             _matchTotal = Math.Max(response.Total, offset + response.Matches.Count);
+            if (string.IsNullOrWhiteSpace(_query))
+                _materialTotal = _matchTotal;
+
             _searched = true;
             StartObtainabilityRefresh();
         }
@@ -179,20 +222,6 @@ public partial class IronmonFusionSearch : IDisposable
             _loading = false;
         }
     }
-
-    /// <summary>
-    /// Loads the previous material page.
-    /// </summary>
-    /// <returns>A task representing the search.</returns>
-    private Task PreviousPageAsync()
-        => SearchPageAsync(_searchPagination.PageIndex - 1);
-
-    /// <summary>
-    /// Loads the next material page.
-    /// </summary>
-    /// <returns>A task representing the search.</returns>
-    private Task NextPageAsync()
-        => SearchPageAsync(_searchPagination.PageIndex + 1);
 
     /// <summary>
     /// Searches normal fusion materials through the selected lookup channel.

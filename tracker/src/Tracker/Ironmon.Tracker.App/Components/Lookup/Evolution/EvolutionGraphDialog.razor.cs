@@ -127,38 +127,25 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     };
 
     /// <summary>
-    /// Gets the species participating in executable relationships inside the currently visible graph scope.
-    /// </summary>
-    private IReadOnlySet<string> EvolutionReachableSpeciesIds => GetEvolutionReachableSpeciesIds(GetVisibleSpeciesIds());
-
-    /// <summary>
     /// Gets the graph nodes visible in the selected canvas scope.
     /// </summary>
-    private IReadOnlyList<EvolutionTargetSnapshot> GraphNodes
-    {
-        get
-        {
-            HashSet<string> visible = GetVisibleSpeciesIds();
-            if (ReachableOnlyMode)
-                visible.IntersectWith(GetEvolutionReachableSpeciesIds(visible));
-
-            return [.. _nodes.Values.Where(node => visible.Contains(node.SpeciesId))];
-        }
-    }
+    private IReadOnlyList<EvolutionTargetSnapshot> GraphNodes => GetGraphView().Nodes;
 
     /// <summary>
-    /// Gets the graph relationships visible in the selected canvas scope.
+    /// Projects the visible neighborhood once for the canvas, controls and status labels.
     /// </summary>
-    private IReadOnlyList<EvolutionGraphEdge> GraphEdges
+    /// <returns>The visible nodes, routes and reachable species for this render.</returns>
+    private GraphView GetGraphView()
     {
-        get
-        {
-            HashSet<string> visible = GetVisibleSpeciesIds();
-            return [.. _edges.Values.Where(edge =>
-                visible.Contains(edge.SourceSpeciesId)
-                && visible.Contains(edge.TargetSpeciesId)
-                && (!ReachabilityModeActive || _executableEvolutionEdgeKeys.Contains(edge.Key)))];
-        }
+        HashSet<string> visible = GetVisibleSpeciesIds();
+        HashSet<string> reachable = GetEvolutionReachableSpeciesIds(visible);
+        HashSet<string> displayed = ReachableOnlyMode ? reachable : visible;
+        IReadOnlyList<EvolutionTargetSnapshot> nodes = [.. _nodes.Values.Where(node => displayed.Contains(node.SpeciesId))];
+        IReadOnlyList<EvolutionGraphEdge> edges = [.. _edges.Values.Where(edge =>
+            visible.Contains(edge.SourceSpeciesId)
+            && visible.Contains(edge.TargetSpeciesId)
+            && (!ReachabilityModeActive || _executableEvolutionEdgeKeys.Contains(edge.Key)))];
+        return new GraphView(nodes, edges, reachable);
     }
 
     /// <summary>
@@ -615,6 +602,20 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         => _showAllLoaded = showAll;
 
     /// <summary>
+    /// Single row can collapse an overflowing level or a level split by reachability.
+    /// </summary>
+    /// <param name="nodes">The nodes in the current graph scope.</param>
+    /// <param name="reachableIds">The visible species with executable routes.</param>
+    /// <returns>Whether the expanded layout shows multiple ranges in any level.</returns>
+    private bool HasMultipleRanges(IReadOnlyList<EvolutionTargetSnapshot> nodes, IReadOnlySet<string> reachableIds)
+    {
+        int rowSize = Math.Clamp(_nodesPerRow, EvolutionGraphSettings.MinimumNodesPerRow, EvolutionGraphSettings.MaximumNodesPerRow);
+        return nodes.GroupBy(node => node.StageLevel).Any(level => level.Count() > rowSize
+            || (GroupedReachabilityMode && level.Any(node => reachableIds.Contains(node.SpeciesId))
+                && level.Any(node => !reachableIds.Contains(node.SpeciesId))));
+    }
+
+    /// <summary>
     /// Switches between all physical BST rows and one selected range per logical level.
     /// </summary>
     /// <param name="singleRow">Whether each logical level should display one range.</param>
@@ -925,6 +926,17 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         await WindowService.RestoreAsync();
         _maximized = false;
     }
+
+    /// <summary>
+    /// Holds the graph data shared by the controls and canvas during a single render.
+    /// </summary>
+    /// <remarks>
+    /// Constructs a view of one filtered neighborhood.
+    /// </remarks>
+    /// <param name="Nodes">The species displayed on the canvas.</param>
+    /// <param name="Edges">The relationships allowed by the selected display mode.</param>
+    /// <param name="ReachableIds">The visible species participating in executable relationships.</param>
+    private sealed record GraphView(IReadOnlyList<EvolutionTargetSnapshot> Nodes, IReadOnlyList<EvolutionGraphEdge> Edges, IReadOnlySet<string> ReachableIds);
 
     /// <summary>
     /// Controls how the evolution graph displays species and routes based on reachability.

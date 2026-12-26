@@ -433,7 +433,8 @@ public sealed class FusionSpriteComponentsTests
     private static Task CheckBattlePortraits<T>(CapturingActivator<T> activator, Func<string> markup, PokemonSpriteDialogService dialog) where T : IComponent
     {
         Assert.Contains("aria-haspopup=\"dialog\"", markup());
-        PokemonSprite[] portraits = [.. activator.Sprites.Where(sprite => sprite.Size is 32 or 44)];
+        int portraitSize = typeof(T) == typeof(MoveTableHeading) ? 34 : typeof(T) == typeof(MoveDetailPanel) ? 40 : 44;
+        PokemonSprite[] portraits = [.. activator.Sprites.Where(sprite => sprite.Size == portraitSize)];
         Assert.Equal(2, portraits.Length);
         foreach (PokemonSprite portrait in portraits)
         {

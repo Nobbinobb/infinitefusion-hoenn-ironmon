@@ -195,6 +195,16 @@ public sealed class WardrobeRuntimeTests(ITestOutputHelper output)
 
         WardrobePreviewPayload head = await client.PreviewAsync(WardrobeProtocol.Portrait, headOnly: true);
         Assert.True(head.Height < (await client.PreviewAsync(WardrobeProtocol.Portrait)).Height);
+        WardrobeCatalogItemPayload hairstyle = client.Catalog.First(item => item.Category == WardrobeProtocol.Hair && item.Available);
+        WardrobeCatalogItemPayload[] accessories = [.. client.Catalog.Where(item => item.Category == WardrobeProtocol.Hat && item.Available).Take(2)];
+        WardrobePreviewPayload hair = await client.PreviewAsync(WardrobeProtocol.Portrait, hairstyle.Key, headOnly: true);
+        WardrobePreviewPayload extra = await client.PreviewAsync(WardrobeProtocol.Portrait, accessories[0].Key, WardrobeProtocol.Hat, headOnly: true);
+        WardrobeAppearancePayload layered = free with { Hat = accessories[0].Id, Hat2 = accessories[1].Id };
+        await client.ExecuteAsync(WardrobeAction.Change, layered);
+        Assert.Equal(hair.PngBase64, (await client.PreviewAsync(WardrobeProtocol.Portrait, hairstyle.Key, headOnly: true)).PngBase64);
+        Assert.Equal(extra.PngBase64, (await client.PreviewAsync(WardrobeProtocol.Portrait, accessories[0].Key, WardrobeProtocol.Hat, headOnly: true)).PngBase64);
+        Assert.Equal(layered, client.Snapshot!.Appearance);
+        await client.ExecuteAsync(WardrobeAction.Change, free);
         await Assert.ThrowsAsync<TrackerProtocolException>(() => client.ExecuteAsync(WardrobeAction.SaveProfile, profileId: _firstProfile, name: _profileName));
         WardrobeSnapshotPayload claimed = await client.ExecuteAsync(WardrobeAction.Confirm);
         Assert.False(claimed.Open);

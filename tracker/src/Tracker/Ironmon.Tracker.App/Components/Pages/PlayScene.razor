@@ -1,0 +1,15 @@
+<prism-lake>
+    <div class="asc-stage">
+        <div class="asc-landscape" aria-hidden="true">
+            <canvas class="asc-air" width="960" height="1020"></canvas>
+            <canvas class="asc-water" width="960" height="1430"></canvas>
+            <canvas class="asc-creature" width="960" height="1020"></canvas>
+            <canvas class="asc-fireflies" width="960" height="1620"></canvas>
+        </div>
+        @ChildContent
+        <button class="lake-play" type="button" hidden="@(Waiting || !PlayRequested.HasDelegate)" @onclick="PlayRequested">
+            <canvas class="aq-frame" width="960" height="224" aria-hidden="true"></canvas>
+            <span class="moon-ball" aria-hidden="true"></span>@Text["Prism.Play"]
+        </button>
+    </div>
+</prism-lake>

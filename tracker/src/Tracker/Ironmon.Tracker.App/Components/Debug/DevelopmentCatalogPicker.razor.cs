@@ -1,6 +1,7 @@
+using Ironmon.Tracker.App.Components.Common.Moves;
+using Ironmon.Tracker.App.Components.Common.Sprites;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.JSInterop;
 
 namespace Ironmon.Tracker.App.Components.Debug;
 
@@ -9,26 +10,98 @@ namespace Ironmon.Tracker.App.Components.Debug;
 /// </summary>
 public partial class DevelopmentCatalogPicker
 {
-    private const int _maximumVisibleOptions = 8;
     private const string _resultsIdPrefix = "development-options-";
     private readonly string _resultsId = _resultsIdPrefix + Guid.NewGuid();
     private string _query = string.Empty;
     private string? _observedSelectedId;
     private bool _open;
-    private bool _openUp;
-    private ElementReference _pickerElement;
 
     /// <summary>
-    /// Gets or initializes JavaScript interoperability for viewport measurement.
+    /// Gets the display name of the committed option, or null when nothing is selected.
     /// </summary>
-    [Inject]
-    private IJSRuntime JavaScript { get; set; } = null!;
+    private string? SelectedName => Options.FirstOrDefault(option => option.Id == SelectedId)?.Name;
+
+    /// <summary>
+    /// Gets or sets the selected move's metadata, or null when the team has no information about it.
+    /// </summary>
+    private (string Type, MoveCategory Category)? SelectedMove { get; set; }
+
+    /// <summary>
+    /// Gets the type color when the picker is closed and the selected move is known.
+    /// </summary>
+    private string? SelectedMoveClass => !_open && SelectedMove is { } move ? MovePresentation.GetTypeColorClass(move.Type) : null;
 
     /// <summary>
     /// Gets or sets the complete selectable catalog.
     /// </summary>
     [Parameter]
     public IReadOnlyList<DebugDevelopmentCatalogEntry> Options { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the local installation for evolution choices.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
+
+    /// <summary>
+    /// Gets or sets the Pokémon whose evolution is being selected.
+    /// </summary>
+    [Parameter]
+    public string? EvolutionSource { get; set; }
+
+    /// <summary>
+    /// Gets or sets the current team for move labels already available to the player.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<PlayerPokemonSnapshot> Runners { get; set; } = [];
+
+    /// <summary>
+    /// Currently assigned moves in slot order, for identifying moves already equipped.
+    /// </summary>
+    [Parameter]
+    public string?[] MoveSlots { get; set; } = [];
+
+    /// <summary>
+    /// Finds the move type and category only when the game has already shared them.
+    /// </summary>
+    /// <param name="id">The move identifier to look up, or null for an empty selection.</param>
+    /// <returns>The first matching type and category, or null if no runner knows the move.</returns>
+    private (string Type, MoveCategory Category)? FindMove(string? id)
+    {
+        foreach (var runner in Runners)
+        {
+            if (runner.Moves.Concat(runner.StoredMoves).FirstOrDefault(move => move.Id == id) is { } known)
+                return (known.Type, known.Category);
+
+            if (runner.LevelUpMoves.FirstOrDefault(move => move.Id == id) is { } learned)
+                return (learned.Type, learned.Category);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Resolves move information for a catalog entry and marks moves assigned to another slot.
+    /// </summary>
+    /// <param name="id">The option's move identifier.</param>
+    /// <returns>Known move data with an optional one-based slot number, or null for an unknown move.</returns>
+    private (string Type, MoveCategory Category, int? AssignedSlot)? GetMoveOption(string id)
+    {
+        var metadata = id == SelectedId ? SelectedMove : FindMove(id);
+        if (metadata is not { } move)
+            return null;
+
+        int slot = Array.IndexOf(MoveSlots, id);
+        int? assignedSlot = id != SelectedId && slot >= 0 ? slot + 1 : null;
+        return (move.Type, move.Category, assignedSlot);
+    }
+
+    /// <summary>
+    /// Resolves an evolution option against the persistent species artwork cache.
+    /// </summary>
+    /// <param name="id">The species or fusion identifier from the catalog.</param>
+    /// <returns>The resolved sprite path, or null if no artwork is available.</returns>
+    private string? SpeciesSprite(string id)
+        => ArchivedPokemonSpriteLoader.Resolve(GameRoot, id.Contains(':') ? id : id + ":0", null);
 
     /// <summary>
     /// Gets or sets the selected stable identifier.
@@ -89,58 +162,43 @@ public partial class DevelopmentCatalogPicker
     /// </summary>
     protected override void OnParametersSet()
     {
+        SelectedMove = FindMove(SelectedId);
         if (SelectedId == _observedSelectedId)
             return;
 
         _observedSelectedId = SelectedId;
-        _query = Options.FirstOrDefault(option => option.Id == SelectedId)?.Name ?? string.Empty;
+        _query = SelectedName ?? string.Empty;
         _open = false;
-        _openUp = false;
     }
 
     /// <summary>
-    /// Gets the picker classes for the measured opening direction.
-    /// </summary>
-    private string PickerCssClass => _openUp ? "development-picker opens-up" : "development-picker";
-
-    /// <summary>
-    /// Gets the bounded catalog entries that best match the current search text.
+    /// Gets all matches for the current search, with name prefixes first.
     /// </summary>
     private IReadOnlyList<DebugDevelopmentCatalogEntry> FilteredOptions
     {
         get
         {
             string query = _query.Trim();
-            IEnumerable<DebugDevelopmentCatalogEntry> matches = Options;
-            if (query.Length > 0)
-            {
-                matches = matches
-                    .Where(option => option.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                        || option.Id.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(option => option.Name.StartsWith(query, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
-                    .ThenBy(option => option.Name, StringComparer.CurrentCultureIgnoreCase);
-            }
+            if (query.Length == 0)
+                return Options;
 
-            return [.. matches.Take(_maximumVisibleOptions)];
+            return [.. Options
+                .Where(option => option.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                    || option.Id.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(option => option.Name.StartsWith(query, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
+                .ThenBy(option => option.Name, StringComparer.CurrentCultureIgnoreCase)];
         }
     }
 
     /// <summary>
-    /// Opens the result list toward the side with more available viewport space.
+    /// Shows the complete picker while keeping the committed selection separate from the query.
     /// </summary>
-    /// <returns>A task representing viewport measurement.</returns>
-    private async Task OpenAsync()
+    private void Open()
     {
-        double preferredHeight = Math.Min(240, 10 + (FilteredOptions.Count * 36));
-        try
-        {
-            _openUp = await JavaScript.InvokeAsync<bool>("ironmonTrackerUi.shouldOpenPickerUp", _pickerElement, preferredHeight);
-        }
-        catch (JSException)
-        {
-            _openUp = false;
-        }
+        if (_open || Disabled)
+            return;
 
+        _query = string.Empty;
         _open = true;
     }
 
@@ -150,8 +208,7 @@ public partial class DevelopmentCatalogPicker
     private void Close()
     {
         _open = false;
-        _openUp = false;
-        _query = Options.FirstOrDefault(option => option.Id == SelectedId)?.Name ?? string.Empty;
+        _query = SelectedName ?? string.Empty;
     }
 
     /// <summary>
@@ -166,7 +223,6 @@ public partial class DevelopmentCatalogPicker
         _query = string.Empty;
         _observedSelectedId = null;
         _open = false;
-        _openUp = false;
         await SelectedIdChanged.InvokeAsync(null);
     }
 
@@ -200,7 +256,7 @@ public partial class DevelopmentCatalogPicker
             return;
         }
 
-        if (args.Key == TrackerKeyboardKeys.Enter && FilteredOptions.FirstOrDefault() is DebugDevelopmentCatalogEntry first)
+        if (args.Key == TrackerKeyboardKeys.Enter && _open && !string.IsNullOrWhiteSpace(_query) && FilteredOptions.FirstOrDefault() is DebugDevelopmentCatalogEntry first)
             await SelectAsync(first);
     }
 
@@ -214,7 +270,6 @@ public partial class DevelopmentCatalogPicker
         _query = option.Name;
         _observedSelectedId = option.Id;
         _open = false;
-        _openUp = false;
         await SelectedIdChanged.InvokeAsync(option.Id);
     }
 }

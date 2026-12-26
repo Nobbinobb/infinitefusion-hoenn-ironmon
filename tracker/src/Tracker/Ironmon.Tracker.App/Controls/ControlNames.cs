@@ -49,7 +49,7 @@ public static partial class ControlNames
     private const string _ps4Name = "PS4";
     private const string _ps5Name = "PS5";
     private const string _wirelessControllerName = "Wireless Controller";
-    private static readonly string[] _playStationNames = [_dualSenseName, _dualShockName, _playStationName, _ps4Name, _ps5Name, _wirelessControllerName];
+    private static readonly string[] _playStationNames = [_dualSenseName, _dualShockName, _playStationName, _ps4Name, _ps5Name];
 
     /// <summary>
     /// Identifies controller names associated with the PlayStation button layout.
@@ -57,7 +57,8 @@ public static partial class ControlNames
     /// <param name="name">The SDL device name.</param>
     /// <returns>Whether to display PlayStation symbols.</returns>
     public static bool IsPlayStation(string? name)
-        => name is not null && _playStationNames.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase));
+        => name is not null && (name.Equals(_wirelessControllerName, StringComparison.OrdinalIgnoreCase)
+            || _playStationNames.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// Formats one controller control for the selected device family.

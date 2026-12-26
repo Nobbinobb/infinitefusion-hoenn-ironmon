@@ -33,6 +33,12 @@ public partial class EncounterBattleSet : IDisposable
     public string? ObservedRunId { get; set; }
 
     /// <summary>
+    /// Gets or sets the observed species header, updated with the highest level known in this run.
+    /// </summary>
+    [Parameter]
+    public RenderFragment<int>? ObservedHeader { get; set; }
+
+    /// <summary>
     /// Gets or sets the optional action opening this Pokémon's details.
     /// </summary>
     [Parameter]

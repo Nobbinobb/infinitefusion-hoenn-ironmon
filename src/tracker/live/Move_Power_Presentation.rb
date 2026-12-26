@@ -117,14 +117,21 @@ module Ironmon
     if !enemy && battler && @tracker_battle && experimental_doubles? &&
        (native_move.is_a?(PokeBattle_Move_09A) || native_move.is_a?(PokeBattle_Move_09B))
       visible = {}
+      weights = {}
       @tracker_battle.battlers.each do |candidate|
         next if !candidate || candidate == battler || candidate.fainted?
         next unless @tracker_battle.pbOwnedByPlayer?(candidate.index) ||
           (@tracker_enemy_pokemon_ids && tracker_visible_enemy?(candidate))
-        value = tracker_weight_move_power_presentation(move, native_move, battler, candidate, false)
-        visible[candidate.index.to_s] = value["display"]
+        position = candidate.index.to_s
+        value = tracker_weight_move_power_presentation(
+          move, native_move, battler, candidate, false
+        ) do |weight|
+          weights[position] = weight
+        end
+        visible[position] = value["display"]
       end
       presentation["target_power"] = visible
+      presentation["target_weight_hg"] = weights unless weights.empty?
     end
     presentation["type"] = type.to_s if type
     return presentation
@@ -250,7 +257,10 @@ module Ironmon
     return tracker_power_presentation(MOVE_POWER_UNKNOWN) if !visible_target
 
     user = enemy ? tracker_visible_weight_battler(battler) : battler
-    return tracker_power_presentation(tracker_native_move_power(move, native_move, user, visible_target))
+    power = tracker_native_move_power(move, native_move, user, visible_target)
+    # Share only the same public weight used above, after visibility and targeting checks.
+    yield visible_target.pbWeight if block_given?
+    return tracker_power_presentation(power)
   end
 
   def self.tracker_visible_weight_battler(battler)

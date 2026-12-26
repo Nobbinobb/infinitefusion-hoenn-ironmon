@@ -6,35 +6,35 @@
         <div class="defense-title">
             @if (!string.IsNullOrEmpty(SpritePath))
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Label="@Name" Size="46" FitVisibleBounds="true" />
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Label="@Name" Size="52" FitVisibleBounds="true" />
             }
-            <div><h2>@Text["Defense.Title"]</h2><small>@Name @Health</small></div>
-            <div class="choice-bar" role="group" aria-label="@Text["Prism.DamageUnit"]">
-                <button type="button" aria-pressed="@(!Units.Percentage ? "true" : "false")" @onclick="() => SetPercentage(false)">×</button>
-                <button type="button" aria-pressed="@(Units.Percentage ? "true" : "false")" @onclick="() => SetPercentage(true)">%</button>
-            </div>
+            <div title="@Health"><p class="card-kicker">@Name</p><h2>@Text["Defense.Title"]</h2></div>
             @if (HasDetails)
             {
-                <button type="button" class="prism-info" aria-label="@Text["Prism.Applied"]" @onclick="() => SetDetailsOpen(true)">ⓘ</button>
+                <button type="button" class="prism-info" aria-label="@Text["Prism.Applied"]" aria-expanded="@(_info ? "true" : "false")" @onclick="() => SetDetailsOpen(true)"><UiIcon Kind="UiIconKind.Info" /></button>
             }
+            <div class="choice-bar" role="group" aria-label="@Text["Prism.DamageUnit"]">
+                <button type="button" aria-pressed="@(!Units.Percentage ? "true" : "false")" @onclick="() => SetPercentage(false)">1×</button>
+                <button type="button" aria-pressed="@(Units.Percentage ? "true" : "false")" @onclick="() => SetPercentage(true)">%</button>
+            </div>
         </div>
     </HeadingContent>
     <ChildContent>
-        @if (Defense is null || Defense.DamageProfilesUnavailable || _rows.Length == 0)
+        @if (Defense is null || Defense.DamageProfilesUnavailable || _groups.Length == 0)
         {
             <p class="detail-description">@Text["Defense.Unavailable"]</p>
         }
         else
         {
             @if (Defense.LimitedInformation) { <p class="defense-help">@Text["Defense.KnownOnly"]</p> }
-            @if (Defense.TypeMatchups.Any(DefenseDamageRow.HasContact))
+            @if (HasContact)
             {
                 <label class="defense-contact"><input type="checkbox" @bind="_contact" @bind:after="UpdateRows" /> @Text["Prism.Contact"]</label>
             }
             <table class="defense-hits">
                 <thead>
                     <tr>
-                        <th scope="col">@Text["Prism.Incoming"]</th>
+                        <th scope="col">@Text["Prism.Battle.Incoming"]</th>
                         @if (_split)
                         {
                             <th scope="col"><MoveCategoryIcon Category="MoveCategory.Physical" /> @Text["Common.Move.Physical"]</th>
@@ -47,15 +47,20 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var row in _rows)
+                    @foreach (var group in _groups)
                     {
                         <tr>
                             <th scope="row">
-                                <span class="@MovePresentation.GetTypeColorClass(row.Type.Type)">@row.Type.Name</span>
-                                @if (row.Condition is not null) { <small>@Text[row.Condition]</small> }
-                                @if (row.Moves is not null) { <small>@row.Moves</small> }
+                                <div class="defense-types">
+                                    @foreach (var item in group.Types)
+                                    {
+                                        <span class="@MovePresentation.GetTypeColorClass(item.Type.Type)">@item.Type.Name</span>
+                                    }
+                                    @if (group.First.Condition is not null) { <small>@Text[group.First.Condition, group.First.Type.Name]</small> }
+                                    @if (group.First.Moves is not null) { <small>@group.First.Moves</small> }
+                                </div>
                             </th>
-                            @foreach (var cell in GetCells(row))
+                            @foreach (var cell in GetCells(group))
                             {
                                 <td>
                                     @if (cell is { } hit)
@@ -79,13 +84,13 @@
 </ModalDialog>
 @if (_calculation is not null)
 {
-    <ModalDialog Title="@Text["Prism.Calculation"]" Eyebrow="@Name" Closed="() => SetCalculation(null)">
+    <ModalDialog Class="defense-explanation" Title="@Text["Prism.Calculation"]" Eyebrow="@Name" Closed="() => SetCalculation(null)">
         <p class="defense-calculation">@_calculation</p>
     </ModalDialog>
 }
 @if (_info && Defense is not null)
 {
-    <ModalDialog Title="@Text["Prism.Applied"]" Eyebrow="@Name" Closed="() => SetDetailsOpen(false)">
+    <ModalDialog Class="defense-explanation defense-applied" Title="@Text["Prism.Applied"]" Closed="() => SetDetailsOpen(false)">
         @foreach (var effect in Defense.AllTypeEffects)
         {
             <p class="defense-calculation">@effect.Label @DefenseMatchupPresentation.Format(effect.Factor, effect.Factor)</p>

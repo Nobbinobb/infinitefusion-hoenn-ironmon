@@ -8,16 +8,23 @@
                 <div class="sl-history"></div>
             </header>
             <div class="sl-palette" data-drop="remove" aria-label="@Text["Settings.ToggleSpeed.Palette"]"></div>
-            <p><UiIcon Kind="UiIconKind.Layers" />@Text["Prism.Speed.Drag"]</p>
+            <p><UiIcon Kind="UiIconKind.DragHandle" />@Text["Prism.Speed.Drag"]</p>
         </div>
         <div class="sl-board-panel">
-            <h3><UiIcon Kind="UiIconKind.Sprout" />@Text["Settings.ToggleSpeed.Overworld"]<small data-count="overworld"></small></h3>
+            <h3><UiIcon Kind="UiIconKind.Trees" />@Text["Settings.ToggleSpeed.Overworld"]
+                <span class="sl-scroll-actions" hidden>
+                    <button type="button" data-scroll="-1" aria-label="@Text["Prism.Speed.Previous"]"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+                    <button type="button" data-scroll="1" aria-label="@Text["Prism.Speed.Next"]"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+                </span>
+                <small data-count="overworld"></small>
+            </h3>
             <div class="sl-board"><svg class="sl-wires" role="img" aria-label="@Text["Settings.ToggleSpeed.Connections"]"></svg><div class="sl-lanes"></div></div>
+            <button type="button" class="sl-remove" data-action="remove" hidden>@Text["Settings.ToggleSpeed.Remove"]</button>
             <h3><UiIcon Kind="UiIconKind.Swords" />@Text["Settings.ToggleSpeed.Battle"]<small data-count="battle"></small></h3>
-            <p><UiIcon Kind="UiIconKind.Merge" />@Text["Prism.Speed.Link"]</p>
+            <p><UiIcon Kind="UiIconKind.Link" />@Text["Prism.Speed.Link"]</p>
         </div>
         <div class="sl-preview-panel">
-            <h3><UiIcon Kind="UiIconKind.ArrowRight" />@Text["Settings.ToggleSpeed.Preview"]</h3>
+            <h3><svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 3q0-2 2-1l14 9q2 1 0 2L7 22q-2 1-2-1Z" /></svg>@Text["Settings.ToggleSpeed.Preview"]</h3>
             <div class="sl-preview"></div>
         </div>
         <div class="sl-error" role="alert" hidden></div>
@@ -26,23 +33,20 @@
 </div>
 @if (_helpOpen)
 {
-    <ModalDialog Class="prism-settings-dialog" Title="@Text["Settings.ToggleSpeed.HelpTitle"]" Closed="CloseHelp">
-        <div class="toggle-speed-help-body">
+    <ModalDialog Class="prism-settings-dialog" Title="@Text["Settings.ToggleSpeed.Title"]" Closed="CloseHelp">
+        <div class="toggle-speed-help-body" role="group" aria-label="@Text["Settings.ToggleSpeed.HelpTitle"]">
             <h4>@Text["Settings.ToggleSpeed.Help0"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help1"]</p>
             <h4>@Text["Settings.ToggleSpeed.Help2"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help3"]</p>
-            <h4>@Text["Settings.ToggleSpeed.Help4"]</h4>
+            <h4 title="@Text["Settings.ToggleSpeed.Help4"]">@Text["Settings.ToggleSpeed.Groups"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help5"]</p>
             <h4>@Text["Settings.ToggleSpeed.Help6"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help7"]</p>
-            <p>@Text["Settings.ToggleSpeed.Help8"]</p>
             <h4>@Text["Settings.ToggleSpeed.Help9"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help10"]</p>
-            <p>@Text["Settings.ToggleSpeed.Help11"]</p>
             <h4>@Text["Settings.ToggleSpeed.Help12"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help13"]</p>
-            <p>@Text["Settings.ToggleSpeed.Help14"]</p>
             <h4>@Text["Settings.ToggleSpeed.Help15"]</h4>
             <p>@Text["Settings.ToggleSpeed.Help16"]</p>
         </div>

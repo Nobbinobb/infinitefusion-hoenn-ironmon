@@ -30,6 +30,9 @@ public partial class TrackerPlayPage : IDisposable
     private bool _showRules;
     private bool _accepted;
     private DateTimeOffset _acceptedAt;
+    private const string _keepExistingKey = "Prism.KeepExisting";
+    private const string _keepOneKey = "Prism.KeepOne";
+    private const string _keepCountKey = "Prism.KeepCount";
     private const string _timeoutKey = "Prism.WaitForRun";
     private const string _notAcceptedKey = "Prism.NotAccepted";
     private const string _profileLengthKey = "Prism.ProfileLength";
@@ -45,6 +48,15 @@ public partial class TrackerPlayPage : IDisposable
     private const string _doubles = "Prism.Doubles";
     private const string _random = "Prism.Random";
     private const string _choice = "Prism.Choice";
+    private const string _shortRandom = "Prism.ShortRandom";
+    private const string _shortChoice = "Prism.ShortChoice";
+    private const string _fusionSummary = "Prism.FusionSummary";
+    private const string _normalSummary = "Prism.NormalSummary";
+    private static readonly IReadOnlyDictionary<string, UiIconKind> _formatIcons = new Dictionary<string, UiIconKind>
+    {
+        [string.Empty] = UiIconKind.Person,
+        [RunManagementProtocol.ExperimentalDoubles] = UiIconKind.Team
+    };
 
     private const string _completedStep = "complete";
 
@@ -52,6 +64,26 @@ public partial class TrackerPlayPage : IDisposable
     /// Gets the manual files offered by the current menu.
     /// </summary>
     private IEnumerable<GameSaveSlotPayload> Manual => (_snapshot?.Slots ?? []).Where(slot => slot.Manual);
+
+    /// <summary>
+    /// Gets the manual slot snapshot used by the save picker.
+    /// </summary>
+    private IReadOnlyList<GameSaveSlotPayload> ManualSlots => [.. Manual];
+
+    /// <summary>
+    /// Gets the occupied files that cannot currently be loaded.
+    /// </summary>
+    private IEnumerable<GameSaveSlotPayload> UnavailableSaves => Manual.Where(slot => slot.Occupied && !slot.Loadable);
+
+    /// <summary>
+    /// Gets the message about existing saves retained when an empty slot is selected.
+    /// </summary>
+    private string RetainedSavesDescription => Manual.Count(slot => slot.Occupied) switch
+    {
+        0 => Text[_keepExistingKey],
+        1 => Text[_keepOneKey],
+        var count => Text[_keepCountKey, count]
+    };
 
     /// <summary>
     /// Gets the valid run carousel in game order.
@@ -86,13 +118,19 @@ public partial class TrackerPlayPage : IDisposable
     /// <summary>
     /// Gets the unfusion policies.
     /// </summary>
-    private IReadOnlyList<(string, string, bool)> Unfusion => [(RunManagementProtocol.RandomUnfusion, Text[_random], false), (RunManagementProtocol.ChooseUnfusion, Text[_choice], false)];
+    private IReadOnlyList<(string, string, bool)> Unfusion => [(RunManagementProtocol.RandomUnfusion, Text[_shortRandom], false), (RunManagementProtocol.ChooseUnfusion, Text[_shortChoice], false)];
 
     /// <summary>
     /// Gets or sets the callback for returning to the live tracker.
     /// </summary>
     [Parameter]
     public EventCallback BackRequested { get; set; }
+
+    /// <summary>
+    /// Gets or sets the label identifying the live tab to return to.
+    /// </summary>
+    [Parameter]
+    public string? ReturnLabel { get; set; }
 
     /// <summary>
     /// Gets or sets the notification after the game accepts a request.
@@ -123,8 +161,8 @@ public partial class TrackerPlayPage : IDisposable
     {
         return policy switch
         {
-            RunManagementProtocol.FusionPolicy => _fusions,
-            RunManagementProtocol.NormalPolicy => _normal,
+            RunManagementProtocol.FusionPolicy => _fusionSummary,
+            RunManagementProtocol.NormalPolicy => _normalSummary,
             _ => _mixed
         };
     }
@@ -177,7 +215,7 @@ public partial class TrackerPlayPage : IDisposable
     /// </summary>
     private void OpenProfile()
     {
-        _profileName = _profiles[_profileIndex].Name;
+        _profileName = string.Empty;
         _status = null;
         _profileOpen = true;
     }
