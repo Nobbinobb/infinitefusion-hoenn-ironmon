@@ -118,7 +118,7 @@ public partial class PlayerCard
         {
             var ally = Roster?.Members.FirstOrDefault(member => member.Position.HasValue && member.MemberId != Player?.MemberId && member.CurrentHp > 0);
             return ally?.Position is int position
-                ? new(position, ally.Nickname, ally.SpritePath, ally.Types) { Evasion = ally.StatStages.Evasion }
+                ? new(position, ally.SpeciesName, ally.SpritePath, ally.Types) { Evasion = ally.StatStages.Evasion }
                 : null;
         }
     }

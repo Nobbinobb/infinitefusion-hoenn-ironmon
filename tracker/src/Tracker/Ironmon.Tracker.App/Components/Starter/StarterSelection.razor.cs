@@ -7,6 +7,11 @@ namespace Ironmon.Tracker.App.Components.Starter;
 /// </summary>
 public partial class StarterSelection
 {
+    private const string _pairTitleKey = "Prism.Pair";
+    private const string _starterTitleKey = "Starter.Selection.ChooseStarter";
+    private const string _favoriteInstructionsKey = "Starter.Selection.FavoriteInstructions";
+    private const string _automaticInstructionsKey = "Starter.Selection.AutomaticInstructions";
+    private const string _revealInstructionsKey = "Prism.Battle.Reveal";
     private const string _acceptedKey = "Starter.Selection.Accepted";
     private const string _rejectedKey = "Starter.Selection.Rejected";
     private const string _failedKey = "Starter.Selection.RequestFailed";
@@ -16,6 +21,30 @@ public partial class StarterSelection
     private string? _status;
     private bool _busy;
     private bool _accepted;
+
+    /// <summary>
+    /// Gets the title for either individual starters or pairs.
+    /// </summary>
+    private string SelectionTitle => Text[Selection.Choices.Any(choice => choice.Partner is not null) ? _pairTitleKey : _starterTitleKey];
+
+    /// <summary>
+    /// Gets the instructions for the selection mode, or null once all manual choices are revealed.
+    /// </summary>
+    private string? SelectionInstructions
+    {
+        get
+        {
+            if (Selection.AutoSelect)
+                return Text[Selection.Choices.Any(choice => choice.CanSelect) ? _favoriteInstructionsKey : _automaticInstructionsKey];
+
+            return Selection.Choices.Any(choice => !choice.Revealed) ? Text[_revealInstructionsKey].Value : null;
+        }
+    }
+
+    /// <summary>
+    /// Gets choices in their original game slot order.
+    /// </summary>
+    private IEnumerable<StarterChoiceSnapshot> OrderedChoices => Selection.Choices.OrderBy(choice => choice.Index);
 
     /// <summary>
     /// Gets the starter and its localized display name while a choice awaits confirmation.

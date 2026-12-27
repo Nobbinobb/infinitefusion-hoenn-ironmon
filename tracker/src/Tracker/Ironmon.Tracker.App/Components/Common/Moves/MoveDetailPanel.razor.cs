@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
-using PowerRow = (string Outcome, string Value, string Chance);
+using PowerRow = (string Outcome, string Value, string Chance, string Summary, bool Healing);
 
 namespace Ironmon.Tracker.App.Components.Common.Moves;
 
@@ -13,7 +13,10 @@ public partial class MoveDetailPanel
     private bool _perUse;
     private const string DashText = "—";
     private const string ZeroPowerText = "0";
+    private const string UnknownPowerText = "???";
     private const string ChanceNumberFormat = "0.##";
+    private const string _increasedAccuracy = "tracker-base-positive";
+    private const string _decreasedAccuracy = "tracker-base-negative";
 
     /// <summary>
     /// Gets or sets the current player-side cursor position, if observed.
@@ -32,6 +35,12 @@ public partial class MoveDetailPanel
     /// </summary>
     [Parameter]
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the stable identifier for move-specific battle rules.
+    /// </summary>
+    [Parameter]
+    public string? MoveId { get; set; }
 
     /// <summary>
     /// Gets or sets the stable move type identifier.
@@ -142,18 +151,17 @@ public partial class MoveDetailPanel
         => Closed.InvokeAsync();
 
     /// <summary>
-    /// Gets the localized-neutral move-category name.
+    /// Marks an accuracy change on the corresponding target.
     /// </summary>
-    /// <returns>The move-category name.</returns>
-    private string GetCategoryName()
+    /// <param name="evasion">The target's public evasion stage.</param>
+    /// <returns>The change class or null for unchanged accuracy.</returns>
+    private string? AccuracyClass(int evasion)
     {
-        return Category switch
-        {
-            MoveCategory.Physical => Text["Common.Move.Physical"],
-            MoveCategory.Special => Text["Common.Move.Special"],
-            MoveCategory.Status => Text["Common.Move.Status"],
-            _ => Text["Common.Move.Unknown"]
-        };
+        int adjusted = AdjustedAccuracy(evasion);
+        if (Accuracy == MoveDataConstants.AlwaysHitsAccuracy || adjusted == Accuracy)
+            return null;
+
+        return adjusted < Accuracy ? _decreasedAccuracy : _increasedAccuracy;
     }
 
     /// <summary>
@@ -161,7 +169,11 @@ public partial class MoveDetailPanel
     /// </summary>
     /// <returns>The move power or a dash for status moves.</returns>
     private string GetPowerText()
-        => PowerPresentation?.Display ?? (Power == 0 ? "—" : Power.ToString(CultureInfo.InvariantCulture));
+    {
+        return HasOutcomes && PowerPresentation?.Display == UnknownPowerText
+            ? Text["Prism.Battle.Varies"]
+            : PowerPresentation?.Display ?? (Power == 0 ? DashText : Power.ToString(CultureInfo.InvariantCulture));
+    }
 
     /// <summary>
     /// Selects whether probabilities include the initial accuracy check.
@@ -186,6 +198,14 @@ public partial class MoveDetailPanel
     }
 
     /// <summary>
+    /// Determines whether the visible targets can use a single outcome distribution.
+    /// </summary>
+    /// <param name="columns">The outcome columns already calculated for this render.</param>
+    /// <returns>True when the outcome rows are identical for all visible targets.</returns>
+    private static bool ShareOutcomes((string Name, int? Position, IReadOnlyList<PowerRow> Rows)[] columns)
+        => columns.All(column => column.Rows.SequenceEqual(columns[0].Rows));
+
+    /// <summary>
     /// Builds the outcome distribution conditional on hitting or including the initial miss.
     /// </summary>
     /// <param name="evasion">The target's public evasion stage.</param>
@@ -199,18 +219,18 @@ public partial class MoveDetailPanel
         decimal initial = _perUse ? hit : 1m;
         List<PowerRow> rows = [];
         if (_perUse)
-            rows.Add((Text["Common.Move.MissOutcome"], ZeroPowerText, FormatChance((1m - hit) * 100m)));
+            rows.Add((Text["Common.Move.MissOutcome"], ZeroPowerText, FormatChance((1m - hit) * 100m), Text["Common.Move.MissOutcome"], false));
 
         if (presentation.DetailsKind == MovePowerDetailsKind.TripleKick && presentation.Outcomes.Count >= 3)
         {
             decimal repeat = presentation.AccuracyCheckedPerHit ? hit : 1m;
             if (presentation.AccuracyCheckedPerHit)
             {
-                rows.Add((Text["Common.Move.HitsOutcome", 1], FormatPowerValue(presentation.Outcomes[0].Power), FormatChance(initial * (1m - repeat) * 100m)));
-                rows.Add((Text["Common.Move.HitsOutcome", 2], FormatPowerValue(presentation.Outcomes[1].Power), FormatChance(initial * repeat * (1m - repeat) * 100m)));
+                rows.Add(HitRow(1, presentation.Outcomes[0].Power, FormatChance(initial * (1m - repeat) * 100m)));
+                rows.Add(HitRow(2, presentation.Outcomes[1].Power, FormatChance(initial * repeat * (1m - repeat) * 100m)));
             }
 
-            rows.Add((Text["Common.Move.HitsOutcome", 3], FormatPowerValue(presentation.Outcomes[2].Power), FormatChance(initial * repeat * repeat * 100m)));
+            rows.Add(HitRow(3, presentation.Outcomes[2].Power, FormatChance(initial * repeat * repeat * 100m)));
             return rows;
         }
 
@@ -232,23 +252,39 @@ public partial class MoveDetailPanel
     /// <param name="evasion">The target's public evasion stage.</param>
     /// <returns>The hit chance in whole percent.</returns>
     private int AdjustedAccuracy(int evasion)
-        => Accuracy == MoveDataConstants.AlwaysHitsAccuracy ? 100 : MovePresentation.CalculateAdjustedAccuracy(Accuracy, AccuracyStage, evasion);
+        => Accuracy == MoveDataConstants.AlwaysHitsAccuracy ? 100 : MovePresentation.CalculateAdjustedAccuracy(Accuracy, AccuracyStage, MovePresentation.EffectiveEvasion(MoveId, evasion));
 
     /// <summary>
     /// Formats one tracker-provided move-power outcome.
     /// </summary>
     /// <param name="outcome">The outcome to format.</param>
     /// <returns>The formatted table row.</returns>
-    private (string Outcome, string Value, string Chance) FormatPowerOutcome(MovePowerOutcomeSnapshot outcome)
+    private PowerRow FormatPowerOutcome(MovePowerOutcomeSnapshot outcome)
     {
         string chance = outcome.ChancePercent is null ? DashText : FormatChance(outcome.ChancePercent.Value);
+        string power = FormatPowerValue(outcome.Power);
+        string range = Text["Common.Move.HpRange", outcome.Minimum ?? 0, outcome.Maximum ?? 0];
         return outcome.Kind switch
         {
-            MovePowerOutcomeKind.Healing => (Text["Common.Move.HealTarget"], Text["Common.Move.TargetHpPercent", outcome.HealingPercent ?? 0], chance),
-            MovePowerOutcomeKind.Range => (Text["Common.Move.DamageRange"], Text["Common.Move.HpRange", outcome.Minimum ?? 0, outcome.Maximum ?? 0], chance),
-            MovePowerOutcomeKind.Hits => (Text["Common.Move.HitsOutcome", outcome.Hits ?? 0], FormatPowerValue(outcome.Power), chance),
-            _ => (Text["Common.Move.PowerOutcome"], FormatPowerValue(outcome.Power), chance)
+            MovePowerOutcomeKind.Healing => (Text["Common.Move.HealTarget"], Text["Common.Move.TargetHpPercent", outcome.HealingPercent ?? 0], chance, Text["Prism.Battle.Heal", outcome.HealingPercent ?? 0], true),
+            MovePowerOutcomeKind.Range => (Text["Common.Move.DamageRange"], range, chance, range, false),
+            MovePowerOutcomeKind.Hits => HitRow(outcome.Hits ?? 0, outcome.Power, chance),
+            _ => (Text["Common.Move.PowerOutcome"], power, chance, Text["Prism.Battle.Power", power], false)
         };
+    }
+
+    /// <summary>
+    /// Formats a strike count alongside its cumulative power in either probability layout.
+    /// </summary>
+    /// <param name="hits">The number of successful strikes.</param>
+    /// <param name="power">The cumulative power of those strikes.</param>
+    /// <param name="chance">The probability for the current accuracy basis.</param>
+    /// <returns>The tabular and compact values for this outcome.</returns>
+    private PowerRow HitRow(int hits, int? power, string chance)
+    {
+        string label = Text["Common.Move.HitsOutcome", hits];
+        string value = FormatPowerValue(power);
+        return (label, value, chance, $"{label} · {value}", false);
     }
 
     /// <summary>
@@ -272,7 +308,7 @@ public partial class MoveDetailPanel
     /// </summary>
     /// <returns>The accuracy percentage or Always.</returns>
     private string GetAccuracyText()
-        => Accuracy == 0 ? Text["Common.Move.Always"] : $"{Accuracy.ToString(CultureInfo.InvariantCulture)}%";
+        => Accuracy == 0 ? Text["Common.Move.Always"] : Accuracy.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Gets detail-panel CSS classes for visible move effectiveness.

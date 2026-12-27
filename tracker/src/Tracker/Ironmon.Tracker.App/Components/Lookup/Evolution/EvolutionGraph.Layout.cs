@@ -355,7 +355,54 @@ public partial class EvolutionGraph
         }
 
         _visibleEdges = visibleEdges;
+        SeparateIncomingArrows();
         _portalConnections = [.. portalConnections.Select(pair => ($"{pair.Key.VisibleSpeciesId}|{pair.Key.HiddenLevel}|{pair.Key.HiddenPageIndex}|{pair.Key.HiddenIsSource}", pair.Key.VisibleSpeciesId, pair.Key.HiddenLevel, pair.Key.HiddenPageIndex, pair.Key.HiddenIsSource, pair.Value.Count, pair.Value.Active, pair.Value.Available))];
+    }
+
+    /// <summary>
+    /// Keeps available and unavailable arrowheads distinct when they reach the same card.
+    /// </summary>
+    private void SeparateIncomingArrows()
+    {
+        _incomingOffsets.Clear();
+        if (UnavailableEdgeKeys is not { Count: > 0 } unavailable)
+            return;
+
+        foreach (var group in _visibleEdges.GroupBy(edge => edge.TargetSpeciesId, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!group.Any(edge => unavailable.Contains(edge.Key)) || group.All(edge => unavailable.Contains(edge.Key)))
+                continue;
+
+            var arrows = group.OrderBy(edge => _positions[edge.SourceSpeciesId].X).ToArray();
+            var target = _positions[group.Key];
+            double left = 12 - _nodeWidth / 2;
+            double right = -left;
+            // Avoid the BST chip centered over the gap nearest the destination.
+            foreach (var label in _expandedRangeLabels)
+            {
+                if (label.Y >= target.Y || label.Y < target.Y - _nodeHeight)
+                    continue;
+
+                double gap = label.X + _rangeButtonWidth / 2 - (target.X + _nodeWidth / 2);
+                double clearance = _rangeButtonWidth / 2 + 12;
+                if (gap > 0)
+                {
+                    right = Math.Min(right, gap - clearance);
+                }
+                else
+                {
+                    left = Math.Max(left, gap + clearance);
+                }
+            }
+
+            if (right <= left)
+                continue;
+
+            double span = Math.Min(18 * (arrows.Length - 1), right - left);
+            double first = Math.Clamp(-span / 2, left, Math.Max(left, right - span));
+            for (int index = 0; index < arrows.Length; index++)
+                _incomingOffsets[arrows[index].Key] = first + index * span / (arrows.Length - 1);
+        }
     }
 
     /// <summary>

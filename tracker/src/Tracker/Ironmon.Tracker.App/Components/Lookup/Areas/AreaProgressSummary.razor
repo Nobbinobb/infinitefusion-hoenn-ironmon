@@ -1,11 +1,24 @@
 @if (Category == AreaContentCategory.Encounter && Area.EncounterSlotTotal is not null && Area.EncounterFusionTotal is not null)
 {
     <span class="tracker-base-lookup-counts">
-        <span title="@Text["Lookup.Areas.SlotCountDescription"]">@Text["Lookup.Areas.Slots"]</span><b>@Text["Lookup.Areas.Count", Area.EncounterSlotsEncountered, Area.EncounterSlotTotal]</b>
-        <span title="@Text["Lookup.Areas.FusionCountDescription"]">@Text["Lookup.Areas.ChanceFusions"]</span><b class="tracker-base-lookup-fusion-count">@Text["Lookup.Areas.Count", Area.EncounterFusionsEncountered, Area.EncounterFusionTotal]</b>
+        <span title="@Text["Lookup.Areas.SlotCountDescription"]">@Text["Lookup.Areas.Slots"]</span><b><em>@Area.EncounterSlotsEncountered</em> @Text["Prism.Lookup.OutOf", Area.EncounterSlotTotal]</b>
+        <span title="@Text["Lookup.Areas.FusionCountDescription"]">@Text["Lookup.Areas.ChanceFusions"]</span><b class="tracker-base-lookup-fusion-count">
+            @if (Area.EncounterFusionTotal == 0)
+            {
+                <text>—</text>
+            }
+            else
+            {
+                <em>@Area.EncounterFusionsEncountered</em>@(" ")@Text["Prism.Lookup.OutOf", Area.EncounterFusionTotal]
+            }
+        </b>
     </span>
 }
 else
 {
-    <span class="tracker-base-lookup-progress"><b>@Text["Lookup.Areas.Count", Completed, Total]</b><span>@ProgressLabel</span></span>
+    <span class="tracker-base-lookup-progress">
+        <progress aria-hidden="true" max="@Math.Max(1, Total)" value="@Completed"></progress>
+        <b><em>@Completed</em> @Text["Prism.Lookup.OutOf", Total]</b>
+        <span>@ProgressLabel</span>
+    </span>
 }

@@ -1,23 +1,28 @@
 <div class="encounter-grid @(IsWeighted ? "weighted" : null) @(CanBoost ? "has-boost" : null) @(CanBan ? "has-ban" : null)" @onkeydown="HandleKey">
     <div class="encounter-grid-head">
         <div class="encounter-lists" role="group" aria-label="@Text["Lookup.Areas.Encounters"]">
-            @if (!IsMixed)
+            @if (_expanded is not null)
             {
-                <button type="button" aria-pressed="@(!IsFusionList ? "true" : "false")" disabled="@(!HasSeparateLists || Busy)" @onclick="() => ListChanged.InvokeAsync(false)">@Text["Lookup.Areas.Slots"]</button>
+                <button type="button" class="encounter-all" @onclick="() => SetExpandedSpecies(null)"><UiIcon Kind="UiIconKind.ChevronLeft" /> @Text[IsFusionList ? "Encounter.AllPairs" : "Encounter.AllSlots"]</button>
             }
-            @if (HasSeparateLists || IsFusionList)
+            else if (!IsMixed)
+            {
+                <button type="button" aria-pressed="@(!IsFusionList ? "true" : "false")" disabled="@(!HasSeparateLists || Busy)" @onclick="() => ListChanged.InvokeAsync(false)">@Text[SlotLabel]</button>
+            }
+            @if (_expanded is null && (HasSeparateLists || IsFusionList))
             {
                 <button type="button" class="encounter-list-fusions" aria-pressed="@(IsFusionList ? "true" : "false")" disabled="@(!HasSeparateLists || Busy)" @onclick="() => ListChanged.InvokeAsync(true)">
-                    @Text[IsMixed ? "Encounter.Pairs" : "Lookup.Areas.Fusions"]
-                    @if (IsFusionList && Environment.SlotCount.HasValue)
+                    @Text[IsMixed ? "Encounter.Pairs" : IsWeighted ? "Lookup.Areas.Fusions" : "Lookup.Areas.ChanceFusions"]
+                    @if (IsWeighted && Environment.SlotCount.HasValue)
                     {
                         <span> · @Text["Lookup.Areas.Probability", FusionChance]</span>
                     }
                 </button>
             }
         </div>
+        @if (!IsWeighted && (!IsFusionList || Environment.SlotCount.HasValue)) { <span class="encounter-level">@Text["Development.Level.Label"]</span> }
         @if (IsWeighted) { <span>@Text["Encounter.Partner"]</span> }
-        @if (!IsFusionList || IsWeighted) { <span>@Text["Encounter.Chance"]</span> }
+        @if (!IsFusionList || IsWeighted || Environment.SlotCount.HasValue) { <span>@Text[IsFusionList && !IsWeighted ? "Prism.Lookup.Roll" : "Encounter.Chance"]</span> }
         @if (CanBoost) { <span>@Text["Encounter.Favor"]</span> }
         @if (CanBan) { <span>@Text["Encounter.Exclude"]</span> }
         @if (IsFusionList)
@@ -34,15 +39,11 @@
     {
         <AreaEncounterRow @key="entry.EntryId" Fusion="entry" CatchPartner="@GetPartner(entry.SpeciesId)" BattleSets="@Page.EncounterBattleSets.GetValueOrDefault(entry.EntryId)" GameRoot="@GameRoot" PokemonSelected="member => Selected.InvokeAsync((entry.EntryId, member))" State="@State" Busy="@Busy" Changed="@Changed" Compact="@Environment.SlotCount.HasValue" Research="@Research" ExpandedChanged="SetExpandedSpecies" Collapse="@(_expanded is null)" />
     }
-    @if (_expanded is not null)
-    {
-        <button type="button" class="encounter-all" @onclick="() => SetExpandedSpecies(null)"><UiIcon Kind="UiIconKind.ChevronLeft" /> @Text[IsFusionList ? "Encounter.AllPairs" : "Encounter.AllSlots"]</button>
-    }
-    else
-    {
-        @Pager
-    }
 </div>
+@if (_expanded is null)
+{
+    @Pager
+}
 @if (_showInfo)
 {
     <ModalDialog Title="@Text["Encounter.Roll"]" Class="encounter-roll" Closed="() => SetInfoVisible(false)">

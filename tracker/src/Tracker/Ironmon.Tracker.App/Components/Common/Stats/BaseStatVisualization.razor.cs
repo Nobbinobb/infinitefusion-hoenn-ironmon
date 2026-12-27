@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using BaseStatRow = (string Name, int Original, int Generated, string? Dominance);
 
 namespace Ironmon.Tracker.App.Components.Common.Stats;
 
@@ -7,9 +8,36 @@ namespace Ironmon.Tracker.App.Components.Common.Stats;
 /// </summary>
 public partial class BaseStatVisualization
 {
+    private const int _chartMaximum = 180;
+    private const string _percentFormat = "0.##";
     private BaseStatDisplayMode _mode = BaseStatDisplayMode.Table;
 
+    /// <summary>
+    /// Gets whether the comparison uses numeric columns.
+    /// </summary>
     private bool ShowTable => _mode == BaseStatDisplayMode.Table;
+
+    /// <summary>
+    /// Gets whether the bars represent signed differences from the original stats.
+    /// </summary>
+    private bool ShowChanges => _mode == BaseStatDisplayMode.DeltaBars;
+
+    /// <summary>
+    /// Gets the rows and shared bar scales for this render, or null in the individual-values view.
+    /// </summary>
+    private (IReadOnlyList<BaseStatRow> Stats, int Scale, int Maximum)? Comparison
+    {
+        get
+        {
+            if (_mode == BaseStatDisplayMode.IndividualValues)
+                return null;
+
+            var stats = GetBaseStats();
+            int scale = Math.Max(1, stats.Max(stat => Math.Abs(stat.Generated - stat.Original)));
+            int maximum = Math.Max(_chartMaximum, stats.Max(stat => stat.Generated));
+            return (stats, scale, maximum);
+        }
+    }
 
     /// <summary>
     /// Gets or sets the original final base stats.
@@ -93,18 +121,18 @@ public partial class BaseStatVisualization
     /// Gets all final base stats in game display order.
     /// </summary>
     /// <returns>The original, generated, and optional dominance values.</returns>
-    private IReadOnlyList<(string Name, int Original, int Generated, string? Dominance)> GetBaseStats()
+    private IReadOnlyList<BaseStatRow> GetBaseStats()
     {
         string? head = Fusion ? Text["Common.BaseStats.Head"].Value : null;
         string? body = Fusion ? Text["Common.BaseStats.Body"].Value : null;
         return
         [
-            ("HP", Original.Hp, Generated.Hp, head),
-            ("SPA", Original.SpecialAttack, Generated.SpecialAttack, head),
-            ("SPD", Original.SpecialDefense, Generated.SpecialDefense, head),
-            ("ATK", Original.Attack, Generated.Attack, body),
-            ("DEF", Original.Defense, Generated.Defense, body),
-            ("SPE", Original.Speed, Generated.Speed, body)
+            (Text["Prism.Stats.HP"].Value, Original.Hp, Generated.Hp, head),
+            (Text["Prism.Stats.SPA"].Value, Original.SpecialAttack, Generated.SpecialAttack, head),
+            (Text["Prism.Stats.SPD"].Value, Original.SpecialDefense, Generated.SpecialDefense, head),
+            (Text["Prism.Stats.ATK"].Value, Original.Attack, Generated.Attack, body),
+            (Text["Prism.Stats.DEF"].Value, Original.Defense, Generated.Defense, body),
+            (Text["Prism.Stats.SPE"].Value, Original.Speed, Generated.Speed, body)
         ];
     }
 
@@ -117,7 +145,7 @@ public partial class BaseStatVisualization
     private static string FormatDelta(int original, int generated)
     {
         int delta = generated - original;
-        return delta > 0 ? $"+{delta}" : delta.ToString();
+        return delta.ToString("+0;−0;0");
     }
 
     /// <summary>
@@ -137,30 +165,23 @@ public partial class BaseStatVisualization
     }
 
     /// <summary>
-    /// Converts a base-stat value to a bounded percentage of the normal 255 maximum.
+    /// Converts a generated stat to the common chart scale.
     /// </summary>
-    /// <param name="value">The base-stat value.</param>
-    /// <returns>The percentage bar width.</returns>
-    private static string GetBarWidth(int value)
-        => Math.Clamp(value / (decimal)TrackerUiConstants.MaximumBaseStat * TrackerUiConstants.FullPercentage, decimal.Zero, TrackerUiConstants.FullPercentage).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    /// <param name="value">The generated base stat.</param>
+    /// <param name="maximum">Shared upper bound, extended to fit exceptionally high stats.</param>
+    /// <returns>The bounded width as a percentage of the chart.</returns>
+    private static string GetBarWidth(int value, int maximum)
+        => Math.Clamp(value * 100m / maximum, 0m, 100m).ToString(_percentFormat, System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Gets the shared original/generated portion of a delta bar.
+    /// Scales both directions against the largest absolute difference in the displayed set.
     /// </summary>
-    /// <param name="original">The original base-stat value.</param>
-    /// <param name="generated">The generated base-stat value.</param>
-    /// <returns>The shared portion as a percentage of 255.</returns>
-    private static string GetSharedBarWidth(int original, int generated)
-        => GetBarWidth(Math.Min(original, generated));
-
-    /// <summary>
-    /// Gets the changed portion of a delta bar.
-    /// </summary>
-    /// <param name="original">The original base-stat value.</param>
-    /// <param name="generated">The generated base-stat value.</param>
-    /// <returns>The absolute difference as a percentage of 255.</returns>
-    private static string GetDeltaBarWidth(int original, int generated)
-        => GetBarWidth(Math.Abs(generated - original));
+    /// <param name="original">The original base stat.</param>
+    /// <param name="generated">The generated base stat.</param>
+    /// <param name="scale">The largest difference, with a minimum of one.</param>
+    /// <returns>The percentage to draw from the center of the track.</returns>
+    private static string GetDeltaBarWidth(int original, int generated, int scale)
+        => (50m * Math.Abs(generated - original) / scale).ToString(_percentFormat, System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Gets the selected class for one display-mode button.

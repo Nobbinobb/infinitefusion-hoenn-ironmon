@@ -11,9 +11,9 @@ $PSNativeCommandUseErrorActionPreference = $true
 . (Join-Path $PSScriptRoot 'UpdateArtifacts.ps1')
 $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $trust = Join-Path $projectRoot 'resources/updater/trusted-keys.json'
-# Sequences through 15 include withdrawn tests and the disposable 0.8.16 bridge.
+# The withdrawn 0.12.0 test and its replacement candidate used sequences 31 and 32.
 # Retain their identities when deleted or hidden from a read-only build token.
-$sequence = 16L
+$sequence = 33L
 if ($HistoryDirectory -and (Test-Path -LiteralPath (Join-Path $HistoryDirectory 'update-manifest.json'))) {
   Invoke-UpdateCandidateTool $Tool @('verify', $HistoryDirectory, $trust, 'history') | Out-Null
   $previous = Get-Content -LiteralPath (Join-Path $HistoryDirectory 'update-manifest.json') -Raw | ConvertFrom-Json

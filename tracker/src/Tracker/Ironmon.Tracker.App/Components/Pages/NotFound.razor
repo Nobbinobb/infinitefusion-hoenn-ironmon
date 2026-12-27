@@ -4,8 +4,11 @@
 <PageTitle>@Text["App.NotFound.NotFoundPageTitle"]</PageTitle>
 
 <main class="tracker-shell prism tracker-base missing-view">
-    <UiIcon Kind="UiIconKind.Search" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m16 8-2 6-6 2 2-6Z" />
+    </svg>
     <h1>@Text["App.NotFound.NotFoundHeading"]</h1>
     <p>@Text["App.NotFound.NotFoundDescription"]</p>
-    <a class="prism-button" href="/">@Text["Prism.ReturnToTracker"]</a>
+    <a class="prism-button" href="/"><UiIcon Kind="UiIconKind.Home" />@Text["Prism.ReturnToTracker"]</a>
 </main>

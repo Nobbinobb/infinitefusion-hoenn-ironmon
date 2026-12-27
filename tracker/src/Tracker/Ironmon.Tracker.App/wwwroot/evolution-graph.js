@@ -2,8 +2,11 @@
     const states = new WeakMap();
 
     function apply(state) {
-        state.viewport.style.setProperty("--graph-transform", `translate3d(${state.x}px, ${state.y}px, 0) scale(${state.scale})`);
-        const zoomLabel = state.viewport.querySelector("[data-graph-zoom]");
+        // Anchor at the viewport's CSS center so fractional panel sizes don't shift fitted rows.
+        const x = state.x - state.viewport.clientWidth / 2;
+        const y = state.y - state.viewport.clientHeight / 2;
+        state.viewport.style.setProperty("--graph-transform", `translate(${x}px, ${y}px) scale(${state.scale})`);
+        const zoomLabel = state.viewport.closest(".evolution-graph")?.querySelector("[data-graph-zoom]");
         if (zoomLabel)
             zoomLabel.textContent = `${Math.round(state.scale * 100)}%`;
     }
@@ -20,15 +23,33 @@
         apply(state);
     }
 
-    function center(state, resetScale) {
+    function fitCanvas(state) {
+        const viewport = state.viewport;
+        const canvas = viewport.querySelector(".evolution-graph-canvas");
+        if (!canvas?.offsetWidth || !canvas.offsetHeight || !viewport.clientWidth || !viewport.clientHeight)
+            return;
+
+        const expanded = !!viewport.closest(".evolution-graph-dialog.maximized");
+        const inset = expanded ? 36 : 8;
+        const available = Math.min((viewport.clientWidth - inset) / canvas.offsetWidth,
+            (viewport.clientHeight - inset) / canvas.offsetHeight);
+        state.scale = Math.max(0.05, Math.min(state.maximumScale, expanded ? 1.8 : 1, Math.floor(100 * available) / 100));
+        // Snap the graph's midpoint before scaling, including odd-height level bands.
+        state.x = viewport.clientWidth / 2 - Math.floor(canvas.offsetWidth / 2) * state.scale;
+        state.y = viewport.clientHeight / 2 - Math.floor(canvas.offsetHeight / 2) * state.scale;
+        // Preserve the text baseline lost when an odd-height canvas snaps to a whole pixel.
+        viewport.style.setProperty("--graph-label-offset", canvas.offsetHeight % 2 ? "-0.5px" : "0px");
+        apply(state);
+    }
+
+    function center(state) {
         const width = state.viewport.clientWidth;
         const height = state.viewport.clientHeight;
-        if (resetScale)
-            state.scale = Math.min(1, Math.max(0.7, (width - 32) / 524));
         const scaledWidth = state.canvasWidth * state.scale;
         const focusedX = (width / 2) - (state.currentCenterX * state.scale);
         state.x = scaledWidth <= width ? (width - scaledWidth) / 2 : Math.min(0, Math.max(width - scaledWidth, focusedX));
         state.y = (height / 2) - (state.currentCenterY * state.scale);
+        state.viewport.style.removeProperty("--graph-label-offset");
         apply(state);
     }
 
@@ -145,7 +166,7 @@
             state.minimumScale = minimumScale;
             state.maximumScale = maximumScale;
             if (reset) {
-                center(state, true);
+                fitCanvas(state);
                 return;
             }
             if (!focusVisible)
@@ -158,7 +179,7 @@
             const screenX = state.x + currentCenterX * state.scale;
             const screenY = state.y + currentCenterY * state.scale;
             if (focusChanged && (anchorX === null || screenX < 0 || screenX > viewport.clientWidth || screenY < 0 || screenY > viewport.clientHeight))
-                center(state, false);
+                center(state);
             else
                 apply(state);
         },
@@ -167,20 +188,12 @@
             if (!state)
                 return;
 
-            setScale(state, state.scale * factor, viewport.clientWidth / 2, viewport.clientHeight / 2);
+            setScale(state, factor == null ? 1 : state.scale * factor, viewport.clientWidth / 2, viewport.clientHeight / 2);
         },
         fit(viewport) {
             const state = states.get(viewport);
-            const canvas = viewport.querySelector(".evolution-graph-canvas");
-            if (!state || !canvas?.offsetWidth || !canvas.offsetHeight)
-                return;
-
-            const controls = viewport.querySelector(".evolution-graph-controls");
-            const height = Math.max(1, viewport.clientHeight - (controls?.offsetHeight ?? 0) - 12);
-            state.scale = Math.min(state.maximumScale, viewport.clientWidth / canvas.offsetWidth, height / canvas.offsetHeight);
-            state.x = (viewport.clientWidth - canvas.offsetWidth * state.scale) / 2;
-            state.y = (height - canvas.offsetHeight * state.scale) / 2;
-            apply(state);
+            if (state)
+                fitCanvas(state);
         },
         reset(viewport, focusX, focusY) {
             const state = states.get(viewport);
@@ -189,6 +202,7 @@
 
             state.x = viewport.clientWidth / 2 - focusX * state.scale;
             state.y = viewport.clientHeight / 2 - focusY * state.scale;
+            viewport.style.removeProperty("--graph-label-offset");
             apply(state);
         },
         dispose(viewport) {

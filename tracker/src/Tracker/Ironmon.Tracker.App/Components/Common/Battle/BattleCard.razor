@@ -3,7 +3,7 @@
 
 <section class="tracker-base prism-card @(Opponent ? "tracker-base-enemy" : "tracker-base-player")" role="tabpanel" aria-label="@Text[Opponent ? "Enemy.Card.EnemyPokemon" : "Player.Card.PlayerPokemon"]">
     @Selector
-    <BattleIdentityPanel GameRoot="@GameRoot" SpritePath="@SpritePath" SpriteLabel="@SpriteLabel" Name="@Name" Kicker="@Kicker" Level="@Level" Gender="@Gender" DetailsLabel="@Text[Opponent ? "Enemy.Card.HiddenEnemyDetails" : "Player.Card.PokemonDetails"]" Scenery="@Types" BaseStatTotal="@BaseStatTotal" Metadata="@Metadata" Details="@Facts" Health="@Health" Footer="@Actions">
+    <BattleIdentityPanel GameRoot="@GameRoot" SpritePath="@SpritePath" SpriteLabel="@SpriteLabel" Name="@Name" Kicker="@Kicker" Level="@Level" Gender="@Gender" Conditions="@Conditions" DetailsLabel="@Text[Opponent ? "Enemy.Card.HiddenEnemyDetails" : "Player.Card.PokemonDetails"]" Scenery="@Types" BaseStatTotal="@BaseStatTotal" Metadata="@Metadata" Details="@Facts" Health="@Health" Footer="@Actions">
         <Types>
             <div class="tracker-base-types">
                 @foreach (string type in Types)

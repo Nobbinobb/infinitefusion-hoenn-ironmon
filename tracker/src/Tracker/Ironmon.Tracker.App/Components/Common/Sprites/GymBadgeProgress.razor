@@ -1,5 +1,8 @@
 <section class="tracker-base-badge-progress" aria-label="@GetProgressLabel()">
-    <div class="tracker-base-badge-heading"><span>@Text["Prism.Hoenn"]</span><strong>@GetCountText() <span>/ @_badgeCount</span></strong></div>
+    <div class="tracker-base-badge-heading">
+        <span>@Text[FullHeading ? "Badges.Heading" : "Prism.Hoenn"]</span>
+        @if (!FullHeading || Badges is { Count: >= _badgeCount }) { <strong>@GetCountText() / @_badgeCount</strong> }
+    </div>
     <div class="tracker-base-badge-row">
         @for (int index = 0; index < _badgeCount; index++)
         {

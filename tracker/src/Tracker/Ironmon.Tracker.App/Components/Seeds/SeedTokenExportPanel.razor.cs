@@ -15,7 +15,7 @@ public partial class SeedTokenExportPanel
     private string? _sourceName;
     private const string _source = "Prism.Seed.Source";
     private const string _run = "Prism.Run";
-    private const string _seedDescription = "Redesign.Research.Seed";
+    private const string _seedDescription = "Prism.Seed.Identifier";
     private bool _succeeded;
     private bool _copied;
     private bool _busy;
@@ -116,7 +116,7 @@ public partial class SeedTokenExportPanel
             if (!ReferenceEquals(selected, Recipe) || sourceName != SourceName)
                 return;
 
-            _sourceName = sourceName ?? (recipe as CompletedRunRecipePayload)?.Statistics switch
+            _sourceName = !string.IsNullOrWhiteSpace(sourceName) ? sourceName : (recipe as CompletedRunRecipePayload)?.Statistics switch
             {
                 { SaveSlot: { Length: > 0 } slot } stats => Text[_source, slot, stats.AttemptNumber],
                 { } stats => Text[_run, stats.AttemptNumber],

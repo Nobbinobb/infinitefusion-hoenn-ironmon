@@ -21,6 +21,18 @@ public partial class ArchiveRunEntry
     public CompletedRunRecipePayload Recipe { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets whether the statistics immediately below already include time and badges.
+    /// </summary>
+    [Parameter]
+    public bool Summary { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether to show the short format beside the outcome in the run picker.
+    /// </summary>
+    [Parameter]
+    public bool Picker { get; set; }
+
+    /// <summary>
     /// Gets a localized result, retaining unknown protocol outcomes verbatim.
     /// </summary>
     private string ResultLabel => Recipe.Result.ToLowerInvariant() switch

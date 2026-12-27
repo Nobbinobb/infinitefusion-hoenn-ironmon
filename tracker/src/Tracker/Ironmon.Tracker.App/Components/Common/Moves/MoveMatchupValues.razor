@@ -10,23 +10,35 @@
                 {
                     @if (target.SpritePath is not null)
                     {
-                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@target.SpritePath" Types="@target.Types" Label="@target.Name" Size="32" FitVisibleBounds="true" />
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@target.SpritePath" Types="@target.Types" Label="@target.Name" Size="40" FitVisibleBounds="true" />
                     }
                     else
                     {
                         <span class="matchup-slot">@target.Slot</span>
                     }
+                    @if (Metrics is not null)
+                    {
+                        <small class="matchup-side">@Text[target.Position % 2 == 0 ? "Prism.Battle.Ally" : "Enemy.Card.EnemyNumber", target.Slot]</small>
+                    }
                     <span class="matchup-name">@target.Name</span>
                     @Metrics?.Invoke(target)
                 }
-                <span class="matchup-result" aria-hidden="true">
+                <span class="matchup-result" aria-hidden="@(!ShowNames ? "true" : null)">
                     @if (effect is not null && effect != MoveEffectiveness.Neutral)
                     {
                         <span class="@MovePresentation.GetEffectivenessClass(effect.Value)">@MovePresentation.GetEffectivenessSymbol(effect.Value)</span>
                     }
                     @if (ShowNames)
                     {
-                        @Text[GetShortResultKey(effect)]
+                        @if (Metrics is not null && effect is not null)
+                        {
+                            @GetMultiplier(effect.Value)
+                            <span class="tracker-sr-only">@Text[GetShortResultKey(effect)]</span>
+                        }
+                        else
+                        {
+                            @Text[GetShortResultKey(effect)]
+                        }
                     }
                     else if (effect is null)
                     {

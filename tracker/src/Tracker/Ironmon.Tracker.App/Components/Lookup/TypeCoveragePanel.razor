@@ -21,17 +21,21 @@
                     title="@GetTypeTitle(type)"
                     @onclick="() => ToggleType(type)">
                 <span>@type</span>
+                @if (Selection.SelectedTypes.Contains(type, StringComparer.Ordinal))
+                {
+                    <UiIcon Kind="UiIconKind.Check" />
+                }
             </button>
         }
     </div>
 
-    @if (Selection.CurrentMoveTypes.Count > 0)
-    {
-        <p class="coverage-type-source-note">
-            <span class="coverage-type-source-marker" aria-hidden="true"></span>
-            @Text["Prism.Coverage.Current"] <span aria-hidden="true">✓</span> @Text["Prism.Coverage.Selected"]
-        </p>
-    }
+    <p class="coverage-type-source-note">
+        @if (Selection.CurrentMoveTypes.Count > 0)
+        {
+            <span><span class="coverage-type-source-marker" aria-hidden="true"></span>@Text["Prism.Coverage.Current"]</span>
+        }
+        <span><UiIcon Kind="UiIconKind.Check" />@Text["Prism.Coverage.Selected"]</span>
+    </p>
 
     </div>
 
@@ -42,7 +46,7 @@
             <p>@GetCompatibilityMessage()</p>
         </div>
     }
-    else if (_calculation is null || !_calculation.HasSelection)
+    else if (_context is null || _calculation is null || !_calculation.HasSelection)
     {
         <div class="coverage-state" role="status">
             <strong>@Text["Lookup.Coverage.NoSelection"]</strong>
@@ -52,12 +56,17 @@
     else
     {
         <div class="prism-coverage-results">
-        <h3>@Text["Prism.Coverage.Best"]</h3>
+        <header class="type-coverage-heading">
+            <h3>@Text["Prism.Coverage.Best"]</h3>
+            <button type="button" class="coverage-help" aria-haspopup="dialog" aria-label="@($"{Text["Prism.Coverage.Help"]} · {PolicyName}")" @onclick="ShowHelp">
+                @PolicyName <UiIcon Kind="UiIconKind.Info" />
+            </button>
+        </header>
         <div class="prism-coverage-head"><span>@Text["Prism.Coverage.BestHit"]</span><span>@Text["Prism.Coverage.Pokemon"]</span><span>@Text["Prism.Coverage.Chance"]</span></div>
         <div class="coverage-buckets" aria-label="@Text["Lookup.Coverage.Results"]" aria-live="polite">
             @foreach (TypeCoverageBucketResult bucket in _calculation.Buckets)
             {
-                <button type="button" class="coverage-bucket @GetBucketClass(bucket.Effectiveness)" @onclick="() => SelectBucket(bucket.Effectiveness)">
+                <button type="button" class="coverage-bucket @GetBucketClass(bucket.Effectiveness)" aria-haspopup="dialog" @onclick="() => SelectBucket(bucket.Effectiveness)">
                     <span>@GetEffectivenessLabel(bucket.Effectiveness)</span>
                     <strong>@bucket.Count.ToString("N0", CultureInfo.CurrentCulture)</strong>
                     <small>@Text["Lookup.Coverage.Percentage", bucket.Percentage.ToString("0.0", CultureInfo.CurrentCulture)]</small>
@@ -67,28 +76,61 @@
             }
         </div>
 
-        @if (_selectedBucket is { } effectiveness && _context is not null)
+        @if (_showHelp)
         {
-            <ModalDialog Title="@Text["Prism.Coverage.Title", GetEffectivenessLabel(effectiveness)]" Closed="() => SelectBucket(null)">
-                <p>@Text["Prism.Coverage.Method"]</p>
-                @if (_context.Policy != TypeCoveragePolicy.CustomFusionsOnly)
-                {
-                    <p>@DescribePool(TypeCoveragePolicy.NormalOnly, effectiveness)</p>
-                }
-                @if (_context.Policy != TypeCoveragePolicy.NormalOnly)
-                {
-                    <p>@DescribePool(TypeCoveragePolicy.CustomFusionsOnly, effectiveness)</p>
-                }
-                @if (_context.Policy == TypeCoveragePolicy.Mixed)
+            <ModalDialog Class="coverage-breakdown" Title="@Text["Prism.Coverage.Help"]" Eyebrow="@CoverageHeading" Closed="() => SelectBucket(null)">
+                <p>@Text["Prism.Coverage.Example"]</p>
+                <h3>@Text["Prism.Coverage.Pool"]</h3>
+                <dl>
+                    @if (IncludesNormalPool)
+                    {
+                        <div><dt>@Text["Prism.Coverage.Normal"]</dt><dd>@Dataset.NormalPoolSize.ToString("N0", CultureInfo.CurrentCulture)</dd></div>
+                    }
+                    @if (!IsNormalOnly)
+                    {
+                        <div><dt>@Text["Prism.Coverage.Fusion"]</dt><dd>@Dataset.FusionPoolSize.ToString("N0", CultureInfo.CurrentCulture)</dd></div>
+                    }
+                </dl>
+                <p>@Text[IsMixed ? "Prism.Coverage.MixedHelp" : "Prism.Coverage.SingleHelp"]</p>
+                <h3>@Text["Lookup.Coverage.AttackingTypes"]</h3>
+                <p>@Text["Prism.Coverage.TypesHelp"]</p>
+            </ModalDialog>
+        }
+        else if (GetBreakdown(_calculation) is { } breakdown)
+        {
+            <ModalDialog Class="coverage-breakdown" Title="@Text["Prism.Coverage.Title", GetEffectivenessLabel(breakdown.Selected.Effectiveness)]" Eyebrow="@CoverageHeading" Closed="() => SelectBucket(null)">
+                <h3>@Text["Lookup.Coverage.AttackingTypes"]</h3>
+                <p>@FormatAttackingTypes(_calculation)</p>
+                <h3>@Text["Prism.Coverage.Rows"]</h3>
+                <dl>
+                    @if (IncludesNormalPool)
+                    {
+                        <div><dt>@Text["Prism.Coverage.Normal"]</dt><dd>@Text["Prism.Coverage.Share", breakdown.Normal.Count, Dataset.NormalPoolSize, breakdown.Normal.Percentage]</dd></div>
+                    }
+                    @if (!IsNormalOnly)
+                    {
+                        <div><dt>@Text["Prism.Coverage.Fusion"]</dt><dd>@Text["Prism.Coverage.Share", breakdown.Fusion.Count, Dataset.FusionPoolSize, breakdown.Fusion.Percentage]</dd></div>
+                    }
+                    @if (IsMixed)
+                    {
+                        <div><dt>@Text["Prism.Coverage.Total"]</dt><dd>@breakdown.Selected.Count.ToString("N0", CultureInfo.CurrentCulture)</dd></div>
+                    }
+                </dl>
+                @if (IsMixed)
                 {
                     <p>@Text["Lookup.Coverage.MixedWeighting"]</p>
                 }
+                <h3>@Text["Prism.Coverage.Chance"]</h3>
+                <dl class="coverage-formula">
+                    <div>
+                        <dt>@(IsMixed ? Text["Prism.Coverage.Formula", breakdown.Normal.Percentage, breakdown.Fusion.Percentage] : Text["Prism.Coverage.SingleFormula", breakdown.Selected.Count, SinglePoolSize])</dt>
+                        <dd>@Text["Lookup.Coverage.Percentage", breakdown.Selected.Percentage.ToString("0.0", CultureInfo.CurrentCulture)]</dd>
+                    </div>
+                </dl>
+                <p>@Text["Prism.Coverage.Method"]</p>
             </ModalDialog>
         }
-        @if (_context?.Policy == TypeCoveragePolicy.Mixed)
-        {
-            <p class="coverage-weighting-note">@Text["Prism.Coverage.Mixed"]</p>
-        }
+        <p class="coverage-weighting-note">@(IsMixed ? Text["Prism.Coverage.Mixed"] : Text[IsNormalOnly ? "Prism.Coverage.NormalPool" : "Prism.Coverage.FusionPool", SinglePoolSize])</p>
         </div>
     }
 </section>

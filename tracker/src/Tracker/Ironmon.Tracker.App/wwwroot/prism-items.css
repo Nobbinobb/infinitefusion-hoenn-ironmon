@@ -1,21 +1,35 @@
+.prism .detail-overlay:has(> .prism-inventory) {
+    align-items:start;
+    padding-block:clamp(12px,calc(100dvh - 750px),60px) 12px;
+}
 .prism .detail-panel.prism-inventory {
     --bag-wash:linear-gradient(110deg,#324a78,#343d6a);
     --bag-edge:inset 0 0 0 1.5px #9fbaff,inset 0 3px 6px #badcff15;
     --bag-sub:#c0cdef;
+    --bag-name:"Segoe UI Variable Display","Segoe UI",sans-serif;
+    font-weight:535;
+    line-height:1.26;
+    font-size:14px;
     display:flex;
     flex-direction:column;
     width:min(438px,100%);
-    max-height:calc(100dvh - 38px);
+    max-height:calc(100dvh - clamp(12px,calc(100dvh - 750px),60px) - 12px);
     padding:18px;
     gap:14px;
     background:radial-gradient(ellipse at 2% -10%,#39497973,transparent 58%),linear-gradient(145deg,#222c52,#151c38 90%);
-    color:#f4f6ff;
-    border-color:#46547f;
+    color:#f9faff;
+    border:0;
+    box-shadow:inset 0 0 0 1px #98afe952,inset 0 2px 6px #b5c5ff10,0 4px 11px #04061b38,0 12px 48px #020415a6;
 }
 .prism-inventory > * { flex:none; }
+.tracker-base.prism .detail-panel.prism-inventory .detail-close::before {
+    rotate:none; width:22px; height:22px;
+    mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+}
+.tracker-base.prism .detail-panel.prism-inventory .detail-close::after { content:none; }
 .prism .prism-inventory .detail-panel-header { padding:0 0 0 2px; margin:0; }
-.prism .prism-inventory .card-kicker { color:#c1cefa; margin:0 0 4px; font-size:11px; line-height:15px; font-weight:800; letter-spacing:1px; }
-.prism .prism-inventory h2 { font-size:24px; font-weight:800; }
+.prism .detail-panel.prism-inventory .card-kicker { color:#c1cefa; }
+
 .prism .prism-inventory .detail-close { width:44px; height:44px; background:#101932; border-radius:12px; }
 .prism .prism-inventory :is(.bag-tabs,.bag-list) button {
     border:0;
@@ -26,7 +40,7 @@
     font:inherit;
     text-align:left;
 }
-.prism-inventory button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
+.prism .prism-inventory button:focus-visible { outline:2px solid #cdeeff; outline-offset:-3px; }
 .prism-inventory .bag-tabs {
     display:grid;
     grid-template-columns:1fr 1.04fr 1fr 1.38fr .94fr;
@@ -46,8 +60,9 @@
     border-radius:10px;
     color:var(--bag-sub);
 }
-.prism-inventory .bag-tabs span { display:flex; align-items:center; gap:5px; font-weight:700; font-size:16px; }
-.prism-inventory .bag-tabs b { font-size:12px; line-height:16px; font-weight:600; }
+.prism-inventory .bag-tabs span { display:flex; align-items:center; gap:5px; font:665 16px/20px var(--bag-name); }
+.prism-inventory .bag-tabs img { display:block; flex:none; width:25px; height:25px; filter:drop-shadow(0 1px 1px #080f2b66); }
+.prism-inventory .bag-tabs b { font-size:12px; line-height:16px; font-weight:575; }
 .prism .prism-inventory .bag-tabs [aria-pressed=true] {
     color:white;
     background:linear-gradient(125deg,#435f93,#56568d);
@@ -55,13 +70,13 @@
 }
 .prism-inventory .bag-recipient { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
 .prism-inventory .bag-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; }
-.prism-inventory .bag-heading strong { font-size:15px; line-height:20px; white-space:nowrap; }
-.prism-inventory .bag-heading > span { color:var(--bag-sub); font:inherit; font-weight:600; font-size:13px; text-align:right; }
+.prism-inventory .bag-heading strong { font:665 15px/20px var(--bag-name); white-space:nowrap; }
+.prism-inventory .bag-heading > span { color:var(--bag-sub); font-size:13px; font-weight:560; line-height:18px; text-align:right; }
 .prism .prism-inventory .bag-party { margin:0; gap:8px; }
 .prism .bag-party .tracker-base-roster-entry {
     min-height:78px;
-    padding:8px;
-    gap:4px;
+    padding:9px 12px 10px 8px;
+    gap:7px;
     background:#121a36;
     border:0;
     color:inherit;
@@ -71,20 +86,23 @@
 .prism .bag-party .tracker-base-roster-entry:has([aria-pressed=true]),
 .prism .prism-inventory .bag-stack[aria-pressed=true] { background:var(--bag-wash); box-shadow:var(--bag-edge); }
 .bag-party .pokemon-sprite-host { pointer-events:none; }
-.prism .bag-party .tracker-base-enemy-option { min-width:0; grid-template-columns:minmax(0,1fr); gap:4px; padding:0 3px; }
-.prism .bag-party .bag-name { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
-.prism .bag-party .bag-name strong { font-size:16px; font-weight:700; line-height:20px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
-.prism .bag-party .condition-badge { font-size:10px; padding:1px 3px; line-height:13px; }
-.prism .bag-party .bag-hp small { color:#e1e9ff; font-size:12px; font-weight:600; line-height:16px; white-space:normal; }
-.prism .bag-party .bag-hp em { color:#86ffe2; font-style:normal; font-weight:700; }
+.prism .prism-inventory .bag-party .pokemon-sprite { --sprite-inset:0; --sprite-frame:contain; min-width:50px; min-height:53px; filter:drop-shadow(0 2px 2px #03061d88); }
+.prism .bag-party .tracker-base-enemy-option { min-width:0; grid-template-columns:minmax(0,1fr); gap:4px; padding:0; }
+.prism .bag-party .bag-name { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+.prism .bag-party .bag-name strong { font:690 16px/20px var(--bag-name); text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.prism .bag-party .condition-badge { font-size:10px; padding:1px 3px; line-height:13px; font-weight:700; }
+.prism .bag-party .bag-hp { line-height:16px; font-size:13px; }
+.prism .bag-party .bag-hp small { font-variant-numeric:normal; color:#e1e9ff; font-size:13px; font-weight:580; line-height:16px; white-space:normal; }
+.prism .bag-party .bag-hp em { color:#86ffe2; font:690 9px/1.45 "Segoe UI",sans-serif; letter-spacing:.3px; margin-left:.4em; padding-inline:3px; }
 .prism .bag-party .tracker-base-hp-caption { display:none; }
-.prism .bag-party .tracker-base-hp-track { margin-top:4px; height:6px; }
+.prism .bag-party .tracker-base-hp-track { margin-top:7px; height:6px; border-radius:4px; background:#0b1129; }
 .prism .bag-party .tracker-base-hp-track > span { border-radius:0; }
 .prism .bag-party .tracker-base-hp-track::after {
     content:"";
     width:var(--recovery);
     background:repeating-linear-gradient(120deg,#91f9db 0 3px,#60d7b6 3px 6px);
 }
+.prism .prism-inventory .bag-hp:has(em) .tracker-base-hp-track::after { border-left:1px solid #111933; }
 .prism-inventory .bag-list {
     flex:0 1 auto;
     min-height:68px;
@@ -108,7 +126,7 @@
     gap:10px;
     border-radius:13px;
 }
-.prism .prism-inventory .bag-list:has(.bag-picks) .bag-stack { min-height:64px; padding-block:6px; }
+.prism .prism-inventory .bag-list:has(.bag-picks .category-icon) .bag-stack { min-height:64px; padding-block:6px; }
 .prism-inventory .bag-stack[aria-pressed=false] + .bag-stack[aria-pressed=false]::before {
     content:"";
     position:absolute;
@@ -126,22 +144,27 @@
     box-shadow:inset 0 0 0 1px #a0bbff29;
     pointer-events:none;
 }
+.prism-inventory [aria-pressed=true] .bag-tile {
+    background:linear-gradient(145deg,#1f315a,#162245);
+    box-shadow:inset 0 0 0 1px #a9c5ff57;
+}
 .prism .prism-inventory .pokemon-sprite { background:transparent; padding:0; border:0; box-shadow:none; border-radius:0; }
 .prism .prism-inventory .pokemon-sprite-image { image-rendering:pixelated; }
 .prism-inventory .bag-copy { display:grid; min-width:0; gap:4px; overflow-wrap:anywhere; }
 .prism-inventory .bag-copy > span:first-child { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; }
-.prism-inventory .bag-copy strong { font-size:16px; font-weight:700; line-height:20px; }
-.prism-inventory .bag-copy b { font-size:14px; color:#c2d0fc; }
-.prism-inventory .bag-copy > span:last-child { color:var(--bag-sub); font-size:13px; line-height:18px; text-wrap:pretty; }
-.prism-inventory [aria-pressed=true] .bag-copy > span:last-child { color:#e1e8ff; }
-.prism-inventory .bag-gain { color:#71f9ce; font-size:14px; white-space:nowrap; }
-.prism-inventory .bag-hint { color:#b3bde0; font-size:12px; }
+.prism-inventory .bag-copy strong { font:680 16px/20px var(--bag-name); letter-spacing:-.13px; }
+.prism-inventory .bag-copy b { font-size:14px; font-weight:610; line-height:19px; color:#c2d0fc; }
+.prism-inventory .bag-copy > span:last-child { color:var(--bag-sub); font-size:13px; font-weight:475; line-height:18px; text-wrap:pretty; }
+.prism-inventory [aria-pressed=true] .bag-copy :is(b,span:last-child) { color:#e1e8ff; }
+.prism-inventory .bag-gain { color:#79edcb; font-weight:655; line-height:18px; font-size:14px; white-space:nowrap; }
+.prism-inventory .bag-hint { color:#b3bde0; font:655 12px/18px var(--prism-text-font); }
 .prism-inventory .bag-check { width:20px; height:20px; display:grid; place-items:center; border-radius:5px; box-shadow:inset 0 0 0 1.5px #7584b988; }
 .prism-inventory [aria-pressed=true] .bag-check { background:#b6d6ff; color:#152348; box-shadow:none; }
 .prism-inventory [aria-pressed=false] .bag-check svg { visibility:hidden; }
-.prism-inventory .bag-check svg { width:16px; height:16px; stroke-width:2.4; }
+.prism .prism-inventory .bag-check svg { width:16px; height:16px; stroke-width:3.6; }
+.prism .prism-inventory .bag-check svg path { d:path("M4.5 12l5.25 5.25L19.5 6.75"); }
 .prism-inventory .bag-picks { display:grid; gap:4px; padding:10px; border-radius:13px; background:#28375b; }
-.prism-inventory .bag-picks > strong { font-size:12px; color:#d9e3ff; padding:0 4px 3px; }
+.prism-inventory .bag-picks > strong { font-size:12px; color:#d9e3ff; padding:0 4px 3px; font-weight:650; line-height:1.26; }
 .prism .prism-inventory .bag-list .bag-picks button {
     display:flex;
     align-items:center;
@@ -153,19 +176,73 @@
     background:#182241;
 }
 .prism .prism-inventory .bag-list .bag-picks button[aria-pressed=true] { background:#425c8e; box-shadow:inset 0 0 0 1.5px #b5ceff; }
-.prism-inventory .bag-picks .move-type { display:flex; color:var(--type-ink); gap:7px; align-items:center; }
-.prism-inventory .bag-picks .category-icon { width:26px; height:26px; padding:3px; border-radius:8px; background:color-mix(in srgb,var(--move-type) 18%,#252e4d); border:1px solid color-mix(in srgb,var(--move-type) 42%,#45516d); }
-.prism-inventory .bag-picks b { margin-right:auto; font-size:15px; }
-.prism-inventory .bag-picks small { font-size:13px; white-space:nowrap; }
+.prism .prism-inventory .bag-list .bag-picks button[aria-pressed=true]:has(.move-type) { background:#2d426a; }
+.prism .prism-inventory .bag-list .bag-picks button:has(.pokemon-sprite) { padding:4px 10px; gap:6px; line-height:1.2; --sprite-inset:0; }
+.prism .prism-inventory .bag-list .bag-picks button > b { font:680 14px/1.2 var(--bag-body, "Segoe UI Variable Text","Segoe UI",sans-serif); letter-spacing:normal; }
+.prism .prism-inventory .bag-list .bag-picks .pokemon-sprite { max-width:38px; max-height:38px; }
+.prism-inventory .bag-picks .move-type { display:flex; color:var(--type-ink); gap:7px; align-items:center; border:0; }
+.prism-inventory .bag-picks .move-type .category-icon { color:inherit; }
+.prism .prism-inventory .bag-throw-note { color:#c0cdef; font-size:13px; font-weight:480; line-height:1.48; margin:-8px 0 0; }
+.prism-inventory .bag-picks .category-icon { width:26px; height:26px; padding:3px; border-radius:9px; background:color-mix(in srgb,currentColor 14%,transparent); border:0; box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 33%,transparent); }
+.prism-inventory .bag-picks b { margin-right:auto; font:675 15px/1.15 var(--bag-name); letter-spacing:-.2px; }
+.prism-inventory .bag-picks small { font-size:13px; line-height:18px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.prism-inventory .bag-picks small strong { font-weight:535; }
 .prism-inventory .bag-picks button:disabled { opacity:.63; }
-.prism .prism-inventory .bag-notice { display:flex; gap:9px; align-items:center; margin:0; padding:10px 12px; border-radius:10px; background:#3c3242; color:#ffdc9b; font-size:13px; line-height:18px; font-weight:550; }
+.prism .prism-inventory .bag-notice { display:flex; gap:9px; align-items:center; margin:0; padding:10px 12px; border-radius:10px; background:#3c3242; color:#ffdc9b; font-size:13px; line-height:18px; font-weight:540; }
 .prism-inventory .bag-notice svg { flex:none; }
 .prism .prism-inventory .dialog-actions { margin:0; padding:0; border:0; }
-.prism .prism-inventory .bag-confirm { display:flex; align-items:center; justify-content:center; width:100%; min-height:52px; border-radius:13px; font-size:16px; gap:12px; }
+.prism .prism-inventory .bag-confirm {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    min-height:52px;
+    border-radius:13px;
+    font:675 16px/21px var(--bag-name);
+    gap:12px;
+    padding:10px 16px;
+    text-shadow:0 1px 2px #0d103cb5;
+}
+.prism .prism-inventory .bag-confirm:enabled {
+    position:relative;
+    isolation:isolate;
+    border:0;
+    background:linear-gradient(111deg,#b2edff,#a6d9fc 15%,#91a5ea 40%,#968fdf 62%,#d3bdff 86%,#a591d3);
+    box-shadow:0 4px 10px #0e102e50;
+}
+.prism .prism-inventory .bag-confirm:enabled::before,
+.prism .prism-inventory .bag-confirm:enabled::after {
+    content:"";
+    position:absolute;
+    z-index:-1;
+    border-radius:inherit;
+    pointer-events:none;
+}
+.prism .prism-inventory .bag-confirm:enabled::before {
+    inset:1px;
+    background:radial-gradient(ellipse 45% 99% at 7% 117%,#8be2ff61,transparent),
+        radial-gradient(ellipse 44% 108% at 89% 109%,#ba97fe73,transparent),
+        linear-gradient(114deg,#396fa0 2%,#464a93 54%,#7a62b7);
+    box-shadow:inset 0 1px 2px #f4ffff63,inset 0 -2px 2px #79549d25;
+}
+.prism .prism-inventory .bag-confirm:enabled::after {
+    inset:0;
+    opacity:.83;
+    background:radial-gradient(ellipse 25% 5px at 20% 1px,#f9ffffce,transparent),
+        radial-gradient(ellipse 24% 4px at 79% 100%,#e2ddffb0,transparent),
+        radial-gradient(ellipse 85% 155% at 36% -114%,#ffffff8e 33%,#e9f2ff23 98.4%,transparent 100%),
+        radial-gradient(ellipse 67% 39% at 49% 114%,#b6ceff99,transparent),
+        linear-gradient(180deg,#d9e7ff31,transparent 22%,transparent 72%,#b5abff33);
+    box-shadow:inset 0 2px 3px #f1faff75,inset 0 0 0 1px #e1edff4d,inset 0 -2px 5px #c1ccff8c,inset 0 0 11px #c4dfff4d;
+}
+.prism .prism-inventory .bag-confirm svg { width:19px; height:19px; stroke-width:2.4; }
 .prism .prism-inventory .bag-confirm:disabled { opacity:1; color:#afbddb; background:#252e4a; border-color:#384565; box-shadow:none; }
 .prism .prism-inventory button:enabled:hover { filter:brightness(1.13); }
+.prism .prism-inventory .bag-confirm:enabled:hover { filter:brightness(1.105) saturate(1.08); }
+.prism .prism-inventory .bag-confirm:enabled:active { filter:brightness(.91); }
+.prism .prism-inventory .bag-confirm:enabled:active::after { opacity:.29; }
 @media (max-width:440px), (max-height:675px) {
-    .prism .detail-panel.prism-inventory { padding:12px; gap:9px; }
+    .prism .detail-panel.prism-inventory { padding:13px; gap:9px; }
     .prism .prism-inventory .bag-tabs button { min-height:50px; }
     .prism-inventory .bag-tabs b { font-size:11px; }
     .prism .bag-party .tracker-base-roster-entry { min-height:63px; padding:5px; }

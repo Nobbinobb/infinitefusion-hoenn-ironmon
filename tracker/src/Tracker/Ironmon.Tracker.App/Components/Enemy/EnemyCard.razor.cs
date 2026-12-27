@@ -171,7 +171,7 @@ public partial class EnemyCard : IDisposable
     /// <returns>The field slots and visible typing used by the enemy's observed moves.</returns>
     private static IReadOnlyList<MoveMatchupTarget> GetMoveTargets(IReadOnlyList<PlayerPokemonSnapshot> activeMembers)
         => activeMembers.Count > 0
-            ? [.. activeMembers.Select(member => new MoveMatchupTarget(member.Position!.Value, member.Nickname, member.SpritePath, member.Types) { Evasion = member.StatStages.Evasion })]
+            ? [.. activeMembers.Select(member => new MoveMatchupTarget(member.Position!.Value, member.SpeciesName, member.SpritePath, member.Types) { Evasion = member.StatStages.Evasion })]
             : [];
 
     /// <summary>
@@ -203,7 +203,7 @@ public partial class EnemyCard : IDisposable
     private string GetFirstAbilityName()
     {
         if (SelectedEnemy is null)
-            return "--";
+            return "—";
 
         var abilities = GetAbilities();
         return abilities.Count > 0 ? abilities[0].Name : Text["Enemy.Card.Unknown"];
@@ -224,7 +224,7 @@ public partial class EnemyCard : IDisposable
     private string FormatHighestLevel()
     {
         if (SelectedEnemy is null)
-            return "--";
+            return "—";
 
         int highestLevel = Math.Max(SelectedEnemy.Level, Knowledge.GetHighestLevel(SelectedEnemy.SpeciesId));
         return Text["Enemy.Card.LevelValue", highestLevel];

@@ -1,6 +1,8 @@
 window.ironmonToggleSpeed = {
  attach(root, initial, bridge, labels) {
   const editor=root.querySelector('.sl-editor');
+  const lanes=root.querySelector('.sl-lanes');
+  const scrollActions=root.querySelector('.sl-scroll-actions');
   const abort=new AbortController();
   const copy=value=>JSON.parse(JSON.stringify(value));
   const label=lane=>lane==='battle'?labels.battle:labels.overworld;
@@ -177,14 +179,20 @@ window.ironmonToggleSpeed = {
     if(!before) return `<button type="button" class="sl-gap sl-tail" data-drop="gap" data-lane="${lane}" data-append="${lane}" aria-label="${labels.append} ${label(lane)}">+</button>`;
     return `<div class="sl-gap" data-drop="gap" data-lane="${lane}" data-before="${before}" aria-hidden="true"></div>`;
   }
+  function pairColor(link) {
+    return link ? (locate(state.config,link.overworld).gi-1)%4 : -1;
+  }
   function token(node,lane,missing=false) {
-    const pair=state.config.links.findIndex(link=>link[lane]===node.id);
+    const pair=pairColor(state.config.links.find(link=>link[lane]===node.id));
     const linked=pair>=0;
-    return `<button type="button" class="sl-token sl-node ${node.value===1?'sl-fixed':''}" data-node="${node.id}" data-linked="${linked}" data-pair="${pair%2}" data-missing="${missing}" data-current="${state.current===node.id}" data-armed="${state.armed===node.id}" ${node.value===1?'disabled aria-label="Fixed normal speed, 1 times"':`draggable="false" data-drop="merge" aria-label="${label(lane)} ${node.value} times. Click to connect or drag to arrange."`}>${node.value}×</button>`;
+    return `<button type="button" class="sl-token sl-node ${node.value===1?'sl-fixed':''}" data-node="${node.id}" data-linked="${linked}" data-pair="${pair}" data-missing="${missing}" data-current="${state.current===node.id}" data-armed="${state.armed===node.id}" ${node.value===1?'disabled aria-label="Fixed normal speed, 1 times"':`draggable="false" data-drop="merge" aria-label="${label(lane)} ${node.value} times. Click to connect or drag to arrange."`}>${node.value}×</button>`;
   }
   function render() {
     const active=root.contains(document.activeElement)?document.activeElement:null;
     const focus=active?.dataset.action?`[data-action="${active.dataset.action}"]`:active?.dataset.node?`button[data-node="${active.dataset.node}"]`:active?.dataset.palette?`[data-palette="${active.dataset.palette}"]`:active?.dataset.append?`[data-append="${active.dataset.append}"]`:null;
+    const offset=lanes.scrollLeft;
+    const removeButton=root.querySelector('.sl-remove');
+    if(removeButton) removeButton.hidden=!state.armed;
     const missing=missingConnections(state.config),missingIds=new Set(missing.map(item=>item.group.id));
     root.querySelector('.sl-palette').innerHTML=Array.from({length:9},(_,i)=>i+2).map(value=>`<button type="button" class="sl-token" draggable="false" data-palette="${value}" aria-pressed="${pickedSpeed===value}" aria-label="Add ${value} times">${value}×</button>`).join('');
     root.querySelector('.sl-lanes').innerHTML=['overworld','battle'].map(lane=>{
@@ -195,39 +203,53 @@ window.ironmonToggleSpeed = {
     const current=locate(state.config,state.current),next=destination(state.config,state.memory,state.current),target=next.id?locate(state.config,next.id):null;
     const other=current.lane==='overworld'?'battle':'overworld';
     root.querySelector('.sl-preview').innerHTML=`
-      <div class="sl-preview-state" aria-live="polite">
+      <div class="sl-preview-state" data-current="${current.lane}" aria-live="polite">
         <span>${label(current.lane)}<strong>${current.node.value}×</strong></span>
-        <b aria-hidden="true">→</b>
+        <b aria-hidden="true">${current.lane==='overworld'?'→':'←'}</b>
         <span>${label(other)}<strong>${target?target.node.value+'×':'–'}</strong></span>
       </div>
       <div class="sl-preview-actions">
-        <button type="button" class="sl-primary" data-action="toggle">${labels.pressKey}</button>
+        <button type="button" class="sl-primary" data-action="toggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 8h1m3 0h1m3 0h1m3 0h1M5 11h1m3 0h1m3 0h1m3 0h1M6 16h12"/></svg>${labels.pressKey}</button>
         <button type="button" data-action="transition" ${target?'':'disabled'}>${current.lane==='overworld'?labels.enterBattle:labels.returnOverworld}</button>
       </div>`;
     root.querySelector('.sl-history').innerHTML=`
-      <button type="button" data-action="undo" ${state.cursor===0?'disabled':''}>↶ ${labels.undo}</button>
-      <button type="button" data-action="redo" ${state.cursor===state.history.length-1?'disabled':''}>↷ ${labels.redo}</button>`;
+      <button type="button" data-action="undo" ${state.cursor===0?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h12a5 5 0 0 1 0 10H8"/></svg>${labels.undo}</button>
+      <button type="button" data-action="redo" ${state.cursor===state.history.length-1?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 4 6 6-6 6m6-6H9a5 5 0 0 0 0 10h7"/></svg>${labels.redo}</button>`;
     root.querySelector('.sl-edit-actions').innerHTML=`
       <div class="sl-save-area">
-        <span class="sl-draft-status" data-invalid="${missing.length>0}" role="status">${missing.length?labels.missingLinks+' · '+missing.length:dirty()?labels.unsaved:'✓ '+labels.saved}</span>
+        <span class="sl-draft-status" data-invalid="${missing.length>0}" data-dirty="${dirty()}" role="status">${missing.length?labels.missingLinks+' · '+missing.length:dirty()?labels.unsaved:labels.saved}</span>
         <button type="button" class="sl-primary" data-action="save" ${saving||!dirty()||missing.length?'disabled':''}>${saving?labels.saving:labels.save}</button>
       </div>`;
     const error=root.querySelector('.sl-error');error.hidden=!state.error;error.textContent=state.error;
-    if(focus) root.querySelector(focus)?.focus({preventScroll:true});
-    cancelAnimationFrame(wireFrame);wireFrame=requestAnimationFrame(drawWires);
+    if(focus) {
+      let nextFocus=root.querySelector(focus);
+      if(nextFocus?.disabled&&['undo','redo'].includes(active.dataset.action)) nextFocus=root.querySelector('.sl-history button:enabled');
+      nextFocus?.focus({preventScroll:true});
+    }
+    lanes.scrollLeft=offset;
+    scheduleWires();
   }
   function drawWires() {
     const board=root.querySelector('.sl-board'),bounds=board.getBoundingClientRect(),svg=root.querySelector('.sl-wires');
+    const limit=lanes.scrollWidth-lanes.clientWidth;
+    scrollActions.hidden=limit<=1;
+    scrollActions.firstElementChild.disabled=lanes.scrollLeft<=1;
+    scrollActions.lastElementChild.disabled=lanes.scrollLeft>=limit-1;
     svg.setAttribute('viewBox',`0 0 ${Math.max(1,bounds.width)} ${Math.max(1,bounds.height)}`);
     function path(aId,bId,id,fixed=false) {
       const a=root.querySelector(`button[data-node="${aId}"]`),b=root.querySelector(`button[data-node="${bId}"]`);
       if(!a||!b) return '';
       const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect(),x1=ar.left+ar.width/2-bounds.left,y1=ar.bottom-bounds.top+2,x2=br.left+br.width/2-bounds.left,y2=br.top-bounds.top-2;
+      if(Math.max(x1,x2)<0||Math.min(x1,x2)>bounds.width) return '';
       const middle=(y1+y2)/2,d=`M ${x1} ${y1} C ${x1} ${middle},${x2} ${middle},${x2} ${y2}`;
       return `${fixed?'':`<path class="sl-wire-hit" data-wire="${id}" d="${d}"></path>`}<path class="sl-wire ${fixed?'sl-wire-fixed':''}" d="${d}"></path>${fixed?'':`<circle class="sl-wire-dot" cx="${x1}" cy="${y1}" r="2.5"></circle><circle class="sl-wire-dot" cx="${x2}" cy="${y2}" r="2.5"></circle>`}`;
     }
     const ow=state.config.lanes.overworld[0].nodes[0].id,bt=state.config.lanes.battle[0].nodes[0].id;
-    svg.innerHTML='<title>Explicit entry connections; returns remember the previous group member</title>'+path(ow,bt,'normal',true)+state.config.links.map((link,index)=>`<g data-pair="${index%2}">${path(link.overworld,link.battle,link.id)}</g>`).join('');
+    svg.innerHTML='<title>Explicit entry connections; returns remember the previous group member</title>'+path(ow,bt,'normal',true)+state.config.links.map(link=>`<g data-pair="${pairColor(link)}">${path(link.overworld,link.battle,link.id)}</g>`).join('');
+  }
+  function scheduleWires() {
+    cancelAnimationFrame(wireFrame);
+    wireFrame=requestAnimationFrame(drawWires);
   }
   function dropTarget(element) {
     const target=element?.closest('[data-drop]');
@@ -237,6 +259,11 @@ window.ironmonToggleSpeed = {
   function clearDrop() {root.querySelectorAll('[data-drop-active]').forEach(node=>node.removeAttribute('data-drop-active'));}
   function scrollDrag() {
     if(!touch?.active) return;
+    const row=lanes.getBoundingClientRect();
+    if(touch.pointerY>=row.top&&touch.pointerY<=row.bottom) {
+      if(touch.pointerX<row.left+28) lanes.scrollLeft-=9;
+      if(touch.pointerX>row.right-28) lanes.scrollLeft+=9;
+    }
     const panel=root.closest('.prism-settings-content,.detail-panel')||document.scrollingElement;
     const bounds=panel.getBoundingClientRect();
     if(bounds) {
@@ -257,8 +284,17 @@ window.ironmonToggleSpeed = {
     root.addEventListener('click',event=>{
       if(suppressClick) {suppressClick=false;return;}
       const wire=event.target.closest('[data-wire]');
-      if(wire) {state.config.links=state.config.links.filter(link=>link.id!==wire.dataset.wire);changed();return;}
+      if(wire) {
+        state.config.links=state.config.links.filter(link=>link.id!==wire.dataset.wire);
+        changed();
+        root.querySelector('[data-action="undo"]').focus({preventScroll:true});
+        return;
+      }
       const button=event.target.closest('button');if(!button||button.disabled) return;
+      if(button.dataset.scroll) {
+        lanes.scrollLeft+=Number(button.dataset.scroll)*Math.max(84,lanes.clientWidth-84);
+        return;
+      }
       if(button.dataset.palette) {
         const value=Number(button.dataset.palette);
         pickedSpeed=pickedSpeed===value?null:value;
@@ -275,6 +311,12 @@ window.ironmonToggleSpeed = {
         state.armed=state.armed===chosen.node.id?null:chosen.node.id;render();return;
       }
       const action=button.dataset.action;
+      if(action==='remove'&&state.armed) {
+        const lane=locate(state.config,state.armed).lane;
+        applyDrop({node:state.armed},{kind:'remove'});
+        root.querySelector(`[data-append="${lane}"]`)?.focus();
+        return;
+      }
       if(action==='undo') travelHistory(-1);
       if(action==='redo') travelHistory(1);
       if(action==='save') save();
@@ -296,7 +338,7 @@ window.ironmonToggleSpeed = {
         event.preventDefault();
         const lane=locate(state.config,event.target.dataset.node).lane;
         applyDrop({node:event.target.dataset.node},{kind:'remove'});
-        root.querySelector(`[data-append="${lane}"]`)?.focus({preventScroll:true});
+        root.querySelector(`[data-append="${lane}"]`)?.focus();
       }
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z') {event.preventDefault();travelHistory(event.shiftKey?1:-1);}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y') {event.preventDefault();travelHistory(1);}
@@ -309,7 +351,7 @@ window.ironmonToggleSpeed = {
     },{signal:abort.signal});
     root.addEventListener('pointermove',event=>{
       if(!touch) return;
-      touch.pointerY=event.clientY;
+      touch.pointerX=event.clientX;touch.pointerY=event.clientY;
       if(!touch.active&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)>8) {touch.active=true;scrollFrame=requestAnimationFrame(scrollDrag);}
       if(!touch.active) return;event.preventDefault();clearDrop();
       const target=dropTarget(document.elementFromPoint(event.clientX,event.clientY));if(target) target.element.dataset.dropActive='true';
@@ -325,7 +367,8 @@ window.ironmonToggleSpeed = {
       if(previous.active) {event.preventDefault();suppressClick=true;const target=dropTarget(document.elementFromPoint(event.clientX,event.clientY));clearDrop();applyDrop(previous.payload,target);}
     },{signal:abort.signal});
     root.addEventListener('pointercancel',()=>{touch=null;cancelAnimationFrame(scrollFrame);editor.querySelector('.sl-drag-label')?.remove();clearDrop();},{signal:abort.signal});
-    observer=new ResizeObserver(()=>{cancelAnimationFrame(wireFrame);wireFrame=requestAnimationFrame(drawWires);});observer.observe(root.querySelector('.sl-board'));
+    lanes.addEventListener('scroll',scheduleWires,{signal:abort.signal,passive:true});
+    observer=new ResizeObserver(scheduleWires);observer.observe(root.querySelector('.sl-board'));
     render();
   }
   let observer;

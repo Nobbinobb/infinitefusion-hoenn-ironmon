@@ -265,41 +265,6 @@
     vertical-align: baseline;
 }
 
-.tracker-control-direction {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 15px;
-    height: 18px;
-}
-
-.tracker-control-direction svg {
-    width: 15px;
-    height: 15px;
-}
-
-.tracker-control-combination .tracker-control-direction-cap {
-    display: inline-block;
-}
-
-.tracker-control-combination .tracker-control-direction {
-    position: relative;
-    display: inline-block;
-    width: 11px;
-    height: 1cap;
-    margin-left: 3px;
-    vertical-align: baseline;
-}
-
-.tracker-control-combination .tracker-control-direction svg {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: 11px;
-    height: 11px;
-}
-
 .tracker-control-pad {
     display: inline-flex;
     align-items: center;
@@ -468,16 +433,6 @@
     .tracker-control-plus {
         margin: 0 1px;
         font-size: 9px;
-    }
-
-    .tracker-control-combination .tracker-control-direction {
-        width: 10px;
-        margin-left: 1px;
-    }
-
-    .tracker-control-combination .tracker-control-direction svg {
-        width: 10px;
-        height: 10px;
     }
 
     .tracker-control-combination .tracker-control-pad {

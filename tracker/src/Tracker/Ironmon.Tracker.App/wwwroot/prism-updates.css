@@ -1,0 +1,371 @@
+.tracker-update-overlay.tracker-update-invitation .tracker-update-panel {
+    width:min(416px,100%);
+    padding:22px;
+    box-shadow:#98afe94a 0 0 0 1px inset,#b5c5ff0d 0 2px 6px 0 inset,#04061b38 0 4px 11px 0,#05071888 0 12px 38px 0;
+    background:linear-gradient(125deg,#222e51,#192140 86%);
+    border-radius:19px;
+    border:none;
+}
+.tracker-update-invitation .prism-update-summary { grid-template-columns:60px minmax(0,1fr); gap:15px; padding:0 0 16px; }
+.tracker-update-invitation .prism-app-icon { width:60px; height:60px; border-radius:16px; }
+.tracker-update-invitation .tracker-update-kicker { font:650 14px/1.36 var(--prism-text-font); letter-spacing:normal; color:#8bf4d9; }
+.tracker-update-invitation #tracker-update-title {
+    margin:2px 0 0;
+    line-height:1.28;
+    letter-spacing:-0.4px;
+    font:700 21px/1.2 var(--prism-display-font);
+    color:#fafaff;
+    margin-top:3px;
+}
+.tracker-update-invitation .tracker-update-version-card {
+    margin:0 0 16px;
+    border-radius:11px;
+    background:#101833;
+    box-shadow:none;
+    padding:13px 14px;
+    align-items:center;
+    min-height:47px;
+    font:650 15px/1.42 var(--prism-text-font);
+}
+.tracker-update-version-card strong,
+.tracker-update-panel .tracker-update-primary {
+    display:inline-flex; align-items:center; justify-content:center; gap:9px; color:inherit;
+}
+.tracker-update-version-card strong { gap:10px; font-weight:650; font-variant-numeric:tabular-nums; }
+.tracker-update-version-card strong svg { color:#8bf4d9; }
+.tracker-update-prompt-actions { display:grid; grid-template-columns:2fr 3fr; gap:12px; }
+.tracker-update-prompt-actions .tracker-update-secondary,
+.prism-files-dialog .tracker-update-secondary { color:#d5e0f7; border:1px solid #536791; background:#253252; }
+.tracker-update-actions > button { min-width:130px; }
+.tracker-update-panel .tracker-update-actions { min-height:64px; padding-inline:2px; }
+.tracker-update-panel .tracker-update-heading button { font-size:14px; }
+.tracker-update-panel .tracker-update-result-error {
+    display:grid; justify-items:center; text-align:center; gap:10px; padding:31px 20px;
+    margin:0; border:0; border-radius:16px; background:var(--prism-paper);
+}
+.tracker-update-result-error > svg { width:38px; height:38px; }
+.tracker-update-result-error h2 { font-size:21px; margin:0; }
+.tracker-update-result-error p { color:#d2dcf6; font-size:14px; margin:0; }
+.tracker-update-panel .tracker-update-versions:has(+ .prism-channels) { border-radius:16px 16px 0 0; }
+.tracker-update-panel .tracker-update-versions + .prism-channels { margin-top:-13px; border-radius:0 0 16px 16px; }
+.tracker-update-panel .tracker-update-version-toggle { min-height:54px; font:650 15px/1.25 var(--prism-text-font); letter-spacing:normal; color:#ebf1ff; gap:5px; }
+.tracker-update-panel .prism-update-catalog { padding:16px 18px; font-variant-numeric:tabular-nums; }
+.prism-update-catalog .prism-catalog-current { display:flex; align-items:center; justify-content:space-between; padding:0 2px 14px; color:#d4defa; }
+.prism-update-catalog .prism-catalog-current strong { font-weight:650; color:#f5f8ff; }
+.prism-update-catalog .tracker-update-version-options { padding:0; }
+.prism-update-catalog .tracker-update-version-options fieldset { margin:0; }
+.prism-update-catalog .tracker-update-version-option { padding:14px 2px; gap:12px; border-color:#a7b9ef2a; }
+.prism-update-catalog .tracker-update-version-option:last-child { padding-bottom:2px; }
+.prism-update-catalog .tracker-update-version-option strong { font-size:15px; font-weight:650; }
+.prism-update-catalog .tracker-update-version-option input { width:19px; height:19px; margin:2px 0 0; }
+.prism-update-catalog .tracker-update-version-option:has(input:checked) strong { color:#8bf4d9; }
+.prism-update-catalog .tracker-update-version-unavailable strong { color:#bfceef; }
+.prism-update-catalog .tracker-update-version-option .tracker-update-version-reason { color:#ffda97; }
+.tracker-update-panel .tracker-update-progress { font:500 14px/1.42 var(--prism-text-font); }
+.tracker-update-panel .tracker-update-progress .tracker-update-muted {
+    font:500 14px/1.36 var(--prism-text-font); color:#bfceef; margin:2px 0 0;
+}
+.tracker-update-progress progress { display:block; width:100%; height:6px; border-radius:5px; overflow:hidden; }
+.tracker-update-progress progress[value] { appearance:none; }
+.tracker-update-progress progress[value]::-webkit-progress-bar { background:#384563; }
+.tracker-update-progress progress[value]::-webkit-progress-value { background:#8bf4d9; border-radius:5px; }
+.tracker-update-notes .markdown-alert { border-radius:5px; background:#101931; border-color:#baaaff; }
+.tracker-update-notes .markdown-alert svg { fill:currentColor; margin-right:6px; vertical-align:middle; }
+.detail-overlay:has(> .prism-files-dialog) { background:#060813a3; backdrop-filter:blur(3px); }
+.detail-overlay .detail-panel.prism-files-dialog {
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+    width:min(436px,100%);
+    max-height:calc(100dvh - 36px);
+    padding:20px;
+    font:500 15px/1.42 var(--prism-text-font);
+    background:linear-gradient(125deg,#222e51,#192140 86%);
+    border-radius:19px;
+    border:none;
+    color:#f6f8ff;
+    box-shadow:#98afe94a 0 0 0 1px inset,#b5c5ff0d 0 2px 6px 0 inset,#04061b38 0 4px 11px 0,#05071888 0 12px 38px 0;
+    letter-spacing:normal;
+}
+.prism-files-dialog .detail-panel-header,.prism-files-dialog h2,.prism-files-dialog .tracker-update-notice {
+    display:flex; align-items:center; gap:10px; margin:0; border:none; padding:0;
+}
+.tracker-base .prism-files-dialog .detail-panel-header h2 { flex:1; letter-spacing:-0.4px; font:700 21px/1.2 var(--prism-display-font); color:#fafaff; }
+.prism-files-dialog .detail-panel-header strong { color:#8bf4d9; white-space:nowrap; margin-left:auto; font:650 14px/1.36 var(--prism-text-font); }
+.prism-files-dialog .detail-panel-header h2 svg { color:#d3bcff; }
+/* The file review already provides Back as its explicit dismissal action. */
+.prism-files-dialog .detail-panel-header .detail-close { display:none; }
+.prism-files-dialog .prism-replace-label { margin:0 0 -6px; color:#d4def9; font-weight:600; }
+.prism-files-dialog .tracker-update-conflicts { display:grid; gap:9px; margin:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.prism-files-dialog .tracker-update-conflict {
+    border:1px solid #46557c; border-radius:12px; background:linear-gradient(#111a33,#111a33); padding:14px 12px;
+}
+.prism-files-dialog .tracker-update-conflict:has(input:enabled):hover { border-color:#9bb2e4; }
+.prism-files-dialog .tracker-update-conflict:has(:checked) { background:#173345; border-color:#76dfc695; }
+.tracker-base .prism-files-dialog .tracker-update-conflict code {
+    margin:0; color:#becde9; font:400 14px/1.45 "Cascadia Mono",Consolas,monospace;
+    white-space:normal; overflow-wrap:anywhere; text-align:left;
+}
+.prism-files-dialog .tracker-update-conflict code strong { color:#eef4ff; font-weight:650; }
+.prism-files-dialog .tracker-update-conflict label { align-items:flex-start; gap:12px; }
+.prism-files-dialog .tracker-update-conflict label span { min-width:0; }
+.prism-files-dialog .tracker-update-conflict input { margin:2px 0 0; width:19px; height:19px; flex:none; }
+.prism-files-dialog .tracker-update-notice {
+    align-items:flex-start; padding:13px 15px; color:#ffe0a6; border-radius:13px;
+    background:#3a3040; font:500 14px/1.42 var(--prism-text-font);
+}
+.prism-files-dialog .tracker-update-notice svg { color:#ffd295; flex:none; }
+.prism-files-dialog .dialog-actions { margin:0; padding:0; border:0; display:grid; grid-template-columns:1fr 1.28fr; gap:12px; }
+.prism-files-dialog .dialog-actions button { min-width:0; padding-inline:7px; }
+.prism-files-dialog .dialog-actions button:disabled { background:#212c46; color:#99a7c7; border-color:#344464; }
+
+
+.tracker-update-prompt-actions > button,.prism-files-dialog .dialog-actions > button { width:100%; margin:0; }
+.tracker-update-game-version > span { display:inline-flex; align-items:center; gap:8px; }
+.tracker-update-game-version svg { color:#d3bcff; }
+.tracker-update-panel .tracker-update-result-error > svg {
+    width:58px; height:58px; color:#ffb1be; border-radius:17px; padding:16px; background:#482d47;
+}
+.tracker-update-panel .tracker-update-result-error h2 { color:#f8faff; font-weight:710; }
+.prism-notes-page {
+    padding:17px 18px; border-radius:16px; background:var(--prism-paper); box-shadow:var(--prism-paper-edge);
+}
+.prism-notes-page .tracker-update-notes { color:#d5def6; font:480 15px/1.49 "Segoe UI Variable Text","Segoe UI",sans-serif; }
+.prism-notes-page .tracker-update-notes :is(h3,h4,h5):first-child { color:#83fce2; font-size:21px; font-weight:710; }
+.prism-notes-page .tracker-update-notes :is(h4,h5,h6) { margin:0 0 12px; color:#f9f8ff; font:680 17px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif; }
+.prism-notes-page .tracker-update-notes li::marker { color:#c9b9ff; }
+.prism-notes-page .tracker-update-notes :is(ul,ol,p,pre,blockquote,.markdown-alert,h3) { margin:0 0 12px; }
+.prism-notes-page .tracker-update-notes :is(ul,ol) { padding-inline-start:19px; }
+.prism-notes-page .tracker-update-notes :is(p,li) { color:#d9e3fa; font:450 15px/1.49 "Segoe UI Variable Text","Segoe UI",sans-serif; }
+.prism-notes-page .tracker-update-notes li { padding-left:3px; }
+.prism-notes-page .tracker-update-notes li + li { margin-top:11px; }
+.prism-notes-page .tracker-update-notes strong { color:white; font-weight:650; }
+
+.tracker-update-panel .prism-recovery {
+    display:grid; justify-items:center; gap:9px; text-align:center; padding:31px 18px;
+}
+.prism-recovery > svg { width:58px; height:58px; color:#d5baff; background:#403853; padding:16px; border-radius:17px; }
+.tracker-update-panel .prism-recovery h2 { font-size:21px; font-weight:710; margin:4px 0 0; }
+.tracker-update-panel .prism-recovery p { color:#dce7ff; font-size:15px; }
+.tracker-update-panel .tracker-update-installed { padding:16px 18px 3px; }
+.tracker-update-panel .tracker-update-installed h2 { padding:0 0 12px; }
+.tracker-update-installed h2 svg { color:#cbbaff; }
+.tracker-update-panel .tracker-update-installed dl { margin:0; }
+.tracker-update-panel .tracker-update-installed dl div { padding:13px 0; font-size:15px; border:0; border-top:1px solid #a7b9ef2a; }
+.tracker-update-panel .tracker-update-installed dt { color:#d4defa; }
+.tracker-update-panel .tracker-update-installed dd { font-weight:650; color:#f5f8ff; font-variant-numeric:tabular-nums; }
+.tracker-update-panel .prism-standalone-notice {
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    background:#2a3656;
+    color:#d9e8ff;
+    font-size:14px;
+    padding:13px 15px;
+    border-radius:13px;
+}
+.tracker-update-panel .prism-standalone-notice svg { flex:none; }
+.tracker-update-panel .prism-update-context { display:grid; gap:2px; min-width:0; font-size:14px; overflow-wrap:anywhere; }
+.tracker-update-panel .prism-close-warning {
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:13px 15px;
+    border:0;
+    border-radius:13px;
+    color:#ffe0a6;
+    background:#3a3040;
+    font:500 14px/1.42 var(--prism-text-font);
+}
+.prism-close-warning svg { flex:none; margin-top:2px; }
+.prism-release-notes .tracker-update-notes {
+    mask-image:linear-gradient(black calc(100% - 22px),transparent); padding-block-end:22px;
+}
+.prism-release-notes .tracker-update-notes:focus-within { mask-image:none; }
+.tracker-update-panel .tracker-update-body:last-child .tracker-update-last-check:not(:empty) {
+    min-height:64px;
+    border-top:1px solid var(--prism-panel-line);
+    margin-bottom:-7px;
+    padding:12px 2px 1px;
+}
+
+.tracker-update-panel .tracker-update-kicker { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.tracker-update-kicker .prism-update-test {
+    font:650 13px/1.2 var(--prism-text-font); color:#ffda92; background:#3d3343;
+    border-radius:8px; padding:4px 8px; letter-spacing:0;
+}
+.tracker-update-panel .tracker-update-release-versions { gap:32px; margin-top:7px; padding:0; }
+.tracker-update-panel .tracker-update-game-version strong {
+    display:inline-flex; align-items:center; gap:8px; color:#f1f5ff;
+    font:650 14px/1.42 var(--prism-text-font); font-variant-numeric:tabular-nums;
+}
+.tracker-update-panel .tracker-update-game-version strong svg { width:16px; height:16px; color:inherit; }
+.tracker-update-panel .prism-warning-details { display:block; }
+.prism-warning-details > summary { cursor:pointer; display:flex; align-items:flex-start; gap:10px; }
+.prism-warning-details > p { margin:10px 0 0 26px; }
+.prism-update-catalog .tracker-update-version-option strong small { margin-left:9px; font:600 14px/1.4 var(--prism-text-font); letter-spacing:.3px; color:#8bf4d9; }
+.prism-update-catalog .tracker-update-version-option > span { gap:0; }
+.prism-update-catalog .tracker-update-version-option small { font:500 14px/1.36 var(--prism-text-font); color:#bfceef; }
+.tracker-update-panel .prism-release-notes > header { min-height:46px; margin:0 6px 11px 0; padding:0 0 5px; }
+.tracker-update-panel .prism-release-notes { background:linear-gradient(125deg,#222e51,#192140 86%); padding:8px 9px 13px 18px; min-height:178px; max-height:none; }
+.prism-release-notes .tracker-update-notes {
+    font:480 15px/1.49 "Segoe UI Variable Text","Segoe UI",sans-serif;
+    mask-image:linear-gradient(to bottom,#000 calc(100% - 19px),#0001);
+}
+.prism-release-notes .tracker-update-notes li + li { margin-top:11px; }
+.prism-release-notes .tracker-update-notes li::marker { color:#c9b9ff; }
+.tracker-update-notes .markdown-alert-important { padding:12px; margin:0 0 12px; background:#373247; border-color:#ffcf80; border-radius:4px 11px 11px 4px; }
+.tracker-update-notes .markdown-alert-important .markdown-alert-title { font-weight:650; color:#ffda90; margin:0 0 5px; }
+.tracker-update-notes .markdown-alert-important .markdown-alert-title svg { display:none; }
+.tracker-update-panel .tracker-update-heading button { padding-inline:8px; font:600 14px/1.25 var(--prism-text-font); letter-spacing:normal; color:#d6dff9; height:44px; }
+.tracker-update-panel .tracker-update-actions { justify-content:space-between; margin-top:6px; padding:12px 2px 1px; gap:14px; }
+/* While replacements still need approval, put the actual review control
+   in the primary action slot. Narrow windows keep it in the scrolling list. */
+@media (min-width:460px) {
+    .tracker-update-panel:has(.prism-review-files:enabled + .prism-close-warning):has(> .tracker-update-actions > .tracker-update-primary:disabled) {
+        position:relative;
+        --review-action-size:152px;
+        & .prism-review-files {
+            position:absolute; right:16px; bottom:17px; width:var(--review-action-size);
+            justify-content:center; text-wrap:balance; padding:4px 10px; color:#b1ffed;
+            background:linear-gradient(110deg,#26565e,#224558);
+            box-shadow:inset 0 0 0 1px #74edcf98;
+        }
+        & .prism-review-files:hover { background:#356670; }
+        & .prism-review-files span { margin-left:0; }
+        & .tracker-update-actions { padding-right:calc(var(--review-action-size) + 16px); }
+        & .tracker-update-actions > .tracker-update-primary:disabled { display:none; }
+        & .prism-update-context .tracker-update-muted {
+            order:-1; color:#f6f8ff; font-weight:650; line-height:1.42; font-variant-numeric:tabular-nums;
+        }
+        & .prism-update-context > span:not(.tracker-update-muted) { color:#bfceef; font-weight:500; line-height:1.36; }
+    }
+}
+.tracker-update-panel .tracker-update-primary { color:#b8fff0; }
+.tracker-update-panel .tracker-update-secondary { background:#253252; border:1px solid #536791; }
+.tracker-update-panel .tracker-update-secondary:enabled:hover { background:#36456c; }
+.tracker-update-panel .tracker-update-result-error p { font-size:15px; }
+.tracker-update-panel .tracker-update-last-check,.tracker-update-progress p:first-child,.prism-update-context > span:first-child { font-weight:650; font-size:14px; color:#f6f7ff; }
+.tracker-update-panel .tracker-update-last-check { display:flex; align-items:center; min-height:54px; }
+.tracker-update-panel:has(.tracker-update-progress) .prism-release-notes button,
+.tracker-update-panel .tracker-update-versions:has(.tracker-update-version-toggle:disabled) { opacity:.5; }
+.prism-files-dialog .dialog-actions > .tracker-update-primary { display:flex; align-items:center; justify-content:center; gap:9px; }
+.tracker-update-overlay .tracker-update-panel {
+    font:500 15px/1.42 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#f6f8ff;
+    --update-card:linear-gradient(125deg,#222e51,#192140 86%);
+}
+.tracker-update-overlay.tracker-update-invitation { background:#060813a3; backdrop-filter:blur(3px); }
+.tracker-update-invitation .tracker-update-panel .tracker-update-muted { font:500 15px/1.42 var(--prism-text-font); letter-spacing:normal; color:#d6e0fa; margin:0 0 16px; }
+.tracker-update-panel .tracker-update-body:not(.prism-notes-page) { gap:13px; padding-bottom:7px; }
+.tracker-update-heading #tracker-update-title { font:700 21px/1.2 var(--prism-display-font); letter-spacing:-0.4px; color:#fafaff; }
+.tracker-update-panel .tracker-update-release-card {
+    background:radial-gradient(at 0% 0%,#424177,transparent 76%),linear-gradient(118deg,#2c325c,#192340 85%);
+    padding:15px 18px 13px;
+    min-height:0;
+}
+.tracker-update-release-card .prism-update-summary { padding:0; gap:20px; grid-template-columns:80px minmax(0,1fr); }
+.tracker-update-release-card .prism-app-icon { height:80px; width:80px; box-shadow:#08092747 0 3px 12px 0,#babfff42 0 0 0 1px; border-radius:20px; }
+.tracker-update-release-card .tracker-update-kicker { font:700 19px/1.3 var(--prism-display-font); letter-spacing:-0.25px; color:#8bf4d9; }
+.tracker-update-panel .tracker-update-release-versions small { font:500 13px/1.36 var(--prism-text-font); letter-spacing:normal; color:#bfceef; }
+.tracker-update-panel .tracker-update-release-versions strong { font:690 24px/1.17 var(--prism-display-font); letter-spacing:-0.4px; color:#f6f8ff; }
+.tracker-update-panel .tracker-update-release-versions > div:last-child strong { color:#8bf4d9; }
+.tracker-update-panel .tracker-update-release-versions > svg { color:#d3bcff; margin-top:0; }
+.tracker-update-panel .tracker-update-game-version {
+    font:500 14px/1.42 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#d4def9;
+    padding:10px 0 0;
+    gap:8px;
+    margin-top:14px;
+}
+.prism-release-notes > header > h2, .tracker-update-panel .tracker-update-installed > h2 {
+    font:700 18px/1.3 var(--prism-display-font);
+    letter-spacing:-0.25px;
+    color:#fafaff;
+    gap:10px;
+}
+.prism-release-notes > header > h2 svg { color:#cbbaff; }
+.tracker-update-panel .prism-notes-page { background:linear-gradient(125deg,#222e51,#192140 86%); padding:17px 9px 13px 18px; overflow:hidden; }
+.tracker-update-panel :is(.prism-notes-page,.prism-release-notes) .tracker-update-notes {
+    font:450 15px/1.49 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#d9e3fa;
+    padding:0px 11px 2px 0;
+    min-height:0;
+    flex:1;
+    overflow:auto;
+    scrollbar-width:thin;
+    scrollbar-color:#8194c1 #141b3244;
+}
+.prism-notes-page .tracker-update-notes > h3 { font:700 21px/1.3 var(--prism-display-font); letter-spacing:-0.25px; color:#8bf4d9; }
+.prism-release-notes .tracker-update-notes :is(p,li) { font:450 15px/1.49 var(--prism-text-font); letter-spacing:normal; color:#d9e3fa; }
+.prism-release-notes .tracker-update-notes :is(ul,ol,p) { margin:0 0 12px; }
+.prism-release-notes .tracker-update-notes :is(ul,ol) { padding-inline-start:19px; }
+.prism-release-notes .tracker-update-notes li { padding-left:3px; }
+.prism-release-notes .tracker-update-notes strong { color:#fff; font-weight:650; }
+.prism-release-notes .tracker-update-notes h4 { font:680 17px/1.3 var(--prism-display-font); color:#f9f8ff; margin:0 0 12px; }
+.tracker-update-panel :is(.tracker-update-versions,.tracker-update-result,.tracker-update-installed) { background:var(--update-card); }
+.tracker-update-version-toggle strong { font:620 14px/1.25 var(--prism-text-font); letter-spacing:normal; color:#8bf4d9; }
+.tracker-update-version-toggle > svg { color:#8bf4d9; }
+.tracker-update-panel .prism-channels .prism-setting-row { min-height:54px; }
+.tracker-update-panel .prism-channels label { font:650 15px/1.25 var(--prism-text-font); letter-spacing:normal; color:#ebf1ff; }
+.tracker-update-panel .prism-notes-page .tracker-update-notes { mask-image:linear-gradient(to bottom,#000 calc(100% - 19px),#0001); padding-bottom:19px; }
+.tracker-update-panel .prism-notes-page .tracker-update-notes:focus-within { mask-image:none; }
+.tracker-update-panel .prism-channels .tracker-base-help-button { opacity:1; }
+.tracker-update-panel .tracker-update-versions:has(.tracker-update-version-toggle:disabled) { opacity:1; }
+.tracker-update-panel .prism-channels .prism-setting-row:has(:disabled) { opacity:.53; }
+.tracker-update-panel .prism-channels .prism-setting-row :disabled { opacity:1; }
+@media (hover:hover) {
+    .tracker-update-panel .prism-channels .prism-setting-row:not(:hover,:focus-within) .tracker-base-help-button { opacity:0; }
+}
+.tracker-update-panel .prism-update-context > span:first-child,
+.tracker-update-panel .tracker-update-body .tracker-update-last-check,
+.tracker-update-panel .tracker-update-actions > span,
+.tracker-update-panel .tracker-update-actions > span strong {
+    font:650 14px/1.42 var(--prism-text-font);
+    font-variant-numeric:tabular-nums;
+    letter-spacing:normal;
+    color:#f6f8ff;
+}
+.tracker-update-panel .prism-update-context .tracker-update-muted { font:500 14px/1.36 var(--prism-text-font); letter-spacing:normal; color:#bfceef; }
+.tracker-update-panel .tracker-update-primary,.prism-files-dialog .tracker-update-primary {
+    font:620 15px/1.25 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#b1ffed;
+    background:linear-gradient(110deg,#26565e,#224558);
+    box-shadow:#74edcf98 0 0 0 1px inset;
+    padding:0px 16px;
+    gap:8px;
+    border:0;
+}
+.tracker-update-panel .tracker-update-secondary,.prism-files-dialog .tracker-update-secondary {
+    font:620 15px/1.25 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#ebf1ff;
+    background:#283657;
+    box-shadow:#97b5ff55 0 0 0 1px inset;
+    padding:0px 16px;
+    gap:8px;
+    border:0;
+}
+.tracker-update-panel :is(.tracker-update-result-error,.prism-recovery) { display:flex; flex-direction:column; align-items:center; padding:32px 26px; gap:8px; background:var(--update-card); }
+.tracker-update-panel :is(.tracker-update-result-error,.prism-recovery) > svg { margin-bottom:5px; }
+.tracker-update-panel :is(.tracker-update-result-error,.prism-recovery) h2 { font:700 21px/1.3 var(--prism-display-font); letter-spacing:-0.25px; color:#fafaff; margin:0; }
+.tracker-update-panel :is(.tracker-update-result-error,.prism-recovery) p { font:500 15px/1.42 var(--prism-text-font); letter-spacing:normal; color:#d6e0fa; margin:0; }
+.tracker-base .prism-files-dialog .detail-panel-header { min-height:30px; padding-block:0; }
+.prism-files-dialog .dialog-actions > button:disabled,
+.tracker-update-panel .tracker-update-actions .tracker-update-primary:disabled { opacity:1; color:#9baacb; background:#242d4a; box-shadow:inset 0 0 0 1px #8798c533; }
+.tracker-update-panel .prism-release-notes .tracker-update-link {
+    min-height:40px; padding:0 8px; gap:7px; color:#bfceef; font:620 14px/1.25 var(--prism-text-font);
+}
+.tracker-update-panel .tracker-update-versions:has(+ .prism-channels) {
+    background-size:100% 200%; box-shadow:inset 0 1px 0 1px #98afe94a,inset 0 2px 6px #b5c5ff0d;
+}
+.tracker-update-panel .tracker-update-versions + .prism-channels {
+    background-size:100% 200%; background-position:bottom; box-shadow:inset 0 -1px 0 1px #98afe94a;
+}
+.tracker-update-panel .tracker-update-versions:has(+ .prism-channels .prism-setting-row:nth-child(2)) { background-size:100% 300%; }
+.tracker-update-panel .tracker-update-versions + .prism-channels:has(.prism-setting-row:nth-child(2)) { background-size:100% 150%; }
+.tracker-update-panel .tracker-update-versions + .prism-channels .prism-setting-row { border-top:1px solid #a7b9ef2a; }

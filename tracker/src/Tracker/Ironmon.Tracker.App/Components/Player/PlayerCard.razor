@@ -29,16 +29,16 @@ else
             <EvolutionRequirements Requirements="@_requirements" Level="@(Player?.Level ?? 0)" ShowAll="OpenEvolutions" />
         </Facts>
         <Health>
-            <HealthBar Reading="@GetHpText()" Label="@GetHpLabel()" Percent="@(Player.MaximumHp > 0 ? 100d * Player.CurrentHp / Player.MaximumHp : null)">
+            <HealthBar Reading="@Player.CurrentHp.ToString()" MaximumHp="@Player.MaximumHp" Label="@GetHpLabel()" Percent="@(Player.MaximumHp > 0 ? 100d * Player.CurrentHp / Player.MaximumHp : null)">
                 <ConditionBadges Status="@Player.Status" Confused="@Player.Confused" />
             </HealthBar>
         </Health>
         <Actions>
-            <button type="button" disabled="@(Player.Nature is null)" title="@GetNatureTooltip()" aria-label="@Text["Player.Card.Nature"]" @onclick="OpenNature"><UiIcon Kind="UiIconKind.Sprout" /><strong>@(Player.Nature ?? "—")</strong></button>
-            <button type="button" @onclick="OpenItems"><img src="icons/bag/Healing.svg" alt="" width="24" height="24" />@Text["Player.Card.Heals"] <strong>@GetHealingText()</strong></button>
+            <button type="button" disabled="@(Player.Nature is null)" title="@GetNatureTooltip()" aria-label="@Text["Player.Card.Nature"]" @onclick="OpenNature"><img src="icons/Nature.svg" width="18" height="18" alt="" /><strong>@(Player.Nature ?? "—")</strong></button>
+            <button type="button" @onclick="OpenItems"><img src="icons/bag/Healing.svg" alt="" width="18" height="18" />@Text["Player.Card.Heals"] <strong>@GetHealingText()</strong></button>
             @if (AdaptiveMachineSetsRequested.HasDelegate)
             {
-                <button type="button" class="am-action" @onclick="AdaptiveMachineSetsRequested"><UiIcon Kind="UiIconKind.Layers" />@Text["AdaptiveMachines.Title"]</button>
+                <button type="button" class="am-action" @onclick="AdaptiveMachineSetsRequested"><img src="icons/AdaptiveMachines.svg" width="18" height="18" alt="" />@Text["AdaptiveMachines.Title"]</button>
             }
         </Actions>
         <Stats><BattleStatRow Stats="GetStatValues()" Stages="@Player.StatStages" /></Stats>
@@ -50,7 +50,7 @@ else
 
 @if (_defenseOpen && Player is not null)
 {
-    <DefenseDialog GameRoot="@GameRoot" SpritePath="@Player.SpritePath" Health="@GetHpText()" Name="@GetName()" Defense="Player.DefensiveOverview" Closed="CloseDefense" />
+    <DefenseDialog GameRoot="@GameRoot" SpritePath="@Player.SpritePath" Health="@GetHpText()" Name="@(Player.Transformed ? GetName() : Player.SpeciesName)" Defense="Player.DefensiveOverview" Closed="CloseDefense" />
 }
 @if (_selectedAbility is not null)
 {

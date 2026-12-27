@@ -27,6 +27,18 @@ public partial class DebugDevelopmentControls
     public bool InBattle { get; set; }
 
     /// <summary>
+    /// Gets or sets the local installation containing cached evolution sprites.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
+
+    /// <summary>
+    /// Gets or sets the runners whose known moves may be labeled in the move picker.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<PlayerPokemonSnapshot> Runners { get; set; } = [];
+
+    /// <summary>
     /// Gets or initializes the connected-game request client.
     /// </summary>
     [Inject]

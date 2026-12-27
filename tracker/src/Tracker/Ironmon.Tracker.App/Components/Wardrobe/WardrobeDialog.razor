@@ -5,7 +5,13 @@
                 <h2 id="wardrobe-title">@Text[WardrobeUi.Title]</h2>
                 <span>@SlotName</span>
                 <div class="ow-header-actions">
-                    <div class="ow-balance"><UiIcon Kind="UiIconKind.Star" /><strong>@Text[WardrobeUi.Points, _state.Points]</strong></div>
+                    <div class="ow-balance">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" stroke="#ffda88" stroke-width="2" fill="#855833" />
+                            <path fill="#ffe38b" d="M12 4.7L14.2 9.5 19.5 10 15.5 13.7 16.7 19 12 16.3 7.3 19 8.5 13.7 4.5 10 9.8 9.5Z" />
+                        </svg>
+                        <strong>@Text[WardrobeUi.Points, _state.Points]</strong>
+                    </div>
                     <button type="button" class="ow-icon-button" disabled="@Disabled" aria-label="@Text[WardrobeUi.Cancel]" @onclick="CancelAsync"><UiIcon Kind="UiIconKind.Close" /></button>
                 </div>
             </header>
@@ -31,8 +37,14 @@
                             {
                                 <div class="ow-profile" @key="profile.Id">
                                     @if (_profileImages.TryGetValue(profile.Id, out string? profileImage)) { <img src="@profileImage" alt="" /> }
+                                    else if (!profile.Available)
+                                    {
+                                        <div class="ow-profile-image ow-unavailable" aria-hidden="true">
+                                            <UiIcon Kind="@(IsMissingPiece(profile) ? UiIconKind.Shirt : UiIconKind.Lock)" />
+                                        </div>
+                                    }
                                     else { <div class="ow-profile-image ow-image-placeholder" aria-hidden="true"></div> }
-                                    <div><div class="ow-profile-name" title="@profile.Name">@ProfileOption(profile)</div><div class="ow-profile-meta" data-available="@(profile.Available ? "true" : "false")">@ProfilePieces(profile)</div><div class="ow-profile-actions"><button type="button" class="ow-primary" disabled="@(Disabled || !profile.Available)" @onclick="() => LoadProfileAsync(profile)">@Text[WardrobeUi.Load]</button><details><summary aria-label="@Text["Prism.ManageLook", profile.Name]">•••</summary><div><button type="button" class="ow-link" disabled="@Disabled" @onclick="() => OpenProfileForm(ProfileForm.Rename, profile)">@Text[WardrobeUi.Rename]</button><button type="button" class="ow-link" disabled="@(Disabled || HasLockedPieces)" @onclick="() => OpenProfileForm(ProfileForm.Replace, profile)">@Text[WardrobeUi.Replace]</button><button type="button" class="ow-link" disabled="@Disabled" @onclick="() => OpenProfileForm(ProfileForm.Delete, profile)">@Text[WardrobeUi.Delete]</button></div></details></div></div>
+                                    <div><div class="ow-profile-name" title="@profile.Name">@ProfileOption(profile)</div><div class="ow-profile-meta" title="@ProfilePieces(profile)" data-available="@(profile.Available ? "true" : "false")">@ProfilePieces(profile)</div><div class="ow-profile-actions"><button type="button" class="ow-primary" disabled="@(Disabled || !profile.Available)" @onclick="() => LoadProfileAsync(profile)">@Text[WardrobeUi.Load]</button><details><summary aria-label="@Text["Prism.ManageLook", profile.Name]">•••</summary><div><button type="button" class="ow-link" disabled="@Disabled" @onclick="() => OpenProfileForm(ProfileForm.Rename, profile)">@Text[WardrobeUi.Rename]</button><button type="button" class="ow-link" disabled="@(Disabled || HasLockedPieces)" @onclick="() => OpenProfileForm(ProfileForm.Replace, profile)">@Text[WardrobeUi.Replace]</button><button type="button" class="ow-link" disabled="@Disabled" @onclick="() => OpenProfileForm(ProfileForm.Delete, profile)">@Text[WardrobeUi.Delete]</button></div></details></div></div>
                                 </div>
                             }
                         }
@@ -50,14 +62,7 @@
                             }
                             else
                             {
-                                <WardrobeDyePicker Title="@Text[DyeLabel(_colorTarget)]" Value="@DyeValue(Appearance, _colorTarget)" Colors="_dyeColors" Disabled="@(Disabled || _dyeColors.Count == 0)" Changed="value => ChangeDyeAsync(_colorTarget, value)">
-                                    <BaseColorOptions>
-                                        @if (_colorTarget == WardrobeProtocol.HairColor)
-                                        {
-                                            <WardrobeColorOptions Label="@Text[WardrobeUi.BaseHairColor]" Choices="HairVariants" Colors="_baseColors" Value="HairVersion" Disabled="Disabled" Changed="ChangeHairVersionAsync" ShowLabel="true" />
-                                        }
-                                    </BaseColorOptions>
-                                </WardrobeDyePicker>
+                                <WardrobeDyePicker Title="@Text[DyeLabel(_colorTarget)]" Value="@DyeValue(Appearance, _colorTarget)" Colors="_dyeColors" Disabled="@(Disabled || _dyeColors.Count == 0)" Changed="value => ChangeDyeAsync(_colorTarget, value)" />
                             }
                             <div class="ow-dye ow-skin">
                                 <div class="ow-section-heading"><strong>@Text[WardrobeUi.SkinTone]</strong></div>
@@ -67,7 +72,10 @@
                         else
                         {
                             <div class="ow-toolbar">
-                                <input type="search" value="@_search" placeholder="@Text[SearchLabel]" aria-label="@Text[SearchLabel]" @oninput="SearchChanged" />
+                                <label class="ow-search">
+                                    <UiIcon Kind="UiIconKind.Search" />
+                                    <input type="search" value="@_search" placeholder="@Text[SearchLabel]" aria-label="@Text[SearchLabel]" @oninput="SearchChanged" />
+                                </label>
                                 <div class="ow-filters" role="group" aria-label="@Text[WardrobeUi.Owned]">
                                     @foreach ((string filter, string label) in Filters)
                                     {
@@ -77,29 +85,44 @@
                                 @if (_category == WardrobeProtocol.Hair)
                                 {
                                     <div class="ow-hair-base">
-                                        <WardrobeColorOptions Label="@Text[WardrobeUi.BaseHairColor]" Choices="HairVariants" Colors="_baseColors" Value="HairVersion" Disabled="Disabled" Changed="ChangeHairVersionAsync" ShowLabel="true" />
-                                        <button type="button" disabled="@Disabled" @onclick="OpenHairDye">@Text["Prism.Dye"]</button>
+                                        <WardrobeColorOptions Label="@Text[WardrobeUi.BaseHairColor]" Heading="@Text["Prism.Wardrobe.HairColor"]" Choices="HairVariants" Colors="_baseColors" Value="HairVersion" Disabled="Disabled" Changed="ChangeHairVersionAsync" />
+                                        <button type="button" disabled="@Disabled" @onclick="OpenHairDye">
+                                            <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m9 8 7 7M14 13l-8 8H3l-1 1 1-4 8-8M10 9l2-2 2 2 5-6a2 2 0 0 1 3 3l-6 5 2 2-2 2" /></svg>
+                                            @Text["Prism.Dye"]
+                                        </button>
                                     </div>
                                 }
                                 @if (_category == WardrobeProtocol.Hat)
                                 {
-                                    <div class="ow-slotbar"><button type="button" disabled="@Disabled" aria-pressed="@(_slot == WardrobeProtocol.Hat ? "true" : "false")" @onclick="() => SelectSlot(WardrobeProtocol.Hat)">@Text["Prism.Extra1"]</button><button type="button" disabled="@Disabled" aria-pressed="@(_slot == WardrobeProtocol.Hat2 ? "true" : "false")" @onclick="() => SelectSlot(WardrobeProtocol.Hat2)">@Text["Prism.Extra2"]</button><button type="button" disabled="@Disabled" @onclick="RemoveAccessoryAsync">@Text[WardrobeUi.None]</button></div>
+                                    <div class="ow-slotbar">
+                                        <div class="ow-filters" role="group" aria-label="@Text[WardrobeUi.Extras]">
+                                            <button type="button" disabled="@Disabled" aria-pressed="@(_slot == WardrobeProtocol.Hat ? "true" : "false")" @onclick="() => SelectSlot(WardrobeProtocol.Hat)">@Text["Prism.Extra1"]</button>
+                                            <button type="button" disabled="@Disabled" aria-pressed="@(_slot == WardrobeProtocol.Hat2 ? "true" : "false")" @onclick="() => SelectSlot(WardrobeProtocol.Hat2)">@Text["Prism.Extra2"]</button>
+                                        </div>
+                                        <button type="button" disabled="@Disabled" @onclick="RemoveAccessoryAsync"><UiIcon Kind="UiIconKind.Close" />@Text[WardrobeUi.None]</button>
+                                    </div>
                                 }
                             </div>
-                            <div class="ow-grid">
+                            <div class="ow-grid" data-headwear="@(!string.IsNullOrEmpty(Appearance.Hat) || !string.IsNullOrEmpty(Appearance.Hat2) ? "yes" : "no")">
                                 @foreach (WardrobeCatalogItemPayload item in VisibleItems)
                                 {
                                     <button type="button" class="@(item.Key == SelectedKey ? _selectedItemClass : _itemClass)" aria-pressed="@(item.Key == SelectedKey ? "true" : "false")" disabled="@(Disabled || !item.Available)" @onclick="() => SelectItemAsync(item)" @key="item.Key">
                                         @if (_thumbnails.TryGetValue(item.Key, out string? thumbnail)) { <img src="@thumbnail" alt="" /> }
                                         else { <span class="@_imagePlaceholder" aria-hidden="true"></span> }
                                         <span class="ow-item-name" title="@item.Name">@item.Name</span>
-                                        @if (item.Key == SelectedKey || _owned.Contains(item.Key))
+                                        @if (item.Key != SelectedKey && item.Key == CategoryKey(_state.EquippedAppearance))
                                         {
-                                            <span class="ow-owned" aria-label="@Text[item.Key == SelectedKey ? WardrobeUi.Trying : WardrobeUi.Owned]"><UiIcon Kind="UiIconKind.CheckCircle" /></span>
+                                            <span class="ow-owned ow-wearing" aria-label="@Text[WardrobeUi.Wearing]">
+                                                <UiIcon Kind="UiIconKind.Shirt" />
+                                            </span>
                                         }
-                                        else if (!_state.InitialSelection)
+                                        else if (item.Key == SelectedKey || _owned.Contains(item.Key))
                                         {
-                                            <span class="ow-price">@Text[WardrobeUi.ItemPoints, item.Points]</span>
+                                            <span class="ow-owned" aria-label="@Text[item.Key == SelectedKey ? WardrobeUi.Trying : WardrobeUi.Owned]"><UiIcon Kind="@(item.Key == SelectedKey ? UiIconKind.Check : UiIconKind.CheckCircle)" /></span>
+                                        }
+                                        @if (!_state.InitialSelection && !_owned.Contains(item.Key))
+                                        {
+                                            <span class="ow-price" aria-label="@Text[WardrobeUi.ItemPoints, item.Points]">@item.Points.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)</span>
                                         }
                                     </button>
                                 }
@@ -112,19 +135,23 @@
             </div>
             <footer class="ow-footer">
                 <div class="ow-footer-actions">
-                    @if (Browsing && (_category != WardrobeUi.ProfilesCategory || PageCount > 1))
+                    @if (Browsing && PageCount > 1)
                     {
                         <nav class="ow-pager" aria-label="@Text[WardrobeUi.Pages, BrowseCount, Math.Min(_page + 1, PageCount), PageCount]">
-                            <button type="button" disabled="@(_page <= 0)" aria-label="@Text[WardrobeUi.Previous]" title="@Text[WardrobeUi.Previous]" @onclick="() => ChangePage(-1)">‹</button>
+                            <button type="button" disabled="@(_page <= 0)" aria-label="@Text[WardrobeUi.Previous]" title="@Text[WardrobeUi.Previous]" @onclick="() => ChangePage(-1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
                             <span>@Text["Settings.Favorites.Page", Math.Min(_page + 1, PageCount), PageCount]</span>
-                            <button type="button" disabled="@(_page >= PageCount - 1)" aria-label="@Text[WardrobeUi.Next]" title="@Text[WardrobeUi.Next]" @onclick="() => ChangePage(1)">›</button>
+                            <button type="button" disabled="@(_page >= PageCount - 1)" aria-label="@Text[WardrobeUi.Next]" title="@Text[WardrobeUi.Next]" @onclick="() => ChangePage(1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
                         </nav>
                     }
                     @if (!Connected || _unconfirmedPiece is not null)
                     {
                         <div class="ow-reconnecting" role="status">
-                            <strong>@Text[!Connected ? WardrobeUi.Disconnected : "Prism.CheckPurchase"]</strong>
-                            @Text[!Connected ? "Prism.Reconnect" : "Prism.CheckOwnership"]
+                            <span class="ow-pending"><UiIcon Kind="UiIconKind.Reset" /></span>
+                            <div>
+                                @if (!Connected) { <span class="tracker-sr-only">@Text[WardrobeUi.Disconnected]</span> }
+                                <strong>@Text[!Connected ? "Prism.Wardrobe.Reconnecting" : "Prism.CheckPurchase"]</strong>
+                                @Text[!Connected ? "Prism.Reconnect" : "Prism.CheckOwnership"]
+                            </div>
                             @if (Connected && _reconcileFailed)
                             {
                                 <button type="button" @onclick="ReconcileAsync">@Text["Prism.Retry"]</button>
@@ -150,7 +177,17 @@
                             }
                             else
                             {
-                                <button type="button" class="ow-primary" disabled="@(Disabled || !_state.InitialSelection && HasLockedPieces)" @onclick="ApplyAsync"><UiIcon Kind="UiIconKind.Check" />@Text[_state.InitialSelection ? WardrobeUi.ClaimFree : WardrobeUi.Apply]</button>
+                                <button type="button" class="ow-primary" disabled="@(Disabled || !_state.InitialSelection && HasLockedPieces)" @onclick="ApplyAsync">
+                                    @if (_state.InitialSelection)
+                                    {
+                                        <svg class="tracker-base-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="5" rx="1"/><path d="M5 12v9h14v-9M12 7v14M12 7c-7 0-7-5-4-5s4 5 4 5Zm0 0c7 0 7-5 4-5s-4 5-4 5Z" /></svg>
+                                    }
+                                    else
+                                    {
+                                        <UiIcon Kind="UiIconKind.Check" />
+                                    }
+                                    @Text[_state.InitialSelection ? WardrobeUi.ClaimFree : WardrobeUi.Apply]
+                                </button>
                             }
                         </div>
                     }

@@ -1,6 +1,6 @@
 @if (Status is { Length: > 0 } && Status != _healthy)
 {
-    <span class="condition-badge" data-status="@Status">@Text[StatusKey]</span>
+    <span class="condition-badge" data-status="@Status" title="@Text[StatusKey]">@(Compact ? Abbreviation : Text[StatusKey].Value)</span>
 }
 @if (Confused)
 {

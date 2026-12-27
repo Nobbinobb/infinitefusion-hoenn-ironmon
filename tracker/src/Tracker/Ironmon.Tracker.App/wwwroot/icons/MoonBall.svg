@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" focusable="false">
+    <defs>
+  <clipPath id="du-cut"><circle cx="36" cy="36" r="23.5"/></clipPath>
+  <linearGradient id="du-housing" x1="0" y1="0" x2=".24" y2="1">
+    <stop stop-color="#404c77"/>
+    <stop offset=".32" stop-color="#222b4d"/>
+    <stop offset=".73" stop-color="#10142d"/>
+    <stop offset="1" stop-color="#1b2143"/>
+  </linearGradient>
+  <linearGradient id="du-rim" x1="0" y1="0" x2=".45" y2="1">
+    <stop stop-color="#e0e9ff"/>
+    <stop offset=".4" stop-color="#94a7d6"/>
+    <stop offset="1" stop-color="#6e749e"/>
+  </linearGradient>
+  <radialGradient id="du-shade" cx=".40" cy=".26" r=".74">
+    <stop offset="0" stop-color="#ffffff" stop-opacity=".07"/>
+    <stop offset=".55" stop-color="#304384" stop-opacity="0"/>
+    <stop offset=".92" stop-color="#14265b" stop-opacity=".14"/>
+    <stop offset="1" stop-color="#14265b" stop-opacity=".24"/>
+  </radialGradient>
+  <linearGradient id="du-light" x1="0" y1="0" x2=".12" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".36"/>
+    <stop offset=".66" stop-color="#ffffff" stop-opacity=".02"/>
+  </linearGradient>
+  <linearGradient id="du-polish" x1="0" y1="0" x2=".15" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".65"/>
+    <stop offset=".65" stop-color="#ffffff" stop-opacity=".11"/>
+    <stop offset="1" stop-color="#ffffff" stop-opacity=".38"/>
+  </linearGradient>
+  <linearGradient id="du-switch" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#ffffff" stop-opacity=".52"/>
+    <stop offset=".34" stop-color="#ffffff" stop-opacity=".1"/>
+    <stop offset="1" stop-color="#334c99" stop-opacity=".22"/>
+  </linearGradient>
+  <g id="du-shell">
+    <circle cx="36" cy="36" r="32.3" fill="url(#du-housing)" stroke="url(#du-rim)" stroke-width="1.25"/>
+    <circle cx="36" cy="36" r="31.1" fill="none" stroke="#e9f2ff" stroke-opacity=".08"/>
+    <circle cx="36" cy="37" r="24.8" fill="#0b0c21" fill-opacity=".72"/>
+  </g>
+  <g id="du-face-MOONBALL" stroke="none">
+  <circle cx="36" cy="36" r="23.6" fill="#131832"/>
+  <g clip-path="url(#du-cut)">
+    <path d="M12 12H60V36H12Z" fill="#323659"/>
+    <path d="M12 36H60V60H12Z" fill="#f2f6ff"/>
+    <path fill="#40bbe6" d="M10 10H36V36H10Z"/>
+  <path fill="#71421f" opacity=".32" d="M37.1 14.5A6.2 6.2 0 1 0 42.7 21.7C37.8 24.1 33.5 18.9 37.1 14.5Z" transform="translate(36 21.1) scale(.93) translate(-36.5 -20.6)"/>
+  <path fill="#ffdb58" d="M37.1 14.5A6.2 6.2 0 1 0 42.7 21.7C37.8 24.1 33.5 18.9 37.1 14.5Z" transform="translate(36 20.25) scale(.93) translate(-36.5 -20.6)"/>
+    <circle cx="36" cy="36" r="23.5" fill="url(#du-shade)"/>
+    <path d="M10 10H62V25Q37 17 10 34Z" fill="url(#du-light)"/>
+    <path d="M12 34.2H60V37.8H12Z" fill="#131832"/>
+    <circle cx="36" cy="36" r="8.45" fill="#131832"/>
+    <circle cx="36" cy="36" r="5.72" fill="#fafcff"/>
+    <circle cx="36" cy="36" r="5.72" fill="url(#du-switch)"/>
+    <circle cx="36" cy="36" r="3.95" fill="#fafcff" stroke="#3b4780" stroke-opacity=".16" stroke-width=".8"/>
+  </g>
+  <circle cx="36" cy="36" r="23.05" stroke="url(#du-polish)" stroke-width=".9" fill="none"/>
+</g>
+</defs>
+    <use href="#du-shell"></use>
+    <use href="#du-face-MOONBALL"></use>
+  </svg>

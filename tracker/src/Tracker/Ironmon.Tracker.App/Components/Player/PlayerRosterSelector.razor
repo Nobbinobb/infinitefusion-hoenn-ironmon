@@ -8,8 +8,14 @@
         </Portrait>
         <Content Context="member">
             <span class="slot-number">@SlotNumber(roster, member)</span>
-            <strong title="@MemberName(roster, member)">@MemberName(roster, member)</strong>
-            <small>@Text["Player.Card.LevelValue", member.Level] · @member.CurrentHp/@member.MaximumHp @Text["Player.Roster.Hp"]</small>
+            <strong title="@MemberName(roster, member)">
+                @member.Nickname
+                @if (RosterMemberLabel.HasDuplicate(roster, member))
+                {
+                    <span class="roster-species">· @member.SpeciesName</span>
+                }
+            </strong>
+            <small>@Text["Player.Card.LevelValue", member.Level] <b>@member.CurrentHp/@member.MaximumHp @Text["Player.Roster.Hp"]</b></small>
         </Content>
         <ChildContent>
             <span class="tracker-sr-only" role="status" aria-live="polite" aria-atomic="true">

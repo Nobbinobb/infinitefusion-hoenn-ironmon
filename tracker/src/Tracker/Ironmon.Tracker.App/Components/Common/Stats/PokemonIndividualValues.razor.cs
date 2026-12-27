@@ -10,15 +10,13 @@ public partial class PokemonIndividualValues
 {
     private const int _maximumIv = 31;
     private const string _unknownKey = "Stats.IVs.Unknown";
-    private const string _hp = "HP";
-    private const string _specialAttack = "SPA";
-    private const string _specialDefense = "SPD";
-    private const string _attack = "ATK";
-    private const string _defense = "DEF";
-    private const string _speed = "SPE";
     private const string _barFormat = "0.##";
-    private const string _helpIdPrefix = "iv-range-";
-    private readonly string _helpId = _helpIdPrefix + Guid.NewGuid();
+
+    /// <summary>
+    /// Gets or sets the name of the recorded individual, when available.
+    /// </summary>
+    [Parameter]
+    public string? Name { get; set; }
 
     /// <summary>
     /// Gets or sets optional recorded-individual selection content.
@@ -58,7 +56,7 @@ public partial class PokemonIndividualValues
     /// Determines whether the effective IV is known and differs from the recorded value.
     /// </summary>
     /// <param name="stat">The two readings for one stat.</param>
-    /// <returns>Whether to show the effective bar and the legend.</returns>
+    /// <returns>Whether to highlight the effective value.</returns>
     private static bool HasAdjustment((string Name, int? Raw, int? Effective) stat)
         => stat.Effective is >= 0 and <= _maximumIv && stat.Effective != stat.Raw;
 
@@ -73,12 +71,12 @@ public partial class PokemonIndividualValues
 
         return
         [
-            (_hp, Ivs?.Hp, EffectiveIvs?.Hp),
-            (_specialAttack, Ivs?.SpecialAttack, EffectiveIvs?.SpecialAttack),
-            (_specialDefense, Ivs?.SpecialDefense, EffectiveIvs?.SpecialDefense),
-            (_attack, Ivs?.Attack, EffectiveIvs?.Attack),
-            (_defense, Ivs?.Defense, EffectiveIvs?.Defense),
-            (_speed, Ivs?.Speed, EffectiveIvs?.Speed)
+            (Text["Prism.Stats.HP"].Value, Ivs?.Hp, EffectiveIvs?.Hp),
+            (Text["Prism.Stats.SPA"].Value, Ivs?.SpecialAttack, EffectiveIvs?.SpecialAttack),
+            (Text["Prism.Stats.SPD"].Value, Ivs?.SpecialDefense, EffectiveIvs?.SpecialDefense),
+            (Text["Prism.Stats.ATK"].Value, Ivs?.Attack, EffectiveIvs?.Attack),
+            (Text["Prism.Stats.DEF"].Value, Ivs?.Defense, EffectiveIvs?.Defense),
+            (Text["Prism.Stats.SPE"].Value, Ivs?.Speed, EffectiveIvs?.Speed)
         ];
     }
 

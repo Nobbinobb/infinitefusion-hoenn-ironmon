@@ -1,12 +1,24 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
+@using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.Connection.Obtainability
 
 <div class="evolution-target">
-    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Candidate.SpritePath" Label="@Candidate.SpeciesName" Size="44" CssClass="evolution-target-sprite" />
+    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Candidate.SpritePath" Label="@Candidate.SpeciesName" Size="64" CssClass="evolution-target-sprite" />
     <button class="evolution-target-action" disabled="@Disabled" type="button" @onclick="SelectAsync">
         <span class="evolution-target-copy">
             <strong>@Candidate.SpeciesName</strong>
+            @if (RecordedSpecies.Describe(Candidate.SpeciesId).Types is { Count: > 0 } types)
+            {
+                <span class="research-types">
+                    @foreach (string type in types)
+                    {
+                        <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
+                    }
+                </span>
+            }
+            <PokemonObtainabilityMark Status="@Candidate.ObtainabilityStatus" PartnerOnly="@Candidate.PartnerOnly" ShowLabel="true" IncludeIcon="false" />
             <small>BST @Candidate.BaseStatTotal</small>
         </span>
-        <PokemonObtainabilityMark Status="@Candidate.ObtainabilityStatus" PartnerOnly="@Candidate.PartnerOnly" />
+        <UiIcon Kind="UiIconKind.ArrowUpRight" />
     </button>
 </div>

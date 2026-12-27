@@ -1,7 +1,7 @@
 <div class="ow-swatches ow-base-colors">
-    @if (ShowLabel)
+    @if (Heading is not null)
     {
-        <strong>@Label</strong>
+        <strong>@Heading</strong>
     }
     @foreach (int choice in Choices)
     {

@@ -441,14 +441,16 @@ public sealed partial class TrackerGlobalShortcutService
     }
 
     /// <summary>
-    /// Gets the current keyboard alternatives for one tracker tab's tooltip.
+    /// Formats the current keyboard alternatives for a tracker view.
     /// </summary>
     /// <param name="view">The tracker view whose shortcut is displayed.</param>
+    /// <param name="compact">Whether to separate the keys with spaces for the navigation drawer.</param>
     /// <returns>The readable keyboard alternatives, or an empty string for an unknown view.</returns>
-    public string ShortcutLabel(TrackerView view)
+    public string ShortcutLabel(TrackerView view, bool compact = false)
     {
         ControlAction? action = ControlCatalog.Actions.FirstOrDefault(action => ResolveView(action.Id) == view);
-        return action is null ? string.Empty : string.Join(_alternativeSeparator, _profiles.Keyboard(action).Where(chord => chord.Length > 0).Select(chord => string.Join(_chordSeparator, chord.Select(ControlNames.Keyboard))));
+        string separator = compact ? " " : _chordSeparator;
+        return action is null ? string.Empty : string.Join(_alternativeSeparator, _profiles.Keyboard(action).Where(chord => chord.Length > 0).Select(chord => string.Join(separator, chord.Select(ControlNames.Keyboard))));
     }
 
     /// <summary>

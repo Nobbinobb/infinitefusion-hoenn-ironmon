@@ -58,9 +58,7 @@ public partial class RunStatistics
     private static string FormatDuration(double seconds)
     {
         TimeSpan duration = TimeSpan.FromSeconds(Math.Max(0, Math.Floor(seconds)));
-        return duration.TotalHours >= 1
-            ? $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}"
-            : $"{duration.Minutes}:{duration.Seconds:00}";
+        return $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}";
     }
 
     /// <summary>

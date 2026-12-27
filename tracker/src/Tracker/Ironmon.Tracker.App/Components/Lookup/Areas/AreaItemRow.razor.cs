@@ -12,4 +12,10 @@ public partial class AreaItemRow
     /// </summary>
     [Parameter, EditorRequired]
     public AreaItemEntryPayload Item { get; set; } = null!;
+
+    /// <summary>
+    /// Gets or sets the game directory for the pickup's disclosed inventory icon.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
 }

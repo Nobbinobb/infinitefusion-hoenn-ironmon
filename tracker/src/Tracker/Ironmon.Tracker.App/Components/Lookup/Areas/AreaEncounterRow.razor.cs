@@ -165,5 +165,8 @@ public partial class AreaEncounterRow
     /// <param name="maximum">The highest possible level.</param>
     /// <returns>The localized level description.</returns>
     private string LevelRange(int minimum, int maximum)
-        => minimum == maximum ? Text[_levelKey, minimum] : Text[_rangeKey, minimum, maximum];
+    {
+        return Compact && Odds?.Partner is null ? minimum == maximum ? $"{minimum}" : $"{minimum}–{maximum}"
+            : minimum == maximum ? Text[_levelKey, minimum] : Text[_rangeKey, minimum, maximum];
+    }
 }

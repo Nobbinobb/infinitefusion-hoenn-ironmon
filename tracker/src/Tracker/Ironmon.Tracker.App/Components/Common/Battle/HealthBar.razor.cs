@@ -32,6 +32,12 @@ public partial class HealthBar
     public string Reading { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the maximum HP when the exact total is public.
+    /// </summary>
+    [Parameter]
+    public int? MaximumHp { get; set; }
+
+    /// <summary>
     /// Gets or sets the accessible health description.
     /// </summary>
     [Parameter]

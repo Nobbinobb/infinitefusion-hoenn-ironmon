@@ -8,6 +8,15 @@ namespace Ironmon.Tracker.App.Components.Starter;
 public partial class StarterChoiceCard
 {
     private const string _pairNames = "Starter.Selection.PairNames";
+    private static readonly string[] _landscapes = ["grass", "fire-normal", "dragon-ghost"];
+
+    /// <summary>
+    /// Gets the scenery assigned to a ball independently of its hidden contents.
+    /// </summary>
+    /// <param name="index">The zero-based offer index.</param>
+    /// <returns>The scene name for the slot artwork.</returns>
+    internal static string Landscape(int index)
+        => _landscapes[Math.Clamp(index, 0, _landscapes.Length - 1)];
 
     /// <summary>
     /// Gets or sets the legally visible starter information.

@@ -1,7 +1,22 @@
-<div class="@PickerCssClass" @ref="_pickerElement">
+@using Ironmon.Tracker.App.Components.Common.Moves
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<div class="development-picker @SelectedMoveClass">
+    @if (!_open && SelectedMove is { } selectedMove)
+    {
+        <span class="development-move chosen-move"><MoveCategoryIcon Category="@selectedMove.Category" /></span>
+    }
+    @if (_open)
+    {
+        <span class="tools-search-glass"><UiIcon Kind="UiIconKind.Search" /></span>
+    }
+    else if (EvolutionSource is not null)
+    {
+        <span class="tools-evolve-arrow"><UiIcon Kind="UiIconKind.ArrowUpRight" /></span>
+    }
     <input type="text"
            value="@_query"
-           placeholder="@Placeholder"
+           placeholder="@(_open ? Text["Prism.Tools.SearchNames"].Value : EvolutionSource is null ? Placeholder : AriaLabel)"
            aria-label="@AriaLabel"
            role="combobox"
            aria-autocomplete="list"
@@ -9,33 +24,69 @@
            aria-controls="@_resultsId"
            autocomplete="off"
            disabled="@Disabled"
-           @onfocus="OpenAsync"
+           @onfocus="Open"
+           @onclick="Open"
            @onblur="Close"
            @oninput="HandleInput"
            @onkeydown="HandleKeyDown"
            @onkeydown:stopPropagation="true" />
-    @if (AllowClear && !string.IsNullOrEmpty(SelectedId))
+    @if (!_open && AllowClear && !string.IsNullOrEmpty(SelectedId))
     {
         <button type="button" class="tools-picker-clear" aria-label="@ClearLabel" title="@ClearLabel" disabled="@Disabled" @onmousedown:preventDefault="true" @onclick="ClearAsync"><UiIcon Kind="UiIconKind.Close" /></button>
     }
-    else
+    else if (!_open && EvolutionSource is not null)
+    {
+        <span class="tools-picker-chevron">@Options.Count</span>
+    }
+    else if (!_open)
     {
         <span class="tools-picker-chevron"><UiIcon Kind="UiIconKind.ChevronDown" /></span>
     }
     @if (_open && !Disabled)
     {
+        <header>
+            <button type="button" class="tracker-base-button" @onmousedown:preventDefault="true" @onclick="Close"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Prism.Back"]</button>
+            <strong>@AriaLabel @EvolutionSource</strong>
+        </header>
+        @if (SelectedName is { } current)
+        {
+            <div class="development-current">
+                @Text["Prism.Tools.Current"]
+                @if (SelectedMove is { } move)
+                {
+                    <strong class="development-move @MovePresentation.GetTypeColorClass(move.Type)"><MoveCategoryIcon Category="@move.Category" />@current</strong>
+                }
+                else
+                {
+                    <strong>@current</strong>
+                }
+            </div>
+        }
         <div id="@_resultsId" class="development-picker-results" role="listbox" aria-label="@AriaLabel">
-            @if (FilteredOptions.Count == 0)
+            @if (FilteredOptions is not { Count: > 0 } options)
             {
                 <span class="development-picker-empty">@EmptyText</span>
             }
             else
             {
-                @foreach (DebugDevelopmentCatalogEntry option in FilteredOptions)
+                @foreach (DebugDevelopmentCatalogEntry option in options)
                 {
                     <button type="button" role="option" aria-selected="@(option.Id == SelectedId ? "true" : "false")" class="@(option.Id == SelectedId ? "selected" : null)" @onmousedown:preventDefault="true" @onclick="() => SelectAsync(option)">
-                        <strong>@option.Name</strong>
-                        <span>@option.Id</span>
+                        @if (EvolutionSource is not null && SpeciesSprite(option.Id) is string sprite)
+                        {
+                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@sprite" Label="@option.Name" Size="50" Interactive="false" FitVisibleBounds="true" />
+                        }
+                        @if (GetMoveOption(option.Id) is { } metadata)
+                        {
+                            <strong title="@option.Id" class="development-move @MovePresentation.GetTypeColorClass(metadata.Type)"><MoveCategoryIcon Category="@metadata.Category" />@option.Name</strong>
+                            <small class="@(metadata.AssignedSlot.HasValue ? "tools-assigned" : null)">@metadata.Type@if (metadata.AssignedSlot is int slot) { <span> · @Text["Development.Moves.Slot", slot]</span> }</small>
+                        }
+                        else
+                        {
+                            <strong title="@option.Id">@option.Name</strong>
+                            @if (option.Id == SelectedId) { <small>@Text["Prism.Tools.Current"]</small> }
+                        }
+                        <UiIcon Kind="@(option.Id == SelectedId ? UiIconKind.Check : UiIconKind.ChevronRight)" />
                     </button>
                 }
             }

@@ -1,33 +1,44 @@
 <div class="archive-run-picker" @onkeydown="HandleKeyDown" @onkeydown:stopPropagation="true">
-    <button @ref="_trigger" type="button" class="archive-run-trigger" aria-label="@Text["Archive.Navigation.Select"]" aria-expanded="@(_open ? "true" : "false")" @onclick="Toggle">
-        <span>@(HistorySelected ? Text["Prism.History.Select"] : SelectedRecipe?.Statistics is RunStatisticsPayload statistics ? Text["Archive.Navigation.Run", statistics.AttemptNumber] : Text["Archive.Run"])</span>
-        @if (!HistorySelected && SelectedRecipe?.Statistics?.SaveSlot is string slot)
-        {
-            <small>@slot</small>
-        }
+    <button @ref="_trigger" type="button" class="archive-run-trigger" data-selected="@(!HistorySelected && SelectedRecipe is not null ? "true" : "false")" aria-label="@Text["Archive.Navigation.Select"]" aria-expanded="@(_open ? "true" : "false")" @onclick="Toggle">
+        <span>@TriggerLabel</span>
         <UiIcon Kind="UiIconKind.ChevronRight" />
     </button>
     @if (_open)
     {
         <button type="button" class="archive-picker-dismiss" aria-label="@Text["Archive.Navigation.Close"]" @onclick="Close"></button>
         <div class="archive-run-menu" role="group" aria-label="@Text["Archive.Title"]">
-            <header><strong>@Text["Archive.Title"]</strong><button type="button" class="archive-picker-close" aria-label="@Text["Archive.Navigation.Close"]" @onclick="Close"><UiIcon Kind="UiIconKind.Close" /></button></header>
-            <button type="button" class="archive-history-link" aria-pressed="@(HistorySelected ? "true" : "false")" @onclick="OpenHistoryAsync"><UiIcon Kind="UiIconKind.Files" /><span><strong>@Text["Archive.Navigation.History"]</strong><small>@Text["Archive.Navigation.AllFiles"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" /></button>
-            <div class="archive-run-options">
-                @foreach (var group in _pages.GetPage(GroupedRecipes).GroupBy(recipe => recipe.Statistics?.SaveSlot, StringComparer.OrdinalIgnoreCase))
-                {
-                    <p class="archive-run-group">@(group.Key ?? Text["Archive.Navigation.UnknownFile"])</p>
-                    @foreach (CompletedRunRecipePayload recipe in group)
+            <header>
+                <button type="button" class="archive-history-link" aria-pressed="@(HistorySelected ? "true" : "false")" @onclick="OpenHistoryAsync">
+                    <UiIcon Kind="UiIconKind.Files" /><span><strong>@Text["Archive.Navigation.History"]</strong><small class="tracker-sr-only">@Text["Archive.Navigation.AllFiles"]</small></span><UiIcon Kind="UiIconKind.ChevronRight" />
+                </button>
+                <button type="button" class="archive-picker-close" aria-label="@Text["Archive.Navigation.Close"]" @onclick="Close"><UiIcon Kind="UiIconKind.Close" /></button>
+            </header>
+            @if (_files.Count > 1)
+            {
+                <nav class="archive-picker-files" aria-label="@Text["Archive.SaveSlots.Tabs"]">
+                    @foreach (string file in _files)
                     {
-                        <button @key="recipe.RunId" type="button" class="archive-run-option" aria-pressed="@(!HistorySelected && recipe.RunId == SelectedRecipe?.RunId ? "true" : "false")" @onclick="() => SelectRunAsync(recipe.RunId)"><ArchiveRunEntry Recipe="recipe" /><ArchivePokemonHistory Compact="true" Recipe="recipe" GameRoot="@GameRoot" /></button>
+                        <button type="button" @key="file" class="@(file.Length == 0 ? "archive-unassigned" : null)" aria-label="@(file.Length == 0 ? Text["Archive.Navigation.UnknownFile"].Value : file)" aria-pressed="@(IsCurrentFile(file) ? "true" : "false")" @onclick="() => SelectFile(file)">
+                            @(file.Length == 0 ? Text["Prism.History.Unassigned"].Value : SaveSlotAttemptHistory.FileLabel(file, _files.Count))
+                        </button>
                     }
+                </nav>
+            }
+            <div class="archive-run-options">
+                @foreach (CompletedRunRecipePayload recipe in _pages.GetPage(_fileRecipes))
+                {
+                    <button @key="recipe.RunId" type="button" class="archive-run-option" aria-pressed="@(IsSelectedRun(recipe) ? "true" : "false")" @onclick="() => SelectRunAsync(recipe.RunId)">
+                        <ArchiveRunEntry Recipe="recipe" Picker="true" />
+                        <ArchivePokemonHistory Compact="true" Recipe="recipe" GameRoot="@GameRoot" />
+                        <UiIcon Kind="UiIconKind.Check" />
+                    </button>
                 }
                 @if (Recipes.Count == 0)
                 {
                     <p class="lookup-message">@Text["Archive.NoCompletedRun"]</p>
                 }
             </div>
-            <PageNavigator State="_pages" Total="Recipes.Count" Label="@Text["Archive.Title"]" Previous="_pages.Previous" Next="() => _pages.Next(Recipes.Count)" />
+            <ArchivePager State="_pages" Total="_fileRecipes.Count" Changed="StateHasChanged" />
         </div>
     }
 </div>

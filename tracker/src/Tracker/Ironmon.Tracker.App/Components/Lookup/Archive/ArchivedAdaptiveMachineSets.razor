@@ -7,10 +7,16 @@
             <button class="am-back" type="button" @onclick="CloseEntry"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["AdaptiveMachines.Replacements"]</button>
             <h2>@Text["AdaptiveMachines.Replaced", SetLetter(replacement.SetIndex)]</h2>
         </header>
-        <p class="am-history-context">@FormatReplacement(replacement)</p>
-        <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Before"]" MoveIds="@replacement.PreviousMoves" Catalog="@Archive.Moves" />
+        <div class="am-history-context">
+            <strong>@Text["Prism.History.From", replacement.Donor]</strong>
+            @if (!string.IsNullOrWhiteSpace(replacement.Area))
+            {
+                <span><UiIcon Kind="UiIconKind.Pin" />@replacement.Area</span>
+            }
+        </div>
+        <AdaptiveMachineMoveList ShowDisc="true" Title="@Text["AdaptiveMachines.Before"]" MoveIds="@replacement.PreviousMoves" Catalog="@Archive.Moves" />
         <div class="am-offered-moves">
-            <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.After"]" MoveIds="@replacement.Moves" Catalog="@Archive.Moves" />
+            <AdaptiveMachineMoveList ShowDisc="true" Title="@Text["AdaptiveMachines.After"]" MoveIds="@replacement.Moves" Catalog="@Archive.Moves" />
         </div>
     }
     else if (_rewardOpen && Archive.Reward is { } selectedReward)
@@ -19,8 +25,14 @@
             <button class="am-back" type="button" @onclick="CloseEntry"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["AdaptiveMachines.Title"]</button>
             <h2>@Text["AdaptiveMachines.Claimed", SetLetter(selectedReward.SetIndex)]</h2>
         </header>
-        <p class="am-history-context">@selectedReward.Area</p>
-        <AdaptiveMachineMoveList Title="@Text["AdaptiveMachines.Received"]" MoveIds="@selectedReward.Moves" Catalog="@Archive.Moves" />
+        <div class="archived-reward">
+            <AdaptiveMachineDisc Moves="@selectedReward.Moves" Catalog="@Archive.Moves" />
+            <strong><UiIcon Kind="UiIconKind.Trophy" />@Text[selectedReward.Moves.Count == 1 ? "Prism.History.ReceivedOne" : "Prism.History.Received", selectedReward.Moves.Count]</strong>
+            <span><UiIcon Kind="UiIconKind.Pin" />@selectedReward.Area</span>
+        </div>
+        <div class="am-reward">
+            <AdaptiveMachineMoveList ShowDisc="true" Title="@Text["AdaptiveMachines.Received"]" MoveIds="@selectedReward.Moves" Catalog="@Archive.Moves" />
+        </div>
     }
     else if (_logOpen)
     {
@@ -29,7 +41,7 @@
             <h2>@Text["AdaptiveMachines.Replacements"]</h2>
         </header>
         <section class="am-history" aria-label="@Text["AdaptiveMachines.Replacements"]">
-            <h3>@Text["Prism.Am.All", Archive.Replacements.Count] <small>@Text["Archive.PokemonHistory.NewestFirst"]</small></h3>
+            <h3>@Text[Archive.Replacements.Count == 1 ? "Prism.Am.OneReplacement" : "Prism.Am.All", Archive.Replacements.Count] <small>@Text["Archive.PokemonHistory.NewestFirst"]</small></h3>
             <ol>
                 @foreach (AdaptiveMachineReplacementPayload entry in Archive.Replacements.Reverse().Skip(_log.Offset).Take(_log.PageSize))
                 {
@@ -37,7 +49,7 @@
                         <button type="button" @onclick="() => OpenReplacement(entry)">
                             <AdaptiveMachineDisc Moves="@entry.Moves" Catalog="@Archive.Moves" />
                             <span><strong>@Text["AdaptiveMachines.Replaced", SetLetter(entry.SetIndex)]</strong><small>@FormatReplacement(entry)</small></span>
-                            <b>@Text["Prism.Am.Moves", entry.Moves.Count]</b>
+                            <b>@Text[entry.Moves.Count == 1 ? "Prism.Am.Move" : "Prism.Am.Moves", entry.Moves.Count]</b>
                             <UiIcon Kind="UiIconKind.ChevronRight" />
                         </button>
                     </li>
@@ -56,15 +68,15 @@
             <button type="button" aria-pressed="@(!_final ? "true" : "false")" @onclick="ShowStarting">@Text["AdaptiveMachines.Starting"]</button>
             <button type="button" aria-pressed="@(_final ? "true" : "false")" @onclick="ShowFinal">@Text["AdaptiveMachines.Final"]</button>
         </div>
-        <AdaptiveMachineSetPicker @key="_final" Sets="@DisplayedSets" Catalog="@Archive.Moves" SelectedIndex="@_setIndex" SelectedIndexChanged="SelectSet" />
+        <AdaptiveMachineSetPicker @key="_final" Sets="@DisplayedSets" Replaced="@(_final && Archive.Replacements.Any(entry => entry.SetIndex == _setIndex))" Catalog="@Archive.Moves" SelectedIndex="@_setIndex" SelectedIndexChanged="SelectSet" />
         <div class="am-log-actions">
             @if (Archive.Replacements.Count > 0)
             {
-                <button class="tracker-base-button" type="button" @onclick="OpenLog"><UiIcon Kind="UiIconKind.Clock" />@Text["AdaptiveMachines.Replacements"] <b>@Archive.Replacements.Count</b></button>
+                <button class="tracker-base-button" type="button" @onclick="OpenLog"><UiIcon Kind="UiIconKind.History" />@Text["AdaptiveMachines.Replacements"] <b>@Archive.Replacements.Count</b><UiIcon Kind="UiIconKind.ChevronRight" /></button>
             }
             @if (Archive.Reward is { } reward)
             {
-                <button class="tracker-base-button am-claimed" type="button" title="@reward.Area" @onclick="OpenReward"><UiIcon Kind="UiIconKind.Award" />@Text["AdaptiveMachines.Claimed", SetLetter(reward.SetIndex)]</button>
+                <button class="tracker-base-button am-claimed" type="button" title="@reward.Area" @onclick="OpenReward"><UiIcon Kind="UiIconKind.Trophy" />@Text["AdaptiveMachines.Claimed", SetLetter(reward.SetIndex)]<UiIcon Kind="UiIconKind.ChevronRight" /></button>
             }
         </div>
     }

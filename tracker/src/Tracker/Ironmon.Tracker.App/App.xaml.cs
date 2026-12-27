@@ -5,6 +5,7 @@ namespace Ironmon.Tracker.App;
 /// </summary>
 public partial class App : Application
 {
+    private const string _dialogMaxWidth = "ContentDialogMaxWidth";
     private readonly TrackerConnectionService _connectionService;
     private readonly TrackerGlobalShortcutService _shortcutService;
     private readonly IStringLocalizer<TrackerResources> _text;
@@ -127,7 +128,7 @@ public partial class App : Application
             native.Content?.XamlRoot is not { } root)
             return;
 
-        Microsoft.UI.Xaml.Controls.ContentDialog alert = new()
+        LaunchFailureDialog alert = new()
         {
             XamlRoot = root,
             RequestedTheme = Microsoft.UI.Xaml.ElementTheme.Dark,
@@ -135,6 +136,7 @@ public partial class App : Application
             Content = _text[errorKey].Value,
             CloseButtonText = _text[TrackerGameLauncher.CloseKey].Value
         };
+        alert.Resources[_dialogMaxWidth] = 396d;
         await alert.ShowAsync();
     }
 

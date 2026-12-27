@@ -27,6 +27,7 @@
     }
     else
     {
+        <div class="@(_expandedAreas.Count == 0 ? "area-directory-list" : "area-directory-detail")">
         @if (_expandedAreas.Count == 0 && VisibleAreaCount > 0)
         {
             <div class="prism-directory-head">
@@ -38,7 +39,7 @@
                 }
                 else
                 {
-                    <span>@GetCategoryName(_selectedCategory)</span>
+                    <span>@Text[_selectedCategory == AreaContentCategory.Item ? "Lookup.Areas.Collected" : _selectedCategory == AreaContentCategory.Trainer ? "Lookup.Areas.Defeated" : "Lookup.Areas.Encountered"]</span>
                 }
             </div>
         }
@@ -48,12 +49,12 @@
                 <button type="button" class="tracker-base-lookup-area-head" data-lookup-anchor="@GetDetailKey(row.Summary.AreaId)" aria-expanded="@(row.Expanded ? "true" : "false")" @onclick="() => ToggleAreaAsync(row.Summary.AreaId)">
                     @if (row.Expanded)
                     {
-                        <span class="prism-areas-back"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Prism.Lookup.Areas"]</span>
+                        <span class="prism-areas-back"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text[_selectedTrainerId is null ? "Prism.Lookup.Areas" : "Lookup.Areas.Trainers"]</span>
                     }
                     <strong>
                         @if (!row.Expanded && IsCurrentArea(row.Summary))
                         {
-                            <small><UiIcon Kind="UiIconKind.Crosshair" />@Text["Prism.Lookup.Current"]</small>
+                            <small><UiIcon Kind="UiIconKind.Pin" />@Text["Prism.Lookup.Current"]</small>
                         }
                         @row.Summary.Name
                     </strong>
@@ -61,6 +62,10 @@
                     {
                         <AreaProgressSummary Area="row.Summary" Category="_selectedCategory" />
                         <UiIcon Kind="UiIconKind.ChevronRight" />
+                    }
+                    else if (_selectedCategory != AreaContentCategory.Encounter)
+                    {
+                        <AreaProgressSummary Area="row.Summary" Category="_selectedCategory" />
                     }
                 </button>
                 @if (row.Expanded)
@@ -73,20 +78,24 @@
                             }
                             @if (_details.TryGetValue(GetDetailKey(row.Summary.AreaId), out AreaLookupDetailResponsePayload? detail))
                             {
-                                @if (_selectedCategory == AreaContentCategory.Trainer)
+                                @if (GetTrainerPage(row.Summary.AreaId, detail) is { } trainerPage)
                                 {
-                                    @foreach (AreaTrainerEntryPayload trainer in GetPagedEntries(row.Summary.AreaId, detail.Trainers))
+                                    @foreach (AreaTrainerEntryPayload trainer in trainerPage.Entries)
                                     {
-                                        <AreaTrainerRow @key="trainer.EntryId" Trainer="trainer" GameRoot="@GameRoot" CanViewAbilities="@CanViewTrainerAbilities" CanViewMoves="@CanViewTrainerMoves" CanLookupPokemon="@CanLookupPokemon" PokemonSelected="speciesId => OpenPokemon(trainer.EntryId, speciesId)" />
+                                        <AreaTrainerRow @key="trainer.EntryId" Trainer="trainer" GameRoot="@GameRoot" Archive="@(Recipe is not null)" @bind-SelectedTrainerId="_selectedTrainerId"
+                                                        CanViewAbilities="@CanViewTrainerAbilities" CanViewMoves="@CanViewTrainerMoves" CanLookupPokemon="@CanLookupPokemon" PokemonSelected="speciesId => OpenPokemon(trainer.EntryId, speciesId)" />
                                     }
+                                    <LookupPager State="@trainerPage.Pagination" Total="@trainerPage.PageCount" Label="@Text["Lookup.Areas.EntryPages", row.Summary.Name]" Selected="index => SelectDetailPage(row.Summary.AreaId, index)" />
                                 }
                                 else if (_selectedCategory == AreaContentCategory.Item)
                                 {
-                                    <div class="prism-pickup-head"><span>@Text["Prism.Lookup.Item"]</span><span>@Text["Prism.Lookup.Source"]</span><span>@Text["Prism.Lookup.Status"]</span></div>
-                                    @foreach (AreaItemEntryPayload item in GetPagedEntries(row.Summary.AreaId, detail.Items))
-                                    {
-                                        <AreaItemRow @key="item.EntryId" Item="item" />
-                                    }
+                                    <section class="prism-pickup-panel">
+                                        <div class="prism-pickup-head"><span>@Text["Prism.Lookup.Item"]</span><span>@Text["Prism.Lookup.Source"]</span><span>@Text["Prism.Lookup.Status"]</span></div>
+                                        @foreach (AreaItemEntryPayload item in GetPagedEntries(row.Summary.AreaId, detail.Items))
+                                        {
+                                            <AreaItemRow @key="item.EntryId" Item="item" GameRoot="@GameRoot" />
+                                        }
+                                    </section>
                                 }
                                 else
                                 {
@@ -102,7 +111,15 @@
                                         @foreach (AreaEncounterEnvironmentPayload environment in detail.EncounterEnvironments)
                                         {
                                             <button type="button" @key="environment.Key" aria-pressed="@(row.SelectedEnvironment == environment ? "true" : "false")" disabled="@_changingControls" @onclick="() => ToggleEnvironmentAsync(row.Summary.AreaId, environment.Key)">
-                                                <UiIcon Kind="@GetEnvironmentIcon(environment.Key)" /><span>@(environment.Key == _crossEnvironment ? Text["Encounter.Pairs"] : GetEnvironmentName(environment.Key))</span>
+                                                @if (EncounterConditionIcon.MethodPath(GetEnvironmentIcon(environment.Key)) is { } iconPath)
+                                                {
+                                                    <EncounterConditionIcon Path="@iconPath" />
+                                                }
+                                                else
+                                                {
+                                                    <UiIcon Kind="@GetEnvironmentIcon(environment.Key)" />
+                                                }
+                                                <span>@(environment.Key == _crossEnvironment ? Text["Encounter.Pairs"] : GetEnvironmentName(environment.Key))</span>
                                             </button>
                                         }
                                     </nav>
@@ -118,7 +135,7 @@
                                                 {
                                                     <EncounterGrid @key="page" Page="page" Environment="@active" State="@(ControlsEnabled ? _controls : null)" Busy="@_changingControls" GameRoot="@GameRoot" Research="@CanLookupPokemon" Selected="choice => OpenEncounterPokemon(choice.Key, choice.Member)" ListChanged="fusion => SelectEncounterList(row.Summary.AreaId, active.Key, fusion)" Changed="@(ControlsEnabled ? EventCallback.Factory.Create<EncounterControlRequest>(this, change => LoadControls(page, change)) : default)">
                                                         <Pager>
-                                                            <PageNavigator State="@GetDetailPagination(row.Summary.AreaId, active.Key)" Disabled="@_changingControls" Total="@EncounterListCount(page)" Label="@Text["Lookup.Areas.EntryPages", GetEnvironmentName(active.Key)]" Previous="() => PreviousDetailPage(row.Summary.AreaId, active.Key)" Next="() => NextDetailPage(row.Summary.AreaId, EncounterListCount(page), active.Key)" />
+                                                            <LookupPager State="@GetDetailPagination(row.Summary.AreaId, active.Key)" Disabled="@_changingControls" Total="@EncounterListCount(page)" Label="@Text["Lookup.Areas.EntryPages", GetEnvironmentName(active.Key)]" Selected="index => SelectDetailPage(row.Summary.AreaId, index, active.Key)" />
                                                         </Pager>
                                                     </EncounterGrid>
                                                 }
@@ -126,9 +143,9 @@
                                         </section>
                                     }
                                 }
-                                @if (_selectedCategory != AreaContentCategory.Encounter)
+                                @if (_selectedCategory == AreaContentCategory.Item)
                                 {
-                                    <PageNavigator State="@GetDetailPagination(row.Summary.AreaId)" Total="@GetDetailEntryCount(detail)" Label="@Text["Lookup.Areas.EntryPages", row.Summary.Name]" Previous="() => PreviousDetailPage(row.Summary.AreaId)" Next="() => NextDetailPage(row.Summary.AreaId, GetDetailEntryCount(detail))" />
+                                    <LookupPager State="@GetDetailPagination(row.Summary.AreaId)" Total="@GetDetailEntryCount(detail)" Label="@Text["Lookup.Areas.EntryPages", row.Summary.Name]" Selected="index => SelectDetailPage(row.Summary.AreaId, index)" />
                                 }
                             }
                         </LoadingRegion>
@@ -136,9 +153,10 @@
                 }
             </article>
         }
+        </div>
         @if (_expandedAreas.Count == 0)
         {
-            <PageNavigator State="_areaPagination" Total="VisibleAreaCount" Label="@Text["Lookup.Areas.AreaPages"]" Previous="PreviousAreaPage" Next="() => NextAreaPage(VisibleAreaCount)" />
+            <LookupPager State="_areaPagination" Total="VisibleAreaCount" Label="@Text["Lookup.Areas.AreaPages"]" Selected="SelectAreaPage" />
         }
     }
     </div>
@@ -148,15 +166,37 @@
             <PokemonLookupExplorer Recipe="@Recipe" DebugMode="@(Recipe is null)" GameRoot="@GameRoot" RequestedSpeciesId="@_selectedPokemonId" RequestedMatch="@_selectedEncounterMatch" ReturnRequested="ClosePokemon" ReturnLabel="@Text[_selectedEncounter is null ? "Lookup.Trainer.Back" : "Lookup.Areas.BackToEncounters"]" />
         </div>
     }
-    else if (_selectedEncounter is { } member)
+    else if (GetSelectedObservation() is { } observation)
     {
         <div class="tracker-base-area-pokemon-lookup">
-            <nav class="research-breadcrumb"><button type="button" @onclick="ClosePokemon">← @Text["Lookup.Areas.BackToEncounters"]</button></nav>
-            <header class="encounter-observed-header">
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.Name" Size="64" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
-                <h2>@member.Name</h2>
-            </header>
-            <EncounterBattleSet @key="member.SpeciesId" Pokemon="member" ObservedRunId="@RunId" />
+            <nav class="research-breadcrumb">
+                <button type="button" aria-label="@Text["Lookup.Areas.BackToEncounters"]" @onclick="ClosePokemon"><UiIcon Kind="UiIconKind.ChevronLeft" />@Text["Lookup.Areas.Encounters"]</button>
+                @if (observation.Location is { } location)
+                {
+                    <span>@location</span>
+                }
+            </nav>
+            <section class="encounter-observation">
+                <EncounterBattleSet @key="observation.Member.SpeciesId" Pokemon="observation.Member" ObservedRunId="@RunId">
+                    <ObservedHeader Context="highestLevel">
+                        <header class="encounter-observed-header">
+                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@observation.Member.SpritePath" Label="@observation.Member.Name" Size="136" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                            <div>
+                                <small>@Text["Lookup.Live.Observed"]</small>
+                                <h2>@observation.Member.Name</h2>
+                                @if (observation.PartnerName is { } partnerName)
+                                {
+                                    <span>@Text["Prism.Lookup.CaughtTogether"] · @partnerName</span>
+                                }
+                                @if (highestLevel > 0)
+                                {
+                                    <p>@Text["Enemy.Card.Highest"] <b>@Text["Lookup.Areas.Level", highestLevel]</b></p>
+                                }
+                            </div>
+                        </header>
+                    </ObservedHeader>
+                </EncounterBattleSet>
+            </section>
         </div>
     }
 </section>

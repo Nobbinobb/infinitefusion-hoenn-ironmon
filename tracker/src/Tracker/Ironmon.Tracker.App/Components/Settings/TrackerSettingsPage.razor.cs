@@ -13,6 +13,7 @@ public partial class TrackerSettingsPage : IDisposable
     private const string ExpansionDepthControlId = "settings-expansion-depth";
     private const string NodesPerRowControlId = "settings-nodes-per-row";
     private const string MegabyteUnit = "MB";
+    private const decimal EstimatedSheetMegabytes = 0.75m;
     private const string AvailableSpritesCompleteKey = "Settings.Sprites.AvailableComplete";
     private const string SpriteDownloadWithUnavailableKey = "Settings.Sprites.CompleteWithUnavailable";
     private const string SpriteSynchronizationCurrentKey = "Settings.Sprites.Current";

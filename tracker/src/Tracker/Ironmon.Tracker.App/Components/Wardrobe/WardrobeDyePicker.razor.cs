@@ -30,12 +30,6 @@ public partial class WardrobeDyePicker
     public IReadOnlyList<string> Colors { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets optional base hair choices displayed below the shared compact heading.
-    /// </summary>
-    [Parameter]
-    public RenderFragment? BaseColorOptions { get; set; }
-
-    /// <summary>
     /// Gets or sets whether the game currently rejects editing.
     /// </summary>
     [Parameter]

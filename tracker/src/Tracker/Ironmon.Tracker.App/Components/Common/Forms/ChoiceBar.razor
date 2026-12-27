@@ -1,6 +1,12 @@
 <div class="choice-bar" role="group" aria-label="@Label">
     @foreach (var option in Choices)
     {
-        <button type="button" @key="option.Key" disabled="@option.Disabled" aria-pressed="@(Value == option.Key ? "true" : "false")" @onclick="() => ValueChanged.InvokeAsync(option.Key)">@option.Label</button>
+        <button type="button" @key="option.Key" disabled="@option.Disabled" aria-pressed="@(Value == option.Key ? "true" : "false")" @onclick="() => ValueChanged.InvokeAsync(option.Key)">
+            @if (Icons is not null && Icons.TryGetValue(option.Key, out UiIconKind icon))
+            {
+                <UiIcon Kind="icon" />
+            }
+            @option.Label
+        </button>
     }
 </div>

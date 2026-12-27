@@ -1,0 +1,8 @@
+<ControlDeviceIcon Profile="Profile" />
+<span>
+    @(Profile?.Name ?? Text["Prism.Keyboard"].Value)
+    @if (Profile is not null)
+    {
+        <small data-connected="@(Connected ? "true" : "false")">@Text[Connected ? "Prism.ControllerConnected" : "Prism.ControllerDisconnected"]</small>
+    }
+</span>

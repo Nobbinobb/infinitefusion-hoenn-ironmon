@@ -1,7 +1,7 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 
 <div class="lookup-relation @(IsCombatPartner ? "lookup-combat-partner" : null)">
-    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Relation.SpritePath" Label="@Relation.SpeciesName" Size="@(IsCombatPartner ? 38 : 48)" CssClass="lookup-relation-sprite" />
+    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Relation.SpritePath" Label="@Relation.SpeciesName" Size="@(Compact ? 31 : 52)" CssClass="lookup-relation-sprite" />
     <button class="lookup-relation-action" type="button" disabled="@Disabled" @onclick="SelectAsync">
         <span class="lookup-relation-copy">
             @if (IsCombatPartner)

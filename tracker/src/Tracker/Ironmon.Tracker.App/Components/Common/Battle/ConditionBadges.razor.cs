@@ -33,6 +33,25 @@ public partial class ConditionBadges
     public bool Confused { get; set; }
 
     /// <summary>
+    /// Gets or sets whether to use the compact battle abbreviation on a recipient card.
+    /// </summary>
+    [Parameter]
+    public bool Compact { get; set; }
+
+    /// <summary>
+    /// Gets the status abbreviation with the full description retained in the tooltip.
+    /// </summary>
+    private string Abbreviation => Status switch
+    {
+        _poison => "PSN",
+        _burn => "BRN",
+        _paralysis => "PAR",
+        _sleep => "SLP",
+        _frozen => "FRZ",
+        _ => Text[_unknownKey].Value
+    };
+
+    /// <summary>
     /// Gets the localized major condition key.
     /// </summary>
     private string StatusKey => Status switch

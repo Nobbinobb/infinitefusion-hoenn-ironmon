@@ -171,11 +171,14 @@ public partial class SaveSlotAttemptHistory
     /// Shortens standard file labels on a crowded strip and preserves imported names.
     /// </summary>
     /// <param name="slot">The complete save-file label.</param>
+    /// <param name="count">The number of files in the tab strip.</param>
     /// <returns>The visual label for this file tab.</returns>
-    private string GetTabLabel(string slot)
-        => _slots.Count > 4 && slot.Length == _filePrefix.Length + 1 && slot.StartsWith(_filePrefix, StringComparison.OrdinalIgnoreCase)
+    internal static string FileLabel(string slot, int count)
+    {
+        return count > 4 && slot.Length == _filePrefix.Length + 1 && slot.StartsWith(_filePrefix, StringComparison.OrdinalIgnoreCase)
             ? slot[^1..]
             : slot;
+    }
 
     /// <summary>
     /// Gets the cumulative totals for the selected save slot.

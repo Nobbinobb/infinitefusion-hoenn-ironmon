@@ -35,6 +35,7 @@ public sealed partial class TrackerUpdatePanelTests
         [Unsafe link](javascript:alert%281%29) <javascript:alert%281%29>
         ![Remote image](https://example.com/preview.png)
         """;
+    private const string ExpandNotes = "ExpandNotes";
     private const string OpenFiles = "OpenFiles";
     private const string SelectFile = "SelectFile";
     private const string ConfirmFiles = "ConfirmAsync";
@@ -44,6 +45,7 @@ public sealed partial class TrackerUpdatePanelTests
     private const string KeyHandler = "HandleKeyDown";
     private const string EscapeKey = "Escape";
     private const string LocalModification = "my edited script";
+    private const string ScriptMarkup = "<code>Data/Scripts/997_Ironmon/<strong>main.rb</strong></code>";
     private const string HomeKey = "home";
     private const string AfterRender = "OnAfterRenderAsync";
     private const string SessionProperty = "Session";
@@ -109,6 +111,13 @@ public sealed partial class TrackerUpdatePanelTests
             Assert.Contains("Remote image", html());
             Assert.Contains("Save your game", html());
             Assert.DoesNotContain("Continue", html());
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(ExpandNotes, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
+            Assert.Contains("prism-notes-page", html());
+            Assert.DoesNotContain("tracker-update-release-card", html());
+            Assert.Contains("<h3>Tracker update</h3>", html());
+            await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(KeyHandler, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, [new KeyboardEventArgs { Key = EscapeKey }]))), null);
+            Assert.True(fixture.Session.IsOpen);
+            Assert.Contains("tracker-update-release-card", html());
             typeof(TrackerUpdatePanel).GetMethod(KeyHandler, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, [new KeyboardEventArgs { Key = EscapeKey }]);
             Assert.False(fixture.Session.IsOpen);
             Assert.DoesNotContain("role=\"dialog\"", html());
@@ -162,6 +171,7 @@ public sealed partial class TrackerUpdatePanelTests
     /// <summary>
     /// Displays real exact file consent and switches to cancellable progress after the single Update action.
     /// </summary>
+    /// <returns>Completion after the cancelled package download leaves the installation untouched.</returns>
     [Fact]
     public async Task ReviewedConflictAndDownloadUseRealSessionTransitions()
     {
@@ -173,9 +183,10 @@ public sealed partial class TrackerUpdatePanelTests
         {
             RunManagementViewTests.ExportPreview(UpdatePreview, html());
             Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.DoesNotContain(ScriptMarkup, html());
             Assert.Contains("Review changed files", html());
             await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(OpenFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
-            Assert.Contains(SignedReleaseFixture.Script, html());
+            Assert.Contains(ScriptMarkup, html());
             Assert.Contains("type=\"checkbox\"", html());
             RunManagementViewTests.ExportPreview(FilesPreview, html());
             var selected = fixture.Session.Review!.Plan.Entries.Single(entry => entry.Path == SignedReleaseFixture.Script);
@@ -186,6 +197,7 @@ public sealed partial class TrackerUpdatePanelTests
             Assert.False(fixture.Session.CanUpdate);
             await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(CancelFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
             Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.DoesNotContain(ScriptMarkup, html());
             Assert.False(fixture.Session.CanUpdate);
             await ((IHandleEvent)component).HandleEventAsync(new EventCallbackWorkItem((Action)(() => typeof(TrackerUpdatePanel).GetMethod(OpenFiles, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null))), null);
             await (Task)confirm.Invoke(activator.Files, null)!;
@@ -193,6 +205,7 @@ public sealed partial class TrackerUpdatePanelTests
             toggle.Invoke(activator.Files, [selected, true]);
             await (Task)confirm.Invoke(activator.Files, null)!;
             Assert.DoesNotContain(SignedReleaseFixture.Script, html());
+            Assert.DoesNotContain(ScriptMarkup, html());
             Assert.True(fixture.Session.CanUpdate);
             var update = fixture.Session.UpdateAsync();
             await fixture.ArchiveStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -220,7 +233,7 @@ public sealed partial class TrackerUpdatePanelTests
         {
             Assert.DoesNotContain("role=\"dialog\"", html());
             await fixture.Session.OpenAsync();
-            Assert.Contains("check for updates", html());
+            Assert.Contains("Can’t reach the update service", System.Net.WebUtility.HtmlDecode(html()));
             Assert.Contains("Check again", html());
             Assert.DoesNotContain("latest available", html());
         });
@@ -505,10 +518,14 @@ public sealed partial class TrackerUpdatePanelTests
             await fixture.Session.OpenAsync();
             await RenderAsync(fixture, async (component, html) =>
             {
+                Assert.Contains("Update available", html());
+                Assert.DoesNotContain("Updates.", html());
                 await InvokeVersionsAsync(component, ToggleVersions);
                 Assert.DoesNotContain("Updates.", html());
-                Assert.Contains("Update available", html());
                 Assert.Contains("Latest stable:", html());
+                Assert.Contains("Ironmon version", html());
+                Assert.DoesNotContain("tracker-update-release-card", html());
+                Assert.Contains("Done", html());
             });
         }
         finally

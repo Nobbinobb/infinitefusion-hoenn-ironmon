@@ -33,6 +33,39 @@ public partial class LiveAdaptiveMachineSets
     public required AdaptiveMachineSetsSnapshot Snapshot { get; set; }
 
     /// <summary>
+    /// Gets or sets the installation providing the public donor artwork.
+    /// </summary>
+    [Parameter]
+    public string? GameRoot { get; set; }
+
+    /// <summary>
+    /// Gets or sets the departing member's previously displayed portrait for this offer.
+    /// </summary>
+    [Parameter]
+    public string? DonorSpritePath { get; set; }
+
+    /// <summary>
+    /// Finds the donor only when the change of pair and offer are observed together.
+    /// </summary>
+    /// <param name="before">The preceding public roster for the current run.</param>
+    /// <param name="after">The roster at the instant the replacement menu opened.</param>
+    /// <param name="offer">The game's visible offer, including its ordered move identifiers.</param>
+    /// <returns>The previously displayed sprite path, or null for a missing or ambiguous match.</returns>
+    internal static string? FindDonorSprite(PlayerRosterSnapshot? before, PlayerRosterSnapshot? after, AdaptiveMachineChoiceSnapshot offer)
+    {
+        if (before is not { Members.Count: 2, DebugOverride: false } || after is not { Members.Count: 2, DebugOverride: false } ||
+            offer.Donor is null || offer.OfferedMoves.Count == 0 || offer.DonorMoveCount != offer.OfferedMoves.Count)
+        {
+            return null;
+        }
+
+        var matches = before.Members.Where(member => !member.Transformed && member.Nickname == offer.Donor &&
+            member.MemberId is not null && after.Members.All(current => current.MemberId != member.MemberId) &&
+            member.Moves.Select(move => move.Id).SequenceEqual(offer.OfferedMoves)).ToArray();
+        return matches.Length == 1 ? matches[0].SpritePath : null;
+    }
+
+    /// <summary>
     /// Gets or sets the callback that returns to the player card.
     /// </summary>
     [Parameter]

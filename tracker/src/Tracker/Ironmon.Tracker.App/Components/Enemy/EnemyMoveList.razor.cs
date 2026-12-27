@@ -77,7 +77,7 @@ public partial class EnemyMoveList
     /// <param name="move">The remembered move.</param>
     /// <returns>The observed PP text.</returns>
     private static string FormatObservedPp(ObservedMoveSnapshot move)
-        => move.PpAfterUse is null ? $"-- / {move.TotalPp}" : $"{move.PpAfterUse} / {move.TotalPp}";
+        => move.PpAfterUse is null ? $"— / {move.TotalPp}" : $"{move.PpAfterUse} / {move.TotalPp}";
 
     /// <summary>
     /// Formats observed remaining PP for the compact move row.
@@ -85,7 +85,7 @@ public partial class EnemyMoveList
     /// <param name="move">The remembered move.</param>
     /// <returns>The observed remaining PP, or a placeholder when unknown.</returns>
     private static string FormatObservedCurrentPp(ObservedMoveSnapshot move)
-        => move.PpAfterUse?.ToString(CultureInfo.InvariantCulture) ?? "--";
+        => move.PpAfterUse?.ToString(CultureInfo.InvariantCulture) ?? "—";
 
     /// <summary>
     /// Opens full information for one remembered move.

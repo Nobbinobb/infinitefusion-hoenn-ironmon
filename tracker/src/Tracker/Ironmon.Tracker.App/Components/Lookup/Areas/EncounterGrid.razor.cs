@@ -77,6 +77,20 @@ public partial class EncounterGrid
     private bool IsMixed => Environment.SlotCount == 0;
 
     /// <summary>
+    /// Gets the disclosed table name for the visible encounter list.
+    /// </summary>
+    private string SlotLabel => (Page.Encounters.FirstOrDefault()?.EncounterType ?? Page.EncounterFusions.FirstOrDefault()?.FirstEncounterType) switch
+    {
+        _ when State?.Weather == "rain" && Environment.Key == "grass" => "Prism.Lookup.RainSlots",
+        "LandMorning" => "Prism.Lookup.MorningSlots",
+        "LandDay" => "Prism.Lookup.DaySlots",
+        "LandNight" => "Prism.Lookup.NightSlots",
+        _ when Environment.Key == "grass" => "Prism.Lookup.GrassSlots",
+        _ when Environment.Key == "water" => "Prism.Lookup.WaterSlots",
+        _ => "Lookup.Areas.Slots"
+    };
+
+    /// <summary>
     /// Gets whether this environment has both slots and fusions.
     /// </summary>
     private bool HasSeparateLists => Environment.SlotCount is > 0 && Environment.SlotCount < Page.TotalCount;

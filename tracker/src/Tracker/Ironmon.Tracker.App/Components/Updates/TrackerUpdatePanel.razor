@@ -1,5 +1,4 @@
 @using Ironmon.Tracker.App.Components.Common.Forms
-@using Ironmon.Updater.Core
 @using Ironmon.Updater.Infrastructure
 
 @if (DialogVisible)
@@ -8,23 +7,110 @@
         <section class="tracker-update-panel" role="dialog" aria-modal="true" aria-labelledby="tracker-update-title" tabindex="-1">
             @if (Session.ShowStartupPrompt)
             {
-                <p class="tracker-update-kicker">@Text[UpdateText.Updates]</p>
-                <h1 id="tracker-update-title">@Text[Session.NeedsRecovery ? UpdateText.RecoveryTitle : UpdateText.PromptTitle]</h1>
-                <p class="tracker-update-muted">@Text[Session.NeedsRecovery ? UpdateText.RecoveryDescription : UpdateText.PromptDescription]</p>
-                @if (!Session.NeedsRecovery)
+                <header class="prism-update-summary">
+                    <UpdateIcon />
+                    <div>
+                        <p class="tracker-update-kicker">@Text["Prism.Update.Name"]</p>
+                        <h1 id="tracker-update-title">@Text[Session.NeedsRecovery ? UpdateText.RecoveryTitle : UpdateText.PromptTitle]</h1>
+                    </div>
+                </header>
+                @if (Session.NeedsRecovery)
+                {
+                    <p class="tracker-update-muted">@Text[UpdateText.RecoveryDescription]</p>
+                }
+                else
                 {
                     <div class="tracker-update-version-card">
-                        <span>@Text[UpdateText.TrackerLabel]</span>
-                        <strong>@Session.CurrentVersion <span aria-hidden="true">→</span> @Session.AvailableVersion</strong>
-                        @if (Session.AvailableIsTestRelease)
-                        {
-                            <span>@Text[UpdateText.TestRelease]</span>
-                        }
+                        <span>@Text[Session.AvailableIsTestRelease ? UpdateText.TestRelease : "Prism.Update.Stable"]</span>
+                        <strong>@Session.CurrentVersion <UiIcon Kind="UiIconKind.ArrowRight" /> @Session.AvailableVersion</strong>
                     </div>
                 }
                 <div class="tracker-update-prompt-actions">
                     <button type="button" class="tracker-update-secondary" @onclick="Session.DismissStartupPrompt">@Text[UpdateText.Later]</button>
-                    <button type="button" class="tracker-update-primary" @onclick="Session.OpenAsync">@Text[Session.NeedsRecovery ? UpdateText.ReviewRecovery : "Prism.ReviewUpdate"]</button>
+                    <button type="button" class="tracker-update-primary" @onclick="Session.OpenAsync">@Text[Session.NeedsRecovery ? UpdateText.ReviewRecovery : "Prism.ReviewUpdate"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
+                </div>
+            }
+            else if (_notesExpanded && Session.Notes is { } fullNotes)
+            {
+                <header class="tracker-update-heading">
+                    <button type="button" class="tracker-update-link prism-update-back" aria-label="@Text[UpdateText.Back]" @onclick="CollapseNotes"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
+                    <h1 id="tracker-update-title">@Text[UpdateText.WhatsNew]</h1>
+                </header>
+                <div class="tracker-update-body prism-notes-page">
+                    <TrackerReleaseNotes MarkdownText="@fullNotes" />
+                </div>
+            }
+            else if (VersionsVisible)
+            {
+                <header class="tracker-update-heading">
+                    <button type="button" class="tracker-update-link prism-update-back" aria-label="@Text[UpdateText.Back]" aria-expanded="true" aria-controls="tracker-update-version-options" disabled="@Session.IsBusy" @onclick="ToggleReleaseChoicesAsync"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
+                    <h1 id="tracker-update-title">@Text["Prism.IronmonVersion"]</h1>
+                    <button type="button" class="tracker-update-link" disabled="@Session.IsBusy" @onclick="RefreshReleaseChoicesAsync">@Text[UpdateText.RefreshVersions]</button>
+                </header>
+                <div class="tracker-update-body">
+                    <section class="tracker-update-versions prism-update-catalog" aria-labelledby="tracker-update-title">
+                        <div class="prism-catalog-current"><span>@Text[UpdateText.InstalledLabel]</span><strong>@Text[UpdateText.ReleaseVersion, Session.CurrentVersion ?? Text[UpdateText.UnknownVersion].Value]</strong></div>
+                        <div id="tracker-update-version-options" class="tracker-update-version-options">
+                            <p id="tracker-update-version-description" class="tracker-sr-only">@Text[UpdateText.VersionDescription]</p>
+                            <fieldset disabled="@Session.IsBusy" aria-describedby="tracker-update-version-description">
+                                <legend class="tracker-update-sr-only">@Text[UpdateText.VersionLegend]</legend>
+                                <label class="tracker-update-version-option" title="@Text[Session.LatestIsTestRelease ? UpdateText.LatestTestVersion : UpdateText.LatestVersion, Session.LatestVersion!]">
+                                    <input type="radio" name="tracker-update-version" checked="@(Session.SelectedReleaseVersion is null)" @onchange="() => Session.SelectReleaseVersionAsync(null)" />
+                                    <span>
+                                        <strong>@Text[UpdateText.ReleaseVersion, Session.LatestVersion!] <small>@Text[Session.LatestIsTestRelease ? "Prism.LatestTest" : "Prism.LatestStable"]</small></strong>
+                                        @if (LatestGameVersion is { } latestGame)
+                                        {
+                                            <small>@Text[UpdateText.GameLabel] @latestGame</small>
+                                        }
+                                    </span>
+                                </label>
+                                @foreach (var choice in ReleaseOptions)
+                                {
+                                    <label @key="choice.Version" class="tracker-update-version-option @(choice.CanInstall ? string.Empty : "tracker-update-version-unavailable")">
+                                        <input type="radio" name="tracker-update-version" checked="@(Session.SelectedReleaseVersion == choice.Version)" disabled="@(!choice.CanInstall)" @onchange="() => Session.SelectReleaseVersionAsync(choice.Version)" />
+                                        <span>
+                                            <strong>@Text[UpdateText.ReleaseVersion, choice.Version]</strong>
+                                            @if (choice.IsTestRelease)
+                                            {
+                                                <small>@Text[UpdateText.TestRelease]</small>
+                                            }
+                                            @if (choice.GameVersion is { } gameVersion)
+                                            {
+                                                <small>@Text[UpdateText.GameLabel] @gameVersion</small>
+                                            }
+                                            @if (choice.UnavailableReason is { } reason)
+                                            {
+                                                <small class="tracker-update-version-reason">@reason</small>
+                                            }
+                                        </span>
+                                    </label>
+                                }
+                                @if (MissingSelectedVersion is { } missingVersion)
+                                {
+                                    <label class="tracker-update-version-option tracker-update-version-unavailable">
+                                        <input type="radio" name="tracker-update-version" checked disabled />
+                                        <span><strong>@Text[UpdateText.ReleaseVersion, missingVersion]</strong><small class="tracker-update-version-reason">@Text[UpdateText.SelectedVersionUnavailable]</small></span>
+                                    </label>
+                                }
+                            </fieldset>
+                        </div>
+                    </section>
+                    @if (Session.Error is { } catalogError)
+                    {
+                        <p role="alert" class="tracker-update-notice">@catalogError</p>
+                    }
+                </div>
+                <div class="tracker-update-actions">
+                    @if (Session.IsBusy)
+                    {
+                        <p role="status">@Text[UpdateText.PhasePrefix + Session.Phase]</p>
+                        <button type="button" class="tracker-update-secondary" @onclick="Session.Cancel">@Text[UpdateText.Cancel]</button>
+                    }
+                    else
+                    {
+                        <span>@Text["Prism.Update.Name"] <strong>@(Session.SelectedReleaseVersion ?? Session.LatestVersion)</strong></span>
+                        <button type="button" class="tracker-update-primary" @onclick="ToggleReleaseChoicesAsync">@Text["Prism.Update.Done"]</button>
+                    }
                 </div>
             }
             else
@@ -32,79 +118,87 @@
                 <header class="tracker-update-heading">
                     <button type="button" class="tracker-update-link prism-update-back" aria-label="@Text[Session.OpenedFromSettings ? UpdateText.BackSettings : UpdateText.Back]" disabled="@Session.IsBusy" @onclick="Session.Close"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
                     <h1 id="tracker-update-title">@Text[UpdateText.Updates]</h1>
-                    <button type="button" class="tracker-update-link" disabled="@Session.IsBusy" @onclick="Session.CheckAsync"><UiIcon Kind="UiIconKind.Reset" />@Text[UpdateText.CheckAgainShort]</button>
+                    <button type="button" class="tracker-update-link" disabled="@Session.IsBusy" @onclick="Session.CheckAsync"><UiIcon Kind="UiIconKind.Refresh" />@Text[UpdateText.CheckAgainShort]</button>
                 </header>
                 <div class="tracker-update-body">
                     @if (Session.AvailableVersion is { } version && !Session.NeedsRecovery)
                     {
                         <section class="tracker-update-release-card">
-                            <UpdateVersions Installed="@Session.CurrentVersion" Target="@version" Standalone="@(!Session.CanApplyUpdates)" />
-                            @if (Session.AvailableIsTestRelease)
-                            {
-                                <p class="tracker-update-notice">@Text[UpdateText.TestRelease]</p>
-                            }
+                            <UpdateVersions Installed="@Session.CurrentVersion" Target="@version" Standalone="@(!Session.CanApplyUpdates)" TestRelease="@Session.AvailableIsTestRelease" />
                             <div class="tracker-update-game-version">
-                                <span>@Text[UpdateText.GameLabel]</span>
+                                <span><UiIcon Kind="UiIconKind.Gamepad" /> @Text[UpdateText.GameLabel]</span>
                                 <strong>
                                     @(Session.CurrentGameVersion ?? Text[UpdateText.UnknownVersion].Value)
                                     @if (Session.Review is { Authorization.PreviousGameCommit: not null } gameReview)
                                     {
-                                        <span> → @gameReview.Manifest.Game.VersionLabel</span>
+                                        <UiIcon Kind="UiIconKind.ArrowRight" /> @gameReview.Manifest.Game.VersionLabel
                                     }
                                 </strong>
                             </div>
-                            @if (!Session.CanApplyUpdates)
-                            {
-                                <p class="tracker-update-muted">@Text[UpdateText.OpenInstalledTracker]</p>
-                            }
                         </section>
+                        @if (!Session.CanApplyUpdates)
+                        {
+                            <p class="prism-standalone-notice" title="@Text[UpdateText.OpenInstalledTracker]"><UiIcon Kind="UiIconKind.Info" />@Text["Prism.Update.Outside"]</p>
+                        }
                     }
                     @if (Session.NeedsRecovery)
                     {
-                        <section class="tracker-update-release-card">
-                            <UpdateVersions Installed="@Session.CurrentVersion" Target="@Session.Recovery?.BackupVersion" Recovery="true" />
-                            <p>@Text[UpdateText.RecoveryDescription]</p>
+                        <section class="tracker-update-result prism-recovery" aria-labelledby="recovery-title">
+                            <UiIcon Kind="UiIconKind.History" />
+                            <h2 id="recovery-title">@Text[UpdateText.RecoveryTitle]</h2>
+                            <p>@Text["Prism.Update.Restores"]</p>
+                        </section>
+                        <section class="tracker-update-installed" aria-labelledby="recovery-backup">
+                            <h2 id="recovery-backup"><UiIcon Kind="UiIconKind.ShieldCheck" />@Text["Prism.Update.Backup"]</h2>
+                            <dl>
+                                <div><dt>@Text["Prism.Update.Status"]</dt><dd>@Text[Session.Recovery is null ? "Prism.Update.Unavailable" : "Prism.Update.Ready"]</dd></div>
+                                <div><dt>@Text["Prism.Update.Name"]</dt><dd>@(Session.Recovery?.BackupVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
+                                <div><dt>@Text[UpdateText.GameLabel]</dt><dd>@(Session.CurrentGameVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
+                            </dl>
                         </section>
                     }
-                    @if (!string.IsNullOrWhiteSpace(Session.Notes) && Session.Notes is { } notes)
+                    @if (Session.Error is null && !Session.NeedsRecovery && Session.Review is { } plan && (plan.Authorization.PreviousGameCommit is not null || plan.FirstPreparation))
+                    {
+                        <p class="tracker-update-notice prism-close-warning" title="@(plan.FirstPreparation ? Text[UpdateText.FirstPreparation] : Text[UpdateText.Combined, plan.Manifest.Game.VersionLabel])">
+                            <UiIcon Kind="UiIconKind.Gamepad" />@Text[plan.FirstPreparation ? "Prism.Update.First" : "Prism.Update.Combined"]
+                        </p>
+                    }
+                    @if (!Session.NeedsRecovery && Session.AvailableVersion is not null && Session.Error is { } offerError)
+                    {
+                        <p class="tracker-update-notice prism-close-warning" role="alert"><UiIcon Kind="UiIconKind.Warning" />@offerError</p>
+                    }
+                    @if (!Session.NeedsRecovery && !string.IsNullOrWhiteSpace(Session.Notes) && Session.Notes is { } notes)
                     {
                         <section class="prism-release-notes" aria-labelledby="tracker-update-notes">
-                            <header><h2 id="tracker-update-notes"><UiIcon Kind="UiIconKind.Files" /> @Text[UpdateText.WhatsNew]</h2>
+                            <header><h2 id="tracker-update-notes"><UiIcon Kind="UiIconKind.Notebook" /> @Text[UpdateText.WhatsNew]</h2>
                             <button type="button" class="tracker-update-link" @onclick="ExpandNotes"><UiIcon Kind="UiIconKind.Expand" />@Text["Prism.ExpandNotes"]</button></header>
                             <TrackerReleaseNotes MarkdownText="@notes" />
                         </section>
                     }
-                    @if (Session.Review is { } review)
+                    @if (ConflictCount is { } conflictCount)
                     {
-                        @if (review.Authorization.PreviousGameCommit is not null)
-                        {
-                            <p class="tracker-update-notice">@Text[UpdateText.Combined, review.Manifest.Game.VersionLabel]</p>
-                        }
-                        @if (review.FirstPreparation)
-                        {
-                            <p>@Text[UpdateText.FirstPreparation]</p>
-                        }
-                        @if (review.Plan.Entries.Any(entry => entry.Action == FilePlanAction.Conflict))
-                        {
-                            <button type="button" class="tracker-update-secondary prism-review-files" aria-haspopup="dialog" disabled="@Session.IsBusy" @onclick="OpenFiles">
-                                <UiIcon Kind="UiIconKind.Files" />@Text[UpdateText.Conflicts]
-                                <span>@review.Plan.Entries.Count(entry => entry.Action == FilePlanAction.Conflict)</span>
-                                @if (Session.CanUpdate)
-                                {
-                                    <UiIcon Kind="UiIconKind.CheckCircle" />
-                                }
-                            </button>
-                        }
+                        <button type="button" class="tracker-update-secondary prism-review-files" aria-haspopup="dialog" disabled="@Session.IsBusy" @onclick="OpenFiles">
+                            <UiIcon Kind="UiIconKind.Files" />@Text[UpdateText.Conflicts]
+                            <span>@conflictCount</span>
+                            @if (Session.CanUpdate)
+                            {
+                                <UiIcon Kind="UiIconKind.CheckCircle" />
+                            }
+                        </button>
                     }
-                    @if ((Session.Review is not null || Session.NeedsRecovery) && !Session.IsBusy)
+                    @if ((Session.NeedsRecovery || (Session.Review is not null && Session.Error is null)) && !Session.IsBusy)
                     {
-                        <p class="tracker-update-notice">@Text[Session.NeedsRecovery ? UpdateText.RecoveryCloseWarning : UpdateText.CloseWarning]</p>
+                        <details class="tracker-update-notice prism-close-warning prism-warning-details">
+                            <summary><UiIcon Kind="UiIconKind.Warning" />@Text[Session.NeedsRecovery ? "Prism.Update.RestoreWarning" : "Prism.Update.Warning"]</summary>
+                            <p>@Text[Session.NeedsRecovery ? UpdateText.RecoveryCloseWarning : UpdateText.CloseWarning]</p>
+                        </details>
                     }
                     <div role="status" aria-live="polite" class="tracker-update-status">
-                        @if (Session.Error is { } error)
+                        @if (Session.Error is { } error && (Session.AvailableVersion is null || Session.NeedsRecovery))
                         {
                             <div class="tracker-update-result tracker-update-result-error">
-                                <h2>@Text[Session.Review is null && !Session.NeedsRecovery ? UpdateText.CheckUnavailable : UpdateText.Error]</h2><p>@error</p>
+                                <UiIcon Kind="UiIconKind.CloudOff" />
+                                <h2>@Text[Session.Review is null && !Session.NeedsRecovery ? "Prism.Update.CheckFailed" : UpdateText.Error]</h2><p>@error</p>
                             </div>
                         }
                         else if (Session.Phase == TrackerUpdatePhase.Cancelled)
@@ -128,7 +222,7 @@
                     @if (!Session.IsBusy && Session.LatestVersion is null && !Session.NeedsRecovery)
                     {
                         <section class="tracker-update-installed" aria-labelledby="tracker-update-installed">
-                            <h2 id="tracker-update-installed">@Text[Session.CanApplyUpdates ? UpdateText.Installed : UpdateText.CurrentVersions]</h2>
+                            <h2 id="tracker-update-installed"><UiIcon Kind="UiIconKind.PackagePlus" />@Text[Session.CanApplyUpdates ? UpdateText.Installed : UpdateText.CurrentVersions]</h2>
                             <dl>
                                 <div><dt>@Text[Session.CanApplyUpdates ? UpdateText.TrackerLabel : UpdateText.RunningTracker]</dt><dd>@(Session.CurrentVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
                                 <div><dt>@Text[UpdateText.GameLabel]</dt><dd>@(Session.CurrentGameVersion ?? Text[UpdateText.UnknownVersion].Value)</dd></div>
@@ -138,51 +232,9 @@
                     @if (Session.CanApplyUpdates && Session.LatestVersion is not null && !Session.NeedsRecovery)
                     {
                         <section class="tracker-update-versions" aria-labelledby="tracker-update-versions-heading">
-                            <button id="tracker-update-versions-heading" type="button" class="tracker-update-version-toggle" aria-expanded="@_versionsExpanded.ToString().ToLowerInvariant()" aria-controls="tracker-update-version-options" disabled="@Session.IsBusy" @onclick="ToggleReleaseChoicesAsync">
-                                <span title="@Text[UpdateText.AdvancedVersions]">@Text["Prism.IronmonVersion"]</span><strong>@(Session.SelectedReleaseVersion ?? Text[Session.LatestIsTestRelease ? "Prism.LatestTest" : "Prism.LatestStable"].Value)</strong><UiIcon Kind="@(_versionsExpanded ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" />
+                            <button id="tracker-update-versions-heading" type="button" class="tracker-update-version-toggle" aria-expanded="false" aria-controls="tracker-update-version-options" disabled="@Session.IsBusy" @onclick="ToggleReleaseChoicesAsync">
+                                <span title="@Text[UpdateText.AdvancedVersions]">@Text["Prism.IronmonVersion"]</span><strong>@(Session.SelectedReleaseVersion ?? Text[Session.LatestIsTestRelease ? "Prism.LatestTest" : "Prism.LatestStable"].Value)</strong><UiIcon Kind="UiIconKind.ChevronRight" />
                             </button>
-                            @if (_versionsExpanded)
-                            {
-                                <div id="tracker-update-version-options" class="tracker-update-version-options">
-                                    <p id="tracker-update-version-description" class="tracker-update-muted">@Text[UpdateText.VersionDescription]</p>
-                                    <fieldset disabled="@Session.IsBusy" aria-describedby="tracker-update-version-description">
-                                        <legend class="tracker-update-sr-only">@Text[UpdateText.VersionLegend]</legend>
-                                        <label class="tracker-update-version-option">
-                                            <input type="radio" name="tracker-update-version" checked="@(Session.SelectedReleaseVersion is null)" @onchange="() => Session.SelectReleaseVersionAsync(null)" />
-                                            <span><strong>@Text[Session.LatestIsTestRelease ? UpdateText.LatestTestVersion : UpdateText.LatestVersion, Session.LatestVersion]</strong></span>
-                                        </label>
-                                        @foreach (var choice in Session.ReleaseChoices.Where(choice => choice.Version != Session.LatestVersion || choice.Version == Session.SelectedReleaseVersion))
-                                        {
-                                            <label @key="choice.Version" class="tracker-update-version-option @(choice.CanInstall ? string.Empty : "tracker-update-version-unavailable")">
-                                                <input type="radio" name="tracker-update-version" checked="@(Session.SelectedReleaseVersion == choice.Version)" disabled="@(!choice.CanInstall)" @onchange="() => Session.SelectReleaseVersionAsync(choice.Version)" />
-                                                <span>
-                                                    <strong>@Text[UpdateText.ReleaseVersion, choice.Version]</strong>
-                                                    @if (choice.IsTestRelease)
-                                                    {
-                                                        <small>@Text[UpdateText.TestRelease]</small>
-                                                    }
-                                                    @if (choice.GameVersion is { } gameVersion)
-                                                    {
-                                                        <small>@Text[UpdateText.ReleaseGameVersion, gameVersion]</small>
-                                                    }
-                                                    @if (choice.UnavailableReason is { } reason)
-                                                    {
-                                                        <small class="tracker-update-version-reason">@reason</small>
-                                                    }
-                                                </span>
-                                            </label>
-                                        }
-                                        @if (MissingSelectedVersion is { } missingVersion)
-                                        {
-                                            <label class="tracker-update-version-option tracker-update-version-unavailable">
-                                                <input type="radio" name="tracker-update-version" checked disabled />
-                                                <span><strong>@Text[UpdateText.ReleaseVersion, missingVersion]</strong><small class="tracker-update-version-reason">@Text[UpdateText.SelectedVersionUnavailable]</small></span>
-                                            </label>
-                                        }
-                                    </fieldset>
-                                    <button type="button" class="tracker-update-link" disabled="@Session.IsBusy" @onclick="RefreshReleaseChoicesAsync">@Text[UpdateText.RefreshVersions]</button>
-                                </div>
-                            }
                         </section>
                     }
                     @if (!Session.NeedsRecovery)
@@ -199,30 +251,25 @@
                             }
                         </section>
                     }
-                    @if (!Session.IsBusy)
+                    @if (!Session.IsBusy && !HasAction && LastCheck is { } lastCheck)
                     {
-                        <div class="tracker-update-last-check">
-                            @if (Session.CheckedAt is { } checkedAt)
-                            {
-                                <span>@Text[UpdateText.CheckedAt, checkedAt.ToLocalTime().ToString(DateFormat, System.Globalization.CultureInfo.CurrentCulture)]</span>
-                            }
-                        </div>
+                        <div class="tracker-update-last-check">@lastCheck</div>
                     }
                     @if (Session.RetryAt is { } retry && Session.Error is not null)
                     {
                         <p class="tracker-update-muted">@Text[UpdateText.RetryAt, retry.ToLocalTime().ToString(DateFormat, System.Globalization.CultureInfo.CurrentCulture)]</p>
                     }
                 </div>
-                @if (Session.IsBusy || (Session.CanApplyUpdates && (Session.NeedsRecovery || Session.AvailableVersion is not null)))
+                @if (Session.IsBusy || HasAction)
                 {
                     <div class="tracker-update-actions">
-                        @if (Session.IsBusy)
+                        @if (BusyProgress is { } progress)
                         {
                             <div class="tracker-update-progress">
-                                <p role="status" aria-live="polite">@Text[UpdateText.PhasePrefix + Session.Phase]</p>
+                                <p role="status" aria-live="polite">@Text[progress.StatusKey]</p>
                                 @if (Session.Progress is { } measured)
                                 {
-                                    <p class="tracker-update-muted">@measured.Text</p>
+                                    <p class="tracker-update-muted">@(progress.Package ? GetAmountLabel(measured.Completed, measured.Total) : measured.Text)</p>
                                     @if (measured.Total > 0)
                                     {
                                         <progress max="@measured.Total" value="@measured.Completed" aria-label="@measured.Text"></progress>
@@ -234,7 +281,7 @@
                                 }
                                 else if (Session.Download is { } download)
                                 {
-                                    <p class="tracker-update-muted">@Text[UpdateText.DownloadBytes, Megabytes(download.Received), Megabytes(download.Total)]</p>
+                                    <p class="tracker-update-muted">@GetAmountLabel(download.Received, download.Total)</p>
                                     <progress max="@download.Total" value="@download.Received" aria-label="@Text[UpdateText.Downloading]"></progress>
                                 }
                                 else
@@ -246,17 +293,27 @@
                         }
                         else
                         {
-                            @if (Session.NeedsRecovery)
-                            {
-                                <button type="button" class="tracker-update-primary" disabled="@(Session.Recovery is null)" @onclick="Session.RecoverAsync">@Text[UpdateText.Recover]</button>
-                            }
-                            else if (Session.AvailableVersion is not null)
-                            {
-                                @if (Session.Review is { } packageReview)
+                            <div class="prism-update-context">
+                                @if (LastCheck is { } actionLastCheck)
+                                {
+                                    <span>@actionLastCheck</span>
+                                }
+                                @if (!Session.NeedsRecovery && Session.Error is null && Session.Review is { } packageReview)
                                 {
                                     <span class="tracker-update-muted">@Text[UpdateText.PackageSize, Megabytes(packageReview.PackageBytes)] @(packageReview.Authorization.PreviousGameCommit is not null ? Text[UpdateText.ExtraGameSize].Value : string.Empty)</span>
                                 }
-                                <button type="button" class="tracker-update-primary" disabled="@(!Session.CanUpdate)" @onclick="Session.UpdateAsync">@Text[UpdateText.Update]</button>
+                                else if (!Session.NeedsRecovery && Session.Error is null && Session.CanChooseUpdaterChannel)
+                                {
+                                    <span class="tracker-update-muted">@Text["Prism.Update.Handoff"]</span>
+                                }
+                            </div>
+                            @if (Session.NeedsRecovery)
+                            {
+                                <button type="button" class="tracker-update-primary" disabled="@(Session.Recovery is null)" @onclick="Session.RecoverAsync"><UiIcon Kind="UiIconKind.History" />@Text[UpdateText.Recover]</button>
+                            }
+                            else if (Session.AvailableVersion is not null)
+                            {
+                                <button type="button" class="tracker-update-primary" disabled="@(!Session.CanUpdate)" @onclick="Session.UpdateAsync"><UiIcon Kind="UiIconKind.Download" />@Text[UpdateText.Update]</button>
                             }
                         }
                     </div>
@@ -264,12 +321,6 @@
             }
         </section>
     </div>
-    @if (_notesExpanded && Session.Notes is { } fullNotes)
-    {
-        <ModalDialog Title="@Text[UpdateText.WhatsNew]" Closed="CollapseNotes" Class="prism-notes-dialog">
-            <TrackerReleaseNotes MarkdownText="@fullNotes" />
-        </ModalDialog>
-    }
     @if (_filesReview is { } pending && ReferenceEquals(pending, Session.Review) && !Session.IsBusy)
     {
         <ChangedFilesReview @key="pending" Review="pending" Approved="ApproveFiles" Cancelled="CancelFiles" CheckAgain="CheckFilesAsync" />

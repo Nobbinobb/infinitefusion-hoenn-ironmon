@@ -34,10 +34,10 @@ public partial class WardrobeColorOptions
     public int Value { get; set; }
 
     /// <summary>
-    /// Gets or sets whether to include the color group name beside the swatches.
+    /// Gets or sets the compact group name beside the swatches, if present.
     /// </summary>
     [Parameter]
-    public bool ShowLabel { get; set; }
+    public string? Heading { get; set; }
 
     /// <summary>
     /// Gets or sets whether the game currently rejects editing.

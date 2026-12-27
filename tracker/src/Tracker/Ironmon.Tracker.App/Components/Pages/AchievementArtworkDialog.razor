@@ -4,7 +4,7 @@
     <div class="achievement-artwork-canvas" aria-busy="@(_loading ? "true" : "false")">
         @if (_loading)
         {
-            <p class="achievement-artwork-status" role="status">@Text[AchievementText.ArtworkLoading]</p>
+            <p class="achievement-artwork-status" role="status"><UiIcon Kind="UiIconKind.Images" />@Text[AchievementText.ArtworkLoading]</p>
         }
         else if (_artwork is { } artwork)
         {
@@ -13,13 +13,18 @@
         else
         {
             <div class="achievement-artwork-status" role="status">
+                <UiIcon Kind="UiIconKind.Warning" />
                 <p>@Text[AchievementText.ArtworkUnavailable]</p>
-                <button type="button" class="achievement-state-action" @onclick="LoadAsync">@Text[AchievementText.Retry]</button>
+                <button type="button" class="achievement-state-action" @onclick="LoadAsync"><UiIcon Kind="UiIconKind.Reset" />@Text[AchievementText.Retry]</button>
             </div>
         }
     </div>
     <footer class="prism-unlock-details">
-        <time>@Text["Prism.UnlockTime", Achievement.UnlockedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture)]</time>
         <p>@Achievement.Condition</p>
+        <div class="achievement-unlocked">
+            <UiIcon Kind="UiIconKind.Trophy" />
+            @Text["Prism.Unlocked"]
+            <time datetime="@Achievement.UnlockedAt.ToString("O", CultureInfo.InvariantCulture)">@Achievement.UnlockedAt.ToLocalTime().ToString("d MMM yyyy · HH:mm", CultureInfo.CurrentCulture)</time>
+        </div>
     </footer>
 </ModalDialog>

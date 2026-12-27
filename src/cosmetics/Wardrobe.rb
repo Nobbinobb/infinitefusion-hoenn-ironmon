@@ -248,6 +248,14 @@ module Ironmon
         field = payload["dye_field"] || "hair_color"
         raise "Invalid dye field." if !DYE_FIELDS.include?(field)
         head = payload["head_only"] == true && mode == "portrait"
+        # Show the selected hairstyle or accessory unobstructed in catalog thumbnails.
+        if head && piece
+          if piece["category"] == "hair"
+            draft["hat"] = draft["hat2"] = nil
+          elsif piece["category"] == "hat"
+            draft[payload["accessory_slot"] == "hat" ? "hat2" : "hat"] = nil
+          end
+        end
         cache_key = Digest::SHA256.hexdigest(Cosmetics.encode([draft, mode, head, field, piece.nil?]))
         result = @preview_cache[cache_key]
         if !result

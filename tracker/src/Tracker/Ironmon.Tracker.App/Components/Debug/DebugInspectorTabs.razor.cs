@@ -43,9 +43,9 @@ public partial class DebugInspectorTabs
         return page switch
         {
             DebugInspectorPage.Lookup => UiIconKind.Search,
-            DebugInspectorPage.Protocol => UiIconKind.Plug,
+            DebugInspectorPage.Protocol => UiIconKind.RadioTower,
             DebugInspectorPage.Development => UiIconKind.Wrench,
-            _ => UiIconKind.HeartPulse
+            _ => UiIconKind.Pulse
         };
     }
 

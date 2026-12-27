@@ -34,6 +34,8 @@ public sealed partial class PokemonResearchTests
     private const string _partnerId = "PIDGEOT";
     private const string _partnerName = "Pidgeot";
     private const string _partnerLabel = "Combat partner";
+    private const string _partnerRow = "class=\"lookup-catch-partner\"";
+    private const string _collapsedPartnerLabel = "<span>Partner ·</span>";
     private const string _partnerMachineSourceLabel = "Adaptive Machine";
     private const string _selectRelation = "SelectAsync";
     private const string _abilityId = "SUPERLUCK";
@@ -49,8 +51,9 @@ public sealed partial class PokemonResearchTests
     private const string _confirmSwap = "ConfirmDevelopmentActionAsync";
     private const string _selectSlot = "SelectSlotAsync";
     private const string _render = "StateHasChanged";
-    private const string _nextPage = "NextPage";
-    private const string _previousPage = "PreviousPage";
+    private const string _selectMovePage = "SelectPage";
+    private const string _selectMove = "SelectMove";
+    private const string _closeMove = "CloseMove";
     private const string _selectTab = "SelectTab";
     private const string _normalType = "Normal";
     private const string _movePrefix = "Move ";
@@ -316,8 +319,8 @@ public sealed partial class PokemonResearchTests
             Assert.DoesNotContain("scrollResearch", html());
             if (inspect)
             {
-                Assert.Contains($">{nickname}</h2>", header);
-                Assert.Contains($"research-species-name\">{speciesName}</span>", header);
+                Assert.Contains($">{speciesName}</h2>", header);
+                Assert.Equal(nickname != speciesName, header.Contains($"research-species-name\">{nickname}</span>", StringComparison.Ordinal));
                 Assert.Contains("100", header);
                 Assert.Contains(_female, header);
                 Assert.Contains("research-instance", header);
@@ -344,14 +347,17 @@ public sealed partial class PokemonResearchTests
         PokemonRelationSnapshot partner = new() { SpeciesName = "Eevee", SpeciesId = "EEVEE:0", Label = "Combat partner" };
         await RenderAsync<AreaEncounterRow>(new() { [nameof(AreaEncounterRow.Encounter)] = encounter, [nameof(AreaEncounterRow.CatchPartner)] = authorized ? partner : null }, false, (_, html) =>
         {
-            Assert.Equal(revealed && authorized, html().Contains("Partner on catch", StringComparison.Ordinal));
-            Assert.Equal(revealed && authorized, html().Contains(partner.SpeciesName, StringComparison.Ordinal));
+            string row = System.Net.WebUtility.HtmlDecode(html());
+            bool visible = revealed && authorized;
+            Assert.Equal(visible, row.Contains(_partnerRow, StringComparison.Ordinal));
+            Assert.Equal(visible, row.Contains(_collapsedPartnerLabel, StringComparison.Ordinal));
+            Assert.Equal(visible, row.Contains(partner.SpeciesName, StringComparison.Ordinal));
             return Task.CompletedTask;
         });
     }
 
     /// <summary>
-    /// Pages each generated move channel without losing entries or overrunning a short final page.
+    /// Restores each move channel's page after changing channels or opening a move dialog.
     /// </summary>
     /// <param name="channel">The move channel to exercise.</param>
     /// <returns>The rendering and paging verification task.</returns>
@@ -361,19 +367,21 @@ public sealed partial class PokemonResearchTests
     [InlineData(MoveAccessTabIds.Machine)]
     [InlineData(MoveAccessTabIds.Tutor)]
     [InlineData(MoveAccessTabIds.PartnerMachine)]
-    public async Task MoveChannelsPageInGroupsOfFifteen(string channel)
+    public async Task MoveChannelsRetainIndependentPagesAndFilteredResults(string channel)
     {
         bool partnerMachines = channel == MoveAccessTabIds.PartnerMachine;
+        int pageSize = partnerMachines ? 7 : 8;
         MoveAccessEntrySnapshot[] moves = [.. Enumerable.Range(1, 31).Select(index => new MoveAccessEntrySnapshot
         {
             Id = $"{_movePrefix}{index:00}",
             Name = $"{_movePrefix}{index:00}",
             Type = _normalType,
             Category = (index % 3) switch { 1 => MoveCategory.Physical, 2 => MoveCategory.Special, _ => MoveCategory.Status },
-            LearnedLevel = partnerMachines ? null : index,
+            LearnedLevel = channel == MoveAccessTabIds.Learnset ? index : null,
             Source = channel,
             SourceLabel = partnerMachines ? _partnerMachineSourceLabel : string.Empty,
-            ItemName = partnerMachines ? $"AM{index:00}" : null
+            ItemName = partnerMachines ? $"AM{index:00}" : channel == MoveAccessTabIds.Machine ? $"TM{index:00}" : null,
+            TutorName = channel == MoveAccessTabIds.Tutor ? _normalType : null
         })];
 
         await RenderAsync<MoveAccessTabs>(new()
@@ -387,22 +395,34 @@ public sealed partial class PokemonResearchTests
             if (partnerMachines)
                 Assert.Contains(">AM01</strong>", html());
 
-            Assert.Equal(15, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
+            Assert.Equal(pageSize, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
             Assert.Contains("Move 01", html());
-            Assert.Contains("Move 15", html());
-            Assert.DoesNotContain("Move 16", html());
-            await InvokeAsync(component, _nextPage);
-            Assert.Equal(15, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
-            Assert.DoesNotContain("Move 15", html());
-            Assert.Contains("Move 16", html());
-            Assert.Contains("Move 30", html());
-            await InvokeAsync(component, _nextPage);
-            Assert.Equal(1, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
+            Assert.Contains(moves[pageSize - 1].Name, html());
+            Assert.DoesNotContain(moves[pageSize].Name, html());
+            await InvokeAsync(component, _selectMovePage, 1);
+            Assert.Equal(pageSize, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
+            Assert.DoesNotContain(moves[pageSize - 1].Name, html());
+            Assert.Contains(moves[pageSize].Name, html());
+            Assert.Contains(moves[pageSize * 2 - 1].Name, html());
+            await InvokeAsync(component, _selectMove, moves[pageSize]);
+            Assert.Contains("role=\"dialog\"", html());
+            Assert.Equal(channel == MoveAccessTabIds.Learnset, html().Contains(">Learned at</dt>", StringComparison.Ordinal));
+            await InvokeAsync(component, _closeMove);
+            Assert.DoesNotContain("role=\"dialog\"", html());
+            string other = channel == MoveAccessTabIds.Learnset ? MoveAccessTabIds.Egg : MoveAccessTabIds.Learnset;
+            await InvokeAsync(component, _selectTab, other);
+            Assert.Contains("Move 01", html());
+            await InvokeAsync(component, _selectMovePage, 2);
+            await InvokeAsync(component, _selectTab, channel);
+            Assert.Contains(moves[pageSize].Name, html());
+            Assert.DoesNotContain("Move 01", html());
+            await InvokeAsync(component, _selectMovePage, 99);
+            Assert.Equal(31 % pageSize, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
             Assert.Contains("Move 31", html());
-            await InvokeAsync(component, _nextPage);
+            await InvokeAsync(component, _selectTab, other);
+            Assert.Contains("Move 17", html());
+            await InvokeAsync(component, _selectTab, channel);
             Assert.Contains("Move 31", html());
-            await InvokeAsync(component, _previousPage);
-            Assert.Contains("Move 16", html());
             if (channel == MoveAccessTabIds.PartnerMachine)
             {
                 await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "am31" });
@@ -419,19 +439,28 @@ public sealed partial class PokemonResearchTests
                     await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = query });
                     Assert.Contains(expected, html());
                     Assert.DoesNotContain(excluded, html());
-                    Assert.Equal(count, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
+                    Assert.Contains($"{count} moves", html());
+                    Assert.Equal(pageSize, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
+                    await InvokeAsync(component, _selectMovePage, 1);
+                    Assert.Equal(count - pageSize, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
                 }
 
+                await InvokeAsync(component, _selectMove, moves[23]);
+                Assert.Contains("role=\"dialog\"", html());
+                await InvokeAsync(component, _closeMove);
+                await InvokeAsync(component, _selectTab, other);
+                await InvokeAsync(component, _selectTab, channel);
+                Assert.Contains("value=\"status\"", html());
+                Assert.Contains(">AM24</strong>", html());
+                Assert.DoesNotContain(">AM03</strong>", html());
                 await InvokeAsync(component, "FilterPartnerMachines", new ChangeEventArgs { Value = "no matching move" });
                 Assert.Contains("No compatible moves match your search", html());
             }
             await InvokeAsync(component, _selectTab, MoveAccessTabIds.Learnset);
-            Assert.Contains("Move 01", html());
-            await InvokeAsync(component, _nextPage);
             await component.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(MoveAccessTabs.Access)] = new MoveAccessSnapshot { Learnset = [moves[0]] } }));
             Assert.Equal(1, html().Split(_moveRow, StringSplitOptions.None).Length - 1);
             Assert.Contains("Move 01", html());
-            Assert.DoesNotContain("tracker-base-pager", html());
+            Assert.DoesNotContain("lookup-pager", html());
         });
     }
 

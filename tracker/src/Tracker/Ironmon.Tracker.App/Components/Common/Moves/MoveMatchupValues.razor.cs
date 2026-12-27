@@ -8,6 +8,7 @@ namespace Ironmon.Tracker.App.Components.Common.Moves;
 public partial class MoveMatchupValues
 {
     private const string _matchupKey = "Common.Move.MatchupValue";
+    private const string _multiplier = "0.##";
 
     /// <summary>
     /// Gets or sets the visible active targets in field order.
@@ -80,5 +81,25 @@ public partial class MoveMatchupValues
             MoveEffectiveness.Neutral => "Common.Move.Neutral",
             _ => "Common.Move.Unknown"
         };
+    }
+
+    /// <summary>
+    /// Formats a public type matchup for the target comparison column.
+    /// </summary>
+    /// <param name="effect">The observed type matchup.</param>
+    /// <returns>The localized numeric multiplier.</returns>
+    private static string GetMultiplier(MoveEffectiveness effect)
+    {
+        decimal value = effect switch
+        {
+            MoveEffectiveness.Immune => 0m,
+            MoveEffectiveness.Quarter => .25m,
+            MoveEffectiveness.Half => .5m,
+            MoveEffectiveness.Double => 2m,
+            MoveEffectiveness.Quadruple => 4m,
+            _ => 1m
+        };
+
+        return $"{value.ToString(_multiplier, System.Globalization.CultureInfo.CurrentCulture)}×";
     }
 }

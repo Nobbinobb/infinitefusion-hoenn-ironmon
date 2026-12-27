@@ -101,6 +101,11 @@ public sealed class MovePowerPresentationSnapshot
     public Dictionary<int, string>? TargetPower { get; init; }
 
     /// <summary>
+    /// Gets or initializes the public weight in hectograms for each eligible target position.
+    /// </summary>
+    public Dictionary<int, int>? TargetWeightHg { get; init; }
+
+    /// <summary>
     /// Gets or initializes the compact semantic indicator.
     /// </summary>
     public MovePowerIndicator Indicator { get; init; }

@@ -238,7 +238,7 @@
     <value>{0}–{1} HP</value>
   </data>
   <data name="Common.Move.Learned" xml:space="preserve">
-    <value>Learned</value>
+    <value>Learned at</value>
   </data>
   <data name="Common.Move.LevelValue" xml:space="preserve">
     <value>Lv. {0}</value>
@@ -332,7 +332,7 @@
     <value>Egg move</value>
   </data>
   <data name="Common.MoveAccess.EggMovesHeading" xml:space="preserve">
-    <value>EGG MOVES</value>
+    <value>Method</value>
   </data>
   <data name="Common.MoveAccess.Evolution" xml:space="preserve">
     <value>Evolution</value>
@@ -344,7 +344,7 @@
     <value>Learnset</value>
   </data>
   <data name="Common.MoveAccess.LevelUpLearnsetHeading" xml:space="preserve">
-    <value>LEVEL-UP LEARNSET</value>
+    <value>Level</value>
   </data>
   <data name="Common.MoveAccess.LevelValue" xml:space="preserve">
     <value>Lv. {0}</value>
@@ -390,25 +390,26 @@
   <data name="AdaptiveMachines.Replacements" xml:space="preserve"><value>Replacements</value></data>
   <data name="AdaptiveMachines.Replaced" xml:space="preserve"><value>Set {0} replaced</value></data>
   <data name="AdaptiveMachines.ReplacementContext" xml:space="preserve"><value>{0} · {1}</value></data>
-  <data name="AdaptiveMachines.Before" xml:space="preserve"><value>Before swap</value></data>
-  <data name="AdaptiveMachines.After" xml:space="preserve"><value>After swap</value></data>
+  <data name="AdaptiveMachines.Before" xml:space="preserve"><value>Before</value></data>
+  <data name="AdaptiveMachines.After" xml:space="preserve"><value>After</value></data>
   <data name="AdaptiveMachines.Reward" xml:space="preserve"><value>Reward</value></data>
-  <data name="AdaptiveMachines.Claimed" xml:space="preserve"><value>Set {0} claimed</value></data>
-  <data name="AdaptiveMachines.Received" xml:space="preserve"><value>Machines received</value></data>
+  <data name="AdaptiveMachines.Claimed" xml:space="preserve"><value>Claimed Set {0}</value></data>
+  <data name="AdaptiveMachines.Received" xml:space="preserve"><value>Received</value></data>
   <data name="Common.MoveAccess.NoSupportedMoves" xml:space="preserve">
     <value>No supported moves in this channel.</value>
   </data>
   <data name="Common.MoveAccess.SupportedTutorMovesHeading" xml:space="preserve">
-    <value>SUPPORTED TUTOR MOVES</value>
+    <value>Location</value>
   </data>
   <data name="Common.MoveAccess.TmTrCompatibilityHeading" xml:space="preserve">
-    <value>TM AND TR COMPATIBILITY</value>
+    <value>Machine</value>
   </data>
+  <data name="Common.MoveAccess.From" xml:space="preserve"><value>From</value></data>
   <data name="Common.MoveAccess.Tutor" xml:space="preserve">
     <value>Tutor</value>
   </data>
   <data name="Common.MoveAccess.TutorSupportedSummary" xml:space="preserve">
-    <value>{0} of {1} abstract ordinary tutor moves are currently offered</value>
+    <value>{0} of {1} compatible tutor moves offered in this run</value>
   </data>
   <data name="Debug.Abilities.AbilitiesHeading" xml:space="preserve">
     <value>ABILITIES</value>
@@ -645,7 +646,7 @@
     <value>Connection and protocol history</value>
   </data>
   <data name="Debug.Protocol.ConnectionAndProtocolHistoryHeading" xml:space="preserve">
-    <value>Connection and protocol history</value>
+    <value>Protocol history</value>
   </data>
   <data name="Debug.Protocol.ConnectionStateCopied" xml:space="preserve">
     <value>Connection state copied.</value>
@@ -660,10 +661,10 @@
     <value>Copy report</value>
   </data>
   <data name="Debug.Protocol.CurrentConnectionStateHeading" xml:space="preserve">
-    <value>Current connection state</value>
+    <value>Connection state</value>
   </data>
   <data name="Debug.Protocol.CurrentTrackerStateHeading" xml:space="preserve">
-    <value>Current tracker state</value>
+    <value>Tracker state</value>
   </data>
   <data name="Debug.Protocol.DiagnosticHistoryCleared" xml:space="preserve">
     <value>Diagnostic history cleared.</value>
@@ -702,7 +703,7 @@
     <value>Tracker state copied.</value>
   </data>
   <data name="Debug.Run.AbilityFingerprint" xml:space="preserve">
-    <value>Ability fingerprint</value>
+    <value>Ability pool</value>
   </data>
   <data name="Debug.Run.AbilityPool" xml:space="preserve">
     <value>Ability pool</value>
@@ -711,7 +712,7 @@
     <value>Ability schema</value>
   </data>
   <data name="Debug.Run.BaseStatFingerprint" xml:space="preserve">
-    <value>Base-stat fingerprint</value>
+    <value>Base stat source</value>
   </data>
   <data name="Debug.Run.BaseStatSchema" xml:space="preserve">
     <value>Base-stat schema</value>
@@ -720,16 +721,16 @@
     <value>Battle ID</value>
   </data>
   <data name="Debug.Run.ConfigurationHeading" xml:space="preserve">
-    <value>CONFIGURATION</value>
+    <value>Configuration</value>
   </data>
   <data name="Debug.Run.CustomFusions" xml:space="preserve">
     <value>Custom fusions</value>
   </data>
   <data name="Debug.Run.FusionFingerprint" xml:space="preserve">
-    <value>Fusion fingerprint</value>
+    <value>Fusion pool</value>
   </data>
   <data name="Debug.Run.EvolutionFingerprint" xml:space="preserve">
-    <value>Evolution target fingerprint</value>
+    <value>Target fingerprint</value>
   </data>
   <data name="Debug.Run.EvolutionSchema" xml:space="preserve">
     <value>Evolution schema</value>
@@ -747,13 +748,13 @@
     <value>Item schema</value>
   </data>
   <data name="Debug.Run.ItemRules" xml:space="preserve">
-    <value>Item pool rules</value>
+    <value>Item rules</value>
   </data>
   <data name="Debug.Run.GroundItemPool" xml:space="preserve">
     <value>Ground item pool</value>
   </data>
   <data name="Debug.Run.GroundItemWeight" xml:space="preserve">
-    <value>Ground item tickets</value>
+    <value>Ground weight</value>
   </data>
   <data name="Debug.Run.TmGiftPool" xml:space="preserve">
     <value>TM gift pool</value>
@@ -765,10 +766,10 @@
     <value>Item result bans</value>
   </data>
   <data name="Debug.Run.GroundItemFingerprint" xml:space="preserve">
-    <value>Ground item pool fingerprint</value>
+    <value>Ground item fingerprint</value>
   </data>
   <data name="Debug.Run.TmGiftFingerprint" xml:space="preserve">
-    <value>TM gift pool fingerprint</value>
+    <value>TM gift fingerprint</value>
   </data>
   <data name="Debug.Run.ItemBanFingerprint" xml:space="preserve">
     <value>Item ban fingerprint</value>
@@ -777,7 +778,7 @@
     <value>None</value>
   </data>
   <data name="Debug.Run.MoveFingerprint" xml:space="preserve">
-    <value>Move pool fingerprint</value>
+    <value>Move pool</value>
   </data>
   <data name="Debug.Run.MoveSchema" xml:space="preserve">
     <value>Move schema</value>
@@ -786,13 +787,13 @@
     <value>Protocol</value>
   </data>
   <data name="Debug.Run.RunDiagnostics" xml:space="preserve">
-    <value>Run Diagnostics</value>
+    <value>Run diagnostics</value>
   </data>
   <data name="Debug.Run.RunId" xml:space="preserve">
     <value>Run ID</value>
   </data>
   <data name="Debug.Run.RuntimeHeading" xml:space="preserve">
-    <value>RUNTIME</value>
+    <value>Runtime</value>
   </data>
   <data name="Debug.Run.Seed" xml:space="preserve">
     <value>Seed</value>
@@ -801,10 +802,10 @@
     <value>Species schema</value>
   </data>
   <data name="Debug.Run.SpeciesFingerprint" xml:space="preserve">
-    <value>Species fingerprint</value>
+    <value>Species pool</value>
   </data>
   <data name="Debug.Run.Trainer" xml:space="preserve">
-    <value>Trainer</value>
+    <value>Trainer Pokémon</value>
   </data>
   <data name="Debug.Run.TrainerMappings" xml:space="preserve">
     <value>Trainer mappings</value>
@@ -813,7 +814,7 @@
     <value>Unfusion</value>
   </data>
   <data name="Debug.Run.Wild" xml:space="preserve">
-    <value>Wild</value>
+    <value>Wild Pokémon</value>
   </data>
   <data name="Debug.Run.WildMappings" xml:space="preserve">
     <value>Wild mappings</value>
@@ -864,7 +865,7 @@
     <value>Opposing Pokemon</value>
   </data>
   <data name="Enemy.Card.OpposingPokemonHeading" xml:space="preserve">
-    <value>OPPOSING POKEMON</value>
+    <value>OPPOSING POKÉMON</value>
   </data>
   <data name="Enemy.Card.PokeBall" xml:space="preserve">
     <value>Poké Ball</value>
@@ -1098,13 +1099,13 @@
     <value>Select a second normal Pokémon to calculate both orientations.</value>
   </data>
   <data name="Lookup.Fusion.IronmonFusionResults" xml:space="preserve">
-    <value>Ironmon fusion results</value>
+    <value>Fusion results</value>
   </data>
   <data name="Lookup.Fusion.IronmonFusionSearch" xml:space="preserve">
     <value>Ironmon fusion search</value>
   </data>
   <data name="Lookup.Fusion.IronmonFusionsHeading" xml:space="preserve">
-    <value>IRONMON FUSIONS</value>
+    <value>Ironmon fusions</value>
   </data>
   <data name="Lookup.Fusion.Next" xml:space="preserve">
     <value>Next</value>
@@ -1200,7 +1201,7 @@
     <value>Search</value>
   </data>
   <data name="Lookup.Search.SearchPokemonName" xml:space="preserve">
-    <value>Search Pokémon name</value>
+    <value>Search by name or ID</value>
   </data>
   <data name="Player.Card.Ability" xml:space="preserve">
     <value>Ability</value>
@@ -1229,7 +1230,12 @@
   <data name="Settings.Starter.MaximumBst" xml:space="preserve"><value>Maximum starter BST</value></data>
   <data name="Settings.Starter.MaximumBstDescription" xml:space="preserve"><value>Inclusive ceiling for manual and automatic selection. Autoselect resets attempts with no eligible starter; they still count.</value></data>
   <data name="Settings.Starter.MaximumBstPlaceholder" xml:space="preserve"><value>No ceiling</value></data>
-  <data name="Settings.Starter.MaximumBstValidation" xml:space="preserve"><value>Enter a whole number from {0} to {1}, or leave this empty.</value></data>
+  <data name="Settings.Starter.MaximumBstValidation" xml:space="preserve"><value>Enter 0 or a whole number from {0} to {1}.</value></data>
+  <data name="Prism.InvalidSettings" xml:space="preserve"><value>Check the highlighted values. Previous settings still apply.</value></data>
+  <data name="Prism.Synchronizing" xml:space="preserve"><value>Keep Infinite Fusion closed. You can close this dialog while synchronization continues.</value></data>
+  <data name="Prism.SheetsFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Prism.SheetsUnavailable" xml:space="preserve"><value>Unavailable files</value></data>
+  <data name="Prism.CancelSync" xml:space="preserve"><value>Cancel synchronization</value></data>
   <data name="Player.Card.ActivePokemon" xml:space="preserve">
     <value>ACTIVE POKEMON</value>
   </data>
@@ -1331,12 +1337,12 @@
   </data>
   <data name="Lookup.Generator.MoveHeading" xml:space="preserve"><value>MOVE GENERATOR</value></data>
   <data name="Lookup.Generator.EvolutionHeading" xml:space="preserve"><value>EVOLUTION GENERATOR</value></data>
-  <data name="Lookup.Statistics.Heading" xml:space="preserve"><value>RUN STATISTICS</value></data>
+  <data name="Lookup.Statistics.Heading" xml:space="preserve"><value>Run statistics</value></data>
   <data name="Lookup.Statistics.Sections" xml:space="preserve"><value>Run statistic sections</value></data>
   <data name="Lookup.Statistics.OverviewTab" xml:space="preserve"><value>Overview</value></data>
   <data name="Lookup.Statistics.TrainersTab" xml:space="preserve"><value>Trainers</value></data>
   <data name="Lookup.Statistics.ItemsTab" xml:space="preserve"><value>Items</value></data>
-  <data name="Lookup.Statistics.UnavailableShort" xml:space="preserve"><value>Not recorded</value></data>
+  <data name="Lookup.Statistics.UnavailableShort" xml:space="preserve"><value>Stats not recorded</value></data>
   <data name="Lookup.Statistics.Attempt" xml:space="preserve"><value>Attempt {0}</value></data>
   <data name="Lookup.Statistics.Unavailable" xml:space="preserve"><value>Statistics unavailable</value></data>
   <data name="Lookup.Statistics.UnavailableDescription" xml:space="preserve"><value>This run was archived before statistics were added. Its generated Pokemon lookup remains available.</value></data>
@@ -1346,12 +1352,12 @@
   <data name="Lookup.Statistics.HighestLevel" xml:space="preserve"><value>Highest level</value></data>
   <data name="Lookup.Statistics.Badges" xml:space="preserve"><value>Badges earned</value></data>
   <data name="Lookup.Statistics.ItemsUsed" xml:space="preserve"><value>Items used</value></data>
-  <data name="Lookup.Statistics.TotalHealing" xml:space="preserve"><value>Total item healing</value></data>
-  <data name="Lookup.Statistics.WastedHealing" xml:space="preserve"><value>Wasted healing</value></data>
+  <data name="Lookup.Statistics.TotalHealing" xml:space="preserve"><value>Healing</value></data>
+  <data name="Lookup.Statistics.WastedHealing" xml:space="preserve"><value>Wasted</value></data>
   <data name="Lookup.Statistics.TrainerHeading" xml:space="preserve"><value>Trainer Pokemon</value></data>
   <data name="Lookup.Statistics.DistinctSpecies" xml:space="preserve"><value>Different species encountered</value></data>
   <data name="Lookup.Statistics.MostEncountered" xml:space="preserve"><value>Most encountered</value></data>
-  <data name="Lookup.Statistics.Defeated" xml:space="preserve"><value>Pokemon defeated</value></data>
+  <data name="Lookup.Statistics.Defeated" xml:space="preserve"><value>Trainer Pokémon defeated</value></data>
   <data name="Lookup.Statistics.AverageBst" xml:space="preserve"><value>Average BST</value></data>
   <data name="Lookup.Statistics.LowestBst" xml:space="preserve"><value>Lowest BST</value></data>
   <data name="Lookup.Statistics.HighestBst" xml:space="preserve"><value>Highest BST</value></data>
@@ -1364,13 +1370,13 @@
   <data name="Lookup.Statistics.Won" xml:space="preserve"><value>Won</value></data>
   <data name="Lookup.Statistics.Abandoned" xml:space="preserve"><value>Abandoned</value></data>
   <data name="Settings.Favorites.FavoriteClause" xml:space="preserve"><value>Favorite Clause</value></data>
-  <data name="Settings.Favorites.Description" xml:space="preserve"><value>Add any number of normal Pokémon. Fusions count when either half is a favorite.</value></data>
-  <data name="Settings.Favorites.SearchPlaceholder" xml:space="preserve"><value>Search normal Pokémon…</value></data>
+  <data name="Settings.Favorites.Description" xml:space="preserve"><value>A fusion counts when either component is a favorite.</value></data>
+  <data name="Settings.Favorites.SearchPlaceholder" xml:space="preserve"><value>Search normal Pokémon</value></data>
   <data name="Settings.Favorites.Searching" xml:space="preserve"><value>Searching…</value></data>
   <data name="Settings.Favorites.Add" xml:space="preserve"><value>Add</value></data>
   <data name="Settings.Favorites.Added" xml:space="preserve"><value>Added</value></data>
   <data name="Settings.Favorites.YourFavorites" xml:space="preserve"><value>Your favorites</value></data>
-  <data name="Settings.Favorites.Count" xml:space="preserve"><value>{0} Pokémon</value></data>
+  <data name="Settings.Favorites.Count" xml:space="preserve"><value>{0}</value></data>
   <data name="Settings.Favorites.Empty" xml:space="preserve"><value>No favorite Pokémon added yet.</value></data>
   <data name="Settings.Favorites.Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Settings.Favorites.Pages" xml:space="preserve"><value>Favorite Pokémon pages</value></data>
@@ -1422,20 +1428,24 @@
   <data name="Lookup.Runs.LookupHeading" xml:space="preserve"><value>RUN DATA</value></data>
   <data name="Lookup.Runs.CurrentRun" xml:space="preserve"><value>Current run</value></data>
   <data name="Lookup.Live.Title" xml:space="preserve"><value>World lookup</value></data>
-  <data name="Lookup.Live.PrepareDescription" xml:space="preserve"><value>Calculate this run's lookup data to open the world lookup, or keep playing and let it prepare automatically.</value></data>
-  <data name="Lookup.Live.PrepareBackground" xml:space="preserve"><value>Lookup data is preparing in the background. You can prioritize the calculation now.</value></data>
+  <data name="Lookup.Live.PrepareDescription" xml:space="preserve"><value>Explore encounters, trainers, items and type coverage for this run.</value></data>
+  <data name="Lookup.Live.BackgroundTitle" xml:space="preserve"><value>Preparing in the background</value></data>
+  <data name="Lookup.Live.BackgroundButton" xml:space="preserve"><value>Prioritize calculation</value></data>
+  <data name="Lookup.Live.Automatic" xml:space="preserve"><value>Starts automatically after your first rival victory.</value></data>
+  <data name="Lookup.Live.Observed" xml:space="preserve"><value>Observed species</value></data>
+  <data name="Lookup.Live.PrepareBackground" xml:space="preserve"><value>You can keep playing or give Lookup priority while this tab is open.</value></data>
   <data name="Lookup.Live.PrepareCalculating" xml:space="preserve"><value>Preparing lookup data. The lookup tabs will appear automatically when everything is ready.</value></data>
   <data name="Lookup.Live.PrepareButton" xml:space="preserve"><value>Calculate lookup data</value></data>
   <data name="Lookup.Live.PrepareBusyButton" xml:space="preserve"><value>Calculating…</value></data>
   <data name="Lookup.Live.PrepareRetry" xml:space="preserve"><value>Retry calculation</value></data>
   <data name="Lookup.Live.Sections" xml:space="preserve"><value>Active run lookup sections</value></data>
   <data name="Lookup.Live.NoActiveRun" xml:space="preserve"><value>No active run</value></data>
-  <data name="Lookup.Live.NoActiveRunDescription" xml:space="preserve"><value>Start or load an Ironmon run to inspect its world progress.</value></data>
+  <data name="Lookup.Live.NoActiveRunDescription" xml:space="preserve"><value>Start a new Ironmon run or continue a saved one to use Lookup.</value></data>
   <data name="Lookup.Coverage.Tab" xml:space="preserve"><value>Type Coverage</value></data>
   <data name="Lookup.Coverage.AttackingTypes" xml:space="preserve"><value>Attacking types</value></data>
   <data name="Lookup.Coverage.Title" xml:space="preserve"><value>Type coverage</value></data>
   <data name="Lookup.Coverage.Description" xml:space="preserve"><value>See the best damage multiplier your selected move types can reach across the complete eligible trainer pool.</value></data>
-  <data name="Lookup.Coverage.CurrentMoves" xml:space="preserve"><value>Current Moves</value></data>
+  <data name="Lookup.Coverage.CurrentMoves" xml:space="preserve"><value>Current moves</value></data>
   <data name="Lookup.Coverage.MovesFrom" xml:space="preserve"><value>Moves from</value></data>
   <data name="Lookup.Coverage.BothPokemon" xml:space="preserve"><value>Both Pokémon</value></data>
   <data name="Lookup.Coverage.TypeSelection" xml:space="preserve"><value>Attacking type selection</value></data>
@@ -1452,7 +1462,7 @@
   <data name="Lookup.Coverage.NoSelectionDescription" xml:space="preserve"><value>Current damaging moves are selected automatically. You can also select any type to test a hypothetical moveset.</value></data>
   <data name="Lookup.Coverage.Results" xml:space="preserve"><value>Type coverage results</value></data>
   <data name="Lookup.Coverage.Percentage" xml:space="preserve"><value>{0}%</value></data>
-  <data name="Lookup.Coverage.MixedWeighting" xml:space="preserve"><value>Counts combine the current Normal and Fusion populations. Percentages reflect the trainer generator's 50/50 category choice.</value></data>
+  <data name="Lookup.Coverage.MixedWeighting" xml:space="preserve"><value>The game chooses each pool half the time, so the two percentages carry equal weight.</value></data>
   <data name="Archive.Kicker" xml:space="preserve"><value>COMPLETED RUNS</value></data>
   <data name="Archive.Title" xml:space="preserve"><value>Run archive</value></data>
   <data name="Archive.Run" xml:space="preserve"><value>Run</value></data>
@@ -1466,7 +1476,7 @@
   <data name="Archive.PokemonHistory.CompactUnavailable" xml:space="preserve"><value>Pokémon unavailable</value></data>
   <data name="Archive.PokemonHistory.NewestFirst" xml:space="preserve"><value>Newest first</value></data>
   <data name="Archive.PokemonHistory.Last" xml:space="preserve"><value>Last Pokémon</value></data>
-  <data name="Archive.PokemonHistory.Level" xml:space="preserve"><value>Lv. {0}</value></data>
+  <data name="Archive.PokemonHistory.Level" xml:space="preserve"><value>Peak Lv. {0}</value></data>
   <data name="Archive.PokemonHistory.PeakLevel" xml:space="preserve"><value>Highest level reached during this stage</value></data>
   <data name="Archive.PokemonHistory.Open" xml:space="preserve"><value>View {0}, highest level {1}, in this run's Pokémon tab</value></data>
   <data name="Archive.PokemonHistory.Loading" xml:space="preserve"><value>Loading Pokémon history…</value></data>
@@ -1496,20 +1506,39 @@
   <data name="Access.Page.Kicker" xml:space="preserve"><value>DIAGNOSTIC ACCESS</value></data>
   <data name="Access.Page.Title" xml:space="preserve"><value>Diagnostic access</value></data>
   <data name="Access.Page.Open" xml:space="preserve"><value>Open diagnostic access</value></data>
-  <data name="Access.State.None" xml:space="preserve"><value>No diagnostic access</value></data>
-  <data name="Access.State.NoneDescription" xml:space="preserve"><value>Paste a token or import an access file to enable selected diagnostic information.</value></data>
-  <data name="Access.State.Active" xml:space="preserve"><value>Diagnostic access active</value></data>
-  <data name="Access.State.ActiveDescription" xml:space="preserve"><value>The signed capabilities remain available until the displayed expiration.</value></data>
-  <data name="Access.State.Lifetime" xml:space="preserve"><value>Lifetime diagnostic access</value></data>
-  <data name="Access.State.LifetimeDescription" xml:space="preserve"><value>The signed capabilities remain active until this token is removed.</value></data>
+  <data name="Access.State.None" xml:space="preserve"><value>No active access</value></data>
+  <data name="Prism.IncludedFrom" xml:space="preserve"><value>From “{0}”</value></data>
+  <data name="Prism.ExpiredOn" xml:space="preserve"><value>Expired {0}</value></data>
+  <data name="Prism.ControlProfile" xml:space="preserve"><value>Control profile</value></data>
+  <data name="Prism.Keyboard" xml:space="preserve"><value>Keyboard</value></data>
+  <data name="Prism.ControllerConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="Prism.ControllerDisconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="Prism.ControllerInput" xml:space="preserve"><value>Select inputs to add or remove them.</value></data>
+  <data name="Prism.SheetsSkipped" xml:space="preserve"><value>Unavailable files skipped</value></data>
+  <data name="Prism.EstimatedDownload" xml:space="preserve"><value>Estimated download</value></data>
+  <data name="Prism.Dpad" xml:space="preserve"><value>D-pad</value></data>
+  <data name="Prism.AccessExpired" xml:space="preserve"><value>Access expired</value></data>
+  <data name="Prism.IncludedPermissions" xml:space="preserve"><value>Included permissions</value></data>
+  <data name="Prism.SpriteChanges" xml:space="preserve"><value>Only missing or changed sprite sheets will be downloaded.</value></data>
+  <data name="Prism.DownloadAssumption" xml:space="preserve"><value>Assumes {0} MB per sheet to check. Actual download size varies.</value></data>
+  <data name="Prism.DownloadEstimate" xml:space="preserve"><value>{0:0.0} MB</value></data>
+  <data name="Prism.Archive.SpaceFreed" xml:space="preserve"><value>Estimated space freed</value></data>
+  <data name="Prism.Speed.Previous" xml:space="preserve"><value>Scroll to earlier speeds</value></data>
+  <data name="Prism.Speed.Next" xml:space="preserve"><value>Scroll to later speeds</value></data>
+  <data name="Prism.Wardrobe.Reconnecting" xml:space="preserve"><value>Reconnecting to the game</value></data>
+  <data name="Access.State.NoneDescription" xml:space="preserve"><value>Use a signed token to unlock diagnostic tools.</value></data>
+  <data name="Access.State.Active" xml:space="preserve"><value>Access active</value></data>
+  <data name="Access.State.ActiveDescription" xml:space="preserve"><value>Expires {0}</value></data>
+  <data name="Access.State.Lifetime" xml:space="preserve"><value>Lifetime access</value></data>
+  <data name="Access.State.LifetimeDescription" xml:space="preserve"><value>No expiration date</value></data>
   <data name="Access.State.Expired" xml:space="preserve"><value>Diagnostic access expired</value></data>
   <data name="Access.State.ExpiredDescription" xml:space="preserve"><value>The stored token no longer grants any diagnostic capabilities.</value></data>
   <data name="Access.State.Invalid" xml:space="preserve"><value>Stored access is invalid</value></data>
   <data name="Access.State.InvalidDescription" xml:space="preserve"><value>The stored token cannot be trusted. Remove it before importing a valid token.</value></data>
-  <data name="Access.State.Developer" xml:space="preserve"><value>Debug developer override</value></data>
-  <data name="Access.State.DeveloperDescription" xml:space="preserve"><value>This Debug tracker build locally grants every supported diagnostic capability without a token.</value></data>
+  <data name="Access.State.Developer" xml:space="preserve"><value>Developer override</value></data>
+  <data name="Access.State.DeveloperDescription" xml:space="preserve"><value>This debug build enables every permission.</value></data>
   <data name="Access.Input.Paste" xml:space="preserve"><value>Access token</value></data>
-  <data name="Access.Input.Placeholder" xml:space="preserve"><value>Paste the complete signed token here</value></data>
+  <data name="Access.Input.Placeholder" xml:space="preserve"><value>Paste the signed token here</value></data>
   <data name="Access.Input.ImportFile" xml:space="preserve"><value>Import token file</value></data>
   <data name="Access.Input.Activate" xml:space="preserve"><value>Activate access</value></data>
   <data name="Access.Messages.Activated" xml:space="preserve"><value>Diagnostic access activated.</value></data>
@@ -1529,9 +1558,9 @@
   <data name="Access.Details.Never" xml:space="preserve"><value>Never</value></data>
   <data name="Access.Details.TokenId" xml:space="preserve"><value>Token ID</value></data>
   <data name="Access.Details.KeyId" xml:space="preserve"><value>Key ID</value></data>
-  <data name="Access.Grants.Direct" xml:space="preserve"><value>Direct grants</value></data>
+  <data name="Access.Grants.Direct" xml:space="preserve"><value>Direct permissions</value></data>
   <data name="Access.Grants.Included" xml:space="preserve"><value>Included grants</value></data>
-  <data name="Access.Grants.Developer" xml:space="preserve"><value>Developer capabilities</value></data>
+  <data name="Access.Grants.Developer" xml:space="preserve"><value>Developer permissions</value></data>
   <data name="Access.Grants.Unknown" xml:space="preserve"><value>Unknown signed capabilities</value></data>
   <data name="Access.Grants.UnknownDescription" xml:space="preserve"><value>These signed identifiers are preserved for review but grant no access in this tracker version.</value></data>
   <data name="Access.Remove.Button" xml:space="preserve"><value>Remove diagnostic access</value></data>
@@ -1545,8 +1574,8 @@
   <data name="Access.Capabilities.development.swap_pokemon.Name" xml:space="preserve"><value>Swap Pokémon</value></data>
   <data name="Access.Capabilities.pokemon.current_player.Name" xml:space="preserve"><value>Current player</value></data>
   <data name="Access.Capabilities.pokemon.current_enemies.Name" xml:space="preserve"><value>Current enemies</value></data>
-  <data name="Access.Capabilities.pokemon.all_active.Name" xml:space="preserve"><value>All active-run Pokemon</value></data>
-  <data name="Access.Capabilities.pokemon.overview.Name" xml:space="preserve"><value>Pokemon overview</value></data>
+  <data name="Access.Capabilities.pokemon.all_active.Name" xml:space="preserve"><value>All active-run Pokémon</value></data>
+  <data name="Access.Capabilities.pokemon.overview.Name" xml:space="preserve"><value>Pokémon overview</value></data>
   <data name="Access.Capabilities.pokemon.abilities.Name" xml:space="preserve"><value>Generated abilities</value></data>
   <data name="Access.Capabilities.pokemon.base_stats.Name" xml:space="preserve"><value>Base stats and owned Pokémon IVs</value></data>
   <data name="Access.Capabilities.pokemon.move_access.Name" xml:space="preserve"><value>Generated move access</value></data>
@@ -1564,8 +1593,17 @@
   <data name="Access.Capabilities.tracker.protocol_history.Name" xml:space="preserve"><value>Protocol history</value></data>
   <data name="Access.Capabilities.tracker.raw_state.Name" xml:space="preserve"><value>Raw tracker state</value></data>
   <data name="Access.Capabilities.tracker.persisted_knowledge.Name" xml:space="preserve"><value>Persisted knowledge</value></data>
-  <data name="Debug.Inspector.NoAuthorizedPages" xml:space="preserve"><value>No diagnostic pages are authorized</value></data>
-  <data name="Debug.Inspector.NoAuthorizedPagesDescription" xml:space="preserve"><value>This access grant contains only area information. Use Lookup to inspect authorized active-run area details.</value></data>
+  <data name="Debug.Inspector.NoAuthorizedPages" xml:space="preserve"><value>No authorized pages</value></data>
+  <data name="Debug.Inspector.NoAuthorizedPagesDescription" xml:space="preserve"><value>Your current access doesn’t include any tools.</value></data>
+  <data name="Prism.Candidates.Count" xml:space="preserve"><value>{0} candidates</value></data>
+  <data name="Prism.Candidates.Filtered" xml:space="preserve"><value>{0} of {1} candidates</value></data>
+  <data name="Prism.Candidates.One" xml:space="preserve"><value>1 candidate</value></data>
+  <data name="Prism.Research.Matches" xml:space="preserve"><value>{0} matches</value></data>
+  <data name="Prism.Tools.PokemonSearch" xml:space="preserve"><value>Pokémon name or species ID</value></data>
+  <data name="Prism.Lookup.EquippedMoves" xml:space="preserve"><value>Equipped moves</value></data>
+  <data name="Prism.Candidates.Final" xml:space="preserve"><value>Final stage</value></data>
+  <data name="Prism.Candidates.NoEvolution" xml:space="preserve"><value>{0} has no further evolution</value></data>
+  <data name="Prism.Candidates.Side" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="Lookup.Search.SelectPokemonFromResults" xml:space="preserve"><value>Select the Pokemon from the current search results to open this capability-only view.</value></data>
   <data name="Player.Items.Inventory" xml:space="preserve"><value>Battle inventory</value></data>
   <data name="Player.Items.Title" xml:space="preserve"><value>Use an item</value></data>
@@ -1603,7 +1641,7 @@
   <data name="Seeds.Import.LoadFile" xml:space="preserve"><value>Load token file</value></data>
   <data name="Seeds.Import.Validate" xml:space="preserve"><value>Validate token</value></data>
   <data name="Seeds.Confirm.Title" xml:space="preserve"><value>Confirm new attempt</value></data>
-  <data name="Seeds.Confirm.Warning" xml:space="preserve"><value>This will abandon the current attempt after the game successfully loads, generates, verifies, and saves the shared run. This action cannot be undone.</value></data>
+  <data name="Seeds.Confirm.Warning" xml:space="preserve"><value>Your current attempt ends only after the game loads, generates, verifies and saves the shared run. You can’t undo this.</value></data>
   <data name="Seeds.Confirm.Button" xml:space="preserve"><value>Abandon attempt and import</value></data>
   <data name="Seeds.Details.Seed" xml:space="preserve"><value>Seed</value></data>
   <data name="Seeds.Details.Mode" xml:space="preserve"><value>Data mode</value></data>
@@ -1619,7 +1657,7 @@
   <data name="Seeds.Status.Rejected" xml:space="preserve"><value>The game rejected the import without changing the current attempt: {0}</value></data>
   <data name="Seeds.Status.Failed" xml:space="preserve"><value>The import failed and the game attempted to restore the current attempt: {0}</value></data>
   <data name="Seeds.Status.ConnectionLost" xml:space="preserve"><value>The game connection closed before the final import status arrived. Reconnect and verify the active attempt before trying again.</value></data>
-  <data name="Seeds.Errors.ExportFailed" xml:space="preserve"><value>The active run could not be exported. Check the connection and try again.</value></data>
+  <data name="Seeds.Errors.ExportFailed" xml:space="preserve"><value>Couldn’t create the token. Check the game connection and try again.</value></data>
   <data name="Seeds.Errors.CopyFailed" xml:space="preserve"><value>The clipboard is unavailable. Select and copy the displayed token manually.</value></data>
   <data name="Seeds.Errors.SaveFailed" xml:space="preserve"><value>The seeded-run token file could not be saved.</value></data>
   <data name="Seeds.Errors.LoadFailed" xml:space="preserve"><value>The selected seeded-run token file could not be read.</value></data>
@@ -1641,7 +1679,7 @@
   <data name="Settings.Sprites.GroupDescription" xml:space="preserve"><value>Keep official custom fusion and normal-species sprite sheets complete and current.</value></data>
   <data name="Settings.Sprites.DownloadCustom" xml:space="preserve"><value>Synchronize custom sprites</value></data>
   <data name="Settings.Sprites.DownloadDescription" xml:space="preserve"><value>Check official custom fusion and normal-species sprite sheets and download only missing or changed files. Unchanged sheets are verified without downloading their image data.</value></data>
-  <data name="Settings.Sprites.DownloadWarning" xml:space="preserve"><value>Keep Infinite Fusion closed. The initial library can require gigabytes of storage and significant time; later synchronization checks are much smaller. The tracker uses four concurrent requests with retry backoff and does not change the game's Download data option or rate limit.</value></data>
+  <data name="Settings.Sprites.DownloadWarning" xml:space="preserve"><value>Keep Infinite Fusion closed during synchronization. The first download can take several gigabytes.</value></data>
   <data name="Settings.Sprites.Review" xml:space="preserve"><value>Review synchronization</value></data>
   <data name="Settings.Sprites.Preparing" xml:space="preserve"><value>Checking installed sprites…</value></data>
   <data name="Settings.Sprites.Confirmation" xml:space="preserve"><value>Check {0} sheets for updates? {1} of {2} sheets are already installed. Only missing or changed image data will be downloaded.</value></data>
@@ -1895,13 +1933,13 @@
     <value>Saved on this tracker.</value>
   </data>
   <data name="Redesign.Settings.AutomaticChanges" xml:space="preserve">
-    <value>Changes apply automatically.</value>
+    <value>Changes save automatically.</value>
   </data>
   <data name="Redesign.Settings.AutoSelectDescription" xml:space="preserve">
     <value>Reveal all three and select the Random Pick, or choose between it and your favorites.</value>
   </data>
   <data name="Redesign.Settings.MaximumBstDescription" xml:space="preserve">
-    <value>Applies to manual and automatic selection while Enforce BST limit is on in Features. Empty or 0 means no limit. Autoselect resets if none qualify.</value>
+    <value>A starter at the limit still qualifies. The limit applies to manual and automatic selection when Enforce BST limit is on in Features. Leave this empty or enter 0 for no limit. If no starter qualifies, Autoselect resets the attempt.</value>
   </data>
   <data name="Redesign.Settings.ExpansionDepthDescription" xml:space="preserve">
     <value>Predecessor and evolution layers around the initial Pokémon and each selected branch.</value>
@@ -1965,7 +2003,7 @@
   <data name="Redesign.Seeds.Working" xml:space="preserve"><value>Working…</value></data>
   <data name="Redesign.Seeds.SharedRun" xml:space="preserve"><value>SHARED RUN</value></data>
   <data name="Redesign.Seeds.Recognized" xml:space="preserve"><value>Recognized tracker seed token</value></data>
-  <data name="Redesign.Seeds.CompatibilityNote" xml:space="preserve"><value>The game will verify compatibility again before changing the run.</value></data>
+  <data name="Redesign.Seeds.CompatibilityNote" xml:space="preserve"><value>The game will check compatibility again before changing your run.</value></data>
   <data name="Redesign.Seeds.ShareRun" xml:space="preserve"><value>Share this run</value></data>
   <data name="Redesign.Seeds.TokenReady" xml:space="preserve"><value>TOKEN READY</value></data>
   <data name="Redesign.Seeds.ShareDescription" xml:space="preserve"><value>Share this token to recreate the same randomized world.</value></data>
@@ -1974,7 +2012,7 @@
   <data name="Redesign.Access.Stored" xml:space="preserve"><value>Stored access</value></data>
   <data name="Redesign.Access.Identifiers" xml:space="preserve"><value>Token identifiers</value></data>
   <data name="Redesign.Access.Untrusted" xml:space="preserve"><value>Stored permission details are unavailable. Remove this token before importing another.</value></data>
-  <data name="Lookup.Live.PrepareTitle" xml:space="preserve"><value>Prepare world lookup</value></data>
+  <data name="Lookup.Live.PrepareTitle" xml:space="preserve"><value>Prepare Lookup</value></data>
   <data name="Lookup.Live.PreparingTitle" xml:space="preserve"><value>Preparing lookup data</value></data>
   <data name="Lookup.Areas.Slots" xml:space="preserve"><value>Slots</value></data>
   <data name="Lookup.Areas.ChanceFusions" xml:space="preserve"><value>Chance fusions</value></data>
@@ -1985,11 +2023,11 @@
   <data name="Lookup.Items.Category.hp_recovery" xml:space="preserve"><value>HP recovery</value></data>
   <data name="Lookup.Items.Category.status_pp_recovery" xml:space="preserve"><value>Status / PP recovery</value></data>
   <data name="Lookup.Items.Category.general_utility" xml:space="preserve"><value>General utility</value></data>
-  <data name="Lookup.Items.Category.evolution" xml:space="preserve"><value>Evolution items</value></data>
-  <data name="Lookup.Items.Category.poke_ball" xml:space="preserve"><value>Poké Balls</value></data>
-  <data name="Lookup.Items.Category.tm" xml:space="preserve"><value>TMs</value></data>
-  <data name="Lookup.Items.Category.battle_consumable" xml:space="preserve"><value>Battle consumables</value></data>
-  <data name="Lookup.Items.Category.held_combat" xml:space="preserve"><value>Held combat items</value></data>
+  <data name="Lookup.Items.Category.evolution" xml:space="preserve"><value>Evolution item</value></data>
+  <data name="Lookup.Items.Category.poke_ball" xml:space="preserve"><value>Poké Ball</value></data>
+  <data name="Lookup.Items.Category.tm" xml:space="preserve"><value>Technical Machine</value></data>
+  <data name="Lookup.Items.Category.battle_consumable" xml:space="preserve"><value>Battle consumable</value></data>
+  <data name="Lookup.Items.Category.held_combat" xml:space="preserve"><value>Held combat item</value></data>
   <data name="Redesign.Archive.ArchivedRuns" xml:space="preserve"><value>Archived runs</value></data>
   <data name="Redesign.Archive.SearchTitle" xml:space="preserve"><value>Explore this run’s Pokémon</value></data>
   <data name="Redesign.Archive.SearchDescription" xml:space="preserve"><value>Search by Pokémon name. Results show the species identifier and whether it is obtainable in the selected archived run.</value></data>
@@ -2116,7 +2154,7 @@
   <data name="Starter.Selection.ChooseNamed" xml:space="preserve"><value>Choose {0}</value></data>
   <data name="Starter.Selection.ConfirmTitle" xml:space="preserve"><value>Choose {0}?</value></data>
   <data name="Starter.Selection.Partner" xml:space="preserve"><value>Partner</value></data>
-  <data name="Starter.Selection.PairNames" xml:space="preserve"><value>{0} and {1}</value></data>
+  <data name="Starter.Selection.PairNames" xml:space="preserve"><value>{0} &amp; {1}</value></data>
   <data name="Starter.Selection.ConfirmPair" xml:space="preserve"><value>{0} will be your starting pair.</value></data>
   <data name="Starter.Selection.ConfirmDescription" xml:space="preserve"><value>{0} will become your starter.</value></data>
   <data name="Starter.Selection.Accepted" xml:space="preserve"><value>Selection accepted. Waiting for the game.</value></data>
@@ -2182,10 +2220,10 @@
     <value>Ironmon {0} → {1}</value>
   </data>
   <data name="Updates.RecoveryTitle" xml:space="preserve">
-    <value>Finish an interrupted update</value>
+    <value>Update interrupted</value>
   </data>
   <data name="Updates.RecoveryDescription" xml:space="preserve">
-    <value>An earlier update did not finish. Recovery checks the saved backup and restores a complete installation before you continue.</value>
+    <value>Restore the previous installation from a backup.</value>
   </data>
   <data name="Updates.Combined" xml:space="preserve">
     <value>This release also updates Infinite Fusion to {0}. Finish any active run before updating the game.</value>
@@ -2324,7 +2362,7 @@
   <data name="Settings.Startup.AutoStartGameDescription" xml:space="preserve"><value>Automatically open Infinite Fusion when you next start the tracker. An already running game stays open.</value></data>
   <data name="Startup.GameLaunch.ErrorTitle" xml:space="preserve"><value>Game could not start automatically</value></data>
   <data name="Startup.GameLaunch.Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Startup.GameLaunch.Failed" xml:space="preserve"><value>The tracker could not find or start Infinite Fusion. You can keep using the tracker and start the game manually from its installation folder.</value></data>
+  <data name="Startup.GameLaunch.Failed" xml:space="preserve"><value>Start Infinite Fusion manually from its installation folder.</value></data>
   <data name="Startup.GameLaunch.InstallationNotReady" xml:space="preserve"><value>The game installation requires an update or recovery before it can start automatically. Open Check for updates in Settings to review the installation.</value></data>
   <data name="Updates.AdvancedVersions" xml:space="preserve">
     <value>Advanced: Ironmon version</value>
@@ -2411,7 +2449,7 @@
     <value>Unlocked achievements</value>
   </data>
   <data name="Achievements.Today" xml:space="preserve">
-    <value>Today · {0}</value>
+    <value>Today, {0}</value>
   </data>
   <data name="Achievements.Yesterday" xml:space="preserve">
     <value>Yesterday</value>
@@ -2437,7 +2475,7 @@
   <data name="Settings.ToggleSpeed.HelpTitle" xml:space="preserve"><value>Toggle speed help</value></data>
   <data name="Settings.ToggleSpeed.HelpLabel" xml:space="preserve"><value>Help with toggle speed</value></data>
   <data name="Settings.ToggleSpeed.Overworld" xml:space="preserve"><value>Overworld</value></data>
-  <data name="Settings.ToggleSpeed.Battle" xml:space="preserve"><value>Battles</value></data>
+  <data name="Settings.ToggleSpeed.Battle" xml:space="preserve"><value>Battle</value></data>
   <data name="Settings.ToggleSpeed.Palette" xml:space="preserve"><value>Multiplier palette</value></data>
   <data name="Settings.ToggleSpeed.Connections" xml:space="preserve"><value>Connections between overworld and battle speed groups</value></data>
   <data name="Settings.ToggleSpeed.Editor" xml:space="preserve"><value>Draggable toggle speed settings</value></data>
@@ -2454,25 +2492,24 @@
   <data name="Settings.ToggleSpeed.Incomplete" xml:space="preserve"><value>Cannot save: every red multiplier or group needs a connection to the other lane.</value></data>
   <data name="Settings.ToggleSpeed.SaveFailed" xml:space="preserve"><value>The profile could not be saved. Check the game connection and try again.</value></data>
   <data name="Settings.ToggleSpeed.TooMany" xml:space="preserve"><value>Each lane supports up to 128 toggle positions, including normal speed.</value></data>
-  <data name="Settings.ToggleSpeed.Help0" xml:space="preserve"><value>The two cycles</value></data>
-  <data name="Settings.ToggleSpeed.Help1" xml:space="preserve"><value>Overworld and battles have separate toggle cycles. Both start at 1× → 2× → 3× → 1×. Pressing your speed key advances through the current lane from left to right, including the members of each group, then returns to 1×. You can arrange the speeds in any order and use a multiplier more than once. Normal speed, 1×, always stays first and connects only to 1×.</value></data>
-  <data name="Settings.ToggleSpeed.Help2" xml:space="preserve"><value>Add, remove, and reorder multipliers</value></data>
-  <data name="Settings.ToggleSpeed.Help3" xml:space="preserve"><value>Drag a multiplier from the top palette into a gap or empty space in either lane. Drop it onto an existing multiplier to add it directly to that group. Drag an existing multiplier into a gap to change its position. To remove it, drag it back onto the top palette.</value></data>
+  <data name="Settings.ToggleSpeed.Help0" xml:space="preserve"><value>Speed cycles</value></data>
+  <data name="Settings.ToggleSpeed.Help1" xml:space="preserve"><value>Press the speed key to move from left to right, then back to 1×. Both rows start at 1× and can have up to 128 steps, including repeats.</value></data>
+  <data name="Settings.ToggleSpeed.Help2" xml:space="preserve"><value>Add and remove</value></data>
+  <data name="Settings.ToggleSpeed.Help3" xml:space="preserve"><value>Drag a speed into a gap or tap + to add one. To remove a speed, drag it back to the top row or select it and choose Remove.</value></data>
+  <data name="Settings.ToggleSpeed.Groups" xml:space="preserve"><value>Groups</value></data>
+  <data name="Settings.ToggleSpeed.Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Settings.ToggleSpeed.Help4" xml:space="preserve"><value>Create, split, and move groups</value></data>
-  <data name="Settings.ToggleSpeed.Help5" xml:space="preserve"><value>Drop one multiplier onto another in the same lane to create a group. Drag a member out into a gap to make it standalone again. Drag the outer box or its padding to move the whole group within its lane; its member order, connection, and remembered selection stay intact. Dragging the whole box onto the palette removes the entire group.</value></data>
-  <data name="Settings.ToggleSpeed.Help6" xml:space="preserve"><value>Connect and disconnect</value></data>
-  <data name="Settings.ToggleSpeed.Help7" xml:space="preserve"><value>Click a multiplier in one lane, then a multiplier in the other lane. The wire links their groups, and the clicked multipliers become the entry points. Crossed wires and different multiplier values are allowed. Press Escape to cancel a selection.</value></data>
-  <data name="Settings.ToggleSpeed.Help8" xml:space="preserve"><value>Each standalone multiplier or group has one connection to the opposite lane. Making a new connection replaces any previous connections on those groups. Click a wire to remove it. The fixed 1× connection cannot be removed.</value></data>
+  <data name="Settings.ToggleSpeed.Help5" xml:space="preserve"><value>Drop a speed onto another to group them. Drag a member into a gap to separate it. Use the grip to move or remove the whole group.</value></data>
+  <data name="Settings.ToggleSpeed.Help6" xml:space="preserve"><value>Links</value></data>
+  <data name="Settings.ToggleSpeed.Help7" xml:space="preserve"><value>Select a speed in each row to link their groups. This replaces their old links. Select a line to remove it. The 1× pair stays linked. Esc cancels a selection.</value></data>
   <data name="Settings.ToggleSpeed.Help9" xml:space="preserve"><value>Entering and leaving battle</value></data>
-  <data name="Settings.ToggleSpeed.Help10" xml:space="preserve"><value>On the first visit to a group, the game uses its connected entry point. After that, returning restores the last member used in that group. Each group remembers independently.</value></data>
-  <data name="Settings.ToggleSpeed.Help11" xml:space="preserve"><value>For example, if overworld 2× and 5× share a group whose entry is 2×, entering battle from 5× and returning restores 5×. If you change speed within the battle group, the next visit to that group restores that selection too. Switching contexts at 1× keeps 1×.</value></data>
-  <data name="Settings.ToggleSpeed.Help12" xml:space="preserve"><value>Missing connections and saving</value></data>
-  <data name="Settings.ToggleSpeed.Help13" xml:space="preserve"><value>Every toggle position needs a destination in the other lane. A connection covers all members of its group; a standalone multiplier needs its own connection. Unconnected multipliers and group boxes have red dashed outlines. Connect them or move them into a connected group to resolve the warning. The preview cannot switch from an unconnected state; it never silently falls back to 1×.</value></data>
-  <data name="Settings.ToggleSpeed.Help14" xml:space="preserve"><value>Edits remain a draft until you click Save changes. Save rejects incomplete mappings and keeps the last saved configuration. Undo and Redo move through configuration edits, including additions, removals, grouping, ordering, and connections. Preview actions do not count as edits. Undoing a saved change creates a new unsaved draft.</value></data>
+  <data name="Settings.ToggleSpeed.Help10" xml:space="preserve"><value>The first visit uses the linked speed. Later visits restore the last speed used in that group. Try both buttons in Preview to see where you’ll land.</value></data>
+  <data name="Settings.ToggleSpeed.Help12" xml:space="preserve"><value>Saving</value></data>
+  <data name="Settings.ToggleSpeed.Help13" xml:space="preserve"><value>Each dashed group needs a link. Edits stay in the draft until you save. Undo and Redo change the draft. Previewing a speed leaves it untouched.</value></data>
   <data name="Settings.ToggleSpeed.Help15" xml:space="preserve"><value>Toggle mode only</value></data>
-  <data name="Settings.ToggleSpeed.Help16" xml:space="preserve"><value>These settings apply to toggle speed-up. Hold mode continues to use the game&#x27;s separate overworld and battle sliders. Multipliers are targets; demanding scenes and loading can reduce the actual acceleration.</value></data>
+  <data name="Settings.ToggleSpeed.Help16" xml:space="preserve"><value>Hold mode uses the sliders in Gameplay Options. The game may run below the target speed in demanding scenes.</value></data>
   <data name="Wardrobe.Title" xml:space="preserve"><value>Wardrobe</value></data>
-  <data name="Wardrobe.Points" xml:space="preserve"><value>{0} points</value></data>
+  <data name="Wardrobe.Points" xml:space="preserve"><value>{0} pts</value></data>
   <data name="Wardrobe.Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="Wardrobe.Disconnected" xml:space="preserve"><value>Disconnected</value></data>
   <data name="Wardrobe.ChooseProfile" xml:space="preserve"><value>Choose outfit profile…</value></data>
@@ -2496,9 +2533,9 @@
   <data name="Wardrobe.Bike" xml:space="preserve"><value>Bike</value></data>
   <data name="Wardrobe.Expand" xml:space="preserve"><value>Zoom in</value></data>
   <data name="Wardrobe.Restore" xml:space="preserve"><value>Zoom out</value></data>
-  <data name="Wardrobe.SearchOutfits" xml:space="preserve"><value>Search outfits…</value></data>
-  <data name="Wardrobe.SearchHair" xml:space="preserve"><value>Search hairstyles…</value></data>
-  <data name="Wardrobe.SearchExtras" xml:space="preserve"><value>Search accessories…</value></data>
+  <data name="Wardrobe.SearchOutfits" xml:space="preserve"><value>Search outfits</value></data>
+  <data name="Wardrobe.SearchHair" xml:space="preserve"><value>Search hair</value></data>
+  <data name="Wardrobe.SearchExtras" xml:space="preserve"><value>Search extras</value></data>
   <data name="Wardrobe.AllItems" xml:space="preserve"><value>All items</value></data>
   <data name="Wardrobe.Owned" xml:space="preserve"><value>Owned</value></data>
   <data name="Wardrobe.NotOwned" xml:space="preserve"><value>Not owned</value></data>
@@ -2520,7 +2557,7 @@
   <data name="Wardrobe.Hat2Dye" xml:space="preserve"><value>Accessory 2 dye</value></data>
   <data name="Wardrobe.BikeDye" xml:space="preserve"><value>Bicycle dye</value></data>
   <data name="Wardrobe.SkinTone" xml:space="preserve"><value>Skin tone</value></data>
-  <data name="Wardrobe.Original" xml:space="preserve"><value>Original</value></data>
+  <data name="Wardrobe.Original" xml:space="preserve"><value>Reset</value></data>
   <data name="Wardrobe.ExactDye" xml:space="preserve"><value>Exact dye</value></data>
   <data name="Wardrobe.OutfitProfiles" xml:space="preserve"><value>Outfit profiles</value></data>
   <data name="Wardrobe.SaveCurrent" xml:space="preserve"><value>Save current look</value></data>
@@ -2529,20 +2566,23 @@
   <data name="Wardrobe.Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Wardrobe.Unavailable" xml:space="preserve"><value>Items unavailable</value></data>
   <data name="Wardrobe.ProfileName" xml:space="preserve"><value>Profile name</value></data>
-  <data name="Wardrobe.NamePlaceholder" xml:space="preserve"><value>e.g. Weekend</value></data>
+  <data name="Wardrobe.NamePlaceholder" xml:space="preserve"><value>Outfit name</value></data>
   <data name="Wardrobe.SaveProfile" xml:space="preserve"><value>Save look</value></data>
   <data name="Wardrobe.SaveName" xml:space="preserve"><value>Save name</value></data>
   <data name="Wardrobe.DeleteProfile" xml:space="preserve"><value>Delete look</value></data>
-  <data name="Wardrobe.ReplaceProfile" xml:space="preserve"><value>Replace saved look</value></data>
+  <data name="Wardrobe.ReplaceProfile" xml:space="preserve"><value>Replace look</value></data>
+  <data name="Prism.Wardrobe.RenameLook" xml:space="preserve"><value>Rename look</value></data>
+  <data name="Prism.Archive.RestoreBrief" xml:space="preserve"><value>Import the archive into its original profile, even after an update. You won’t need a password.</value></data>
+  <data name="Prism.Archive.EstimateBrief" xml:space="preserve"><value>The estimate assumes you keep the archive on this drive. The tracker verifies the file before removing history.</value></data>
   <data name="Wardrobe.BackForm" xml:space="preserve"><value>Back</value></data>
   <data name="Wardrobe.DeleteQuestion" xml:space="preserve"><value>Delete this saved look?</value></data>
   <data name="Wardrobe.ReplaceQuestion" xml:space="preserve"><value>Replace this saved look?</value></data>
-  <data name="Wardrobe.UnlockQuestion" xml:space="preserve"><value>Unlock {0} permanently?</value></data>
+  <data name="Wardrobe.UnlockQuestion" xml:space="preserve"><value>Unlock {0}?</value></data>
   <data name="Wardrobe.PurchaseCost" xml:space="preserve"><value>{0} points · {1} → {2}</value></data>
   <data name="Wardrobe.ConfirmPurchase" xml:space="preserve"><value>Confirm purchase</value></data>
   <data name="Wardrobe.KeepBrowsing" xml:space="preserve"><value>Keep browsing</value></data>
-  <data name="Wardrobe.DiscardQuestion" xml:space="preserve"><value>Discard appearance changes?</value></data>
-  <data name="Wardrobe.Discard" xml:space="preserve"><value>Discard</value></data>
+  <data name="Wardrobe.DiscardQuestion" xml:space="preserve"><value>Discard changes?</value></data>
+  <data name="Wardrobe.Discard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="Wardrobe.KeepEditing" xml:space="preserve"><value>Keep editing</value></data>
   <data name="Wardrobe.PreviewUnavailable" xml:space="preserve"><value>Preview unavailable.</value></data>
   <data name="Wardrobe.InvalidName" xml:space="preserve"><value>Enter a profile name of 1–48 characters.</value></data>
@@ -2595,6 +2635,8 @@
   <data name="Prism.Protocol.Invalid" xml:space="preserve"><value>Enter a valid event ID.</value></data>
   <data name="Prism.Protocol.Duplicate" xml:space="preserve"><value>This event is already blocked.</value></data>
   <data name="Prism.Protocol.Heartbeat" xml:space="preserve"><value>Block heartbeat</value></data>
+  <data name="Prism.Protocol.BlacklistEmpty" xml:space="preserve"><value>Blacklist</value></data>
+  <data name="Prism.Tools.ChooseItem" xml:space="preserve"><value>Choose item</value></data>
   <data name="Prism.Protocol.Blacklist" xml:space="preserve"><value>Blacklist · {0}</value></data>
   <data name="Prism.Protocol.Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Prism.Protocol.Pause" xml:space="preserve"><value>Pause</value></data>
@@ -2613,7 +2655,10 @@
   <data name="Prism.Pixel" xml:space="preserve"><value>Pixel art</value></data>
   <data name="Prism.Decrease" xml:space="preserve"><value>Decrease {0}</value></data>
   <data name="Prism.Increase" xml:space="preserve"><value>Increase {0}</value></data>
-  <data name="Prism.ChangesPending" xml:space="preserve"><value>Saved here. The game will apply changes on connection.</value></data>
+  <data name="Prism.ChangesPending" xml:space="preserve"><value>Saved. Applies when the game connects.</value></data>
+  <data name="Prism.Starter.NoLimit" xml:space="preserve"><value>No limit set</value></data>
+  <data name="Prism.Starter.Limit" xml:space="preserve"><value>BST {0}</value></data>
+  <data name="Prism.Synchronization.Close" xml:space="preserve"><value>Close</value></data>
   <data name="Prism.ChangesError" xml:space="preserve"><value>Saved here. The game could not confirm the change. It will retry on connection.</value></data>
   <data name="Prism.CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="Prism.NoLimit" xml:space="preserve"><value>No limit</value></data>
@@ -2657,14 +2702,30 @@
   <data name="Prism.Lookup.Source" xml:space="preserve"><value>Source</value></data>
   <data name="Prism.Lookup.Ground" xml:space="preserve"><value>Ground</value></data>
   <data name="Prism.Lookup.Hidden" xml:space="preserve"><value>Hidden</value></data>
-  <data name="Prism.Coverage.Title" xml:space="preserve"><value>{0} damage chance</value></data>
-  <data name="Prism.Coverage.Normal" xml:space="preserve"><value>Normal Pokémon · {0:N0} of {1:N0} · {2:0.00}%</value></data>
-  <data name="Prism.Coverage.Fusion" xml:space="preserve"><value>Fusion Pokémon · {0:N0} of {1:N0} · {2:0.00}%</value></data>
-  <data name="Prism.Coverage.Method" xml:space="preserve"><value>Each opponent counts once at the highest multiplier among your selected attacking types.</value></data>
-  <data name="Prism.ShowPermissions" xml:space="preserve"><value>Show all {0} permissions</value></data>
+  <data name="Prism.Coverage.Title" xml:space="preserve"><value>{0} best hit</value></data>
+  <data name="Prism.Coverage.Normal" xml:space="preserve"><value>Normal Pokémon</value></data>
+  <data name="Prism.Coverage.Fusion" xml:space="preserve"><value>Custom fusions</value></data>
+  <data name="Prism.Coverage.Rows" xml:space="preserve"><value>Pokémon in this row</value></data>
+  <data name="Prism.Coverage.Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Prism.Coverage.Share" xml:space="preserve"><value>{0:N0} / {1:N0} · {2:0.00}%</value></data>
+  <data name="Prism.Coverage.Method" xml:space="preserve"><value>Each Pokémon counts once, using the highest multiplier among the selected types.</value></data>
+  <data name="Prism.Coverage.Formula" xml:space="preserve"><value>({0:0.00}% + {1:0.00}%) ÷ 2</value></data>
+  <data name="Prism.Coverage.SingleFormula" xml:space="preserve"><value>{0:N0} ÷ {1:N0}</value></data>
+  <data name="Prism.Coverage.MixedLabel" xml:space="preserve"><value>Mixed</value></data>
+  <data name="Prism.Coverage.NormalOnly" xml:space="preserve"><value>Normal only</value></data>
+  <data name="Prism.Coverage.FusionsOnly" xml:space="preserve"><value>Custom fusions only</value></data>
+  <data name="Prism.Coverage.NormalPool" xml:space="preserve"><value>{0:N0} normal Pokémon in the trainer pool.</value></data>
+  <data name="Prism.Coverage.FusionPool" xml:space="preserve"><value>{0:N0} custom fusions in the trainer pool.</value></data>
+  <data name="Prism.Coverage.Help" xml:space="preserve"><value>How coverage works</value></data>
+  <data name="Prism.Coverage.Example" xml:space="preserve"><value>Each possible opponent counts once. If Fire hits it for 2× and Normal hits it for 1×, those two types put it in the 2× row.</value></data>
+  <data name="Prism.Coverage.Pool" xml:space="preserve"><value>Trainer pool</value></data>
+  <data name="Prism.Coverage.MixedHelp" xml:space="preserve"><value>The count adds both pools. The chance averages their percentages because the game picks each pool half the time.</value></data>
+  <data name="Prism.Coverage.SingleHelp" xml:space="preserve"><value>Chance is the share of this pool at each multiplier.</value></data>
+  <data name="Prism.Coverage.TypesHelp" xml:space="preserve"><value>Current moves restores the types of your Physical and Special moves. The calculation uses type matchups alone. It excludes abilities, damage bonuses and field effects.</value></data>
+  <data name="Prism.ShowPermissions" xml:space="preserve"><value>Show all</value></data>
   <data name="Prism.HidePermissions" xml:space="preserve"><value>Show less</value></data>
   <data name="Prism.Pages" xml:space="preserve"><value>Pages</value></data>
-  <data name="Prism.UnlockTime" xml:space="preserve"><value>Unlocked {0}</value></data>
+  <data name="Prism.Unlocked" xml:space="preserve"><value>Unlocked</value></data>
   <data name="Prism.Tools.Restricted" xml:space="preserve"><value>Only Auto-revive can be changed during battle.</value></data>
   <data name="Prism.Tools.Team" xml:space="preserve"><value>Your team</value></data>
   <data name="Prism.Tools.Battle" xml:space="preserve"><value>In this battle</value></data>
@@ -2687,10 +2748,22 @@
   <data name="Prism.Archive.ImportInfo" xml:space="preserve"><value>Restore history from an archive.</value></data>
   <data name="Prism.Archive.Freed" xml:space="preserve"><value>Estimated disk space freed</value></data>
   <data name="Prism.Archive.Size" xml:space="preserve"><value>Estimated archive size</value></data>
-  <data name="Prism.Archive.Estimate" xml:space="preserve"><value>The estimate includes keeping the archive on the same drive. Actual savings will be measured after export.</value></data>
+  <data name="Prism.Archive.Estimate" xml:space="preserve"><value>The estimate assumes you keep the archive on the same drive. The tracker verifies the file before removing history.</value></data>
   <data name="Prism.Tools.Choose" xml:space="preserve"><value>Which Pokémon should be replaced?</value></data>
   <data name="Prism.Tools.Confirm" xml:space="preserve"><value>Confirm swap</value></data>
   <data name="Prism.Research.Identity" xml:space="preserve"><value>Identity</value></data>
+  <data name="Prism.Tools.Current" xml:space="preserve"><value>Current</value></data>
+  <data name="Prism.Tools.Schema" xml:space="preserve"><value>Schema versions</value></data>
+  <data name="Prism.Tools.Species" xml:space="preserve"><value>Species</value></data>
+  <data name="Prism.Tools.BaseStat" xml:space="preserve"><value>Base stat</value></data>
+  <data name="Prism.Tools.Move" xml:space="preserve"><value>Move</value></data>
+  <data name="Prism.Research.Details" xml:space="preserve"><value>Pokémon details</value></data>
+  <data name="Prism.Research.ViewPairs" xml:space="preserve"><value>View all pairs</value></data>
+  <data name="Prism.Research.FindFusion" xml:space="preserve"><value>Find a fusion</value></data>
+  <data name="Prism.Research.Runner" xml:space="preserve"><value>Selected runner</value></data>
+  <data name="Prism.Research.AbilitySlots" xml:space="preserve"><value>Ability slots</value></data>
+  <data name="Prism.Graph.Title" xml:space="preserve"><value>Evolution graph</value></data>
+  <data name="Prism.Graph.Progress" xml:space="preserve"><value>{0} shown · {1} loaded · {2} routes</value></data>
   <data name="Prism.Research.SlotDetails" xml:space="preserve"><value>Slot details</value></data>
   <data name="Prism.Menu" xml:space="preserve"><value>Menu</value></data>
   <data name="Prism.Play" xml:space="preserve"><value>Play</value></data>
@@ -2715,7 +2788,7 @@
   <data name="Prism.Opening" xml:space="preserve"><value>Opening the selected save…</value></data>
   <data name="Prism.SaveAs" xml:space="preserve"><value>Save as</value></data>
   <data name="Prism.UpdateProfile" xml:space="preserve"><value>Update profile</value></data>
-  <data name="Prism.SaveProfile" xml:space="preserve"><value>Save look</value></data>
+  <data name="Prism.SaveProfile" xml:space="preserve"><value>Save profile</value></data>
   <data name="Prism.Available" xml:space="preserve"><value>{0:N0} Pokémon available</value></data>
   <data name="Prism.Saved" xml:space="preserve"><value>Last played</value></data>
   <data name="Prism.SelectionChanged" xml:space="preserve"><value>This file changed. Review it again before continuing.</value></data>
@@ -2732,6 +2805,7 @@
   <data name="Prism.Extra1" xml:space="preserve"><value>Extra 1</value></data>
   <data name="Prism.Extra2" xml:space="preserve"><value>Extra 2</value></data>
   <data name="Prism.Dye" xml:space="preserve"><value>Dye</value></data>
+  <data name="Prism.Wardrobe.HairColor" xml:space="preserve"><value>Hair color</value></data>
   <data name="Prism.ClearFilters" xml:space="preserve"><value>Clear filters</value></data>
   <data name="Prism.RestorePiece" xml:space="preserve"><value>Restore worn piece</value></data>
   <data name="Prism.CheckPurchase" xml:space="preserve"><value>Checking purchase</value></data>
@@ -2786,7 +2860,8 @@
   <data name="Encounter.SameLabel" xml:space="preserve"><value>Same</value></data>
   <data name="Encounter.MixedLabel" xml:space="preserve"><value>Mixed</value></data>
   <data name="Encounter.Single" xml:space="preserve"><value>Single</value></data>
-  <data name="Encounter.RollBasic" xml:space="preserve"><value>The heading shows the chance of attempting this type of fusion. Each ordered pair counts as seen only after that combination enters battle.</value></data>
+  <data name="Prism.Lookup.Roll" xml:space="preserve"><value>Roll</value></data>
+  <data name="Encounter.RollBasic" xml:space="preserve"><value>Roll is the chance of attempting this type of fusion. Each ordered pair counts as seen only after that combination enters battle.</value></data>
   <data name="Encounter.RollHelp" xml:space="preserve"><value>Draw is the slot’s share of its own table. Same, Mixed and Single show outcomes after this draw. An empty partner roll leaves the first Pokémon alone.</value></data>
   <data name="Encounter.AllPairs" xml:space="preserve"><value>All fusions</value></data>
   <data name="Encounter.AllSlots" xml:space="preserve"><value>All slots</value></data>
@@ -2805,7 +2880,7 @@
   <data name="Encounter.Condition.storm" xml:space="preserve"><value>Storm</value></data>
   <data name="Encounter.Condition.snow" xml:space="preserve"><value>Snow</value></data>
   <data name="Prism.History.Title" xml:space="preserve"><value>Run history</value></data>
-  <data name="Prism.History.Team" xml:space="preserve"><value>On your team</value></data>
+  <data name="Prism.History.Team" xml:space="preserve"><value>Pokémon used in this run</value></data>
   <data name="Prism.History.Slot" xml:space="preserve"><value>Slot {0}</value></data>
   <data name="Prism.History.Select" xml:space="preserve"><value>Select a run</value></data>
   <data name="Prism.History.Unassigned" xml:space="preserve"><value>Unassigned</value></data>
@@ -2858,14 +2933,14 @@
   <data name="Prism.Research.Growth" xml:space="preserve"><value>Growth rate</value></data>
   <data name="Prism.Research.Groups" xml:space="preserve"><value>Egg groups</value></data>
   <data name="Prism.Research.Meters" xml:space="preserve"><value>{0:0.0} m</value></data>
-  <data name="Prism.Research.Kilos" xml:space="preserve"><value>{0:0.0} kg</value></data>
+  <data name="Prism.Research.Kilos" xml:space="preserve"><value>{0:0.#} kg</value></data>
   <data name="Prism.ReviewUpdate" xml:space="preserve"><value>Review update</value></data>
   <data name="Prism.ExpandNotes" xml:space="preserve"><value>Expand</value></data>
   <data name="Prism.IronmonVersion" xml:space="preserve"><value>Ironmon version</value></data>
-  <data name="Prism.LatestTest" xml:space="preserve"><value>Latest test release</value></data>
+  <data name="Prism.LatestTest" xml:space="preserve"><value>Latest test</value></data>
   <data name="Prism.LatestStable" xml:space="preserve"><value>Latest stable</value></data>
+  <data name="Prism.ApproveFilesShort" xml:space="preserve"><value>Approve</value></data>
   <data name="Prism.ApproveFiles" xml:space="preserve"><value>Approve replacements</value></data>
-  <data name="Prism.Backup" xml:space="preserve"><value>Backup</value></data>
   <data name="Prism.Coverage.Current" xml:space="preserve"><value>Current move</value></data>
   <data name="Prism.Coverage.Selected" xml:space="preserve"><value>Selected</value></data>
   <data name="Prism.Coverage.BestHit" xml:space="preserve"><value>Best hit</value></data>
@@ -2877,6 +2952,22 @@
   <data name="Prism.PerUse" xml:space="preserve"><value>Per use</value></data>
   <data name="Prism.OnHit" xml:space="preserve"><value>On hit</value></data>
   <data name="Prism.Chance" xml:space="preserve"><value>Chance</value></data>
+  <data name="Prism.Battle.TotalPp" xml:space="preserve"><value>Total PP</value></data>
+  <data name="Prism.Battle.Outcomes" xml:space="preserve"><value>Outcomes</value></data>
+  <data name="Prism.Battle.Power" xml:space="preserve"><value>{0} power</value></data>
+  <data name="Prism.Battle.Heal" xml:space="preserve"><value>Heal {0}% HP</value></data>
+  <data name="Prism.Battle.Varies" xml:space="preserve"><value>Varies</value></data>
+  <data name="Prism.Battle.Target" xml:space="preserve"><value>Target</value></data>
+  <data name="Prism.Battle.TargetWeight" xml:space="preserve"><value>{0:0.#} kg</value></data>
+  <data name="Prism.Battle.Ally" xml:space="preserve"><value>Ally {0}</value></data>
+  <data name="Prism.Battle.TypeEffect" xml:space="preserve"><value>Type effect</value></data>
+  <data name="Prism.Battle.Immune" xml:space="preserve"><value>Immune</value></data>
+  <data name="Prism.Battle.Incoming" xml:space="preserve"><value>Incoming move</value></data>
+  <data name="Prism.Battle.Reveal" xml:space="preserve"><value>Open a ball in the game to reveal it here.</value></data>
+  <data name="Prism.Battle.Available" xml:space="preserve"><value>Available</value></data>
+  <data name="Prism.Battle.Hidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="Prism.Battle.Random" xml:space="preserve"><value>Random pick</value></data>
+  <data name="Prism.Battle.Component" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="Prism.DefenseUnits" xml:space="preserve"><value>Display damage as</value></data>
   <data name="Prism.Multiplier" xml:space="preserve"><value>Multiplier</value></data>
   <data name="Prism.Percent" xml:space="preserve"><value>Percent</value></data>
@@ -2888,6 +2979,7 @@
   <data name="Prism.Seed.OfflineHint" xml:space="preserve"><value>You can load a token file now. Validation needs an active run.</value></data>
   <data name="Prism.Seed.Active" xml:space="preserve"><value>Active run</value></data>
   <data name="Prism.Seed.Source" xml:space="preserve"><value>{0} · Run {1}</value></data>
+  <data name="Prism.Seed.Identifier" xml:space="preserve"><value>Seed {0}</value></data>
   <data name="Prism.Seed.Abandon" xml:space="preserve"><value>Abandon Run {0} on {1}?</value></data>
   <data name="Prism.Seed.AbandonUnknown" xml:space="preserve"><value>Abandon the current attempt?</value></data>
   <data name="Prism.Seed.Import" xml:space="preserve"><value>Paste a token or load an .ironmon-seed file.</value></data>
@@ -2941,7 +3033,10 @@
   <data name="Prism.Applied" xml:space="preserve"><value>Applied effects</value></data>
   <data name="Prism.Contact" xml:space="preserve"><value>Contact move</value></data>
   <data name="Prism.Grounded" xml:space="preserve"><value>Grounded attacker</value></data>
-  <data name="Prism.OtherMoves" xml:space="preserve"><value>Other moves</value></data>
+  <data name="Prism.OtherMoves" xml:space="preserve"><value>Other {0} moves</value></data>
+  <data name="Prism.Battle.Starter" xml:space="preserve"><value>Starter</value></data>
+  <data name="Prism.Battle.BackToChoice" xml:space="preserve"><value>Back to choice</value></data>
+  <data name="Prism.Battle.BaseBoost" xml:space="preserve"><value>Base stat boost before battle modifiers</value></data>
   <data name="Prism.Airborne" xml:space="preserve"><value>Airborne attacker</value></data>
   <data name="Prism.TypeMatchup" xml:space="preserve"><value>Type matchup</value></data>
   <data name="Prism.DamageUnit" xml:space="preserve"><value>Damage units</value></data>
@@ -2959,7 +3054,7 @@
   <data name="Prism.Wardrobe.Permanent" xml:space="preserve"><value>This purchase is permanent, even if you cancel your outfit changes.</value></data>
   <data name="Prism.Wardrobe.KeepPurchases" xml:space="preserve"><value>Unlocked pieces and saved looks will stay in your wardrobe.</value></data>
   <data name="Prism.Wardrobe.SkinTone" xml:space="preserve"><value>Skin tone stays with your trainer.</value></data>
-  <data name="Prism.Wardrobe.DeleteInfo" xml:space="preserve"><value>“{0}” will be removed from your saved looks. You’ll keep all your unlocked pieces.</value></data>
+  <data name="Prism.Wardrobe.DeleteInfo" xml:space="preserve"><value>“{0}” will be removed. You’ll keep all its pieces.</value></data>
   <data name="Prism.Wardrobe.ReplaceInfo" xml:space="preserve"><value>“{0}” will use the outfit and colors in your preview.</value></data>
   <data name="Prism.Speed.Drag" xml:space="preserve"><value>Drag a speed into a row or select one to place it.</value></data>
   <data name="Prism.Speed.Link" xml:space="preserve"><value>Select a speed in each row to link them.</value></data>
@@ -2972,6 +3067,7 @@
   <data name="Encounter.TimeLabel" xml:space="preserve"><value>Time</value></data>
   <data name="Encounter.WeatherLabel" xml:space="preserve"><value>Weather</value></data>
   <data name="Prism.Graph.Fit" xml:space="preserve"><value>Fit graph</value></data>
+  <data name="Prism.Graph.ResetZoom" xml:space="preserve"><value>Reset zoom</value></data>
   <data name="Prism.Graph.Unavailable" xml:space="preserve"><value>Route unavailable</value></data>
   <data name="Prism.Graph.NoConnections" xml:space="preserve"><value>No connected Pokémon in this view.</value></data>
   <data name="Prism.Graph.Back" xml:space="preserve"><value>Back to {0}</value></data>
@@ -2982,7 +3078,7 @@
   <data name="Prism.Archive.ConnectionChanged" xml:space="preserve"><value>The game connection changed. Close the game and review the operation again.</value></data>
   <data name="Prism.Wardrobe.ProfileName" xml:space="preserve"><value>Name</value></data>
   <data name="Prism.Archive.Connected" xml:space="preserve"><value>Close the connected game to use history maintenance.</value></data>
-  <data name="Prism.Archive.Verification" xml:space="preserve"><value>The tracker will verify the selected archive and restore its history into the original profile automatically.</value></data>
+  <data name="Prism.Archive.Verification" xml:space="preserve"><value>The tracker verifies the .irmhistory file and restores it to its original profile. Newer gameplay and achievements stay intact.</value></data>
   <data name="Prism.Archive.ChooseImport" xml:space="preserve"><value>Choose archive and import</value></data>
   <data name="Prism.Archive.ChooseExport" xml:space="preserve"><value>Choose location, export and remove</value></data>
   <data name="Prism.PickFile" xml:space="preserve"><value>Choose a save file</value></data>
@@ -3017,7 +3113,9 @@
   <data name="Player.Evolution.NotMet" xml:space="preserve"><value>Not met</value></data>
   <data name="Player.Evolution.Unknown" xml:space="preserve"><value>—</value></data>
   <data name="Prism.CurrentBinding" xml:space="preserve"><value>Current binding</value></data>
-  <data name="Prism.PressInput" xml:space="preserve"><value>Press a key, button or combination, then release it.</value></data>
+  <data name="Prism.PressInput" xml:space="preserve"><value>Press a button or combination, then release it.</value></data>
+  <data name="Prism.KeyboardInput" xml:space="preserve"><value>Press a key or combination, then release it.</value></data>
+  <data name="Prism.FavoritePage" xml:space="preserve"><value>Page {0} of {1}</value></data>
   <data name="Prism.WaitInput" xml:space="preserve"><value>Waiting for input…</value></data>
   <data name="Prism.ClearBinding" xml:space="preserve"><value>Clear binding</value></data>
   <data name="Prism.UseBinding" xml:space="preserve"><value>Use binding</value></data>
@@ -3025,8 +3123,134 @@
   <data name="Prism.ReturnToTracker" xml:space="preserve"><value>Return to tracker</value></data>
   <data name="Prism.ChangesSending" xml:space="preserve"><value>Saved here. Waiting for the game to confirm.</value></data>
   <data name="Prism.ChangesApplied" xml:space="preserve"><value>Saved and applied in the game.</value></data>
-  <data name="Prism.MinimizeLaunch" xml:space="preserve"><value>Saved. The window setting applies at next launch.</value></data>
+  <data name="Prism.MinimizeLaunch" xml:space="preserve"><value>Saved. Applies on the next tracker launch.</value></data>
   <data name="Prism.MoveProgressNext" xml:space="preserve"><value>{0}/{1} · Next Lv. {2}</value></data>
   <data name="Prism.MoveProgressComplete" xml:space="preserve"><value>{0}/{1} · Complete</value></data>
   <data name="Prism.MoveProgress" xml:space="preserve"><value>{0}/{1}</value></data>
+  <data name="Prism.Connect" xml:space="preserve"><value>Connect the game</value></data>
+  <data name="Prism.ConnectHint" xml:space="preserve"><value>Open Infinite Fusion. This menu will update when the game connects.</value></data>
+  <data name="Prism.ProfileTitle" xml:space="preserve"><value>Save rules as a profile</value></data>
+  <data name="Prism.ProfileHint" xml:space="preserve"><value>Reuse these rules in future runs. Existing saves stay unchanged.</value></data>
+  <data name="Prism.ProfileEmpty" xml:space="preserve"><value>Enter a name to save this profile.</value></data>
+  <data name="Prism.ProfileNew" xml:space="preserve"><value>This creates a new profile.</value></data>
+  <data name="Prism.ProfileExists" xml:space="preserve"><value>This updates the existing profile.</value></data>
+  <data name="Prism.Badge" xml:space="preserve"><value>{0} badge</value></data>
+  <data name="Prism.Badges" xml:space="preserve"><value>{0} badges</value></data>
+  <data name="Prism.ShortChoice" xml:space="preserve"><value>Choose</value></data>
+  <data name="Prism.ShortRandom" xml:space="preserve"><value>Random</value></data>
+  <data name="Prism.FusionSummary" xml:space="preserve"><value>Custom fusions only</value></data>
+  <data name="Prism.NormalSummary" xml:space="preserve"><value>Normal only</value></data>
+  <data name="Prism.ReplaceRun" xml:space="preserve"><value>Your new run will replace Run {0}.</value></data>
+  <data name="Prism.ReplaceFile" xml:space="preserve"><value>Your new run will replace {0}.</value></data>
+  <data name="Prism.BackupNotice" xml:space="preserve"><value>The game keeps its usual save backup.</value></data>
+  <data name="Prism.LoadFile" xml:space="preserve"><value>Loading {0}…</value></data>
+  <data name="Prism.History.Empty" xml:space="preserve"><value>No completed run selected</value></data>
+  <data name="Prism.History.SelectHint" xml:space="preserve"><value>Use the run picker to open save-file history.</value></data>
+  <data name="Prism.History.First" xml:space="preserve"><value>First page</value></data>
+  <data name="Prism.History.Previous" xml:space="preserve"><value>Previous page</value></data>
+  <data name="Prism.History.Next" xml:space="preserve"><value>Next page</value></data>
+  <data name="Prism.History.Last" xml:space="preserve"><value>Last page</value></data>
+  <data name="Prism.History.Page" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="Prism.History.NoStats" xml:space="preserve"><value>No statistics were recorded for this run.</value></data>
+  <data name="Prism.History.Hp" xml:space="preserve"><value>{0:N0} HP</value></data>
+  <data name="Prism.History.From" xml:space="preserve"><value>Moves from {0}</value></data>
+  <data name="Prism.History.Received" xml:space="preserve"><value>{0} AMs received</value></data>
+  <data name="Prism.Update.Stable" xml:space="preserve"><value>Stable release</value></data>
+  <data name="Prism.Update.Name" xml:space="preserve"><value>Ironmon</value></data>
+  <data name="Prism.Update.Selected" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Prism.Update.Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Prism.Update.Warning" xml:space="preserve"><value>Save first. Updating closes the game and tracker.</value></data>
+  <data name="Prism.History.Seed" xml:space="preserve"><value>Seed {0}</value></data>
+  <data name="Prism.InProgress" xml:space="preserve"><value>Game in progress</value></data>
+  <data name="Prism.Am.Move" xml:space="preserve"><value>{0} move</value></data>
+  <data name="Prism.History.ReceivedOne" xml:space="preserve"><value>{0} AM received</value></data>
+  <data name="Prism.Am.OneReplacement" xml:space="preserve"><value>All sets · {0} replacement</value></data>
+  <data name="Prism.Update.Backup" xml:space="preserve"><value>Recovery backup</value></data>
+  <data name="Prism.Update.CurrentGame" xml:space="preserve"><value>Current game</value></data>
+  <data name="Prism.Update.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Prism.Update.Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Prism.Update.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Prism.Update.Handoff" xml:space="preserve"><value>Opens the standalone updater</value></data>
+  <data name="Prism.LookupDone" xml:space="preserve"><value>Lookup ready</value></data>
+  <data name="Prism.LookupRun" xml:space="preserve"><value>Lookup ready · Run {0}</value></data>
+  <data name="Prism.PokemonAvailable" xml:space="preserve"><value>Pokémon available</value></data>
+  <data name="Prism.KeepCount" xml:space="preserve"><value>All {0} saved files will stay intact.</value></data>
+  <data name="Prism.KeepOne" xml:space="preserve"><value>Your saved file will stay intact.</value></data>
+  <data name="Prism.History.Doubles" xml:space="preserve"><value>Doubles</value></data>
+  <data name="Prism.History.OneBadge" xml:space="preserve"><value>{0} badge · {1} played</value></data>
+  <data name="Prism.Lookup.MorningSlots" xml:space="preserve"><value>Morning slots</value></data>
+  <data name="Prism.Lookup.RainSlots" xml:space="preserve"><value>Rain slots</value></data>
+  <data name="Prism.Lookup.CaughtTogether" xml:space="preserve"><value>Caught together</value></data>
+  <data name="Prism.Lookup.HighestSeen" xml:space="preserve"><value>Highest seen Lv. {0}</value></data>
+  <data name="Prism.Lookup.DaySlots" xml:space="preserve"><value>Daytime slots</value></data>
+  <data name="Prism.Lookup.NightSlots" xml:space="preserve"><value>Night slots</value></data>
+  <data name="Prism.Lookup.GrassSlots" xml:space="preserve"><value>Grass slots</value></data>
+  <data name="Prism.Lookup.WaterSlots" xml:space="preserve"><value>Water slots</value></data>
+  <data name="Prism.Lookup.Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Prism.Lookup.FusionSlot" xml:space="preserve"><value>Fusion slot</value></data>
+  <data name="Prism.History.Position" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Prism.Tools.SearchNames" xml:space="preserve"><value>Search by name</value></data>
+  <data name="Prism.Research.FusionDetails" xml:space="preserve"><value>Fusion details</value></data>
+  <data name="Prism.Research.ChooseUnfused" xml:space="preserve"><value>Choose an unfused Pokémon</value></data>
+  <data name="Prism.Research.MatchCount" xml:space="preserve"><value>{0} matches</value></data>
+  <data name="Prism.Research.Line" xml:space="preserve"><value>Evolution line</value></data>
+  <data name="Prism.Research.From" xml:space="preserve"><value>Evolves from</value></data>
+  <data name="Prism.Research.Into" xml:space="preserve"><value>Evolves into</value></data>
+  <data name="Prism.Update.Offer" xml:space="preserve"><value>Ironmon update available</value></data>
+  <data name="Prism.Update.TestOffer" xml:space="preserve"><value>Ironmon update</value></data>
+  <data name="Prism.Update.Restores" xml:space="preserve"><value>Recovery restores your previous installation.</value></data>
+  <data name="Prism.Update.RestoreWarning" xml:space="preserve"><value>Save first. Recovery closes the game and tracker, then reopens the tracker.</value></data>
+  <data name="Prism.Update.Outside" xml:space="preserve"><value>To update, open the tracker from your game folder.</value></data>
+  <data name="Prism.Update.First" xml:space="preserve"><value>Finish your run first. The game and tracker will close. Initial setup may take longer.</value></data>
+  <data name="Prism.Update.Combined" xml:space="preserve"><value>Finish your run first. The game and tracker will close.</value></data>
+  <data name="Prism.Update.Amount" xml:space="preserve"><value>{0} of {1} MiB</value></data>
+  <data name="Prism.Update.Downloading" xml:space="preserve"><value>Downloading update</value></data>
+  <data name="Prism.Update.Today" xml:space="preserve"><value>Last checked today at {0}</value></data>
+  <data name="Prism.Update.CheckFailed" xml:space="preserve"><value>Can’t reach the update service</value></data>
+  <data name="Prism.Research.Related" xml:space="preserve"><value>Related Pokémon</value></data>
+  <data name="Prism.Research.FusionsWith" xml:space="preserve"><value>Fusions with {0}</value></data>
+  <data name="Prism.Am.Replaced" xml:space="preserve"><value>Replaced</value></data>
+  <data name="Prism.Research.Level" xml:space="preserve"><value>Level</value></data>
+  <data name="Prism.Research.Gender" xml:space="preserve"><value>Gender</value></data>
+  <data name="Prism.Research.HeldItem" xml:space="preserve"><value>Held item</value></data>
+  <data name="Prism.Research.PokemonId" xml:space="preserve"><value>Pokémon ID</value></data>
+  <data name="Prism.Research.CurrentAbility" xml:space="preserve"><value>Current ability</value></data>
+  <data name="Prism.Research.AbilityId" xml:space="preserve"><value>Ability ID</value></data>
+  <data name="Prism.Research.Source" xml:space="preserve"><value>Source: {0}</value></data>
+  <data name="Prism.Research.TableSlot" xml:space="preserve"><value>{0} #{1}</value></data>
+  <data name="Prism.Research.IdentityHeading" xml:space="preserve"><value>{0} · Identity</value></data>
+  <data name="Prism.Stats.Original" xml:space="preserve"><value>Base game</value></data>
+  <data name="Prism.Stats.Generated" xml:space="preserve"><value>This run</value></data>
+  <data name="Prism.Stats.Delta" xml:space="preserve"><value>Change</value></data>
+  <data name="Prism.Stats.GeneratedBars" xml:space="preserve"><value>Bars</value></data>
+  <data name="Prism.Stats.DeltaBars" xml:space="preserve"><value>Changes</value></data>
+  <data name="Prism.Stats.Value" xml:space="preserve"><value>Value</value></data>
+  <data name="Prism.Stats.Direction" xml:space="preserve"><value>Lower · Higher</value></data>
+  <data name="Prism.Stats.Raw" xml:space="preserve"><value>Raw</value></data>
+  <data name="Prism.Stats.Range" xml:space="preserve"><value>Effective IVs range from 0 to 31.</value></data>
+  <data name="Prism.Stats.Recorded" xml:space="preserve"><value>{0} · Recorded IVs</value></data>
+  <data name="Prism.Stats.Individual" xml:space="preserve"><value>Individual values</value></data>
+  <data name="Prism.Stats.Explanation" xml:space="preserve"><value>An IV ranges from 0 to 31. Raw shows the recorded value. Effective shows the value used to calculate the stat after any changes.</value></data>
+  <data name="Prism.Stats.BaseHelp" xml:space="preserve"><value>Base game shows the original stats. This run shows the stats for this Pokémon in the selected run. Change is the difference between them.</value></data>
+  <data name="Prism.Stats.SPA" xml:space="preserve"><value>Sp. Atk</value></data>
+  <data name="Prism.Stats.SPD" xml:space="preserve"><value>Sp. Def</value></data>
+  <data name="Prism.Stats.ATK" xml:space="preserve"><value>Attack</value></data>
+  <data name="Prism.Stats.DEF" xml:space="preserve"><value>Defense</value></data>
+  <data name="Prism.Stats.SPE" xml:space="preserve"><value>Speed</value></data>
+  <data name="Prism.Stats.HP" xml:space="preserve"><value>HP</value></data>
+  <data name="Prism.Lookup.OutOf" xml:space="preserve"><value>/ {0}</value></data>
+  <data name="Prism.Research.AllMaterials" xml:space="preserve"><value>All {0}</value></data>
+  <data name="Prism.Research.SearchAllMaterials" xml:space="preserve"><value>Search all {0} by name or ID</value></data>
+  <data name="Prism.Research.MaterialMatches" xml:space="preserve"><value>{0} matches · {1} total</value></data>
+  <data name="Prism.Candidates.Rules" xml:space="preserve"><value>Evolution rules</value></data>
+  <data name="Prism.Candidates.None" xml:space="preserve"><value>No further evolution</value></data>
+  <data name="Prism.Candidates.Hint" xml:space="preserve"><value>Candidates are possible results in this run.</value></data>
+  <data name="Prism.Research.MoveSources" xml:space="preserve"><value>Move sources</value></data>
+  <data name="Prism.Research.AbilitySources" xml:space="preserve"><value>Ability sources</value></data>
+  <data name="Prism.Research.DisplayedPart" xml:space="preserve"><value>Displayed {0}</value></data>
+  <data name="Prism.Research.HideDetails" xml:space="preserve"><value>Hide details</value></data>
+  <data name="Prism.Research.NormalSlots" xml:space="preserve"><value>Normal slots</value></data>
+  <data name="Prism.Research.HiddenSlots" xml:space="preserve"><value>Hidden slots</value></data>
+  <data name="Prism.Research.WildSlot" xml:space="preserve"><value>Wild slot</value></data>
+  <data name="Prism.Research.ChanceFusion" xml:space="preserve"><value>Chance fusion</value></data>
 </root>

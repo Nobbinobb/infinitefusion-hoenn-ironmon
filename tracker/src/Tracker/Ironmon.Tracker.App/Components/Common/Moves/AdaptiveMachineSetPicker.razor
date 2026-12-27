@@ -9,6 +9,10 @@
                 {
                     <small>@Text["Prism.Am.Reward"]</small>
                 }
+                @if (selected && Replaced)
+                {
+                    <small class="am-replaced">@Text["Prism.Am.Replaced"]</small>
+                }
                 @if (!Replacement && !selected)
                 {
                     <span class="am-set-preview">

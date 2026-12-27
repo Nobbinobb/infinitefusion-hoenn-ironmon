@@ -53,6 +53,12 @@ public partial class BattleIdentityPanel
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the condition tags grouped next to the opponent's name.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Conditions { get; set; }
+
+    /// <summary>
     /// Gets or sets the heading identifying the Pokémon's role or transformation.
     /// </summary>
     [Parameter]

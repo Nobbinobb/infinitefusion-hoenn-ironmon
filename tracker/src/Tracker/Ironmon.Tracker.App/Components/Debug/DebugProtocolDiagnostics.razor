@@ -1,6 +1,6 @@
 <article class="debug-protocol" aria-label="@Text["Debug.Protocol.TrackerProtocolDiagnostics"]">
     <div class="tools-protocol-actions">
-        <button type="button" class="tracker-base-button" @onclick="Refresh"><UiIcon Kind="UiIconKind.Reset" />@Text["Debug.Protocol.Refresh"]</button>
+        <button type="button" class="tracker-base-button" @onclick="Refresh"><UiIcon Kind="UiIconKind.Refresh" />@Text["Debug.Protocol.Refresh"]</button>
         @if (HasAnyDiagnosticGroup)
         {
             <button type="button" class="tracker-base-button" @onclick="CopyReportAsync"><UiIcon Kind="UiIconKind.Copy" />@Text["Debug.Protocol.CopyReport"]</button>
@@ -43,13 +43,13 @@
         <section class="tools-history" aria-label="@Text["Debug.Protocol.ConnectionAndProtocolHistory"]">
             <header class="tools-history-heading">
                 <h3>@Text["Debug.Protocol.ConnectionAndProtocolHistoryHeading"]</h3>
-                <span class="tools-entry-count">@Text["Redesign.Tools.Retained", _entries.Count]</span>
+                <span class="tools-entry-count" aria-label="@Text["Redesign.Tools.Retained", _entries.Count]">@_entries.Count / @Ironmon.Tracker.Connection.Diagnostics.TrackerDiagnosticConstants.EntryLimit</span>
                 <button type="button" class="tools-text-button tools-danger" disabled="@(_entries.Count == 0 && _lastProtocolError is null)" @onclick="RequestClear"><UiIcon Kind="UiIconKind.Trash" />@Text["Debug.Protocol.ClearHistory"]</button>
             </header>
             <div class="prism-log-actions">
                 <button type="button" class="tracker-base-button" role="switch" aria-checked="@(HeartbeatBlocked ? "true" : "false")" @onclick="() => ChangeFilter(RunManagementProtocol.HeartbeatEvent, !HeartbeatBlocked)">@Text["Prism.Protocol.Heartbeat"]</button>
-                <button type="button" class="tracker-base-button" @onclick="OpenFilter">@Text["Prism.Protocol.Blacklist", Diagnostics.BlockedEvents.Count]</button>
-                <button type="button" class="tracker-base-button" aria-pressed="@(_paused ? "true" : "false")" @onclick="TogglePause">@Text[_paused ? "Prism.Protocol.Resume" : "Prism.Protocol.Pause"]</button>
+                <button type="button" class="tracker-base-button" @onclick="OpenFilter"><UiIcon Kind="UiIconKind.Filter" />@(Diagnostics.BlockedEvents.Count == 0 ? Text["Prism.Protocol.BlacklistEmpty"] : Text["Prism.Protocol.Blacklist", Diagnostics.BlockedEvents.Count])</button>
+                <button type="button" class="tracker-base-button" aria-pressed="@(_paused ? "true" : "false")" @onclick="TogglePause">@if (!_paused) { <UiIcon Kind="UiIconKind.Pause" /> }@Text[_paused ? "Prism.Protocol.Resume" : "Prism.Protocol.Pause"]</button>
             </div>
             @if (Diagnostics.BlacklistPersistenceFailed)
             {
@@ -95,7 +95,7 @@
                     <ExpandableSection @key="entry">
                         <HeadingContent>
                             <strong class="tools-entry-name">@entry.Name</strong>
-                            <span class="tools-entry-meta"><span class="tools-direction" data-direction="@entry.Direction">@GetDirectionText(entry.Direction)</span><span>·</span><time>@entry.Timestamp.ToLocalTime().ToString(_timeFormat, CultureInfo.InvariantCulture)</time></span>
+                            <span class="tools-entry-meta"><span class="tools-direction" data-direction="@entry.Direction"><UiIcon Kind="UiIconKind.ArrowUpRight" />@GetDirectionText(entry.Direction)</span><time>@entry.Timestamp.ToLocalTime().ToString(_timeFormat, CultureInfo.InvariantCulture)</time></span>
                         </HeadingContent>
                         <Actions><button type="button" class="tools-text-button" aria-label="@Text["Redesign.Tools.CopyEntry", entry.Name]" @onclick="() => CopyEntryAsync(entry)" @onclick:stopPropagation="true" @onclick:preventDefault="true"><UiIcon Kind="UiIconKind.Copy" /></button></Actions>
                         <ChildContent><pre class="tools-raw-value">@entry.RawValue</pre></ChildContent>

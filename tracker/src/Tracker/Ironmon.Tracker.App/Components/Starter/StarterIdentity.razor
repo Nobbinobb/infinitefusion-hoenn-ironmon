@@ -1,0 +1,19 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+<section class="starter-identity">
+    <h3>@Name @if (BaseStatTotal is > 0) { <small>BST <b>@BaseStatTotal</b></small> }</h3>
+    @if (LocalSpriteComponentsLoader.Load(GameRoot, SpritePath) is { } components)
+    {
+        <div class="starter-components">
+            @foreach (var part in new[] { components.Head, components.Body })
+            {
+                <div>
+                    <PokemonSprite FromStarter="true" GameRoot="@GameRoot" SpritePath="@part.SpritePath" Types="@part.Types" BaseStatTotal="@part.BaseStatTotal" Label="@part.Name" Size="48" FitVisibleBounds="true" />
+                    <small>@Text[part == components.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]</small>
+                    <strong>@part.Name</strong>
+                    @if (part.BaseStatTotal is > 0) { <span>BST <b>@part.BaseStatTotal</b></span> }
+                </div>
+            }
+        </div>
+    }
+</section>

@@ -7,10 +7,13 @@
     </header>
     @if (!HasActiveRun())
     {
-        <div class="tracker-base-lookup-state"><UiIcon Kind="UiIconKind.Circle" /><h3>@Text["Lookup.Live.NoActiveRun"]</h3><p>@Text["Lookup.Live.NoActiveRunDescription"]</p>
+        <div class="tracker-base-lookup-state">
+            <span class="lookup-emblem"><LookupBookIcon /></span>
+            <h3>@Text["Lookup.Live.NoActiveRun"]</h3>
+            <p>@Text["Lookup.Live.NoActiveRunDescription"]</p>
             @if (MainMenuRequested.HasDelegate)
             {
-                <button class="tracker-base-button tracker-base-primary" type="button" @onclick="MainMenuRequested">@Text["Prism.Lookup.Menu"]</button>
+                <button class="tracker-base-button tracker-base-primary" type="button" @onclick="MainMenuRequested"><UiIcon Kind="UiIconKind.Home" />@Text["Prism.Lookup.Menu"]</button>
             }
         </div>
     }
@@ -37,11 +40,14 @@
                             @foreach (PlayerPokemonSnapshot member in team.Members)
                             {
                                 <button type="button" class="tracker-base-button" aria-pressed="@(!UseBothRunners && (SelectedMemberId ?? team.Members[0].MemberId) == member.MemberId ? "true" : "false")" disabled="@(member.MemberId is null)" @onclick="() => SelectCoverageSourceAsync(member.MemberId)">
-                                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="36" Interactive="false" FitVisibleBounds="true" />
+                                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="40" Interactive="false" FitVisibleBounds="true" />
                                     @RosterMemberLabel.Format(team, member, Text)
                                 </button>
                             }
-                            <button type="button" class="tracker-base-button" aria-pressed="@(UseBothRunners ? "true" : "false")" @onclick="() => SelectCoverageSourceAsync(_bothRunners)">@Text["Lookup.Coverage.BothPokemon"]</button>
+                            <button type="button" class="tracker-base-button" aria-pressed="@(UseBothRunners ? "true" : "false")" @onclick="() => SelectCoverageSourceAsync(_bothRunners)">
+                                <UiIcon Kind="UiIconKind.Team" />
+                                @Text["Lookup.Coverage.BothPokemon"]
+                            </button>
                         </div>
                         <label class="coverage-runner-picker">
                             <span>@Text["Lookup.Coverage.MovesFrom"]</span>

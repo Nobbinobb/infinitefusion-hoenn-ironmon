@@ -24,4 +24,10 @@ public partial class DiagnosticCapabilityList
     /// </summary>
     [Parameter]
     public bool Included { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether to mark inactive signed permissions with a dash.
+    /// </summary>
+    [Parameter]
+    public bool Expired { get; set; }
 }

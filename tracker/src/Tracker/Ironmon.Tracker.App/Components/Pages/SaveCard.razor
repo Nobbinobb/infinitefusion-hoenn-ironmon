@@ -2,25 +2,26 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 
 <section class="save-card" aria-label="@Slot.Slot">
-    <SceneFrame Types="Slot.LeadTypes" Class="save-landscape">
+    <SceneFrame Types="Slot.LeadTypes" Class="save-landscape" FullScene="true">
         @if (ShowRules && Slot.Rules is not null)
         {
             <RunRules Rules="Slot.Rules" />
         }
         else if (Slot.LeadName is not null)
         {
-            <PokemonSprite GameRoot="@GameRoot" SpritePath="@Slot.LeadSpritePath" Types="@Slot.LeadTypes" Label="@Slot.LeadName" Size="186" FitVisibleBounds="true" />
+            <PokemonSprite GameRoot="@GameRoot" SpritePath="@Slot.LeadSpritePath" Types="@Slot.LeadTypes" Label="@Slot.LeadName" Size="198" FitVisibleBounds="true" />
         }
         @if (Slot.Rules is not null)
         {
-            <button type="button" class="prism-button show-rules" aria-expanded="@(ShowRules ? "true" : "false")" @onclick="() => ShowRulesChanged.InvokeAsync(!ShowRules)"><UiIcon Kind="UiIconKind.Files" />@Text["Prism.Rules"]<UiIcon Kind="UiIconKind.ChevronDown" /></button>
+            <button type="button" class="prism-button show-rules" aria-expanded="@(ShowRules ? "true" : "false")" @onclick="() => ShowRulesChanged.InvokeAsync(!ShowRules)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12H9m6-4H9m-5 2a2 2 0 0 1-2-2V6a3 3 0 0 1 6 0v12a3 3 0 0 0 6 0v-1h8v1a3 3 0 0 1-3 3h-8M5 3h11a3 3 0 0 1 3 3v11" /></svg>@Text["Prism.Rules"]<UiIcon Kind="@(ShowRules ? UiIconKind.ChevronDown : UiIconKind.ChevronUp)" /></button>
         }
     </SceneFrame>
     <h2>@(Slot.AttemptNumber is int run ? Text["Prism.Run", run].Value : Slot.Slot)
-        @if (Latest) { <small>@Text["Prism.Saved"]</small> }
+        @if (Latest) { <small><UiIcon Kind="UiIconKind.Clock" />@Text["Prism.Saved"]</small> }
     </h2>
     <div class="save-facts">
-        <span><UiIcon Kind="UiIconKind.Circle" />@Slot.Trainer</span><span><UiIcon Kind="UiIconKind.Map" />@Slot.Location</span>
+        @if (!string.IsNullOrWhiteSpace(Slot.Trainer)) { <span><UiIcon Kind="UiIconKind.Person" />@Slot.Trainer</span> }
+        @if (!string.IsNullOrWhiteSpace(Slot.Location)) { <span><UiIcon Kind="UiIconKind.Pin" />@Slot.Location</span> }
         @if (Slot.PlaySeconds is long seconds)
         {
             <span><UiIcon Kind="UiIconKind.Clock" />@FormatPlayTime(seconds)</span>
@@ -29,14 +30,15 @@
     <div class="save-lead">
         @if (Slot.LeadName is not null)
         {
-            <div><strong>@Slot.LeadName</strong> @Text["Player.Card.LevelValue", Slot.LeadLevel ?? 0]
+            <div><strong>@Slot.LeadName</strong>
+                @if (Slot.LeadLevel is int level) { <small>@Text["Player.Card.LevelValue", level]</small> }
                 @foreach (string type in Slot.LeadTypes)
                 {
                     <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
                 }
             </div>
         }
-        @if (Slot.BadgeFlags is not null) { <GymBadgeProgress GameRoot="@GameRoot" Badges="@Slot.BadgeFlags" /> }
+        @if (Slot.BadgeFlags is not null) { <GymBadgeProgress FullHeading="true" GameRoot="@GameRoot" Badges="@Slot.BadgeFlags" /> }
         else { <span><UiIcon Kind="UiIconKind.Award" /> @Slot.Badges / 8</span> }
     </div>
 </section>

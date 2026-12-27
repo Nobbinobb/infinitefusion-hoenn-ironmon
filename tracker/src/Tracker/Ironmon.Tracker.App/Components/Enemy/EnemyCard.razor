@@ -12,12 +12,14 @@
                 <Content Context="enemy">
                     <span class="slot-number">@EnemyNumber(enemy)</span>
                     <strong title="@enemy.SpeciesName">@enemy.SpeciesName</strong>
-                    <small>@Text["Enemy.Card.EnemyNumber", EnemyNumber(enemy)] · @Text["Enemy.Card.LevelValue", enemy.Level]
-                        @if (enemy.CatchChancePercent is double chance)
-                        {
-                            <span class="tracker-base-catch">@Text["Enemy.Card.PokeBall"] @FormatCatchChance(chance)</span>
-                        }
-                    </small>
+                    <small>@Text["Enemy.Card.EnemyNumber", EnemyNumber(enemy)] · @Text["Enemy.Card.LevelValue", enemy.Level]</small>
+                    @if (enemy.CatchChancePercent is double chance)
+                    {
+                        <span class="tracker-base-catch" title="@Text["Enemy.Card.PokeBall"]">
+                            <PokemonSprite GameRoot="@GameRoot" SpritePath="Graphics/Items/POKEBALL.png" Size="22" Label="@Text["Enemy.Card.PokeBall"]" Interactive="false" />
+                            <span class="tracker-sr-only">@Text["Enemy.Card.PokeBall"]</span>@FormatCatchChance(chance)
+                        </span>
+                    }
                 </Content>
             </BattleSlotSelector>
         }
@@ -26,9 +28,19 @@
             <div class="tracker-base-catch">@Text["Enemy.Card.PokeBall"] <strong>@FormatCatchChance(chance)</strong></div>
         }
     </Selector>
+    <Conditions><ConditionBadges Status="@SelectedEnemy?.Status" Confused="@(SelectedEnemy?.Confused == true)" /></Conditions>
     <Facts>
             <button type="button" disabled="@(GetAbilities().Count == 0)" @onclick="OpenAbilities"><span>@Text["Enemy.Card.Ability"]</span><strong>@GetFirstAbilityName() @if (GetAbilities().Count > 1) { <em>+@(GetAbilities().Count - 1)</em> }</strong></button>
-            <div class="tracker-base-hidden-detail"><span>@Text["Enemy.Card.Item"]</span><strong>@(SelectedEnemy is null ? "--" : Text["Enemy.Card.Hidden"])</strong></div>
+            <div class="tracker-base-hidden-detail">
+                <span>@Text["Enemy.Card.Item"]</span>
+                <strong>
+                    @if (SelectedEnemy is not null)
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3l18 18M9 5C16 3 21 9 23 12l-3 4M6 6Q3 8 1 12q7 11 17 6M10 10a3 3 0 0 0 4 4" /></svg>
+                    }
+                    @(SelectedEnemy is null ? "—" : Text["Enemy.Card.Hidden"])
+                </strong>
+            </div>
             <div class="tracker-base-hidden-detail"><span>@Text["Enemy.Card.Highest"]</span><strong>@FormatHighestLevel()</strong></div>
     </Facts>
     <Health>
@@ -37,7 +49,6 @@
             {
                 <span class="tracker-sr-only">@Text["Enemy.Card.StatusHidden"]</span>
             }
-            <ConditionBadges Status="@SelectedEnemy?.Status" Confused="@(SelectedEnemy?.Confused == true)" />
         </HealthBar>
     </Health>
     <Stats><EnemyStatNotes Enemy="@SelectedEnemy" /></Stats>
@@ -54,7 +65,7 @@
 }
 @if (_abilitiesOpen)
 {
-    <ModalDialog Title="@(GetAbilities().Count == 1 ? GetFirstAbilityName() : Text["Redesign.Enemy.ObservedAbilities"])" Eyebrow="@GetName()" Closed="CloseAbilities">
+    <ModalDialog Class="battle-fact" Title="@(GetAbilities().Count == 1 ? GetFirstAbilityName() : Text["Redesign.Enemy.ObservedAbilities"])" Eyebrow="@GetName()" Closed="CloseAbilities">
         @foreach (AbilitySnapshot ability in GetAbilities())
         {
             <section class="tracker-base-ability-entry">

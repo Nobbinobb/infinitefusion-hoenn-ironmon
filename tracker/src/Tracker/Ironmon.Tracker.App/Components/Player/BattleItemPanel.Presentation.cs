@@ -22,6 +22,24 @@ public partial class BattleItemPanel
     private const string _previewFormat = "--recovery:{0:0.##}%";
 
     /// <summary>
+    /// Gets the nominal stage boost of a standard X item under the bundled generation-five rules.
+    /// </summary>
+    /// <param name="item">The visible inventory stack.</param>
+    /// <returns>The item strength before battle modifiers, or null for other effects.</returns>
+    private static int? StatBoost(BattleItemSnapshot item)
+    {
+        if (item.Category != BattleItemCategory.CombatStat || item.Unavailable is not null || item.Id.Length == 0)
+            return null;
+
+        bool numbered = item.Id[^1] is '2' or '3' or '6';
+        string name = numbered ? item.Id[..^1] : item.Id;
+        if (name is not ("XATTACK" or "XDEFENSE" or "XDEFEND" or "XSPATK" or "XSPECIAL" or "XSPDEF" or "XSPEED" or "XACCURACY"))
+            return null;
+
+        return numbered ? item.Id[^1] - '0' : 1;
+    }
+
+    /// <summary>
     /// Gets whether the selected item uses an enemy target.
     /// </summary>
     private bool IsThrow => SelectedItem is { PokeBall: true } or { RequiresOpponent: true };
@@ -53,7 +71,7 @@ public partial class BattleItemPanel
             if (SelectedItem is not { } item)
                 return Text["Player.Items.NoItems"];
 
-            if (!CanAct)
+            if (!CanAct || item.Unavailable == _trainer)
                 return Text["Player.Items.Unavailable"];
 
             if (item.Unavailable is not null)

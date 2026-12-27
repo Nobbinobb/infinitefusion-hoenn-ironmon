@@ -22,7 +22,13 @@
         </SceneFrame>
         <SeedTokenExportPanel RecipeProvider="ExportRecipeAsync" SourceName="@SourceName" Title="@Text["Seeds.Export.Title"]" Description="@Text["Prism.Seed.Export"]" Disabled="@(OperationLocked || !CanUseActiveRun)" BusyChanged="HandleExportBusyChanged" />
         <ContentSection Title="@Text["Seeds.Import.Title"]" Icon="UiIconKind.Download" Class="prism-import-seed">
-            <p>@Text["Prism.Seed.Import"]</p>
+            @if (ImportHelp is { Length: > 0 } importHelp)
+            {
+                <p>@importHelp[0]@if (importHelp.Length == 2)
+                    {
+                        <strong>@SeedTokenConstants.FileExtension</strong>@importHelp[1]
+                    }</p>
+            }
             <textarea class="tracker-base-seed-token" value="@_importToken" @oninput="UpdateImportToken" rows="4" maxlength="@SeedTokenConstants.MaximumTokenLength" placeholder="@Text["Prism.Seed.Placeholder"]" aria-label="@Text["Seeds.Import.Placeholder"]" spellcheck="false" disabled="@OperationLocked"></textarea>
             <div class="prism-seed-actions pair">
                 <button type="button" disabled="@OperationLocked" @onclick="LoadImportFileAsync"><UiIcon Kind="UiIconKind.FolderOpen" />@Text["Seeds.Import.LoadFile"]</button>
@@ -30,7 +36,7 @@
             </div>
             @if (_validatedToken is null && !string.IsNullOrWhiteSpace(_operationMessage))
             {
-                <p class="prism-seed-message @(_operationSucceeded ? "success" : "error")" role="status">@_operationMessage</p>
+                <p class="prism-seed-message @(_operationSucceeded ? "success" : "error")" role="status"><UiIcon Kind="@(_operationSucceeded ? UiIconKind.FileCheck : UiIconKind.CircleAlert)" />@_operationMessage</p>
             }
             else
             {
@@ -46,19 +52,19 @@
         <dl class="prism-seed-details">
             <div><dt>@Text["Seeds.Details.Seed"]</dt><dd>@_validatedToken.Seed</dd></div>
             <div><dt>@Text["Common.RunFormat.Label"]</dt><dd>@(_validatedToken.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles ? Text["Common.RunFormat.ExperimentalDoubles"] : Text["Common.RunFormat.Singles"])</dd></div>
-            <div><dt>@Text["Seeds.Details.Mode"]</dt><dd>@_validatedToken.DataMode</dd></div>
+            <div><dt>@Text["Seeds.Details.Mode"]</dt><dd>@CultureInfo.CurrentCulture.TextInfo.ToTitleCase(_validatedToken.DataMode)</dd></div>
             <div><dt>@Text["Seeds.Details.GameVersion"]</dt><dd>@_validatedToken.GameVersion</dd></div>
             <div><dt>@Text["Seeds.Details.IronmonVersion"]</dt><dd>@_validatedToken.IronmonVersion</dd></div>
         </dl>
         <p>@Text["Redesign.Seeds.CompatibilityNote"]</p>
-        <div class="prism-seed-warning"><UiIcon Kind="UiIconKind.Info" /><div><strong>@_reviewWarning</strong><p>@Text["Seeds.Confirm.Warning"]</p></div></div>
+        <div class="prism-seed-warning"><UiIcon Kind="UiIconKind.Warning" /><div><strong>@_reviewWarning</strong><p>@Text["Seeds.Confirm.Warning"]</p></div></div>
         @if (!CanUseActiveRun || !SameAttempt)
         {
-            <p class="prism-seed-message error" role="status">@(!CanUseActiveRun ? Text["Seeds.State.UnavailableDescription"] : Text["Prism.Seed.Changed"])</p>
+            <p class="prism-seed-message error" role="status"><UiIcon Kind="UiIconKind.Warning" />@(!CanUseActiveRun ? Text["Seeds.State.UnavailableDescription"] : Text["Prism.Seed.Changed"])</p>
         }
         else if (!_operationSucceeded && !string.IsNullOrWhiteSpace(_operationMessage))
         {
-            <p class="prism-seed-message error" role="status">@_operationMessage</p>
+            <p class="prism-seed-message error" role="status"><UiIcon Kind="UiIconKind.Warning" />@_operationMessage</p>
         }
         <div class="prism-seed-actions confirm">
             <button type="button" disabled="@OperationLocked" data-initial-focus @onclick="CloseImportDialog">@Text["Settings.Sprites.Cancel"]</button>

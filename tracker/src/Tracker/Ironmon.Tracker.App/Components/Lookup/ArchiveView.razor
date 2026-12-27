@@ -5,7 +5,7 @@
 <SectionContent SectionName="archive-navigation">
     @if (BackRequested.HasDelegate)
     {
-        <button type="button" class="prism-history-back" aria-label="@Text["Prism.Back"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+        <button type="button" class="prism-history-back" aria-label="@Text["Prism.Back"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
     }
     <h2 class="prism-history-title">@Text["Prism.History.Title"]</h2>
     <ArchiveRunPicker Recipes="_recipes" GameRoot="@GameRoot" SelectedRecipe="GetSelectedRecipe()" HistorySelected="_showHistory" RunSelected="SelectRun" HistoryRequested="ShowHistory" />
@@ -28,11 +28,11 @@
             else
             {
                 <div class="tracker-base-archive-run-actions">
-                    <ArchiveRunEntry Recipe="selectedRecipe" />
+                    <ArchiveRunEntry Recipe="selectedRecipe" Summary="true" />
                     <div class="am-archive-actions">
                         @if (selectedRecipe.Configuration.RunFormat == RunManagementProtocol.ExperimentalDoubles && selectedRecipe.AdaptiveMachineSets is not null)
                         {
-                            <button class="am-action" type="button" @onclick="OpenAdaptiveMachineSets">@Text["AdaptiveMachines.Title"]</button>
+                            <button class="am-action" type="button" @onclick="OpenAdaptiveMachineSets"><img src="icons/AdaptiveMachines.svg" width="18" height="18" alt="" />@Text["AdaptiveMachines.Title"]</button>
                         }
                         <SeedTokenExportPanel @key="selectedRecipe.RunId" Recipe="selectedRecipe" Title="@Text["Seeds.ArchiveExport.Title"]" Description="@Text["Seeds.ArchiveExport.Description"]" Compact="true" />
                     </div>
@@ -64,6 +64,6 @@
     }
     else if (!_showHistory)
     {
-        <div class="tracker-base-archive-empty"><UiIcon Kind="UiIconKind.Archive" /><h3>@Text["Archive.NoCompletedRun"]</h3><p>@Text["Archive.NoCompletedRunDescription"]</p></div>
+        <div class="tracker-base-archive-empty"><UiIcon Kind="UiIconKind.Archive" /><h3>@Text["Prism.History.Empty"]</h3><p>@Text["Prism.History.SelectHint"]</p></div>
     }
 </section>

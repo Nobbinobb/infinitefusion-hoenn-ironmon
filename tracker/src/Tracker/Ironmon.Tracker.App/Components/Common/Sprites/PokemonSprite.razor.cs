@@ -79,6 +79,12 @@ public partial class PokemonSprite
     public bool FitVisibleBounds { get; set; }
 
     /// <summary>
+    /// Gets or sets whether exiting the sprite viewer returns to starter selection.
+    /// </summary>
+    [Parameter]
+    public bool FromStarter { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the sprite opens its dialog, disabling interaction when embedded in another control.
     /// </summary>
     [Parameter]
@@ -121,6 +127,6 @@ public partial class PokemonSprite
     private void OpenDialog()
     {
         if (_spriteSource is not null)
-            Dialog.Open(_spriteSource, Label, EnlargedSize, GameRoot, SpritePath, types: Types, baseStatTotal: BaseStatTotal);
+            Dialog.Open(_spriteSource, Label, EnlargedSize, GameRoot, SpritePath, types: Types, baseStatTotal: BaseStatTotal, fromStarter: FromStarter);
     }
 }

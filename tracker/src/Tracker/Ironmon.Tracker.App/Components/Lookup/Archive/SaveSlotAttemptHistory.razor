@@ -11,17 +11,20 @@
                     <nav class="tracker-base-archive-file-tabs" role="tablist" aria-label="@Text["Archive.SaveSlots.Tabs"]" @onkeydown="HandleKeyDown">
                         @foreach (KeyValuePair<string, RunStatisticsPayload> slot in _slots)
                         {
-                            <button type="button" role="tab" @key="slot.Key" @ref="_buttons[slot.Key]" tabindex="@(IsSelected(slot.Key) ? 0 : -1)" aria-label="@slot.Key" aria-selected="@(IsSelected(slot.Key) ? "true" : "false")" @onclick="() => SelectSlot(slot.Key)">@GetTabLabel(slot.Key)</button>
+                            <button type="button" role="tab" @key="slot.Key" @ref="_buttons[slot.Key]" tabindex="@(IsSelected(slot.Key) ? 0 : -1)" aria-label="@slot.Key" aria-selected="@(IsSelected(slot.Key) ? "true" : "false")" @onclick="() => SelectSlot(slot.Key)">@FileLabel(slot.Key, _slots.Count)</button>
                         }
                         @if (UnidentifiedRecipes.Count > 0)
                         {
-                            <button type="button" role="tab" @ref="_buttons[string.Empty]" tabindex="@(_showUnassigned ? 0 : -1)" aria-selected="@(_showUnassigned ? "true" : "false")" @onclick="SelectUnassigned">@Text["Prism.History.Unassigned"]</button>
+                            <button type="button" role="tab" class="archive-unassigned" @ref="_buttons[string.Empty]" tabindex="@(_showUnassigned ? 0 : -1)" aria-selected="@(_showUnassigned ? "true" : "false")" @onclick="SelectUnassigned">@Text["Prism.History.Unassigned"]</button>
                         }
                     </nav>
                 }
                 @if (!_showUnassigned && GetSelectedStatistics() is RunStatisticsPayload statistics)
                 {
-                    <h3 class="prism-file-name">@_selection.SelectedSaveSlot</h3>
+                    @if (_slots.Count is 1 or > 4)
+                    {
+                        <h3 class="prism-file-name">@_selection.SelectedSaveSlot</h3>
+                    }
                     <div class="tracker-base-archive-counts" role="group" aria-label="@Text["Archive.SaveSlots.Title"]">
                         <div><strong>@statistics.AttemptsStarted</strong><small>@Text["Lookup.Statistics.Started"]</small></div>
                         <div class="tracker-base-archive-lost"><strong>@statistics.AttemptsLost</strong><small>@Text["Lookup.Statistics.Lost"]</small></div>
@@ -37,7 +40,8 @@
             @if (_slots.Count > 0 && UnidentifiedRecipes.Count > 0)
             {
                 <div hidden="@(!_showUnassigned)">
-                    <h3>@Text["Archive.Navigation.UnknownFile"]</h3>
+                    <h3 class="prism-file-name">@Text["Archive.Navigation.UnknownFile"]</h3>
+                    <h3>@Text["Redesign.Archive.ArchivedRuns"] <small>(@UnidentifiedRecipes.Count)</small></h3>
                     <ArchiveRunList Recipes="UnidentifiedRecipes" Page="_unassigned" GameRoot="@GameRoot" RunSelected="RunSelected" />
                 </div>
             }

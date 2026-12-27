@@ -43,17 +43,16 @@
 .encounter-strip .encounter-icon { background:#1f2949;border:var(--prism-line);width:32px;height:32px }
 .encounter-strip button:disabled,.encounter-actions button:disabled { opacity:.58 }
 .encounter-strip svg,.encounter-environments svg,.encounter-grid-head svg,.encounter-actions svg,.encounter-grid .tracker-base-lookup-party-link svg { width:16px;height:16px }
-.encounter-picks { background:#101733ce;gap:2px;padding:3px 4px;border-inline:var(--prism-line) }
-.encounter-strip + .encounter-picks { margin-top:4px;border-radius:12px 12px 0 0;border-top:var(--prism-line) }
-.encounter-picks:last-child { border-radius:0 0 12px 12px;border-bottom:var(--prism-line) }
-.encounter-picks:only-of-type { border-radius:12px }
+.encounter-options { margin-top:5px; background:#111a35c9; padding:3px; border-radius:13px; box-shadow:var(--prism-light); }
+.encounter-picks { gap:2px; }
+.encounter-picks + .encounter-picks { border-top:1px solid #acbeee30; margin-top:3px; padding-top:3px; }
 .encounter-picks button { padding:3px 2px;font-size:11px;flex:auto;min-width:0;min-height:34px }
 .encounter-picks button[aria-pressed=true],.encounter-environments button[aria-pressed=true] {
     color:#9af7e7;background:#335a6eaa;border-color:#76dfcc;
 }
 .encounter-rates b { width:110px;padding-inline-start:6px;color:#eff3ff;font-size:13px }
 .encounter-rates button { flex:1;flex-direction:column;font-size:13px;gap:2px }
-.encounter-rates small { font-size:10px;color:#afbddb }
+.prism .encounter-rates small { font-size:10px;color:#afbddb;text-transform:none;letter-spacing:normal }
 .encounter-environments { margin:7px 0;gap:6px;flex-wrap:wrap }
 .encounter-environments button { flex:auto;min-height:38px;border:var(--prism-line);background:#1b2445;font-size:13px }
 .encounter-environments:has(button:nth-child(5)) svg { display:none }
@@ -61,13 +60,13 @@
 .encounter-grid {
     --partner-space:0px;--boost-space:0px;--ban-space:0px;--chance-space:68px;
     --numbers:var(--partner-space) var(--chance-space) var(--boost-space) var(--ban-space) 27px;
-    overflow:hidden;border:var(--prism-line);border-radius:14px;
-    background:linear-gradient(125deg,#1d2748fa,#151d39eb);font-variant-numeric:tabular-nums;
+    overflow:hidden;border:0;border-radius:15px;box-shadow:var(--prism-light);
+    background:var(--prism-card);font-variant-numeric:tabular-nums;
 }
 .encounter-grid.weighted { --partner-space:54px }
 .encounter-grid.has-boost { --boost-space:39px }
 .encounter-grid.has-ban { --ban-space:39px }
-.encounter-grid:has(.tracker-base-lookup-fusion):not(.weighted) { --chance-space:0px }
+.encounter-grid:has(.tracker-base-lookup-fusion):not(.weighted,:has(.tracker-base-lookup-chance)) { --chance-space:0px }
 .encounter-grid-head {
     display:flex;min-height:39px;align-items:center;justify-content:end;background:#293558;
     color:#c0cef1;font-size:11px;font-weight:650;text-align:center;padding:3px;
@@ -87,7 +86,6 @@
     gap:0;align-items:center;min-height:55px;padding:3px;
     border:0;border-top:1px solid #6f80b044;border-radius:0;background:none;
 }
-.encounter-grid .tracker-base-lookup-entry[data-state=banned] { background:#d86d8220 }
 .encounter-grid .tracker-base-lookup-entry[data-state=boosted] { background:#67e7d013 }
 .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-copy { display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap;min-width:0 }
 .encounter-grid .tracker-base-lookup-copy>.encounter-species-actions,.encounter-grid .tracker-base-lookup-copy>strong,.encounter-grid .tracker-base-lookup-fusion-title {
@@ -109,18 +107,205 @@
 .encounter-grid [data-state=banned] .tracker-base-lookup-chance b { color:#ffa1aa }
 .encounter-grid [data-state=boosted] .tracker-base-lookup-chance b { color:#8bf4d9 }
 .encounter-grid .encounter-actions { grid-column:5/7;display:flex;gap:0;justify-content:space-around }
-.encounter-actions>* { width:34px;height:34px }
-.encounter-actions .encounter-boost { background:#73e8cd22;color:#91efdb;border-color:#73e8cd60 }
-.encounter-actions .encounter-ban { background:#f78c9820;color:#ffabb2;border-color:#f78c9855 }
-.encounter-actions .encounter-ban[aria-pressed=true] { background:#ffabb2;color:#211832 }
-.encounter-actions .encounter-boost[aria-pressed=true] { background:#80efd5;color:#121933 }
+.encounter-actions>* { width:34px;height:35px }
+.encounter-actions button { padding:0; border:0; border-radius:10px; }
+.encounter-actions button svg { stroke-width:2; }
+.encounter-actions .encounter-boost { background:#29455b;color:#a8f3e5;box-shadow:inset 0 0 0 1px #7fdfc45c }
+.encounter-actions .encounter-ban { background:#513147a8;color:#ffb6b5;box-shadow:inset 0 0 0 1px #f490955c }
+.encounter-actions .encounter-ban[aria-pressed=true] { background:#ffb1b1;color:#381b2b }
+.encounter-actions .encounter-boost[aria-pressed=true] { background:#8be8d5;color:#162941 }
 .encounter-actions .encounter-ban:disabled { color:#b0c1e3;background:#27314d;border-color:#53628d }
 .encounter-grid .lookup-catch-partner { grid-column:2/-1;margin:0;font-size:11px;min-height:22px;gap:4px }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner {
+    font-weight:550; color:#90ecdc; min-height:15px; padding:0; border:0;
+}
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner > .pokemon-sprite-host { display:none; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner strong { font-size:11px; color:#90ecdc; }
+.prism .encounter-grid .tracker-base-lookup-entry:not(.tracker-base-lookup-fusion):not([data-state]) .tracker-base-lookup-chance small,
+.prism .encounter-grid .tracker-base-lookup-entry > .tracker-base-lookup-battle-set > :is(header,.tracker-base-lookup-set-link) { display:none; }
+.prism .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-battle-set { margin:6px -3px -3px; border:0; border-radius:0; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner {
+    grid-column:1/-1;
+    min-height:54px;
+    padding:5px 12px;
+    border-top:var(--prism-line);
+    gap:10px;
+    font-size:13px;
+}
+.prism .encounter-grid .lookup-catch-partner .encounter-species-actions { flex:1; justify-content:space-between; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner strong { font-size:15px; }
+.prism .encounter-grid .tracker-base-lookup-entry:has(.encounter-slot) .encounter-slot small:last-child { text-transform:none; letter-spacing:0; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] { padding-top:10px; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .tracker-base-lookup-battle-set { border-left:3px solid #82ead9; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .tracker-base-lookup-battle-set .tracker-base-lookup-battle-move { min-height:42px; }
+.prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .tracker-base-lookup-battle-set .tracker-base-lookup-battle-moves { gap:7px; }
 .encounter-grid .lookup-catch-partner .tracker-base-lookup-party-link { height:22px;padding:0 4px }
 .encounter-grid .lookup-catch-partner .tracker-base-lookup-sprite { width:23px;height:23px;max-height:23px }
 .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-battle-set { grid-column:1/-1;margin:8px 4px }
 .prism .encounter-grid:has([data-expanded=true]) .tracker-base-lookup-entry[data-expanded=false] { display:none }
-.encounter-grid .encounter-all { margin:6px;min-height:34px }
+.encounter-grid .encounter-all { color:#95f0dc;min-height:34px }
+.encounter-grid .encounter-level { display:none }
+.encounter-grid .tracker-base-lookup-chance small { font-size:11px;letter-spacing:normal;text-transform:none }
+.encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-copy .tracker-base-lookup-party-link { top:14px }
+@media (min-width:420px) {
+    .prism .tracker-base-lookup-area:has(.encounter-conditions) .tracker-base-lookup-area-head {
+        grid-template-columns:75px minmax(0,1fr) 75px;
+    }
+    .prism .tracker-base-lookup-area:has(.encounter-strip [aria-expanded]) .tracker-base-lookup-area-head strong {
+        padding-bottom:21px;
+        line-height:22px;
+    }
+    .prism .tracker-base-lookup-area:has(.encounter-conditions) .prism-areas-back {
+        padding-inline:5px;
+        height:42px;
+    }
+    .encounter-strip {
+        position:relative;
+        margin-top:-46px;
+        min-height:46px;
+        padding:22px 82px 0;
+        pointer-events:none;
+    }
+    .encounter-strip button {
+        pointer-events:auto; border:0; padding:0 6px; min-height:21px; gap:6px;
+        color:#c3d6fa; font:620 13px/1.05 var(--prism-text-font);
+    }
+    .encounter-strip :is(.locked,[aria-expanded=true]) { color:#8be8d5; }
+    .encounter-strip:has([aria-expanded] + [aria-expanded]) { gap:3px; padding-inline:75px; }
+    .encounter-strip:has([aria-expanded] + [aria-expanded].locked) { gap:8px; }
+    .encounter-strip:has([aria-expanded] + [aria-expanded])::before {
+        content:""; order:1; height:14px; width:1px; background:#a7b9ef49;
+    }
+    .encounter-strip:has([aria-expanded] + [aria-expanded]) button[aria-expanded] { gap:3px; padding-inline:2px; }
+    .encounter-strip button[aria-expanded] + button[aria-expanded] { order:2; }
+    .encounter-strip svg, .encounter-picks svg { stroke-width:2; }
+    .encounter-strip .encounter-icon {
+        position:absolute;
+        right:0;
+        top:3px;
+        width:38px;
+        height:40px;
+        border-radius:11px;
+        background:var(--prism-card); border:0; box-shadow:var(--prism-light);
+    }
+    .encounter-strip .encounter-icon:has(+ .encounter-icon) { right:42px; }
+    .encounter-strip:has([aria-expanded] + [aria-expanded]) .encounter-icon { width:35px; }
+    .encounter-strip:has([aria-expanded] + [aria-expanded]) .encounter-icon:has(+ .encounter-icon) { right:38px; }
+    .encounter-picks { display:grid; }
+    .encounter-time { grid-template-columns:58px 1.15fr 1fr 1.21fr 1.1fr .9fr; }
+    .encounter-weather { grid-template-columns:58px repeat(7,1fr); }
+    .encounter-rates { grid-template-columns:min(128px,29%) repeat(5,1fr); gap:3px; }
+    .encounter-options .encounter-picks button {
+        padding:0; border:0; border-radius:9px; gap:2px; height:39px; min-height:39px; color:#bdcbea;
+        font:610 13px/1.1 var(--prism-text-font);
+    }
+    .encounter-options .encounter-picks button[aria-pressed=true] {
+        background:linear-gradient(120deg,#21495a,#253860); color:#a1f2de; box-shadow:inset 0 0 0 1px #83e1d3cb;
+    }
+    .encounter-options .encounter-picks button.paused { color:#ffda99; box-shadow:inset 0 0 0 1px #ffda9980; }
+    .encounter-rates b {
+        width:auto; padding-inline-start:9px; gap:7px; color:#eaf1ff;
+        font:630 14px/1 var(--prism-text-font);
+    }
+    .encounter-rates b svg { color:#cdb5ff; }
+    .encounter-options .encounter-rates button { font-size:14px; font-variant-numeric:tabular-nums; }
+    .prism .encounter-rates small { margin:0; font:550 11px/18px var(--prism-text-font); opacity:.9; color:inherit; }
+    .encounter-environments button { min-height:42px; border-radius:11px; font-size:14px; font-weight:600; }
+    .encounter-conditions:not(:has(.encounter-picks)) + .encounter-environments { margin:12px 0 10px; }
+    .encounter-conditions + .encounter-environments { gap:7px; }
+    .prism .tracker-base-area-lookup .encounter-environments button {
+        color:#d4def9; background:var(--prism-card); border:0; box-shadow:var(--prism-light);
+    }
+    .prism .tracker-base-area-lookup .encounter-environments button[aria-pressed=true] {
+        color:#b1fae8; background:linear-gradient(115deg,#23505e,#234568); box-shadow:inset 0 0 0 1.5px #8ae6d3;
+    }
+    .prism .tracker-base-area-lookup .encounter-environments button[aria-pressed=false] svg { color:#bbc9ef; }
+    .prism .encounter-grid.weighted .tracker-base-lookup-fusion {
+        padding-left:24px;
+        grid-template-columns:47px minmax(0,1fr) var(--numbers);
+        min-height:56px;
+    }
+    .prism .encounter-conditions:not(:has(.encounter-picks)) ~ section .encounter-grid.weighted .tracker-base-lookup-fusion {
+        min-height:68px;
+    }
+    .prism .encounter-grid.weighted .tracker-base-lookup-fusion::before {
+        position:absolute; left:5px; width:15px; height:15px;
+        content:""; background:#c8b3ff;
+        mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Ccircle cx='6' cy='5' r='3'/%3E%3Ccircle cx='18' cy='17' r='3'/%3E%3Cpath d='M6 8v14M6 10q0 7 9 7'/%3E%3C/svg%3E");
+    }
+    .encounter-grid.weighted .tracker-base-lookup-copy .encounter-pair-level { order:-1; font-size:10px; }
+    .encounter-grid.weighted .tracker-base-lookup-copy > .tracker-base-lookup-fusion-title { flex-basis:auto; }
+    .prism .encounter-grid.weighted .tracker-base-lookup-fusion-title > strong { color:#b6c4df; font-weight:500; }
+    .encounter-grid.weighted .tracker-base-lookup-copy { column-gap:3px; }
+    .encounter-grid.weighted .tracker-base-lookup-copy > p:not(.encounter-pair-level) { flex-basis:100%; }
+    .encounter-grid.weighted .tracker-base-lookup-fusion-title .encounter-species-toggle svg { position:absolute; right:calc(40px + var(--partner-space) + var(--chance-space) + var(--boost-space) + var(--ban-space)); }
+    .prism .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-mystery { width:32px; height:32px; font-size:17px; }
+    .encounter-grid-head .encounter-lists { background:#151e37; border-radius:9px; flex:none; margin-right:auto; }
+    .encounter-grid-head { padding:3.5px 6px; min-height:44px; }
+    .encounter-grid-head .encounter-lists button { height:32px; font-size:13px; font-weight:600; }
+    .encounter-grid-head .encounter-lists button:first-child { min-width:95px; }
+    .encounter-grid-head .encounter-lists button[aria-pressed=true] { font-weight:700; }
+    .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-chance { justify-items:center; align-self:center; gap:2px; }
+    .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-chance small { color:#d5e0ff; text-align:center; }
+    .prism .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-copy .tracker-base-lookup-party-link { top:calc(50% - 18px); }
+    .prism .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-sprite { width:44px; height:44px; max-width:44px; max-height:44px; }
+    .prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false] > .pokemon-sprite-host { justify-self:start; }
+    .prism .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-mystery { justify-self:start; margin-left:3px; background:#1b2445; }
+    .prism .encounter-method .tracker-base-loading-content:has(> .lookup-pager) {
+        display:flex; flex-direction:column; min-height:calc(100dvh - var(--encounter-space, 231px));
+    }
+    .prism .tracker-base-archive .encounter-method { --encounter-space:300px; }
+    .prism .encounter-conditions ~ .encounter-method { --encounter-space:232px; }
+    .prism .encounter-conditions:has(.encounter-picks) ~ .encounter-method { --encounter-space:273px; }
+    .prism .encounter-conditions:has(.encounter-picks + .encounter-picks) ~ .encounter-method { --encounter-space:320px; }
+    .prism .encounter-conditions:has(.encounter-picks) ~ section .encounter-grid .tracker-base-lookup-entry:has(.encounter-slot) { min-height:60px; }
+    .prism .encounter-method .lookup-pager { margin:auto 0 0; padding-top:10px; }
+    .prism .tracker-base-lookup .encounter-method .lookup-pager { padding-top:0; }
+    .encounter-grid .tracker-base-lookup-entry[data-state=banned] .tracker-base-lookup-chance small { color:#ffa1aa; }
+    .prism .encounter-grid:not(.weighted) .tracker-base-lookup-fusion:has(.encounter-pair-level) { min-height:68px; padding-left:28px; }
+    .prism .encounter-grid:not(.weighted) .tracker-base-lookup-fusion:has(.encounter-pair-level)::before { content:"⚭"; position:absolute; left:9px; color:#c8b3ff; font-size:18px; }
+    .encounter-grid:not(.weighted) .tracker-base-lookup-fusion .tracker-base-lookup-copy:has(.encounter-pair-level) {
+        display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:4px 0;
+    }
+    .encounter-grid:not(.weighted) .tracker-base-lookup-fusion .tracker-base-lookup-copy .encounter-pair-level {
+        grid-column:2;grid-row:1/3;text-align:center;font-size:13px;color:#e5edfe;
+    }
+    .encounter-grid .encounter-level { display:block }
+    .prism .encounter-grid .tracker-base-lookup-entry:has(.encounter-slot) {
+        padding-left:31px;
+        grid-template-columns:47px minmax(0,1fr) var(--numbers);
+        min-height:68px;
+    }
+    .prism .encounter-grid .tracker-base-lookup-entry .encounter-slot {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) 68px;
+        gap:3px 0;
+    }
+    .encounter-grid .encounter-slot > small:first-child { position:absolute;left:5px;top:26px;width:25px;text-align:center; }
+    .encounter-grid .encounter-slot > p { grid-column:2;grid-row:1;text-align:center;font-size:13px;color:#e5edfe }
+    .encounter-grid .encounter-slot > small:last-child { grid-column:1 }
+    .encounter-grid .encounter-slot .encounter-species-toggle { width:100%;justify-content:space-between;padding-right:6px }
+    .encounter-grid .encounter-slot .encounter-species-toggle strong { font-size:15px }
+    .encounter-grid .encounter-slot > strong { color:#b6c4df;font-weight:500; }
+    .prism .encounter-grid:has(.lookup-catch-partner) .tracker-base-lookup-entry:has(.lookup-catch-partner)[data-expanded=false] { padding-block:5px; }
+    .prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false]:has(.lookup-catch-partner) > .tracker-base-lookup-copy { margin-bottom:18px; }
+    .prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner {
+        position:absolute; left:var(--slot-label,9px); bottom:4px; margin:0;
+    }
+    .prism .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner[data-selected=false] {
+        order:4; grid-column:1/-1;
+    }
+    .prism .encounter-grid .tracker-base-lookup-copy > strong { color:#c9d4f1; font-weight:520; }
+    .prism .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle strong { font-size:15px; }
+    .prism .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-mystery { border:1px solid #526081; }
+}
+@media (min-width:420px) and (max-width:469px) {
+    .encounter-grid-head .encounter-lists button { min-width:0; font-size:11px; padding-inline:4px; }
+    .encounter-grid-head .encounter-lists button:first-child { min-width:0; }
+    .encounter-grid-head { flex-wrap:wrap; }
+    .encounter-strip button { font-size:11px; }
+    .prism .tracker-base-area-lookup .encounter-environments button { padding-inline:4px; font-size:13px; }
+}
 @media (max-width:419px) {
     .encounter-grid { --chance-space:55px }
     .encounter-grid.has-ban { --ban-space:32px }
@@ -129,7 +314,421 @@
     .encounter-actions>* { width:29px;height:32px }
     .encounter-grid-head { flex-wrap:wrap }
     .encounter-grid-head .encounter-lists { flex-basis:100% }
+    .encounter-lists button { white-space:normal; }
     .encounter-grid-head>span { width:55px }
     .encounter-environments button { font-size:11px;padding-inline:3px }
     .encounter-strip,.encounter-picks { flex-wrap:wrap }
+    .encounter-rates b { width:96px;font-size:12px;padding-inline-start:2px }
+    .encounter-rates button:first-of-type { min-width:45px }
 }
+@media (max-width:349px) {
+    .encounter-rates b { width:100% }
+}
+.prism .encounter-grid [data-seen=true] > .pokemon-sprite-host { position:relative; display:grid; place-items:center; justify-self:center; }
+.prism .encounter-grid [data-seen=true] > .pokemon-sprite-host::after {
+    content:"✓"; position:absolute; bottom:-1px; right:-2px; pointer-events:none;
+    display:grid; place-items:center; width:15px; height:15px;
+    background:#77ebd6; color:#102442; box-shadow:0 0 0 2px #1c2544;
+    font:800 11px/1 "Segoe UI",sans-serif; border-radius:50%;
+}
+.prism .encounter-grid.weighted .encounter-pair-level { margin-left:4px; }
+
+/* Keep the action column aligned to the species row even when its moves are open. */
+@media (min-width:420px) {
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-method) .prism-areas-back {
+        justify-self:start; width:fit-content; font:625 14px/1.2 var(--prism-text-font); padding:0 11px 0 7px;
+        gap:6px; color:#f9faff; min-height:42px; border:0; border-radius:11px;
+        background:var(--area-card); box-shadow:var(--area-edge);
+    }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-method) .tracker-base-lookup-area-head[aria-expanded=true] strong {
+        font:715 23px/1.12 var(--prism-display-font); letter-spacing:-.4px;
+    }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-conditions) .tracker-base-lookup-area-head[aria-expanded=true] strong {
+        font-size:21px; line-height:1.12; letter-spacing:-.45px;
+    }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-strip [aria-expanded] + [aria-expanded]) .prism-areas-back {
+        width:auto; gap:3px; padding-inline:4px 8px;
+    }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-conditions) { --banner-offset:1px; }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-options) { --banner-offset:-1px; }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-conditions) .tracker-base-lookup-area-head,
+    .prism .tracker-base-lookup .encounter-strip { position:relative; top:var(--banner-offset); }
+    .prism .tracker-base-lookup .encounter-strip { padding-top:23.5px; }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-method):not(:has(.encounter-conditions)) .tracker-base-lookup-area-head[aria-expanded=true] {
+        min-height:48px;
+    }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-method) .prism-areas-back svg { width:16px; height:16px; }
+    .prism .tracker-base-lookup .tracker-base-lookup-area:has(.encounter-method) .tracker-base-lookup-area-head[aria-expanded=true] strong {
+        letter-spacing:-.45px; color:#f7f7ff;
+    }
+    .prism .tracker-base-area-lookup .encounter-environments { gap:7px; }
+    .prism .tracker-base-area-lookup .encounter-environments:not(:has(button:nth-child(5))) button {
+        flex:1; min-height:40px; padding-inline:0; gap:6px; font:610 14px/1.2 var(--prism-text-font);
+    }
+    .prism .tracker-base-area-lookup .encounter-environments:not(:has(button:nth-child(5))) button:last-child {
+        flex:1.36 1 0;
+    }
+    .prism .tracker-base-lookup .encounter-grid {
+        --entry-height:68px;
+        --slot-inset:34px;
+        --slot-label:9px;
+        --level-space:62px;
+        --inspect-space:42px;
+        --action-space:calc(var(--inspect-space) + var(--ban-space) + var(--boost-space));
+        --number-space:calc(var(--action-space) + var(--chance-space) + var(--partner-space));
+        --numbers:var(--partner-space) var(--chance-space) var(--boost-space) var(--ban-space) var(--inspect-space);
+    }
+    .prism .tracker-base-lookup .encounter-grid:is(.has-boost,.has-ban) {
+        --slot-inset:30px; --slot-label:4px; --level-space:52px; --inspect-space:38px;
+    }
+    .prism .tracker-base-lookup .encounter-grid.has-ban { --ban-space:44px; }
+    .prism .tracker-base-lookup .encounter-grid.has-boost.has-ban {
+        --slot-inset:29px; --boost-space:42px; --ban-space:40px;
+        --inspect-space:36px; --chance-space:65px; --level-space:46px;
+    }
+    .prism .tracker-base-lookup .encounter-grid.weighted.has-boost.has-ban {
+        --slot-inset:25px; --slot-label:1px; --boost-space:40px; --ban-space:38px;
+        --inspect-space:34px; --chance-space:66px; --level-space:0px;
+    }
+    .prism .tracker-base-lookup .encounter-conditions:has(.encounter-options) ~ section .encounter-grid { --entry-height:61px; }
+    .prism .tracker-base-lookup .encounter-conditions:has(.encounter-picks + .encounter-picks) ~ section .encounter-grid { --entry-height:56px; }
+    .prism .tracker-base-lookup .encounter-conditions:has(.encounter-options) ~ section .encounter-grid-head { min-height:41px; padding-block:2.5px; }
+    .prism .tracker-base-area-lookup .encounter-grid-head .encounter-lists:has(button + button) {
+        padding:2px; border-radius:10px; background:#141e3a; box-shadow:inset 0 0 0 1px #98b3ec2e;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid-head .encounter-lists button { color:#c8d6f4; border:0; }
+    .prism .tracker-base-area-lookup .encounter-grid-head .encounter-lists button[aria-pressed=true] {
+        color:#b3ffea; background:#254b5f; box-shadow:inset 0 0 0 1px #83e1d3b8;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid-head .encounter-lists .encounter-list-fusions[aria-pressed=true] {
+        color:#f2e7ff; background:#493c71; box-shadow:inset 0 0 0 1px #c5a5fcd9;
+    }
+    .prism .tracker-base-lookup .encounter-grid-head {
+        min-height:44px; padding:4px 0 4px 7px; color:#c1ceee;
+        font:630 12px/1.26 var(--prism-text-font);
+    }
+    .prism .tracker-base-lookup .encounter-grid-head .encounter-lists { order:-2; }
+    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .encounter-grid-head .encounter-info { order:-1; width:36px; }
+    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .encounter-grid-head:has(.encounter-info)::after { content:""; width:var(--inspect-space); }
+    .prism .tracker-base-lookup .encounter-grid-head .encounter-level { width:var(--level-space); }
+    .prism .tracker-base-lookup .encounter-grid-head > span:last-child,
+    .prism .tracker-base-lookup .encounter-grid.weighted .encounter-grid-head .encounter-info { width:var(--inspect-space); }
+    .prism .tracker-base-lookup .encounter-grid.has-ban .encounter-grid-head > span:nth-last-child(2) { width:var(--ban-space); }
+    .prism .tracker-base-lookup .encounter-grid.has-boost.has-ban .encounter-grid-head > span:nth-last-child(3) { width:var(--boost-space); }
+    .prism .tracker-base-lookup .encounter-grid.has-boost.has-ban .encounter-grid-head > span:nth-last-child(4) { width:var(--chance-space); }
+    .prism .tracker-base-lookup .encounter-grid-head .encounter-lists button {
+        min-width:110px; font:610 14px/1.1 var(--prism-text-font); padding-inline:5px;
+    }
+    .prism .tracker-base-lookup .encounter-grid-head .encounter-lists .encounter-list-fusions { min-width:120px; }
+    .prism .tracker-base-lookup .encounter-grid:is(.has-boost,.has-ban) .encounter-lists button { min-width:99px; font-size:13px; }
+    .prism .tracker-base-lookup .encounter-grid:is(.has-boost,.has-ban) .encounter-lists button:nth-child(2) { min-width:108px; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .encounter-lists button:first-child { min-width:94px; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .encounter-lists button:nth-child(2) { min-width:102px; }
+    .prism .tracker-base-lookup .encounter-grid-head .encounter-lists button[aria-pressed=true] { font-weight:720; }
+    .prism .tracker-base-area-lookup .encounter-grid .encounter-grid-head .encounter-lists:has(.encounter-all) { background:none; }
+    .prism .tracker-base-area-lookup .encounter-grid .encounter-grid-head .encounter-lists .encounter-all svg { width:14px; }
+    .prism .tracker-base-area-lookup .encounter-grid .encounter-grid-head .encounter-lists .encounter-all {
+        min-width:81px; min-height:32px; border:0; color:#c4e5ff; background:#15234280; padding:6px 8px; gap:5px; font:615 13px/1.2 var(--prism-text-font);
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] { --entry-height:61px; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry:is(:has(.encounter-slot),.tracker-base-lookup-fusion) {
+        grid-template-columns:46px minmax(0,1fr) var(--numbers);
+        grid-template-rows:minmax(calc(var(--entry-height) - 1px),auto);
+        min-height:var(--entry-height); padding:0 0 0 var(--slot-inset); border-color:#a2b3dc29;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-copy {
+        padding-inline-start:var(--slot-label); column-gap:3px;
+    }
+    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry > .tracker-base-lookup-copy:is(.encounter-slot,:has(.encounter-pair-level)) {
+        display:grid; grid-template-columns:minmax(0,1fr) var(--level-space); gap:3px 0;
+    }
+    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-fusion .tracker-base-lookup-copy > p:not(.encounter-pair-level) { grid-column:1; }
+    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-fusion:has(.encounter-pair-level)::before {
+        content:""; width:16px; height:16px; background:#c8b3ff;
+        mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Ccircle cx='6' cy='5' r='3'/%3E%3Ccircle cx='18' cy='17' r='3'/%3E%3Cpath d='M6 8v14M6 10q0 7 9 7'/%3E%3C/svg%3E");
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy :is(p,small) { font:525 12px/1.15 var(--prism-text-font); color:#becced; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle strong {
+        color:#f9faff; font:680 16px/1.1 var(--prism-display-font);
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy > strong,
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-fusion-title > strong { font:545 14px/19px var(--prism-display-font); color:#afbdde; }
+    .prism .tracker-base-lookup .encounter-grid .encounter-slot > small:first-child {
+        top:calc(var(--entry-height)/2 - 6.5px); left:0; width:var(--slot-inset); display:block; text-align:center;
+        color:#b2bfe1; letter-spacing:normal; font:570 12px/1 var(--prism-text-font);
+    }
+    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-copy :is(.encounter-pair-level,.encounter-slot > p) {
+        display:block; width:var(--level-space); position:absolute; top:calc((var(--entry-height) - 1px - 1lh)/2);
+        right:var(--number-space); font:635 14px/1.26 var(--prism-text-font); color:#f9faff;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle {
+        width:100%; min-height:18px; padding-inline-end:21px;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle svg {
+        position:absolute; top:calc(var(--entry-height)/2 - 8px); right:calc(var(--number-space) + var(--level-space) + 6px);
+        width:16px; height:16px; color:#aec8f7;
+    }
+    .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-copy .encounter-species-toggle svg {
+        right:var(--number-space);
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-copy .tracker-base-lookup-party-link {
+        top:calc((var(--entry-height) - 41px)/2); height:40px; width:var(--inspect-space); right:2px; color:#aec8f7;
+    }
+    .prism .tracker-base-lookup .encounter-grid.has-boost.has-ban:not(.weighted) .tracker-base-lookup-entry .tracker-base-lookup-copy .tracker-base-lookup-party-link { right:1px; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-entry .tracker-base-lookup-copy .tracker-base-lookup-party-link { right:0; }
+    .prism .tracker-base-lookup .encounter-grid :is(.tracker-base-lookup-party-link,.encounter-ban) svg:has(circle) { stroke-width:2; stroke-linecap:round; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-party-link svg:has(circle) path {
+        d:path("M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0Z");
+    }
+    .prism .tracker-base-lookup .encounter-grid .encounter-ban svg circle { r:10px; }
+    .prism .tracker-base-lookup .encounter-grid .encounter-ban svg:has(circle) path { d:path("M4.93 4.93 19.07 19.07"); }
+    .prism .tracker-base-lookup .encounter-grid .encounter-boost svg path { d:path("M16 7h6v6M22 7l-8.5 8.5-5-5L2 17"); }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-chance b {
+        font:635 15px/1.26 var(--prism-text-font); color:#e3ecff;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-chance small { font:635 11px/1.4 var(--prism-text-font); }
+    .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-copy .encounter-species-toggle strong { font-size:15px; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-copy .encounter-pair-level { font-size:10px; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-copy .encounter-species-toggle { min-height:0; padding-inline-end:0; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-copy > p:not(.encounter-pair-level) { font-size:11px; }
+    .prism .tracker-base-lookup .encounter-grid.weighted .encounter-partner-share { font-size:13px; font-weight:600; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .tracker-base-lookup-chance {
+        gap:0; font-variant-numeric:tabular-nums;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-chance b {
+        font-size:14px; font-variant-numeric:tabular-nums; color:#e3ecff;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry > .tracker-base-lookup-mystery {
+        margin-left:7px; background:#0f173366; box-shadow:inset 0 0 0 1px #879cce45; border:0;
+        color:#96a6ca; font:710 18px/1.26 var(--prism-text-font);
+    }
+    .prism :is(.tracker-base-lookup,.archive-navigation-view) .encounter-grid .tracker-base-lookup-entry > .pokemon-sprite-host > .tracker-base-lookup-sprite {
+        width:46px; height:48px; max-width:46px; max-height:48px; padding:3px; --sprite-inset:3;
+        filter:drop-shadow(0 2px 2px #05082150);
+    }
+    .prism :is(.tracker-base-lookup,.archive-navigation-view) .encounter-grid .tracker-base-lookup-entry[data-seen=true] > .pokemon-sprite-host::after {
+        bottom:2px; right:0;
+        content:""; box-shadow:0 0 0 2px #20294b;
+        background:#79edcb center/11px 11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317233f' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    }
+    .prism .tracker-base-lookup .encounter-conditions:has(.encounter-options) ~ section .encounter-grid:not(.weighted) .tracker-base-lookup-entry > .encounter-slot { row-gap:1px; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid:not(.weighted) .encounter-slot .encounter-species-toggle { min-height:0; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry > .tracker-base-lookup-mystery { margin-left:6px; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .tracker-base-lookup-entry > .tracker-base-lookup-mystery { margin-left:5.5px; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry[data-seen=true] > .pokemon-sprite-host::after {
+        right:2px; bottom:2px;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .tracker-base-lookup-entry[data-seen=true] > .pokemon-sprite-host::after {
+        right:3px;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-fusion .tracker-base-lookup-chance b { color:#d5bbff; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-chance small {
+        margin:0; color:#c1ceee; line-height:18px;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry[data-state=boosted] .tracker-base-lookup-chance :is(b, small) { color:#8be8d5; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry[data-state=banned] .tracker-base-lookup-chance :is(b, small) { color:#ffaaa9; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid .tracker-base-lookup-entry[data-state=banned] .tracker-base-lookup-chance small { font-size:10.5px; }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .tracker-base-lookup-entry .tracker-base-lookup-copy {
+        column-gap:4px; row-gap:3px; align-items:baseline;
+    }
+    .prism .tracker-base-lookup .encounter-conditions:has(.encounter-options) ~ section .encounter-grid.weighted .tracker-base-lookup-entry .tracker-base-lookup-copy {
+        row-gap:1px;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .tracker-base-lookup-fusion-title > strong {
+        font-size:15px;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .tracker-base-lookup-copy .encounter-pair-level {
+        margin-inline-start:0; font:560 11px/1.1 var(--prism-text-font);
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .tracker-base-lookup-copy > p:not(.encounter-pair-level) {
+        font-size:11.5px; line-height:1.13; color:#becced; font-variant-numeric:tabular-nums;
+    }
+    .prism .tracker-base-lookup .encounter-conditions ~ section .encounter-grid.weighted .encounter-partner-share {
+        color:#c2d1ed; font:580 13px/1.2 var(--prism-text-font); font-variant-numeric:tabular-nums;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] > :is(.tracker-base-lookup-battle-set,.lookup-catch-partner) {
+        margin:0 0 0 calc(-1 * var(--slot-inset));
+    }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry:has(> .tracker-base-lookup-copy .encounter-species-toggle[aria-expanded=true]) {
+        background:linear-gradient(#729ce51f,#729ce51f) top / 100% var(--entry-height) no-repeat;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner {
+        position:relative; padding:0 12px 0 37px; gap:13px; background:#0c19314d;
+        font:525 12px/1.15 var(--prism-text-font); color:#8be8d5;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner::before {
+        content:""; position:absolute; left:10px; height:14px; width:14px; background:#8be8d5;
+        mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' fill='none'%3E%3Cpath d='M9 6H7a6 6 0 0 0 0 12h2M15 6h2a6 6 0 0 1 0 12h-2M7 12h10'/%3E%3C/svg%3E");
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .pokemon-sprite { min-width:39px; min-height:39px; }
+    .prism .tracker-base-lookup .encounter-grid .lookup-catch-partner .encounter-species-actions { flex:none; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .encounter-species-toggle svg { color:#bcd1f6; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .tracker-base-lookup-party-link { position:absolute; right:10px; color:#bcd1f6; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .encounter-species-toggle strong { color:#f9faff; font:680 15px/1.1 var(--prism-display-font); }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner {
+        max-width:calc(100% - var(--number-space) - var(--level-space) - var(--slot-label));
+        bottom:calc((var(--entry-height) - 53px)/2);
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner .encounter-species-actions { flex:0 1 auto; min-width:0; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner .encounter-species-toggle strong {
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+    }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] > .tracker-base-lookup-battle-set {
+        padding:13px 15px 15px; border:0; background:linear-gradient(120deg,#142343,#111a36); box-shadow:inset 3px 0 #7fdccd;
+    }
+    .prism .tracker-base-area-lookup :is(.encounter-grid,.tracker-base-area-pokemon-lookup) .tracker-base-lookup-battle-ability {
+        margin:0; gap:8px; align-items:center; color:#c7d7f8; font:655 14px/1.2 var(--prism-display-font);
+    }
+    .prism .tracker-base-area-lookup :is(.encounter-grid,.tracker-base-area-pokemon-lookup) .tracker-base-lookup-battle-ability button {
+        display:flex; align-items:center; justify-content:center;
+        padding:5px 10px; min-height:33px; border:0; border-radius:9px; background:#284058; box-shadow:inset 0 0 0 1px #8affeb42; color:#b2f3e8; font:635 14px/1.2 var(--prism-text-font);
+    }
+    .prism .tracker-base-area-lookup :is(.encounter-grid,.tracker-base-area-pokemon-lookup) .tracker-base-lookup-battle-ability button small {
+        margin-left:6px; font-size:11px; line-height:18px;
+    }
+    .prism .tracker-base-lookup .encounter-unrevealed-ability { font:535 13px/1.26 var(--prism-text-font); display:inline-flex; align-items:center; min-height:33px; color:#b4c3e3; border-color:#516186; border-radius:9px; padding:5px 10px; }
+    .prism .tracker-base-lookup .encounter-move-heading { margin:9px 0 7px; min-height:35px; color:#c7d7f8; font:655 14px/1.2 var(--prism-display-font); }
+    .prism .tracker-base-area-lookup .encounter-move-heading select { min-width:84px; min-height:35px; padding:6px 10px; border:1px solid #6176a3; color:#eff4ff; background:#273656; font:615 14px var(--prism-text-font); }
+    .prism .tracker-base-area-lookup :is(.encounter-grid,.tracker-base-area-pokemon-lookup) .tracker-base-lookup-battle-move strong { font:675 15px/1.15 var(--prism-display-font); letter-spacing:-.2px; }
+    .prism .tracker-base-area-lookup .tracker-base-lookup-battle-set .tracker-base-lookup-battle-moves { gap:7px; }
+    .prism .tracker-base-area-lookup .tracker-base-lookup-battle-set .tracker-base-lookup-battle-move {
+        min-height:42px; gap:8px; padding:5px 8px; border:0; background:#222e50; box-shadow:inset 0 0 0 1px #9caede36;
+    }
+}
+.prism .tracker-base-area-pokemon-lookup:has(.encounter-observed-header) { margin-top:0; }
+.prism .tracker-base-area-pokemon-lookup:has(.encounter-observed-header) .research-breadcrumb {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; color:#c5d4ef;
+}
+.prism .tracker-base-area-pokemon-lookup:has(.encounter-observed-header) .research-breadcrumb button {
+    padding:0 12px; min-height:42px; gap:6px; border:0; border-radius:11px; color:inherit;
+    background:var(--prism-card); box-shadow:var(--prism-light); font:625 14px/1.2 var(--prism-text-font);
+}
+.prism .tracker-base-area-pokemon-lookup:has(.encounter-observed-header) .research-breadcrumb svg { width:16px; height:16px; }
+.prism .tracker-base-area-pokemon-lookup:has(.encounter-observed-header) .research-breadcrumb span {
+    color:inherit; font:535 14px/1.26 var(--prism-text-font); font-variant-numeric:tabular-nums;
+}
+.prism .tracker-base-area-pokemon-lookup .encounter-observation {
+    margin-top:10px; background:var(--area-card); box-shadow:var(--area-edge); border-radius:15px;
+}
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header {
+    min-height:170px; padding:16px 17px; gap:26px; margin-top:0; border:0; border-bottom:1px solid #acbeee29;
+    border-radius:15px 15px 0 0; background:linear-gradient(110deg,#2c4264,#1d2b4b 75%);
+}
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header small { display:block; color:#a6f1e0; letter-spacing:1.05px; font:725 11px/1.2 var(--prism-text-font); }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header h2 { font:720 28px/1.25 var(--prism-display-font); color:#f7f7ff; letter-spacing:-.5px; margin:6px 0 10px; }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header span:not(.pokemon-sprite-host) { display:block; color:#94e7d6; font:590 13px/1.26 var(--prism-text-font); }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header p { margin:7px 0 0; color:#f9faff; font:535 14px/1.26 var(--prism-text-font); }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header p b { font-weight:680; }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header + .tracker-base-lookup-battle-set {
+    padding:18px; border:0; margin:0; background:none; box-shadow:none;
+}
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header + .tracker-base-lookup-battle-set .tracker-base-lookup-battle-move { padding-block:6px; min-height:42px; }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header + .tracker-base-lookup-battle-set > header { display:none; }
+.prism .tracker-base-area-pokemon-lookup .encounter-observed-header + .tracker-base-lookup-battle-set .encounter-move-heading { margin-top:20px; }
+@media(max-width:419px) {
+    .prism .tracker-base-area-pokemon-lookup .encounter-observed-header { padding:12px; gap:12px; }
+    .prism .tracker-base-area-pokemon-lookup .encounter-observed-header .pokemon-sprite { max-width:32vw; max-height:32vw; }
+}
+@media(min-width:420px) and (max-width:469px) {
+    .prism .tracker-base-lookup .encounter-grid .encounter-grid-head .encounter-lists button:is(:first-child,:last-child) { min-width:0; font-size:11px; padding-inline:3px; }
+    .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle strong { font-size:14px; }
+    .prism .tracker-base-lookup .encounter-grid:is(.has-boost,.has-ban) .tracker-base-lookup-entry .tracker-base-lookup-copy { padding-inline-start:0; }
+    .prism .tracker-base-lookup .encounter-environments:not(:has(button:nth-child(5))) button { padding-inline:2px; gap:4px; font-size:13px; }
+}
+
+@media (min-width:420px) {
+    .prism .tracker-base-area-lookup .encounter-grid:not(.has-boost,.has-ban,.weighted) .encounter-grid-head:has(.encounter-lists button + button) {
+        padding-left:6px;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner[data-selected=false] {
+        background:#0c19314d; border-color:#acbeee29;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .encounter-species-toggle {
+        gap:6px; text-align:left; color:#aec8f7;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .encounter-species-toggle strong {
+        color:#f9faff; font:680 15px/1.1 var(--prism-display-font);
+    }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .encounter-partner-caption {
+        margin-left:7px; color:#9fe2d7; font:525 12px/1.15 var(--prism-text-font);
+    }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=true] .lookup-catch-partner .encounter-species-toggle svg {
+        width:16px; height:16px;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner {
+        bottom:calc((var(--entry-height) - 48px)/2); height:15px; gap:3.5px;
+        color:#94e7d6; font:590 13px/1.15 var(--prism-text-font);
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner :is(button,strong,span) {
+        font:inherit; color:inherit;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry .tracker-base-lookup-chance {
+        gap:0; font-variant-numeric:tabular-nums;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry .tracker-base-lookup-chance b {
+        font-variant-numeric:tabular-nums;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-fusion .tracker-base-lookup-chance b {
+        color:#d5bbff; font-variant-numeric:tabular-nums;
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry .tracker-base-lookup-chance small {
+        color:#c1ceee; margin:0; font:635 11px/18px var(--prism-text-font);
+    }
+    .prism .tracker-base-area-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-entry .tracker-base-lookup-copy > p:not(.encounter-pair-level) {
+        font-variant-numeric:tabular-nums;
+    }
+}
+
+/* Trainer party details. The archive retains a separate research action. */
+.prism .tracker-base-lookup .tracker-base-lookup-area:has(.tracker-base-lookup-trainer) .prism-areas-back { color:#f9faff; }
+.prism .tracker-base-lookup .tracker-base-lookup-area:has(.tracker-base-lookup-trainer) .prism-areas-back svg { width:16px; height:16px; }
+.prism .tracker-base-lookup .tracker-base-lookup-trainer > header .tracker-base-status { font-weight:580; color:#c6cfea; }
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-status.complete { color:#8be8d5; }
+.prism :is(.tracker-base-lookup,.archive-navigation-view) .tracker-base-lookup-trainer .tracker-base-status svg { width:15px; height:15px; }
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-party-member small {
+    margin:3px 0 0; line-height:18px;
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-party-member strong { color:#f9faff; }
+.prism :is(.tracker-base-lookup,.archive-navigation-view) .tracker-base-lookup-trainer .tracker-base-lookup-party-member > svg {
+    width:14px; height:14px; color:#a8bde9;
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-party > .tracker-base-lookup-party-member {
+    padding-left:13px; background:#151e3985;
+}
+.prism .tracker-base-lookup .tracker-base-lookup-party > .tracker-base-lookup-party-member small {
+    margin:0; color:#b9c9e6; font:535 14px/1.26 var(--prism-text-font);
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-party-member .tracker-base-lookup-mystery {
+    color:#96a6ca; font:710 20px/1.26 var(--prism-display-font);
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-party .tracker-base-lookup-battle-set {
+    margin-top:14px; color:#f9faff; font:535 14px/1.26 var(--prism-text-font);
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-set > header {
+    align-items:baseline; justify-content:flex-start; gap:9px; min-height:38px; color:#fafbff;
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .trainer-species-name {
+    background:none; padding:0; border:0; cursor:pointer; color:inherit; border-radius:4px;
+}
+.prism .tracker-base-lookup .trainer-species-name:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
+.prism .tracker-base-lookup .trainer-species-name:focus-visible { outline:2px solid #8be8d5; outline-offset:3px; }
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-set header small {
+    margin:0; color:#c1ceee; font:695 14px/18px var(--prism-display-font); letter-spacing:normal; text-transform:none;
+}
+.prism .tracker-base-area-lookup .tracker-base-lookup-trainer :is(.tracker-base-lookup-battle-ability,.encounter-move-heading) {
+    min-height:0; margin:0 0 10px; gap:10px 8px; color:#c7d7f8; font:655 14px/1.2 var(--prism-display-font);
+}
+.prism .tracker-base-area-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-ability { margin-bottom:18px; }
+.prism .tracker-base-area-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-ability button {
+    min-height:33px; padding:5px 10px; font:635 14px/1.2 var(--prism-text-font); color:#b2f3e8;
+    background:#284058; border:0; border-radius:9px; box-shadow:inset 0 0 0 1px #8affeb42;
+}
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-moves { gap:7px; }
+.prism .tracker-base-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-move {
+    padding:5px 8px; min-height:42px; gap:8px; border:0; background:#222e50; box-shadow:inset 0 0 0 1px #9caede36;
+}
+.prism .tracker-base-area-lookup .tracker-base-lookup-trainer .tracker-base-lookup-battle-move strong {
+    font:675 15px/1.15 var(--prism-display-font); letter-spacing:-.2px;
+}
+.prism .tracker-base-area-lookup .tracker-base-lookup-battle-move .category-icon { width:26px; height:26px; }
+.prism .tracker-base-area-lookup .tracker-base-lookup-battle-move .category-icon svg { width:20px; height:20px; }

@@ -6,9 +6,9 @@
         <div class="startup-preparation-content">
         @if (IsFailed)
         {
-            <h2 id="startup-preparation-title">@Text[_failedTitleKey]</h2>
+            <h2 id="startup-preparation-title"><UiIcon Kind="UiIconKind.Info" />@Text[_failedTitleKey]</h2>
             <p class="startup-preparation-error" role="alert">@(string.IsNullOrWhiteSpace(_snapshot.Error) ? Text[_failedDescriptionKey].Value : _snapshot.Error)</p>
-            <button class="startup-preparation-back" type="button" @onclick="DismissFailure">@Text[_backKey]</button>
+            <button class="startup-preparation-back" type="button" @onclick="DismissFailure"><UiIcon Kind="UiIconKind.ArrowRight" />@Text[_backKey]</button>
         }
         else
         {

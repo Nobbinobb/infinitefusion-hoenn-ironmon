@@ -18,6 +18,9 @@ public sealed partial class PokemonResearchTests
     private const string _quickAttack = "Quick Attack";
     private const string _wingAttack = "Wing Attack";
     private const string _seenMove = "Previously seen move";
+    private const string _expandedPartnerLabel = "class=\"encounter-partner-caption\">Partner on catch</span>";
+    private const string _hiddenBadge = "<small>Hidden</small>";
+    private const string _hiddenAbility = _abilityName + @"\s*" + _hiddenBadge;
 
     /// <summary>
     /// Opens the generated wild or partner set without diagnostics and keeps an undisclosed row concealed.
@@ -61,13 +64,15 @@ public sealed partial class PokemonResearchTests
                 Assert.DoesNotContain(_quickAttack, html());
                 Assert.DoesNotContain(_abilityName, html());
                 Assert.DoesNotContain(_partnerName, html());
+                Assert.DoesNotContain(_partnerRow, html());
                 Assert.DoesNotContain("encounter-species-toggle", html());
                 return;
             }
 
             Assert.Contains("Starting moves", html());
             Assert.DoesNotContain("Encounter level", html());
-            Assert.Contains($"{_abilityName} (hidden)", html());
+            Assert.Contains(_expandedPartnerLabel, html());
+            Assert.Matches(_hiddenAbility, html());
             Assert.Contains("Unrevealed", html());
             Assert.Contains(_quickAttack, html());
             Assert.DoesNotContain(_wingAttack, html());
@@ -81,6 +86,7 @@ public sealed partial class PokemonResearchTests
             Assert.Contains(_originalName, html());
             Assert.Contains(_wingAttack, html());
             Assert.DoesNotContain(_abilityName, html());
+            Assert.DoesNotContain(_hiddenBadge, html());
             Assert.DoesNotContain(_quickAttack, html());
             Assert.DoesNotContain("Unrevealed", html());
             await preview!.PokemonSelected.InvokeAsync(preview.Pokemon);

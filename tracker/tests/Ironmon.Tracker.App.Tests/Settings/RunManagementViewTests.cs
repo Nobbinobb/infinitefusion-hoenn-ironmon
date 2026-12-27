@@ -131,6 +131,8 @@ public sealed class RunManagementViewTests
                 Set(activator.Page!, SnapshotField, new GameManagementPayload { State = "gameplay" });
                 Render(activator.Page!);
                 Assert.Contains("Return to the title screen", view.ToHtmlString());
+                Assert.Contains("lake-playing", view.ToHtmlString());
+                Assert.Contains("Game in progress", view.ToHtmlString());
                 Assert.DoesNotContain("Start Ironmon run", view.ToHtmlString());
                 ExportPreview(GameplayPreview, view.ToHtmlString());
             });

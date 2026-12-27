@@ -1,16 +1,17 @@
-@if (VisibleEffects().Count > 0)
+@if (VisibleEffects() is { Count: > 0 } effects)
 {
     <section class="tracker-base-effects">
         <h3>@Heading</h3>
         <div class="@(Recovery ? "tracker-base-recoveries" : "tracker-base-protections")">
-            @foreach (DefenseEffectSnapshot effect in VisibleEffects())
+            @foreach (DefenseEffectSnapshot effect in effects)
             {
                 <div class="tracker-base-effect">
                     @if (effect.Moves.Count > 0 || effect.HealingAmounts.Count > 0)
                     {
                         <button type="button" aria-expanded="@((_expandedLabel == effect.Label).ToString().ToLowerInvariant())" @onclick="() => Toggle(effect.Label)">
-                            <span>@effect.Label @if (effect.Moves.Count > 0) { <small>(@effect.Moves.Count)</small> } @if (effect.Active is null) { <em>@Text["Defense.Conditional"]</em> }</span>
+                            <span>@effect.Label @if (effect.Moves.Count > 0) { <small>@effect.Moves.Count</small> } @if (effect.Active is null) { <em>@Text["Defense.Conditional"]</em> }</span>
                             @if (Recovery) { <small>@Text[_expandedLabel == effect.Label ? "Redesign.Hide" : "Redesign.Details"]</small> }
+                            <UiIcon Kind="UiIconKind.ChevronRight" />
                         </button>
                     }
                     else
@@ -20,9 +21,9 @@
                     @if (Recovery && _expandedLabel == effect.Label)
                     {
                         <div class="tracker-base-recovery-detail">
-                            @foreach (var amounts in effect.HealingAmounts.GroupBy(amount => amount))
+                            @foreach (var healing in GetHealingAmounts(effect))
                             {
-                                <p>@amounts.Key@if (amounts.Count() > 1) { <small> ×@amounts.Count()</small> }</p>
+                                <p>@healing.Amount@if (healing.Count > 1) { <small> ×@healing.Count</small> }</p>
                             }
                             @if (effect.Moves.Count > 0) { <ul class="defense-moves">@foreach (string move in effect.Moves) { <li>@move</li> }</ul> }
                         </div>
@@ -30,10 +31,10 @@
                 </div>
             }
         </div>
-        @if (!Recovery && VisibleEffects().FirstOrDefault(effect => effect.Label == _expandedLabel) is { } expanded)
+        @if (GetExpandedProtection(effects) is { } expanded)
         {
             <div class="tracker-base-protection-detail">
-                @foreach (var amounts in expanded.HealingAmounts.GroupBy(amount => amount)) { <p>@amounts.Key @if (amounts.Count() > 1) { <small>×@amounts.Count()</small> }</p> }
+                @foreach (var healing in GetHealingAmounts(expanded)) { <p>@healing.Amount @if (healing.Count > 1) { <small>×@healing.Count</small> }</p> }
                 <ul class="defense-moves">@foreach (string move in expanded.Moves) { <li>@move</li> }</ul>
             </div>
         }

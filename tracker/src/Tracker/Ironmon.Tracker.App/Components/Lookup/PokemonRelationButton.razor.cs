@@ -8,6 +8,12 @@ namespace Ironmon.Tracker.App.Components.Lookup;
 public partial class PokemonRelationButton
 {
     /// <summary>
+    /// Gets or sets whether to use the smaller portrait for dense fusion-pair lists.
+    /// </summary>
+    [Parameter]
+    public bool Compact { get; set; }
+
+    /// <summary>
     /// Gets or sets the related Pokemon.
     /// </summary>
     [Parameter]

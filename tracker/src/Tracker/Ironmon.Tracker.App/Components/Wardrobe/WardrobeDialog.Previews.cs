@@ -82,7 +82,8 @@ public partial class WardrobeDialog
                 foreach (WardrobeCatalogItemPayload item in VisibleItems.Where(item => item.Available))
                 {
                     token.ThrowIfCancellationRequested();
-                    WardrobePreviewPayload image = await NativePreviewAsync(appearance, WardrobeProtocol.Portrait, item.Key, null, item.Category == WardrobeProtocol.Hair, WardrobeProtocol.HairColor, token);
+                    bool headOnly = item.Category is WardrobeProtocol.Hair or WardrobeProtocol.Hat;
+                    WardrobePreviewPayload image = await NativePreviewAsync(appearance, WardrobeProtocol.Portrait, item.Key, null, headOnly, WardrobeProtocol.HairColor, token);
                     if (!ImagesCurrent(generation, token))
                         return;
 

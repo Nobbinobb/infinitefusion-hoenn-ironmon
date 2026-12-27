@@ -23,7 +23,7 @@
         }
         @if ((Allows(EncounterAction.Boost) || Allows(EncounterAction.Ban)) && State.Rows.Values.Any(row => row.Modified))
         {
-            <button type="button" class="encounter-icon" disabled="@Busy" aria-label="@Text["Encounter.Reset"]" title="@Text["Encounter.Reset"]" @onclick="ResetAsync"><UiIcon Kind="UiIconKind.Reset" /></button>
+            <button type="button" class="encounter-icon" disabled="@Busy" aria-label="@Text["Encounter.Reset"]" title="@Text["Encounter.Reset"]" @onclick="ResetAsync"><EncounterConditionIcon Path="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" /></button>
         }
         @if (Settings.HasDelegate)
         {
@@ -32,35 +32,37 @@
             </button>
         }
     </div>
-    @if (_conditionsOpen)
+    @if (_conditionsOpen || _ratesOpen)
     {
-        @foreach (var action in _conditions.Where(Allows))
-        {
-            <div class="encounter-picks" role="group" aria-label="@Text[action == EncounterAction.Time ? "Encounter.Time" : "Encounter.Weather"]">
-                @foreach (string value in action == EncounterAction.Time ? _times : _weather)
+        <div class="encounter-options">
+            @foreach (var action in (_conditionsOpen ? _conditions : _rates).Where(Allows))
+            {
+                if (_conditionsOpen)
                 {
-                    <button type="button" disabled="@Busy" class="@(value == _sunny && State.SunshinePaused ? "paused" : null)" aria-pressed="@(IsSelectedCondition(action, value) ? "true" : "false")" @onclick="() => SelectConditionAsync(action, value)">
-                        <EncounterConditionIcon Path="@ConditionPath(value == _auto && action == EncounterAction.Weather ? _forecast : value)" />
-                        <span>@Text[ConditionKey(value)]</span>
-                    </button>
+                    <div class="encounter-picks @(action == EncounterAction.Time ? "encounter-time" : "encounter-weather")" role="group" aria-label="@Text[action == EncounterAction.Time ? "Encounter.Time" : "Encounter.Weather"]">
+                        @foreach (string value in action == EncounterAction.Time ? _times : _weather)
+                        {
+                            <button type="button" disabled="@Busy" class="@(value == _sunny && State.SunshinePaused ? "paused" : null)" aria-pressed="@(IsSelectedCondition(action, value) ? "true" : "false")" @onclick="() => SelectConditionAsync(action, value)">
+                                <EncounterConditionIcon Path="@ConditionPath(value == _auto && action == EncounterAction.Weather ? _forecast : value)" />
+                                <span>@Text[ConditionKey(value)]</span>
+                            </button>
+                        }
+                    </div>
                 }
-            </div>
-        }
-    }
-    @if (_ratesOpen)
-    {
-        @foreach (var action in _rates.Where(Allows))
-        {
-            <div class="encounter-picks encounter-rates" role="group" aria-label="@Text[action == EncounterAction.Same ? "Encounter.Same" : "Encounter.Mixed"]">
-                <b><UiIcon Kind="@(action == EncounterAction.Same ? UiIconKind.Branch : UiIconKind.Shuffle)" />@Text[action == EncounterAction.Same ? "Lookup.Areas.Fusions" : "Encounter.Pairs"]</b>
-                @foreach (int value in GetRates(action))
+                else
                 {
-                    <button type="button" disabled="@Busy" aria-pressed="@(IsSelectedRate(action, value) ? "true" : "false")" @onclick="() => SelectRateAsync(action, value)">
-                        @Text["Lookup.Areas.Probability", value]
-                        @if (value == GetRates(action)[0]) { <small>@Text["Encounter.Default"]</small> }
-                    </button>
+                    <div class="encounter-picks encounter-rates" role="group" aria-label="@Text[action == EncounterAction.Same ? "Encounter.Same" : "Encounter.Mixed"]">
+                        <b><EncounterConditionIcon Path="@(action == EncounterAction.Same ? EncounterConditionIcon.Fusions : EncounterConditionIcon.MixedPairs)" />@Text[action == EncounterAction.Same ? "Lookup.Areas.Fusions" : "Encounter.Pairs"]</b>
+                        @foreach (int value in GetRates(action))
+                        {
+                            <button type="button" disabled="@Busy" aria-pressed="@(IsSelectedRate(action, value) ? "true" : "false")" @onclick="() => SelectRateAsync(action, value)">
+                                @Text["Lookup.Areas.Probability", value]
+                                @if (value == GetRates(action)[0]) { <small>@Text["Encounter.Default"]</small> }
+                            </button>
+                        }
+                    </div>
                 }
-            </div>
-        }
+            }
+        </div>
     }
 </section>

@@ -1,34 +1,39 @@
-@using Ironmon.Updater.Core
-@using Ironmon.Updater.Infrastructure
-
 <ModalDialog Title="@Text[UpdateText.Conflicts]" Class="prism-files-dialog" Closed="Cancelled">
+    <HeadingContent>
+        <h2><UiIcon Kind="UiIconKind.Files" />@Text[UpdateText.Conflicts]</h2>
+        <strong role="status">@Text["Prism.Update.Selected", _selected.Count, _conflicts.Length]</strong>
+    </HeadingContent>
     <ChildContent>
-        <p>@Text[UpdateText.ConflictDescription]</p>
+        <p class="prism-replace-label" title="@Text[UpdateText.ConflictDescription]">@Text[UpdateText.Replace]</p>
         <div class="tracker-update-conflicts">
-            @foreach (FilePlanEntry entry in Conflicts)
+            @foreach (var file in _conflicts)
             {
-                <div @key="entry.Path" class="tracker-update-conflict">
-                    @if (entry.CanReplaceAfterBackup)
+                <div @key="file.Entry.Path" class="tracker-update-conflict">
+                    @if (file.Entry.CanReplaceAfterBackup)
                     {
-                        <label><input type="checkbox" checked="@_selected.Contains(entry.Path)" disabled="@Blocked" @onchange="args => SelectFile(entry, args.Value is true)" /><span>@Text[UpdateText.Replace]<code>@entry.Path</code></span></label>
+                        <label><input type="checkbox" checked="@_selected.Contains(file.Entry.Path)" disabled="@Blocked" @onchange="args => SelectFile(file.Entry, args.Value is true)" /><span><span class="tracker-sr-only">@Text[UpdateText.Replace]</span><code>@file.Directory<strong>@file.Name</strong></code></span></label>
                     }
                     else
                     {
-                        <code>@entry.Path</code><p>@Text[UpdateText.StructuralConflict]</p>
+                        <code>@file.Directory<strong>@file.Name</strong></code><p>@Text[UpdateText.StructuralConflict]</p>
                     }
                 </div>
             }
         </div>
+        <p class="tracker-update-notice"><UiIcon Kind="UiIconKind.Warning" />@Text["Prism.Update.Warning"]</p>
     </ChildContent>
     <Footer>
-        <button type="button" class="tracker-update-secondary" @onclick="Cancelled">@Text[UpdateText.Cancel]</button>
+        <button type="button" class="tracker-update-secondary" @onclick="Cancelled">@Text[UpdateText.Back]</button>
         @if (Blocked)
         {
             <button type="button" class="tracker-update-primary" @onclick="CheckAgain">@Text[UpdateText.CheckAgainShort]</button>
         }
         else
         {
-            <button type="button" class="tracker-update-primary" disabled="@(!Complete)" @onclick="ConfirmAsync">@Text["Prism.ApproveFiles"]</button>
+            <button type="button" class="tracker-update-primary" disabled="@(!Complete)" @onclick="ConfirmAsync"
+                    aria-label="@Text["Prism.ApproveFiles"]" title="@Text["Prism.ApproveFiles"]">
+                <UiIcon Kind="UiIconKind.Download" />@Text["Prism.ApproveFilesShort"]
+            </button>
         }
     </Footer>
 </ModalDialog>

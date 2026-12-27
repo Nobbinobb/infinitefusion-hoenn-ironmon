@@ -1,14 +1,14 @@
 <div class="tracker-base-setting-row prism-setting-row @Class">
     <div class="prism-setting-label">
         <SettingLabel Label="@Label" ControlId="@ControlId" Description="@Help" ShowBindings="ShowBindings" />
-        @if (!string.IsNullOrWhiteSpace(Summary))
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="tracker-base-setting-error" role="alert">@Error</p>
+        }
+        else if (!string.IsNullOrWhiteSpace(Summary))
         {
             <small>@Summary</small>
         }
     </div>
     @ChildContent
-    @if (!string.IsNullOrWhiteSpace(Error))
-    {
-        <p class="tracker-base-setting-error" role="alert">@Error</p>
-    }
 </div>

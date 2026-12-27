@@ -6,6 +6,15 @@ namespace Ironmon.Tracker.App.Components.Common.Moves;
 internal static class MovePresentation
 {
     /// <summary>
+    /// Applies the game's move effect 0A9 to the visible target evasion stage.
+    /// </summary>
+    /// <param name="moveId">The stable move identifier from the snapshot.</param>
+    /// <param name="evasion">The target's visible evasion stage.</param>
+    /// <returns>Zero when the move ignores evasion, otherwise the observed stage.</returns>
+    public static int EffectiveEvasion(string? moveId, int evasion)
+        => moveId is "CHIPAWAY" or "DARKESTLARIAT" or "SACREDSWORD" ? 0 : evasion;
+
+    /// <summary>
     /// Calculates visible type-only effectiveness when an applicable target exists.
     /// </summary>
     /// <param name="moveType">The move type.</param>

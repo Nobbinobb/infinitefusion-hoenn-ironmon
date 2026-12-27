@@ -1,6 +1,11 @@
 <span class="encounter-species-actions">
     <button type="button" class="encounter-species-toggle" aria-expanded="@(Expanded ? "true" : "false")" @onclick="() => Toggled.InvokeAsync(Member.SpeciesId)">
-        <strong>@Member.Name</strong><UiIcon Kind="@(Expanded ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" />
+        <strong>@Member.Name</strong>
+        @if (Caption is not null)
+        {
+            <span class="encounter-partner-caption">@Caption</span>
+        }
+        <UiIcon Kind="@(Expanded ? UiIconKind.ChevronDown : UiIconKind.ChevronRight)" />
     </button>
     <button type="button" class="tracker-base-lookup-party-link" aria-label="@Text[Research ? "Lookup.Trainer.OpenPokemon" : "Encounter.Observed", Member.Name]" @onclick="() => PokemonSelected.InvokeAsync(Member)">
         @if (Research) { <UiIcon Kind="UiIconKind.ArrowUpRight" /> }

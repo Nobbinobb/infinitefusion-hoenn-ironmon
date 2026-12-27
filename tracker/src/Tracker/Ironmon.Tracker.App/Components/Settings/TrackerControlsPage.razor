@@ -11,23 +11,37 @@
         <p class="tracker-base-setting-error" role="alert">@Shortcuts.ControllerError</p>
     }
     <section class="prism-control-profile">
-    <div class="tracker-controls-profile-heading">
-        <SettingLabel Label="Control profile" ControlId="@_profileControlId" Description="@_profileHelp" />
-        <div class="tracker-controls-profile-tools">
-            <span class="tracker-controls-status" data-connected="@(_controllerIdentity is null || IsConnected(_controllerIdentity))">@ProfileStatus</span>
-            <button type="button" class="tracker-controls-reset" title="Restore profile defaults" aria-label="Restore profile defaults" @onclick="RestoreDefaults">
-                <UiIcon Kind="UiIconKind.Reset" /> @Text["Prism.Reset"]
-            </button>
+        <div class="tracker-controls-profile-heading">
+            <SettingLabel Label="@Text["Prism.ControlProfile"]" ControlId="@_profileControlId" Description="@_profileHelp" />
+            <div class="tracker-controls-profile-tools">
+                <button type="button" class="tracker-controls-reset" title="Restore profile defaults" aria-label="Restore profile defaults" @onclick="RestoreDefaults">
+                    <UiIcon Kind="UiIconKind.Reset" /> @Text["Prism.Reset"]
+                </button>
+            </div>
         </div>
-    </div>
-    <select id="@_profileControlId" value="@(_controllerIdentity ?? _keyboardProfile)" @onchange="SelectProfile">
-        <option value="@_keyboardProfile">Keyboard</option>
-        @foreach (ControllerProfile controller in Profiles.Controllers)
-        {
-            <option value="@controller.Identity">@controller.Name</option>
-        }
-    </select>
+        <button id="@_profileControlId" class="prism-profile-choice" type="button" aria-haspopup="dialog" @onclick="OpenProfiles">
+            <ControlProfileLabel Profile="@SelectedController" Connected="@(_controllerIdentity is null || IsConnected(_controllerIdentity))" />
+            <UiIcon Kind="UiIconKind.ChevronDown" />
+        </button>
     </section>
+    @if (_profilesOpen)
+    {
+        <ModalDialog Title="@Text["Prism.ControlProfile"]" Class="prism-settings-dialog" Closed="CloseProfiles">
+            <div class="prism-profile-list">
+                <button type="button" class="prism-profile-choice" aria-pressed="@(_controllerIdentity is null ? "true" : "false")" data-initial-focus="@(_controllerIdentity is null)" @onclick="() => ChooseProfile(_keyboardProfile)">
+                    <ControlProfileLabel />
+                    @if (_controllerIdentity is null) { <UiIcon Kind="UiIconKind.Check" /> }
+                </button>
+                @foreach (var choice in ControllerChoices)
+                {
+                    <button type="button" class="prism-profile-choice" @key="choice.Profile.Identity" aria-pressed="@(choice.Current ? "true" : "false")" data-initial-focus="@choice.Current" @onclick="() => ChooseProfile(choice.Profile.Identity)">
+                        <ControlProfileLabel Profile="@choice.Profile" Connected="@IsConnected(choice.Profile.Identity)" />
+                        @if (choice.Current) { <UiIcon Kind="UiIconKind.Check" /> }
+                    </button>
+                }
+            </div>
+        </ModalDialog>
+    }
     <div class="tracker-controls-categories" role="tablist" aria-label="Control categories">
         @foreach (int category in Enumerable.Range(0, ControlCatalog.Groups.Count))
         {
@@ -72,18 +86,18 @@
             </tbody>
         </table>
     </section>
-    <div class="prism-control-tip"><UiIcon Kind="UiIconKind.Crosshair" />@Text["Prism.Bind"]</div>
+    <div class="prism-control-tip"><UiIcon Kind="UiIconKind.Pointer" />@Text["Prism.Bind"]</div>
     @if (CaptureAction is { } currentAction)
     {
         <ModalDialog Title="@currentAction.Label" Closed="Shortcuts.CancelCapture" Class="tracker-controls-dialog">
-            <p class="prism-binding-context">@CaptureContext</p>
+            <p class="prism-binding-context"><ControlDeviceIcon Profile="SelectedController" />@CaptureContext</p>
             <div class="prism-current-binding">
                 @Text["Prism.CurrentBinding"]
                 <span aria-label="@BindingAccessibleLabel(currentAction, _captureSlot)">
                     <ControlBindingChip Keyboard="@KeyboardChord(currentAction, _captureSlot)" Controller="@ControllerChord(currentAction, _captureSlot)" PlayStation="@IsPlayStation" />
                 </span>
             </div>
-            <p class="tracker-controls-capture-instruction">@Text["Prism.PressInput"]</p>
+            <p class="tracker-controls-capture-instruction">@Text[SelectedController is null ? "Prism.KeyboardInput" : SelectedController.Mapped ? "Prism.ControllerInput" : "Prism.PressInput"]</p>
             <div class="tracker-controls-capture-input" tabindex="0" @ref="_captureRoot" @onkeydown="Shortcuts.CaptureKeyDown" @onkeyup="Shortcuts.CaptureKeyUp" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true" @onkeydown:preventDefault="true">
                 @if (Shortcuts.CaptureReady)
                 {
@@ -93,7 +107,7 @@
                 }
                 else
                 {
-                    <span role="status">@Text["Prism.WaitInput"]</span>
+                    <span role="status"><ControlDeviceIcon Profile="SelectedController" />@Text["Prism.WaitInput"]</span>
                 }
             </div>
             @if (SelectedController?.Mapped == true)
@@ -116,7 +130,7 @@
                 <p class="tracker-controls-warning" role="alert">@captureWarning</p>
             }
             <div class="tracker-controls-dialog-actions">
-                <button type="button" class="tracker-base-settings-link" @onclick="ClearCapture">@Text["Prism.ClearBinding"]</button>
+                <button type="button" class="tracker-base-settings-link" disabled="@(KeyboardChord(currentAction, _captureSlot).Length + ControllerChord(currentAction, _captureSlot).Length == 0)" @onclick="ClearCapture">@Text["Prism.ClearBinding"]</button>
                 <button type="button" class="tracker-base-settings-button" @onclick="Shortcuts.CancelCapture">@Text["Settings.Sprites.Cancel"]</button>
                 <button type="button" class="tracker-base-settings-button tracker-base-settings-primary" @ref="_useBindingButton" disabled="@(!Shortcuts.CaptureReady)" @onclick="UseCapture">@Text["Prism.UseBinding"]</button>
             </div>

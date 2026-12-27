@@ -1,16 +1,22 @@
-.prism:has(> prism-lake) { padding:0; }
+.prism:has(> prism-lake),.prism:has(> .ironmon-play > prism-lake) { padding:0; }
+.prism:has(> .ironmon-play > prism-lake) > .tracker-header { display:none; }
+.prism .ironmon-play:has(> prism-lake) { position:absolute; inset:0; margin:0; }
+.lake-message.lake-playing { padding-inline:23px; }
+.lake-message.lake-playing > svg { color:#badfff; }
+.prism .lake-playing .prism-button { min-height:48px; margin-top:8px; width:100%; }
+.lake-playing .prism-button svg { transform:rotate(180deg); }
 .prism prism-lake { display:block; position:absolute; inset:0; overflow:hidden; background:#0b1538 url("scenery/lake.webp") center/100% 100%; }
 .asc-stage,.asc-landscape { position:absolute; inset:0; }
 .asc-landscape canvas { position:absolute; top:0; left:0; width:100%; pointer-events:none; }
 .lake-play {
     position:absolute;
-    inset:69% 0 auto;
+    inset:69.7% 4% auto;
     display:flex;
     align-items:center;
     justify-content:center;
     gap:13px;
-    width:100%;
-    height:13.8%;
+    width:92%;
+    height:12.8%;
     border:0;
     background:none;
     color:white;
@@ -20,16 +26,48 @@
 }
 .lake-play:hover { filter:brightness(1.2); }
 .lake-play canvas { position:absolute; width:100%; inset:0; z-index:-1; }
-.asc-stage > p { position:absolute; inset:84% 10% auto; text-align:center; font-size:16px; text-shadow:0 2px 6px #030823; }
+.lake-play[hidden] { display:none; }
+.lake-message {
+    position:absolute;
+    inset:auto min(7.1%,34px) 72px;
+    display:grid;
+    justify-items:center;
+    padding:24px 24px 26px;
+    text-align:center;
+    gap:8px;
+    border-radius:22px;
+    border:none;
+    background:radial-gradient(at 42% -50%,#4270a8,transparent 65%),linear-gradient(155deg,#1d3155,#131d40 55%,#191b3b);
+    box-shadow:#9fbdf4a3 0 0 0 1px inset,#b4e0ff36 0 2px 6px 0 inset,#060e2ee0 0 12px 36px 0;
+    font:500 15px/1.5 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#f3f6ff;
+}
+.lake-message .detail-close { position:absolute; right:6px; top:6px; border:0; background:none; color:#c1d3f7; height:44px; width:44px; }
+.lake-message > svg {
+    width:52px;
+    height:52px;
+    padding:13px;
+    border-radius:17px;
+    background:linear-gradient(155deg,#57739a,#263867 72%);
+    border:0;
+    color:#ffda99;
+    box-shadow:#c2e6ff5e 0 0 0 1px inset,#080f2652 0 4px 9px 0;
+}
+.lake-message h2 { margin:5px 0 0; letter-spacing:-0.6px; font:740 26px/1.25 var(--prism-display-font); color:#f7f7ff; }
+.lake-message p { font:500 15px/1.5 var(--prism-text-font); margin:0; color:#ceddf7; max-width:320px; }
 .moon-ball {
     display:inline-block;
-    width:36px;
     aspect-ratio:1;
-    border-radius:50%;
-    background:radial-gradient(circle,#fff 8%,#131836 10% 16%,transparent 18%),linear-gradient(transparent 46%,#101630 47% 54%,transparent 55%),linear-gradient(140deg,#64c4ed 0 25%,transparent 26%),linear-gradient(#364569 50%,#f0f3ff 50%);
-    box-shadow:inset 0 2px 3px #ffffff94,inset 0 -7px 10px #10193355,0 0 0 2px #191e3f,0 3px 12px #02071b;
+    flex:none;
+    background:center/contain no-repeat url(icons/MoonBall.svg);
 }
 .starter-road { flex:1; margin:-5px -14px 0; min-height:450px; }
+.starter-road .scene-landscape {
+    height:calc(100% - 143px);
+    object-position:87% 45%;
+    mask-image:linear-gradient(transparent,#000 6%,#000 65%,#000e 76%,#0008 87%,transparent);
+}
 .road-message,.no-saves {
     display:flex;
     flex-direction:column;
@@ -39,13 +77,15 @@
 }
 .road-message {
     position:absolute;
-    inset:50% 0 0;
-    padding:0 20px 55px;
-    background:linear-gradient(transparent,#141a36 60%,#0d1022);
+    inset:auto 0 0;
+    padding:0 22px 45px;
+    gap:14px;
 }
-.road-message .moon-ball { width:56px; margin-bottom:32px; outline:7px solid #1d2341dd; }
-.road-message h2,.play-empty h2 { font-size:29px; font-weight:800; letter-spacing:-.7px; margin:0; }
-.road-message p,.play-empty p { font-size:16px; line-height:1.55; color:#d5ddf8; margin:12px 0 0; }
+.road-message .moon-ball { width:78px; margin-bottom:7px; filter:drop-shadow(0 5px 9px #080a20a1); }
+.road-message h2 { font:735 clamp(22px,6.45vw,31px)/1.22 var(--prism-display-font); color:white; letter-spacing:-.85px; margin:0; }
+.road-message p { font:450 clamp(14px,3.8vw,16px)/1.55 var(--prism-text-font); color:#c4cce9; margin:0; text-wrap:balance; }
+.play-empty h2 { font-size:29px; font-weight:800; letter-spacing:-.7px; margin:0; }
+.play-empty p { font-size:16px; line-height:1.55; color:#d5ddf8; margin:12px 0 0; }
 .prism .ironmon-play {
     display:flex;
     flex-direction:column;
@@ -83,12 +123,7 @@
     font-size:14px;
     color:white;
 }
-.prism .ironmon-play > .prism-button { min-height:56px; font-size:17px; border-radius:15px; }
-.prism .ironmon-play .continue-run {
-    background:linear-gradient(172deg,#5f95bb,#324c8c 46%,#9675c8);
-    border-color:#c4dfff;
-    box-shadow:inset 0 0 14px #c5eeff55,0 3px 18px #535dd142;
-}
+.prism .ironmon-play > .prism-button { min-height:57px; font-size:18px; border-radius:15px; }
 .play-empty { display:flex; flex-direction:column; flex:1; justify-content:center; align-items:center; gap:15px; }
 .play-empty > svg { width:48px; height:48px; color:#ada7ff; }
 .play-empty p { text-align:center; max-width:32ch; }
@@ -98,22 +133,36 @@
     position:absolute;
     inset:0;
     pointer-events:none;
-    background:linear-gradient(transparent 40%,#10142c 89%);
+    background:linear-gradient(transparent 35%,#10142c44 61%,#0e1126);
     z-index:-1;
 }
 .save-card { flex:1; display:flex; flex-direction:column; min-height:400px; padding-bottom:6px; }
-.save-landscape { margin:-5px -20px 0; flex:1; min-height:216px; display:grid; align-items:center; justify-items:end; padding:6px 42px 32px; }
+.save-landscape { flex:1; min-height:276px; display:grid; align-items:center; justify-items:center; padding:0; }
 .save-landscape .pokemon-sprite { background:none; border:none; filter:drop-shadow(0 4px 5px #02091eaa); }
 .prism .save-landscape .show-rules { position:absolute; bottom:10px; left:14px; min-height:34px; background:#111634dd; }
-.prism .save-landscape .run-rule-summary { width:100%; padding:11px 15px; margin:-10px 0 6px; background:#0d142fe8; border:var(--prism-line); border-radius:14px; }
-.prism .save-card h2 { display:flex; justify-content:center; gap:12px; align-items:center; font-size:32px; line-height:1.2; margin:14px 0; font-weight:800; }
-.save-card h2 small { background:#17323f; border:1px solid #245661; font-size:12px; font-weight:650; color:#8bf4d9; padding:5px 10px; border-radius:7px; }
-.save-facts { display:flex; justify-content:center; gap:18px; font-size:15px; font-weight:600; color:#e1e4ff; margin-bottom:36px; }
+.prism .save-landscape:has(.run-rule-summary) { padding:14px 14px 60px; }
+.prism .save-landscape .run-rule-summary { width:100%; height:100%; min-height:200px; padding:4px 17px; background:var(--prism-paper); border:var(--prism-line); border-radius:14px; }
+.save-landscape:has(.run-rule-summary) .art-switch { display:none; }
+.prism .save-landscape .show-rules[aria-expanded=true] { color:#b1ffed; background:#203e54; box-shadow:inset 0 0 0 1px #66adba; }
+.prism .save-landscape .show-rules[aria-expanded=true] svg { color:inherit; }
+.prism .save-landscape .show-rules svg:first-child { width:17px; height:17px; }
+.prism .ironmon-play > button.prism-button > svg { width:21px; height:21px; stroke-width:1.75; }
+.prism .ironmon-play > button.continue-run > .continue-icon { color:white; filter:drop-shadow(0 1px 1px #090b2077); }
+.prism .save-card h2 { display:flex; justify-content:center; gap:12px; align-items:center; font:720 34px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif; letter-spacing:-.7px; margin:12px 0; }
+.save-card h2 small { display:flex; gap:5px; align-items:center; letter-spacing:0; background:#17323f; border:1px solid #245661; font-size:12px; font-weight:650; color:#8bf4d9; padding:4px 8px; border-radius:7px; }
+.save-card h2 small svg { width:14px; height:14px; }
+.save-facts { display:flex; flex-wrap:wrap; row-gap:4px; justify-content:center; gap:19px; font:500 14px/19px "Segoe UI Variable Text","Segoe UI",sans-serif; color:#d5ddf3; margin-bottom:40px; }
 .save-facts span { max-width:45%; overflow-wrap:anywhere; }
-.save-lead,.prism-rules { border:var(--prism-line); border-radius:16px; padding:16px 20px; background:var(--prism-glass); }
+.save-lead,.prism-rules { border:var(--prism-line); border-radius:16px; padding:16px 20px; background:linear-gradient(145deg,#2c3457,#1b203e 62%,#1d1c39); }
 .save-lead > div { display:flex; align-items:center; gap:8px; }
-.save-lead > div > strong { flex:1; font-size:18px; overflow-wrap:anywhere; }
-.save-lead .tracker-base-badge-progress { margin-top:14px; padding:12px 0 0; }
+.save-lead > div > strong { min-width:0; font-size:18px; overflow-wrap:anywhere; }
+.save-lead > div > small { color:#bdc4e6; margin-right:auto; white-space:nowrap; font:550 13px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; }
+.save-lead > div > .typing-type:first-of-type { margin-left:auto; }
+.save-lead:has(.tracker-base-badge-progress):has(> div) { min-height:150px; }
+.save-lead .tracker-base-badge-progress { margin-top:14px; padding:12px 0 0; border-color:var(--prism-panel-line); }
+.save-lead .tracker-base-badge-row { display:flex; justify-content:space-between; }
+.save-lead .tracker-base-badge-art { width:32px; height:32px; }
+.save-lead .tracker-base-badge-heading { color:#d9e3ff; font-weight:700; font-size:11px; }
 .save-lead .tracker-base-badge-status { display:none; }
 .save-lead .tracker-base-badge-heading { margin:0 0 7px; }
 .prism .run-steps { display:flex; list-style:none; gap:6px; padding:0; }
@@ -134,38 +183,62 @@
 .prism .play-heading { margin-left:48px; }
 .prism .file-arrows strong, .save-facts span, .saved-heading, .wizard-label, .slot-description small, .empty-files h3, .review-rules header, .draft-rules h3 { display:flex; align-items:center; gap:9px; }
 .save-facts svg, .file-arrows strong svg, .slot-description small svg, .wizard-label svg, .empty-files h3 svg, .draft-rules h3 svg, .save-lead > span svg { width:17px; height:17px; flex:none; color:#bfb5fc; }
-.prism .ironmon-play :is(.save-landscape,.no-saves) { margin:0 -20px; }
+.prism .ironmon-play :is(.save-landscape,.no-saves) { margin:-10px -20px 0; }
 .prism .ironmon-play .save-card { padding-bottom:6px; }
 .prism .ironmon-play .wizard-title { display:grid; grid-template-columns:52px 1fr 52px; height:44px; margin:0 -6px; align-items:center; justify-items:center; }
 .prism .wizard-title h2 { font-size:22px; margin:0; }
 .prism .wizard-title > .prism-button { min-width:44px; min-height:44px; padding:6px; justify-self:start; }
-.prism .wizard-title > strong { color:#c8cff0; font-size:14px; }
-.prism .wizard-title .art-switch { position:static; width:44px; height:44px; justify-self:end; }
-.prism .run-steps { margin:4px 0; align-items:center; justify-content:space-between; }
-.prism .run-steps li { flex:1 1 auto; background:none; border:none; display:flex; align-items:center; gap:8px; }
-.prism .run-steps li::after, .wizard-label::after { content:""; height:1px; background:#495271; flex:1; }
+.prism .wizard-title > strong { color:#ccbaff; font:650 15px/normal "Segoe UI",sans-serif; letter-spacing:normal; padding:0px 7px 0 0; justify-self:end; }
+.prism .wizard-title .art-switch { position:static; width:44px; height:44px; justify-self:end; color:#e1e6ff; }
+.prism .wizard-title .art-switch svg { width:20px; height:20px; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.prism .wizard-title .art-switch circle { r:.5px; fill:currentColor; }
+.prism .run-steps { margin:3.5px 0 4.5px; align-items:center; justify-content:space-between; padding:0 5px; gap:12px; }
+.prism .run-steps li { flex:1 1 auto; background:none; border:none; display:flex; align-items:center; gap:12px; }
+.prism .run-steps li::after, .wizard-label::after { content:""; height:1px; flex:1; }
+.prism .run-steps li::after { background:linear-gradient(90deg,#787baa94,#6973988c); }
+.prism .wizard-label::after { background:linear-gradient(90deg,#c4cdff42,#c4cdff10); }
 .prism .run-steps li:last-child { flex:0 0 auto; }
 .prism .run-steps li:last-child::after { display:none; }
 .prism .run-steps button { padding:0 5px; height:38px; color:#acb8d5; }
-.prism .run-steps button span { display:grid; place-items:center; border-radius:50%; width:26px; height:26px; background:#1e2641; border:var(--prism-line); }
+.prism .run-steps button span {
+    display:grid;
+    place-items:center;
+    border-radius:50%;
+    width:26px;
+    height:26px;
+    background:#222846;
+    border:0;
+    font:650 13px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:inherit;
+    box-shadow:#a9aff735 0 0 0 1px inset;
+}
 .prism .run-steps .selected button { color:white; }
 .prism .run-steps .selected span { background:linear-gradient(145deg,#b7f9ff,#aaa0ff); box-shadow:0 0 15px #8b9bff66; color:#10142d; }
-.prism .run-steps .complete span { color:var(--positive); border-color:#358878; background:#163135; }
-.prism .ironmon-play > h2 { font-size:25px; margin:0 0 5px; line-height:1.28; letter-spacing:-.7px; }
+.prism .run-steps .complete button { color:#89f4d8; }
+.prism .run-steps .complete span { color:#89f4d8; border-color:#358878; background:#133138; box-shadow:#87efca4a 0 0 0 1px inset; }
+.prism .ironmon-play > h2 { margin:0 0 5px; line-height:1.28; letter-spacing:-0.7px; font:710 26px/1.27 var(--prism-display-font); color:#f8f8ff; }
 .empty-files, .review-save, .saved-slot { border:1px solid #536187; border-radius:16px; }
 .empty-files { flex:1 0 124px; padding:14px 16px 9px; display:flex; flex-direction:column; justify-content:space-between; }
 .empty-files:has(+ .saved-heading) { max-height:152px; }
 .empty-files::before, .review-save::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(144deg,#0d132ecc,transparent 55%),linear-gradient(transparent 35%,#0b112fbf); }
-.empty-files h3 { margin:0; font-size:18px; text-shadow:0 2px 6px #000; }
-.slot-letters { display:flex; flex-wrap:wrap; gap:6px; }
-.prism .slot-letters button { width:clamp(42px,calc((100% - 36px) / 7),60px); height:46px; background:var(--prism-glass); border:1px solid #727fa6; color:white; font-size:19px; font-weight:750; border-radius:12px; }
-.prism .slot-letters[data-count="8"] button { width:calc(25% - 5px); }
+.empty-files h3 { margin:0; text-shadow:0 1px 5px #060e2c; font:650 17px/1.3 var(--prism-display-font); letter-spacing:normal; color:#ffffff; }
+.slot-letters { display:flex; flex-wrap:wrap; gap:10px; }
+.slot-letters[data-count="7"] { gap:6px; }
+.prism .slot-letters button { width:60px; height:46px; background:var(--prism-glass); border:1px solid #727fa6; color:white; font-size:19px; font-weight:750; border-radius:12px; }
+.prism .slot-letters[data-count="7"] button { width:calc((100% - 36px) / 7); }
+.prism .slot-letters[data-count="8"] button { width:calc(25% - 8px); height:56px; }
+.empty-files:has(.slot-letters[data-count="8"]) { flex:0 0 365px; }
+.empty-files:has(.slot-letters[data-count="8"]) + .slot-advice { margin-top:auto; }
+.prism .saved-slot .pokemon-sprite { background:none; padding:0; border:0; filter:drop-shadow(0 3px 3px #010619); }
+.slot-description strong { border-right:1px solid #aebfe355; margin-right:8px; line-height:1; }
+.slot-description small { color:#d0d5f4; }
 .prism .slot-letters button[aria-pressed=true] { border:2px solid #69ffdf; background:#235065; box-shadow:0 0 12px #80ffe172; text-decoration:underline; text-underline-offset:6px; }
-.wizard-label { text-transform:uppercase; letter-spacing:.8px; font-weight:700; font-size:12px; flex:1; margin:0; color:#d5dcff; }
+.wizard-label { text-transform:uppercase; letter-spacing:1.55px; flex:1; margin:0; color:#c5cced; font:650 11.5px/1.2 "Segoe UI",sans-serif; gap:12px; }
 .saved-heading { min-height:26px; }
 .prism .saved-heading .prism-button { min-height:33px; padding:4px 10px; border-radius:8px; }
 .prism .saved-heading button[aria-pressed=true] { background:var(--prism-action); border-color:#a6eaff; }
-.saved-rows { display:flex; flex-direction:column; gap:8px; min-height:0; flex:1; }
+.saved-rows { display:flex; flex-direction:column; gap:9px; min-height:0; flex:1; }
 .saved-slot { flex:1; min-height:72px; max-height:112px; }
 .prism .saved-slot > button { position:absolute; inset:0; width:100%; padding:0 14px; display:flex; align-items:center; gap:9px; background:linear-gradient(90deg,#101730fa 10%,#10163099 50%,#10163022 85%); color:white; border:0; text-align:left; }
 .prism .saved-slot:has([aria-pressed=true]) { border:2px solid #ffca7e; box-shadow:0 0 12px #eaa55a40; }
@@ -177,60 +250,631 @@
 .slot-description small { font-size:13px; }
 .prism .slot-advice { display:flex; align-items:center; gap:12px; padding:5px 6px; color:var(--positive); font-size:15px; }
 .prism .slot-advice.warning { color:#ffc478; }
-.prism .slot-advice > svg { width:22px; height:22px; flex:none; }
-.slot-advice span { display:block; font-size:14px; color:#e4eaff; margin-top:3px; }
+.prism .slot-advice > svg { width:24px; height:24px; flex:none; stroke-width:1.75; }
+.prism .slot-advice:not(.warning) > svg path { d:path("M20 13c0 5-3.5 7.5-7.7 9h-.6C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.25-2.7a1.2 1.2 0 0 1 1.5 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1Z M9 12l2 2 4-4"); }
+.slot-advice span { display:block; color:#c1cae6; margin-top:3px; font:400 13.5px/1.42 "Segoe UI",sans-serif; letter-spacing:normal; }
 .draft-rules { display:flex; flex-direction:column; flex:1; gap:10px; }
 .draft-rules .wizard-label { flex:1; min-height:16px; }
-.draft-rules .run-profile-save { display:flex; align-items:stretch; gap:10px; }
-.draft-rules .run-profile-save select { flex:1; min-width:0; min-height:52px; padding:8px 14px; color:white; background:#1c2343; border:var(--prism-line); border-radius:12px; font-size:16px; font-weight:650; }
+.draft-rules > label.wizard-label { position:relative; top:5px; flex-basis:2px; }
+.draft-rules .wizard-label:has(svg) { column-gap:9px; }
+.draft-rules .run-profile-save { display:flex; align-items:stretch; gap:12px; }
+.draft-rules .run-profile-save select { flex:1; min-width:0; appearance:none; width:100%; min-height:54px; padding:0 40px 0 47px; text-overflow:ellipsis; background:linear-gradient(160deg,#2c3457,#1c203c 75%); border:1px solid #a1a7ef70; box-shadow:inset 0 1px #f1f3ff12,0 1px 2px #05061930; border-radius:12px; font:650 17px/1.2 var(--prism-display-font); letter-spacing:-.1px; color:#f4f4ff; }
+.run-profile-picker { position:relative; flex:1; min-width:0; }
+.run-profile-picker svg { pointer-events:none; position:absolute; left:16px; top:17px; width:20px; height:20px; color:#c7c0ff; }
+.run-profile-picker svg:last-child { left:auto; right:13px; width:18px; height:18px; top:18px; }
+.prism .draft-rules .run-profile-save .prism-button {
+    min-width:124px; font:620 15px/1.2 "Segoe UI",sans-serif; letter-spacing:-.25px; color:#efeefe;
+    border-radius:13px; --face-radius:12px; gap:8px; padding:0 19px;
+}
+
+.prism .draft-rules .choice-bar svg { width:19px; height:19px; color:#d7deff; }
 .prism .draft-rules .choice-bar { gap:3px; border:var(--prism-line); padding:3px; border-radius:14px; background:#101630; }
 .prism .draft-rules .choice-bar button { flex:1; min-height:51px; background:none; border:none; font-size:16px; }
-.prism .draft-rules .choice-bar button[aria-pressed=true] { background:linear-gradient(164deg,#699dc9,#344879 45%,#7662a9); box-shadow:inset 0 0 0 1px #b1caf7; }
-.prism .prism-rules { padding:0 14px; display:flex; flex-direction:column; height:276px; justify-content:space-evenly; margin-bottom:14px; }
-.prism .prism-rules > div { display:grid; grid-template-columns:105px 1fr; align-items:center; flex:1; }
+.prism .draft-rules .choice-bar button[aria-pressed=true] { background:var(--prism-cta); box-shadow:inset 0 0 0 1px #b1caf7,inset 0 1px 5px #dceaff70; }
+.prism .prism-rules { padding:0 14px; display:grid; grid-template-rows:repeat(4,1fr); height:276px; margin-bottom:14px; }
+.prism .prism-rules > div { display:grid; grid-template-columns:106px 1fr; align-items:center; flex:1; }
 .prism .prism-rules > div + div { border-top:var(--prism-line); }
-.prism .prism-rules h3 { font-size:15px; margin:0; }
+.prism .prism-rules h3 { font:580 15px/1.3 "Segoe UI",sans-serif; margin:0; gap:11px; color:#f1f1ff; }
+.prism .prism-rules h3 svg { width:19px; height:19px; stroke-width:1.75; }
 .prism .prism-rules .choice-bar button { padding:2px; min-height:42px; font-size:13px; }
 .prism .ironmon-play .run-wizard-actions { margin-top:auto; display:flex; padding:0; }
-.prism .ironmon-play .run-wizard-actions button { flex:1; min-height:56px; font-size:17px; background:linear-gradient(172deg,#5f95bb,#324c8c 46%,#9675c8); border-color:#b3c8ff; }
-.prism .ironmon-play button:disabled:not(.run-steps button) { opacity:.5; }
-.prism .review-save { display:flex; padding:18px; align-items:center; justify-content:space-between; min-height:118px; }
+.prism .ironmon-play .run-wizard-actions button { flex:1; min-height:57px; font-size:18px; border-radius:15px; }
+.prism .ironmon-play button:disabled:not(.run-steps button,.continue-run) { opacity:.5; }
+.prism .review-save {
+    display:flex;
+    padding:17px 15px 17px 19px;
+    align-items:center;
+    justify-content:space-between;
+    min-height:119px;
+    box-shadow:#03071945 0 5px 16px 0;
+    border-radius:17px;
+    border:none;
+}
 .review-save strong,.review-save span { display:block; }
-.review-save strong { font-size:21px; margin-bottom:6px; }
-.prism .review-rules { background:var(--prism-card); border:var(--prism-line); border-radius:16px; padding:12px 17px; margin:5px 0 9px; flex:1; display:flex; flex-direction:column; }
+.review-save strong { margin-bottom:8px; font:700 21px/1.15 var(--prism-display-font); letter-spacing:-0.45px; color:#ffffff; }
+.prism .review-rules { background:var(--prism-card); border:var(--prism-line); border-radius:16px; padding:12px 17px; margin:6px 0 16px; flex:1; max-height:317px; display:flex; flex-direction:column; }
 .review-rules header { justify-content:space-between; border-bottom:var(--prism-line); padding-bottom:10px; }
-.review-rules header h3 { font-size:18px; margin:6px 0; }
+.review-rules header h3 { margin:6px 0; font:700 18px/1.15 var(--prism-display-font); letter-spacing:-0.45px; color:#ffffff; }
 .review-rules header button { background:none; border:none; color:#e6e9ff; font-weight:650; }
-.prism .run-rule-summary { flex:1; display:flex; flex-direction:column; justify-content:space-around; margin:0; }
-.prism .run-rule-summary div { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-color:#45537b; font-size:14px; }
+.prism .run-rule-summary { flex:1; display:flex; flex-direction:column; justify-content:space-around; margin:0; gap:0; padding:0; border:0; }
+.prism .run-rule-summary div { display:flex; justify-content:space-between; gap:10px; align-items:center; flex:1; min-height:38px; padding:6px 0; font-size:14px; }
 .prism .run-rule-summary dd { color:white; font-weight:650; margin:0; }
-.prism .run-rule-summary dt { color:#bcd3ff; }
+.prism .run-rule-summary dt { display:flex; align-items:center; gap:9px; color:#ccd7f5; }
+.prism .run-rule-summary dt svg,.review-rules button svg { width:17px; height:17px; color:#b6acfd; flex:none; }
+.prism .run-rule-summary div + div { border-top:1px solid var(--prism-panel-line); }
+.prism .run-rule-summary dt svg, .prism .review-rules button svg { stroke-width:1.75; }
+.prism .review-rules button svg { color:inherit; }
+.prism .run-rule-summary > :first-child svg, .prism .draft-rules .wizard-label > svg { color:#afaef2; }
+.prism .run-rule-summary > :nth-child(2) svg, .prism .prism-rules > div:first-child svg { color:#89e1c4; }
+.prism .run-rule-summary > :nth-child(3) svg, .prism .prism-rules > div:nth-child(2) svg { color:#9bcfff; }
+.prism .run-rule-summary > :nth-child(4) svg, .prism .prism-rules > div:nth-child(3) svg { color:#f5d490; }
+.prism .run-rule-summary > :last-child svg, .prism .prism-rules > div:last-child svg { color:#c5b4ff; }
+/* Use the same symbols for the editable rules and the read-only run summary. */
+@supports (d:path("M0 0")) {
+    .prism .run-rule-summary > :first-child svg path, .prism .draft-rules .wizard-label > svg path {
+        d:path("M14.5 17.5 3 6V3h3l11.5 11.5 M13 19l6-6 M16 16l4 4 M19 21l2-2 M14.5 6.5 18 3h3v3l-3.5 3.5 M5 14l4 4 M7 17l-3 3 M3 19l2 2");
+    }
+    .prism .draft-rules > .choice-bar button:last-child svg path {
+        d:path("M18 21a8 8 0 0 0-16 0 M15 8a5 5 0 1 1-10 0a5 5 0 1 1 10 0Z M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3");
+    }
+    .prism .run-rule-summary > :nth-child(2) svg path, .prism .prism-rules > div:first-child svg path {
+        d:path("M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12");
+    }
+    .prism .draft-rules > .choice-bar button:first-child svg path,
+    .prism .run-rule-summary > :nth-child(3) svg path, .prism .prism-rules > div:nth-child(2) svg path {
+        d:path("M17 8a5 5 0 1 1-10 0a5 5 0 1 1 10 0Z M20 21a8 8 0 0 0-16 0");
+    }
+    .prism .run-rule-summary > :nth-child(4) svg path, .prism .prism-rules > div:nth-child(3) svg path {
+        d:path("M11 2.8a1 1 0 0 1 2 0l1 5.6A2 2 0 0 0 15.6 10l5.6 1a1 1 0 0 1 0 2l-5.6 1a2 2 0 0 0-1.6 1.6l-1 5.6a1 1 0 0 1-2 0l-1-5.6A2 2 0 0 0 8.4 14l-5.6-1a1 1 0 0 1 0-2l5.6-1A2 2 0 0 0 10 8.4Z M20 2v4 M22 4h-4 M6 20a2 2 0 1 1-4 0a2 2 0 1 1 4 0Z");
+    }
+    .prism .run-rule-summary > :last-child svg path, .prism .prism-rules > div:last-child svg path {
+        d:path("M16 3h5v5 M8 3H3v5 M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3 M15 9l6-6");
+    }
+}
+.prism .review-rules button {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    min-height:42px;
+    font:600 14px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:#d5ceff;
+    padding:0px 10px;
+}
+.prism .review-save button { padding:0; }
+.prism .review-save > button svg { width:17px; height:17px; stroke-width:1.75; }
+.prism .wizard-title > .prism-button svg { transform:rotate(180deg); width:21px; height:21px; }
+.prism .ironmon-play .continue-run:has(.startup-preparation-track) { flex-direction:column; gap:5px; opacity:1; }
+.continue-run .startup-preparation-track { width:66%; margin:0; height:4px; }
+.tracker-base .detail-panel:is(.run-profile-dialog,.run-overwrite-dialog) {
+    width:min(100%,448px);
+    padding:24px;
+    background:linear-gradient(145deg,#282e50,#171b38 75%);
+    border-radius:16px;
+    box-shadow:#adb4fc6b 0 0 0 1px inset,#05081866 0 12px 45px 0;
+    font:400 14px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:#f7f7ff;
+    border:none;
+}
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) .detail-panel-header { margin:0; }
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) .detail-close { display:none; }
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) h2 { font:710 23px/1.27 var(--prism-display-font); letter-spacing:-0.7px; color:#f8f8ff; }
+:is(.run-profile-dialog,.run-overwrite-dialog) p { color:#d6dbf3; line-height:1.55; margin:8px 0 16px; font:400 15px/1.6 "Segoe UI",sans-serif; }
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) .dialog-actions { flex-direction:column; gap:10px; margin:17px 0 0; padding:0; margin-top:18px; }
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) .prism-button {
+    width:100%;
+    min-height:50px;
+    border-radius:15px;
+    font:650 16px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:-0.25px;
+    color:#f3f2ff;
+}
+.run-profile-dialog label { display:flex; justify-content:space-between; font-size:14px; margin:20px 0 9px; margin-top:0; }
+.run-profile-dialog input {
+    display:block;
+    width:100%;
+    height:46px;
+    border:1px solid #5e668f;
+    border-radius:11px;
+    margin-bottom:9px;
+    padding:0 12px;
+    background:#12142b;
+    font:400 16px/normal "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:#ffffff;
+    border-color:#5b628c;
+}
+.run-profile-dialog small,.run-profile-dialog output { color:#bdc9e8; font-size:13px; }
+.replace-warning {
+    display:grid;
+    grid-template-columns:18px 1fr;
+    gap:5px 10px;
+    padding:13px 15px;
+    border-radius:12px;
+    background:#59333f87;
+    color:#ffb8bf;
+    font:400 15px/1.45 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+}
+.replace-warning span { grid-column:2; color:#ffe6ec; font-size:14px; }
+.replace-warning svg { margin-top:2px; width:17px; height:17px; }
+.run-overwrite-dialog .replace-warning { column-gap:11px; }
+.run-overwrite-dialog .replace-warning strong { font-weight:670; }
+.tracker-base .run-overwrite-dialog button.run-replace-button { color:white; background:#783b52; border:0; box-shadow:inset 0 0 0 1px #ff9aab99; }
 .startup-preparation.inline-preparation[open] {
     position:fixed;
-    inset:auto 20px 86px;
+    inset:auto 20px 87px;
     width:min(440px,calc(100vw - 40px));
     margin:0 auto;
-    padding:9px 18px;
-    max-height:58px;
-    border-radius:14px;
+    padding:7px 18px;
+    min-height:57px;
+    border-radius:15px;
+    border-color:#c4dfff;
+    background:var(--prism-cta);
+    box-shadow:var(--prism-cta-light);
 }
 .startup-preparation.inline-preparation::backdrop { background:none; backdrop-filter:none; }
-.inline-preparation .startup-preparation-content { padding:0; gap:4px; }
-.inline-preparation .startup-preparation-phase { font-size:15px; margin:0; }
-.prism .tracker-base-starters { display:flex; flex-direction:column; flex:1; gap:8px; min-height:0; padding:0 0 12px; }
-.prism .tracker-base-starters .tracker-base-settings-heading { display:flex; align-items:center; gap:9px; margin:0; min-height:44px; }
-.tracker-base-starters .tracker-base-settings-heading h2 { font-size:26px; font-weight:800; letter-spacing:-.7px; }
-.tracker-base-starters .art-switch { order:3; margin-left:auto; }
-.prism .tracker-base-starters .card-kicker { display:none; }
-.prism .starter-instructions { font-size:12px; color:#bfceee; margin:0; }
-.prism .starter-cards { display:grid; grid-template-rows:repeat(3,minmax(0,1fr)); flex:1; gap:12px; min-height:540px; }
-.prism .starter-choice-card { position:relative; border:var(--prism-line); background:var(--prism-card); border-radius:17px; overflow:hidden; padding:0; display:flex; flex-direction:column; gap:0; }
-.prism .starter-choice-members { display:flex; justify-content:space-around; flex:1; gap:6px; padding:4px 8px; }
-.prism .starter-choice-members::before { content:""; position:absolute; inset:0; background:linear-gradient(transparent 35%,#0b1129ef); z-index:-1; }
-.prism .starter-choice-identity, .prism .starter-choice-identity.starter-partner { display:flex; flex-direction:column; min-width:0; align-items:center; justify-content:center; gap:0; text-align:center; background:none; border:0; padding:0; }
-.prism .starter-choice-identity .starter-slot { top:8px; bottom:auto; left:9px; width:26px; line-height:25px; font-size:14px; }
-.prism .starter-choice-identity h3 { font-size:17px; font-weight:800; color:white; }
-.prism .starter-choice-identity .pokemon-sprite { border:0; padding:0; background:none; filter:drop-shadow(0 3px 4px #0008); }
-.prism .starter-choice-card footer { padding:6px 10px; margin:0; min-height:46px; }
-.prism .starter-select-action { border-radius:10px; font-size:15px; min-width:112px; }
-.starter-preview { display:flex; justify-content:space-evenly; }
+.inline-preparation .startup-preparation-content { padding:0; display:grid; gap:7px; }
+.inline-preparation .startup-preparation-phase {
+    min-height:0; margin:0; font:650 18px/1.2 "Segoe UI",sans-serif;
+    letter-spacing:-.25px; color:white; text-shadow:0 1px 2px #0d103cb5;
+}
+.inline-preparation .startup-preparation-track {
+    width:min(100%,272px); height:4px; margin:0 auto; border-radius:6px; background:#0f173878;
+}
+.inline-preparation .startup-preparation-motion {
+    width:36%; background:linear-gradient(95deg,#79e5e9,#e2f6ff 49%,#b4abff);
+    animation-duration:1.65s;
+}
+@media (prefers-reduced-motion:reduce) {
+    .inline-preparation .startup-preparation-motion { margin:auto; }
+}
+.prism[inert]:has(.continue-run):has(~ .inline-preparation[open]) :is(.file-arrows,.prism-menu,.ironmon-play button:not(.continue-run)) { opacity:.5; }
+.prism[inert]:has(.continue-run):has(~ .inline-preparation[open]) .file-arrows button:disabled { opacity:.25; }
+/* Keep the existing Continue button surface while its progress label is in the modal layer. */
+.prism[inert]:has(~ .inline-preparation[open]) .ironmon-play > button.continue-run { color:transparent; text-shadow:none; }
+.prism[inert]:has(~ .inline-preparation[open]) .continue-run > * { visibility:hidden; }
+.prism[inert]:has(.continue-run) ~ .startup-preparation.inline-preparation[open] { background:none; border:none; box-shadow:none; }
+
+.prism .save-card .save-landscape { background:none; }
+.prism .save-card .save-landscape::before { content:none; }
+.prism .save-landscape > .scene-landscape {
+    object-position:center;
+    mask-image:linear-gradient(transparent,#000a 6%,#000 12%,#000 74%,#000b 83%,#0003 94%,transparent);
+}
+.prism .save-card h2 { transform:none; font:740 34px/1.28 var(--prism-display-font); letter-spacing:-1px; color:#f7f7ff; margin:9px 0 10px; }
+.prism .save-landscape > .pokemon-sprite-host {
+    position:absolute; left:var(--scene-center,50%); top:var(--scene-ground,70%); line-height:0;
+    transform:translate(-50%,-100%); display:block;
+}
+.prism .save-landscape > .pokemon-sprite-host::before {
+    content:""; position:absolute; bottom:1.5%; inset-inline:20%; height:13.25%; pointer-events:none;
+    background:radial-gradient(ellipse,#060921ae,#0609216b 41%,transparent 72%); z-index:-1;
+}
+.prism .save-landscape .pokemon-sprite { --sprite-inset:4; filter:drop-shadow(0 2px 2px #070621aa) drop-shadow(0 0 4px #dce1ff51); }
+.prism .save-landscape .show-rules {
+    padding:0px 12px;
+    min-height:36px;
+    border-radius:12px;
+    gap:8px;
+    font:630 14px/1.3 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:#f0f3ff;
+    background:#0d1337ed;
+    box-shadow:#bcc5ff75 0 0 0 1px inset,#cdd7ff1f 0 1px 5px 0 inset,#090b2055 0 2px 6px 0;
+    border:none;
+}
+.prism .save-landscape .show-rules svg { width:16px; height:16px; color:#c7bfff; }
+.prism .save-landscape .run-rule-summary {
+    background:linear-gradient(130deg,#232c4e,#151d37); border-radius:16px;
+    box-shadow:inset 0 0 0 1px #98afe966,inset 0 2px 6px #b5c5ff10,0 4px 11px #04061b38;
+    border:0; padding:4px 18px;
+}
+.prism .save-landscape .run-rule-summary div { font-size:15px; font-weight:500; border:0; }
+.prism .save-landscape .run-rule-summary div + div { box-shadow:inset 0 1px var(--prism-panel-line); }
+.prism .save-landscape .run-rule-summary dd { font-weight:650; line-height:1.26; }
+.prism .save-facts span { gap:6px; font-variant-numeric:tabular-nums; }
+.prism .save-facts svg { width:17px; height:17px; stroke-width:1.75; }
+.save-lead {
+    background:radial-gradient(ellipse at 0 -12%,#57649b,transparent 42%),linear-gradient(133deg,#27294f,#1c203c 58%,#211f40);
+    border:1px solid #515581; padding-top:18px; padding-bottom:14px;
+}
+.save-lead > div { gap:6px; min-height:59px; }
+.save-lead > div > strong { letter-spacing:-0.28px; font:700 19px/1.2 var(--prism-display-font); color:#ffffff; margin-right:3px; }
+.save-lead .tracker-base-badge-row { margin-top:3px; }
+.save-lead .tracker-base-badge-heading { padding-top:2px; }
+.prism .save-card h2 small {
+    font:600 12px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:#85efd0;
+    background:#133239;
+    box-shadow:#62e9c623 0 0 0 1px inset;
+    border-radius:8px;
+    padding:5px 9px;
+    border:none;
+}
+.prism .ironmon-play .prism-button { text-shadow:0 1px 2px #0d103cb5; }
+.prism .run-steps button { gap:8px; font:600 14px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#a7afce; padding:0px; height:44px; }
+.prism .run-steps .selected span { box-shadow:#9caaff40 0 0 14px 0,#ffffff88 0 1px 0 0 inset; background:linear-gradient(130deg,#a6f1ff,#b9a2ff); color:#161738; }
+.prism .run-steps .selected button { font-weight:600; }
+.prism .slot-advice { font:540 15px/1.35 "Segoe UI Variable Text","Segoe UI",sans-serif; min-height:53px; padding:0 4px; color:#87ebd1; }
+.prism .slot-advice > div { display:grid; gap:3px; }
+.prism .slot-advice span { margin-top:0; font-weight:400; line-height:1.42; }
+.prism .saved-slot > button {
+    padding:0 15px 0 19px;
+    background:linear-gradient(95deg,#121633fc 0%,#171c3aed 29%,#151a39c2 42%,#0d15353b 64%,#12182f00 80%),linear-gradient(180deg,#1413361a 52%,#0c102847);
+}
+.prism .saved-slot > button > svg { width:23px; height:23px; fill:#0d13389c; color:#a0aed6; }
+.prism .saved-slot > button[aria-pressed=true] > svg { color:#78f5dc; }
+.prism .saved-slot .slot-description { gap:4px; font:550 14.5px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#edf0ff; text-shadow:0 1px 4px #111439; }
+.prism .saved-slot .slot-description small { gap:6px; font:500 13px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#cdd4f0; font-variant-numeric:tabular-nums; }
+.prism .empty-files::before { background:linear-gradient(142deg,#0b102db0 0%,#10163070 20%,transparent 42%),linear-gradient(180deg,transparent 30%,#0f113039 61%,#0b1028bc); }
+.prism .slot-letters button {
+    background:linear-gradient(160deg,#363c67ed,#1c203fea 76%);
+    font:700 19px/1.0 var(--prism-display-font);
+    letter-spacing:normal;
+    color:#eff1ff;
+    box-shadow:#b4bff57a 0 0 0 1px inset,#c2d5ff36 0 2px 4px 0 inset,#06092156 0 3px 6px 0;
+    height:45px;
+    border:none;
+    position:relative;
+}
+.prism .slot-letters button[aria-pressed=true] {
+    background:linear-gradient(145deg,#34768a,#27536b 55%,#35436d);
+    box-shadow:#89f4d8 0 0 0 2px inset,#b4fff650 0 2px 7px 0 inset,#8df9d755 0 0 15px 0;
+    color:#ffffff;
+    border:none;
+    text-decoration:none;
+}
+.prism .review-save::before { background:linear-gradient(100deg,#101634ec,transparent 75%); }
+.prism .review-save .scene-landscape { object-position:50% 43%; }
+.prism .review-save > button {
+    background:#0b0d27bc;
+    box-shadow:#d5dfffab 0 0 0 1.5px inset,#0a102733 0 2px 4px 0;
+    border-radius:10px;
+    width:36px;
+    min-height:36px;
+    margin-right:0;
+    border:none;
+}
+.prism .review-rules header { border:0; height:56px; padding-bottom:0; }
+.prism .review-rules .run-rule-summary div { border-top:1px solid #384367; }
+.prism .review-rules {
+    background:radial-gradient(75% 180px at 0% 0%,#7d8ee125,transparent),linear-gradient(122deg,#202744,#181c37 80%,#1e1e3e);
+    box-shadow:#8f96d34c 0 0 0 1px inset,#d6f1ff0d 0 2px 3px 0 inset,#03071c38 0 5px 17px 0;
+    padding:8px 18px;
+    border:none;
+    margin:6px 0 0;
+}
+.prism .review-rules .run-rule-summary dd { font:600 14px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#f7f7ff; }
+.prism .draft-rules .choice-bar {
+    gap:5px;
+    padding:5px;
+    background:#10132a;
+    box-shadow:#818cca61 0 0 0 1px inset,#090b1e 0 3px 6px 0 inset,#e6eaff10 0 1px 0 0;
+    border-radius:17px;
+    border:0;
+}
+.prism .prism-rules .choice-bar { background:linear-gradient(165deg,#11152d,#151934 85%); padding:3px; box-shadow:#919dd141 0 0 0 1px inset; border-radius:12px; gap:3px; }
+.prism .draft-rules .choice-bar button {
+    color:#c3cbe9;
+    font:635 16px/1.0 "Segoe UI",sans-serif;
+    letter-spacing:-0.15px;
+    gap:10px;
+    border-radius:12px;
+    min-height:52px;
+}
+.prism .draft-rules > .choice-bar button { isolation:isolate; position:relative; color:#bdc5e1; }
+.prism .draft-rules > .choice-bar button svg { width:21px; height:21px; color:#afa7d8; stroke-width:1.75; }
+.prism .draft-rules > .choice-bar button[aria-pressed=true] { text-shadow:0 1px 3px #101437; }
+.prism .draft-rules > .choice-bar button[aria-pressed=true] svg { color:#d5f8ff; stroke-width:2; }
+.prism .draft-rules > .choice-bar button[aria-pressed=true]::before {
+    content:"";
+    position:absolute;
+    inset:1px;
+    z-index:-1;
+    pointer-events:none;
+    border-radius:11px;
+    background:radial-gradient(ellipse 95% 130% at 33% -86%,#dceaff53 40%,#dceaff0f 99%,transparent),radial-gradient(ellipse 30% 3px at 15% 0%,#ecffffcc,transparent);
+}
+.prism .draft-rules .choice-bar button:disabled { opacity:.78; }
+.prism .draft-rules .run-profile-save .prism-button svg { width:18px; height:18px; color:#d5c9ff; }
+.prism .prism-rules {
+    padding:3px 16px;
+    background:radial-gradient(92% 70% at 0% 0%,#828cea25,transparent),linear-gradient(130deg,#1d2342,#181d37 66%,#1d1d3b);
+    box-shadow:#9ca8d64a 0 0 0 1px inset,#c4d2ff11 0 2px 3px 0 inset,#03071c38 0 5px 16px 0;
+    border:0;
+}
+.prism .prism-rules > div + div { border-color:#aebafa23; }
+.prism .prism-rules .choice-bar button { font:600 13px/1.0 "Segoe UI",sans-serif; letter-spacing:normal; color:#c3cbe9; border-radius:9px; gap:6px; min-height:44px; }
+.prism .draft-rules .choice-bar button[aria-pressed=true] {
+    font-weight:635;
+    background:linear-gradient(177deg,#daeaff38,transparent 35%),radial-gradient(75% 90% at 75% 110%,#a885fc5c,transparent),linear-gradient(110deg,#275d89,#404d8b 54%,#5f5094);
+    box-shadow:#b1caffda 0 0 0 1px inset,#d4efff7a 0 2px 3px 0 inset,#a5b1ff66 0 -2px 5px 0 inset,#08072159 0 1px 8px 0;
+    color:#ffffff;
+}
+.tracker-shell.prism:has(> .ironmon-play) {
+    background:radial-gradient(104% 58% at 1% 0%,#6e60d248,transparent 71%),radial-gradient(65% 38% at 103% 28%,#2b8aaf25,transparent 81%),linear-gradient(162deg,#121631,#0d0f23 56%,#101022);
+    font:400 14px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:normal;
+    color:#f7f7ff;
+}
+.prism .ironmon-play .wizard-title h2 { font:700 23px/1.26 var(--prism-display-font); letter-spacing:-0.6px; color:#f7f7ff; }
+.prism .ironmon-play .run-wizard-actions button, .prism .ironmon-play > button.prism-button {
+    font:650 18px/1.35 "Segoe UI",sans-serif;
+    letter-spacing:-.25px;
+    gap:10px;
+}
+.prism .ironmon-play .run-wizard-actions svg { width:21px; height:21px; }
+
+/* The controls have separate gradient rims, opaque faces and a translucent reflection. */
+.prism .ironmon-play :is(.run-wizard-actions button,.continue-run),
+.tracker-base .run-profile-dialog .dialog-actions .prism-button.primary {
+    --face:
+        radial-gradient(ellipse 45% 99% at 7% 117%,#8be2ff61,transparent),
+        radial-gradient(ellipse 44% 108% at 89% 109%,#ba97fe73,transparent),
+        linear-gradient(114deg,#3870a0 2%,#464a93 54%,#7a62b7);
+    --inside:inset 0 1px 2px #f4ffff63,inset 0 -2px 2px #79549d25;
+    --shine:.83;
+    --reflection:
+        radial-gradient(ellipse 25% 5px at 20% 1px,#f9ffffce,transparent),
+        radial-gradient(ellipse 24% 4px at 79% 100%,#e2ddffb0,transparent),
+        radial-gradient(ellipse 85% 155% at 36% -114%,#ffffff8e 33%,#e9f2ff23 98.4%,transparent 100%),
+        radial-gradient(ellipse 67% 39% at 49% 114%,#b6ceff99,transparent),
+        linear-gradient(180deg,#d9e7ff31,transparent 22%,transparent 72%,#b5abff33);
+    --edge:inset 0 2px 3px #f1faff75,inset 0 0 0 1px #e1edff4d,inset 0 -2px 5px #c1ccff8c,inset 0 0 11px #c4dfff4d;
+    background:linear-gradient(111deg,#b2edff,#a6d9fc 15%,#91a5ea 40%,#968fdf 62%,#d3bdff 86%,#a591d3);
+    box-shadow:0 2px 6px #0308238c,0 6px 21px #8e91ff1c;
+    color:white;
+    text-shadow:0 1px 2px #0d103cb5;
+}
+.prism .ironmon-play > button.prism-button:not(.continue-run),
+.prism .draft-rules .run-profile-save .prism-button,
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) .dialog-actions .prism-button:not(.primary,.run-replace-button) {
+    --face:
+        radial-gradient(ellipse 57% 151% at -3% 112%,#698ad72e,transparent 83%),
+        radial-gradient(ellipse 50% 148% at 102% 93%,#8763db2c,transparent 79%),
+        linear-gradient(112deg,#253052,#232845 45%,#2b274d);
+    --inside:inset 0 1px #d1e4ff10;
+    --shine:.69;
+    --reflection:
+        radial-gradient(ellipse 22% 4px at 15% 1px,#e3faffcd,transparent),
+        radial-gradient(ellipse 28% 5px at 78% 100%,#dbd5ffb0,transparent),
+        radial-gradient(ellipse 85% 155% at 36% -114%,#e0e4ff77 20%,#b5caff1f 98%,transparent 100%),
+        linear-gradient(180deg,#d9e7ff31,transparent 22%,transparent 72%,#928fff33);
+    --edge:inset 0 1px 2px #dde8ffa6,inset 0 -1px 2px #aea9ff70,inset 0 0 8px #9fb6ff33;
+    background:linear-gradient(114deg,#7e96b8,#565f94 33%,#4c5076 64%,#776ca7);
+    box-shadow:0 3px 10px #05051c33;
+    color:#f3f2ff;
+    text-shadow:0 1px 2px #0e112a;
+}
+.prism .ironmon-play > button.prism-button:not(.continue-run) svg { color:#d5c9ff; }
+.prism .wizard-title :is(.art-switch,.prism-button), .prism .file-arrows, .prism:has(> .ironmon-play) .prism-menu {
+    --face:radial-gradient(ellipse 66% 182% at 2% 14%,#8ca1ff28,transparent 71%),linear-gradient(159deg,#232b4e,#1b203d 61%,#252449);
+    --inside:inset 0 1px #ffffff08;
+    --shine:.5;
+    --reflection:
+        radial-gradient(ellipse 25% 4px at 17% 0%,#edfbffed,transparent),
+        radial-gradient(ellipse 32% 5px at 85% 102%,#c9b5ffbd,transparent),
+        radial-gradient(ellipse 83% 130% at 32% -87%,#e0eaff88 23%,#b4ceff24 98%,transparent 100%),
+        linear-gradient(180deg,#c3d6ff3d,transparent 22%,transparent 79%,#98aaff24);
+    --edge:inset 0 1px 1px #e0e7ffa1,inset 0 -1px 1px #c2cfff55,inset 0 2px 6px #b1cfff30;
+    --face-radius:11px;
+    border-radius:12px;
+    background:linear-gradient(123deg,#8895be,#4c5584 21%,#373958 58%,#5f5a8b 94%,#8583a8);
+    box-shadow:0 3px 8px #03061e21;
+}
+.prism .ironmon-play > button.prism-button,
+.prism .ironmon-play :is(.run-wizard-actions button,.run-profile-save .prism-button,.wizard-title .art-switch,.wizard-title .prism-button),
+.prism:has(> .ironmon-play) :is(.file-arrows,.prism-menu),
+.tracker-base :is(.run-profile-dialog,.run-overwrite-dialog) .dialog-actions .prism-button:not(.run-replace-button) {
+    position:relative;
+    isolation:isolate;
+    border:none;
+    &::before, &::after {
+        content:"";
+        position:absolute;
+        pointer-events:none;
+        z-index:-1;
+    }
+    &::before {
+        inset:1px;
+        border-radius:var(--face-radius,14px);
+        background:var(--face);
+        box-shadow:var(--inside);
+    }
+    &::after {
+        inset:0;
+        border-radius:inherit;
+        background:var(--reflection);
+        box-shadow:var(--edge);
+        opacity:var(--shine);
+    }
+    &:is(button:enabled:active)::after { opacity:calc(.35 * var(--shine)); }
+}
+.prism .empty-files { background:#12182f; box-shadow:#03071945 0 5px 16px 0; padding:12px 17px 10px; border-radius:17px; border:none; }
+.prism .empty-files:has(+ .saved-heading) { max-height:151px; }
+.prism .empty-files:has(+ .saved-heading) .scene-landscape { mask-image:linear-gradient(to bottom,black 74%,transparent); }
+.prism :is(.empty-files,.saved-slot,.review-save)::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    box-shadow:inset 0 0 0 1px #bcc6ff66,inset 0 2px 2px #dce8ff26,inset 0 -12px 25px #0e0e231e;
+}
+.empty-files h3 svg { width:20px; height:20px; stroke-width:1.75; color:#d9dbff; }
+.empty-files h3 svg path { d:path("M12 10v6 M9 13h6 M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"); }
+.prism .slot-letters button[aria-pressed=true]::after {
+    content:"";
+    position:absolute;
+    bottom:7px;
+    left:calc(50% - 7px);
+    width:14px;
+    height:2px;
+    border-radius:4px;
+    background:#89f4d8;
+}
+.prism .saved-slot { background:#12182f; box-shadow:#03071945 0 5px 16px 0; border-radius:14px; border:0; }
+.prism .saved-slot .scene-landscape { mask-image:none; }
+.prism .saved-slot > button .pokemon-sprite-host {
+    flex:none;
+    display:grid;
+    place-items:center;
+    height:87%;
+    aspect-ratio:1;
+    max-width:24%;
+    margin-right:clamp(8px,calc(13.5% - 42.4px),20px);
+    position:relative;
+    top:-1.5%;
+    filter:drop-shadow(0 3px 3px #010416c9) drop-shadow(0 0 5px #f4e3ff47);
+}
+.prism .saved-slot .pokemon-sprite-host .pokemon-sprite { display:contents; }
+.prism .saved-slot .pokemon-sprite-host img { position:absolute; inset:0; }
+.prism .saved-slot .slot-description > span:first-child { font:550 14px/1.0 "Segoe UI",sans-serif; letter-spacing:normal; color:#d3d9fc; display:flex; align-items:center; }
+.prism .saved-slot .slot-description strong { font:700 19px/1.15 var(--prism-display-font); letter-spacing:-0.45px; color:#ffffff; margin-right:13px; padding-right:11px; }
+.prism .saved-slot .slot-description small svg { width:16px; height:16px; color:#bbadff; stroke-width:1.75; }
+/* The slot summary shows a medal for earned badges and a stopwatch for play time. */
+@supports (d:path("M0 0")) {
+    .prism .slot-description small svg:first-of-type circle { cy:17px; r:5px; }
+    .prism .slot-description small svg:first-of-type path { d:path("M7.2 15 2.7 7.1a2 2 0 0 1 .1-2.2l1.6-2.1A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.1a2 2 0 0 1 .1 2.2L16.8 15 M11 12 5 2 M13 12l6-10 M8 7h8 M12 18v-2h-.5"); }
+    .prism .slot-description small svg:nth-of-type(2) circle { cy:14px; r:8px; }
+    .prism .slot-description small svg:nth-of-type(2) path { d:path("M10 2h4 M12 14l3-3"); }
+}
+.prism .saved-slot > button[aria-pressed=false] > svg {
+    color:transparent;
+    background:#0d112bb5;
+    box-shadow:#d5dfffab 0 0 0 1.5px inset,#0a102733 0 2px 4px 0;
+    border-radius:50%;
+}
+.prism .slot-advice strong { font:640 15px/1.3 "Segoe UI",sans-serif; letter-spacing:normal; color:inherit; }
+.prism .review-save > div { font:550 14px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#d0d5f5; text-shadow:0 1px 6px #02061b; }
+.prism .review-save:has(> img[src*="grassland"]) .scene-landscape { object-position:center 10%; }
+.prism .review-save:has(> img[src*="grassland"])::before { background:linear-gradient(90deg,#0e132fe0,#10163794 25%,#10152c0a 70%); }
+.prism .review-rules .run-rule-summary dt { font:400 14px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#c4cce8; }
+.prism .review-rules + .slot-advice { flex:1 0 53px; }
+.prism .review-rules + .slot-advice span { font-weight:400; line-height:1.42; }
+.prism .ironmon-play > .review-rules { flex:0 0 317px; }
+.prism .prism-rules .choice-bar button[aria-pressed=true] { font-weight:600; }
+.lake-message .detail-close svg { height:20px; width:20px; }
+.prism .play-heading.file-arrows strong { font:650 15px/1.3 "Segoe UI",sans-serif; letter-spacing:.225px; gap:9px; color:#f1f3ff; }
+.prism .play-heading.file-arrows strong svg { width:18px; height:18px; color:#ccb9ff; }
+.prism .file-arrows button { height:44px; }
+.prism .file-arrows button svg { width:20px; height:20px; stroke-width:1.75; }
+.prism .save-facts { font:500 14px/1.3571 "Segoe UI",sans-serif; letter-spacing:normal; color:#c7cde8; margin-bottom:42.25px; }
+.prism .save-lead {
+    background:linear-gradient(132deg,#a4c4fc 0%,#6863b4 12%,#3e416b 38%,#2e3453 73%,#585284);
+    box-shadow:#04051a30 0 6px 18px 0;
+    padding:1px 21px 18px;
+    border:none;
+    position:relative;
+    isolation:isolate;
+}
+.prism .save-lead::before {
+    content:"";
+    position:absolute;
+    inset:1px;
+    border-radius:15px;
+    z-index:-1;
+    background:radial-gradient(ellipse 76% 128% at -8% -10%,#86c7ff40,transparent 68%),radial-gradient(ellipse 68% 170% at 8% 2%,#9771fc2e,transparent 79%),linear-gradient(118deg,#212747,#191d37 77%,#1f2041);
+    box-shadow:inset 0 1px #d1e4ff0d;
+}
+.prism .save-lead::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    z-index:-1;
+    opacity:.12;
+    background:
+        radial-gradient(ellipse 37% 6px at 11% 1px,#e6fcffdf,transparent 94%),
+        radial-gradient(ellipse 28% 4px at 84% 100%,#d1bdffcb,transparent),
+        radial-gradient(ellipse 56% 55% at 5% -17%,#ddf8ff70,#ccd9ff0a 85%,transparent),
+        linear-gradient(169deg,#bdd5ff4d,transparent 36%);
+    box-shadow:inset 0 1px 1px #d6deff88,inset 0 2px 6px #bddaff36,inset 0 -1px #cabbff38;
+}
+.prism .save-lead .typing-type { font:700 11px/1.42 "Segoe UI",sans-serif; padding:3px 9px; letter-spacing:.5px; border:none; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--move-type) 50%,transparent); }
+.prism .save-lead .tracker-base-badge-progress { margin:0; padding:10px 0 0; }
+.prism .save-lead .tracker-base-badge-heading { height:22px; padding:0; margin:0 0 7px; color:#d9ddfa; font-weight:650; letter-spacing:1.35px; }
+.prism .save-lead .tracker-base-badge-heading > :last-child { font:400 11px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#bdc4e6; }
+.prism .save-lead .tracker-base-badge-row { margin:0; }
+.prism .run-steps .complete::after { background:linear-gradient(90deg,#7ad5c2aa,#aec6ff99); }
+.prism > .ironmon-play + .tracker-base-dialog-scope:has(.run-profile-dialog,.run-overwrite-dialog) { display:contents; }
+.tracker-base .run-profile-dialog .dialog-actions .prism-button:disabled { opacity:.52; }
+.tracker-base .detail-overlay:has(:is(.run-profile-dialog,.run-overwrite-dialog)) { background:#05061bbf; backdrop-filter:blur(6px); }
+.run-profile-dialog p { margin:13px 0 22px; }
+.run-profile-dialog output { font:550 13px/1.4 "Segoe UI",sans-serif; letter-spacing:normal; color:#c3caeb; }
+.run-profile-dialog small { font:400 13px/1.35 "Segoe UI",sans-serif; letter-spacing:normal; color:#c3caeb; display:block; min-height:21px; }
+.tracker-base .run-profile-dialog .dialog-actions { margin-top:12px; }
+.startup-preparation.startup-preparation-failed[open] {
+    background:linear-gradient(130deg,#253157,#192140 86%);
+    font:500 15px/1.46 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#f6f9ff;
+    box-shadow:#98afe94a 0 0 0 1px inset,#b5c5ff0d 0 2px 6px 0 inset,#04061b66 0 6px 21px 0;
+    padding:22px;
+    border-radius:19px;
+    border:none;
+}
+.startup-preparation.startup-preparation-failed::backdrop { background:#060a20a1; }
+.startup-preparation-failed h2 { font:690 21px/1.25 var(--prism-display-font); letter-spacing:-0.4px; color:#f7faff; gap:11px; }
+.startup-preparation-failed h2 svg { width:24px; height:24px; transform:rotate(180deg); stroke-width:1.65; }
+.startup-preparation-failed .startup-preparation-error { font:480 16px/1.5 var(--prism-text-font); letter-spacing:normal; color:#d6e2fc; margin:17px 0; white-space:pre-wrap; user-select:text; }
+.startup-preparation-failed .startup-preparation-back {
+    gap:9px; padding:0 20px;
+    font:640 15px/1.35 var(--prism-text-font);
+    letter-spacing:normal;
+    color:#b1ffed;
+    background:linear-gradient(110deg,#26565e,#224558);
+    box-shadow:#74edcf98 0 0 0 1px inset;
+    border:none;
+}
+.startup-preparation-failed .startup-preparation-back svg { width:17px; height:17px; }
+.startup-preparation-failed .startup-preparation-back:focus-visible { outline:2px solid #d5ebff; outline-offset:-3px; }
+@media (max-width:400px) {
+    .prism .save-facts { font-size:13px; gap:9px; }
+    .prism .prism-rules { padding-inline:8px; }
+    .prism .prism-rules > div { grid-template-columns:74px minmax(0,1fr); }
+    .prism .prism-rules h3 { font-size:13px; }
+    .prism .prism-rules h3 svg { display:none; }
+    .prism .draft-rules .run-profile-save .prism-button { min-width:0; padding-inline:10px; font-size:13px; gap:6px; }
+    .prism .draft-rules .run-profile-save select { font-size:15px; padding-inline:34px 27px; }
+    .prism .run-profile-picker svg:first-child { left:10px; width:17px; }
+    .prism .run-profile-picker svg:last-child { right:8px; }
+    .prism .saved-slot > button { padding-left:10px; }
+}
+.save-landscape:has(> img[src*="/dark-psychic-"]) { --scene-center:65%; --scene-ground:85.94%; }
+.save-landscape:has(> img[src*="/dark-fire-"]) { --scene-center:48.5%; --scene-ground:70.3%; }
+.save-landscape:has(> img[src*="/electric-ice-"]) { --scene-center:49.8%; --scene-ground:72.2%; }
+.save-landscape:has(> img[src*="/flying-poison-"]) { --scene-center:45.2%; --scene-ground:77.5%; }
+.save-landscape:has(> img[src*="/bug-steel-"]) { --scene-center:67.9%; --scene-ground:81.9%; }
+.save-landscape:has(> img[src*="/flying-ghost-"]) { --scene-center:45.8%; --scene-ground:81.25%; }
+.save-landscape:has(> img[src*="/fighting-ground-"]) { --scene-center:50%; --scene-ground:67.8%; }
+.save-landscape:has(> img[src*="/grass-water-"]) { --scene-center:51.7%; --scene-ground:70.6%; }
+.save-landscape:has(> img[src*="/fire-normal-"]) { --scene-center:51.46%; --scene-ground:69.69%; }
+.prism[inert]:has(.continue-run):has(~ .inline-preparation[open]) .save-landscape button.pokemon-sprite { opacity:1; }
+.prism .save-card .save-landscape { margin-block:-9px 3px; }
+.prism .save-lead > div > small { position:relative; top:2px; }
+.prism .save-landscape .art-switch { top:10px; left:10px; }
+.prism .save-card .save-landscape .show-rules { bottom:9px; }
+.prism .save-card .save-landscape:has(.run-rule-summary) { padding-block:13px 59px; }
+.prism .saved-slot .scene-landscape {
+    left:auto; width:82%; object-position:center 45%; image-rendering:auto;
+}
+
+.prism .empty-files:has(+ .saved-heading) .scene-landscape { height:94%; object-position:50% 16%; }
+.prism .empty-files:has(+ .saved-heading) { background:#12182f; }
+.prism .save-landscape:has(> img[src*="/fire-normal-"]) .pokemon-sprite-host { transform:translate(-50%,-100%) scale(1.067); transform-origin:center bottom; }
+.prism .save-landscape:has(> img[src*="/fire-normal-"]) .pokemon-sprite-host::before {
+    inset-inline:14%; height:12.5%; bottom:0; translate:0 50%;
+}
+.prism .save-landscape:has(> img[src*="/fire-normal-"]) .pokemon-sprite {
+    --sprite-inset:0; --sprite-align:bottom; --sprite-frame:contain;
+}
+.prism .save-landscape:has(> img[src*="/fire-normal-"]) .pokemon-sprite-image { object-position:center bottom; }
+.prism .save-landscape > .scene-landscape[src$=".avif"] { height:round(nearest,100%,1px); }
+.prism .save-landscape > img[src*="/dark-psychic-"] { image-rendering:auto; }
+.prism .saved-slot > button { height:100%; }
+.prism .review-save .scene-landscape { object-position:50% 39%; }

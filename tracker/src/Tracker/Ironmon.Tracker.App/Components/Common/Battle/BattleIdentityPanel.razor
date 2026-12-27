@@ -4,7 +4,7 @@
     <div class="tracker-base-identity-top">
         @if (Level is not null)
         {
-            <SceneFrame Types="@Scenery" Class="battle-portrait">
+            <SceneFrame Types="@Scenery" Class="battle-portrait" FullScene="true">
                 <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Label="@SpriteLabel" Types="@Scenery" BaseStatTotal="@BaseStatTotal" Size="154" CssClass="tracker-base-sprite" FitVisibleBounds="true" />
             </SceneFrame>
         }
@@ -17,10 +17,17 @@
                 <span>@Kicker</span>
                 <span class="tracker-base-sprite-level">@Text["Player.Card.LevelValue", Level?.ToString() ?? "—"] <GenderIcon Gender="@Gender" /></span>
             </p>
-            <h2 title="@Name">@Name</h2>
+            <div class="battle-name">
+                <h2 title="@Name" class="@(Name.Length > 14 ? "long-name" : null)">@Name</h2>
+                @if (Conditions is not null) { <span>@Conditions</span> }
+            </div>
             @if (_components is not null)
             {
-                <button type="button" class="tracker-base-species tracker-base-fusion-components" aria-haspopup="dialog" aria-label="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" title="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" @onclick="OpenComponents"><span>@_components.Head.Name + @_components.Body.Name</span><UiIcon Kind="UiIconKind.ChevronDown" /></button>
+                <button type="button" class="tracker-base-species tracker-base-fusion-components" aria-haspopup="dialog" aria-label="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" title="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" @onclick="OpenComponents">
+                    @if (SpriteLabel != Name) { <span>@SpriteLabel</span> }
+                    <span class="@(SpriteLabel != Name ? "tracker-sr-only" : null)">@_components.Head.Name + @_components.Body.Name</span>
+                    <UiIcon Kind="UiIconKind.ChevronDown" />
+                </button>
             }
             else
             {

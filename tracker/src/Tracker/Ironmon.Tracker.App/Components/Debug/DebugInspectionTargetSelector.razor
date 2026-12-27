@@ -10,15 +10,22 @@
             @foreach ((string key, PlayerPokemonSnapshot member) in PlayerTargets)
             {
                 <button @key="key" class="prism-participant" type="button" disabled="@(Loading || Members.Count > 1 && member.MemberId is null)" @onclick="() => SelectedTargetChanged.InvokeAsync(key)">
-                    <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="46" FitVisibleBounds="true" />
-                    <span><strong>@member.Nickname</strong><small>@member.SpeciesName · @Text["Debug.Overview.LevelValue", member.Level]</small></span>
+                    <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="68" FitVisibleBounds="true" />
+                    <span>
+                        <b><UiIcon Kind="UiIconKind.Person" />@Text["Debug.Inspector.Player"]@(Members.Count > 1 ? $" {PlayerNumber(member)}" : null) · @Text["Debug.Overview.LevelValue", member.Level]</b>
+                        <strong>@member.SpeciesName</strong>
+                        @if (!string.IsNullOrWhiteSpace(member.Nickname) && member.Nickname != member.SpeciesName)
+                        {
+                            <small> · @member.Nickname</small>
+                        }
+                    </span>
                     <span class="research-types">
                         @foreach (string type in member.Types)
                         {
                             <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
                         }
                     </span>
-                    <b>@Text["Debug.Inspector.Player"]</b><UiIcon Kind="UiIconKind.ArrowUpRight" />
+                    <UiIcon Kind="UiIconKind.ArrowUpRight" />
                 </button>
             }
         }
@@ -27,15 +34,18 @@
             @foreach ((string key, EnemyPokemonSnapshot enemy) in EnemyTargets)
             {
                 <button @key="key" class="prism-participant enemy" type="button" disabled="@Loading" @onclick="() => SelectedTargetChanged.InvokeAsync(key)">
-                    <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@enemy.SpritePath" Label="@enemy.SpeciesName" Size="46" FitVisibleBounds="true" />
-                    <span><strong>@enemy.SpeciesName</strong><small>@Text["Debug.Overview.LevelValue", enemy.Level]</small></span>
+                    <PokemonSprite Interactive="false" GameRoot="@GameRoot" SpritePath="@enemy.SpritePath" Label="@enemy.SpeciesName" Size="68" FitVisibleBounds="true" />
+                    <span>
+                        <b><UiIcon Kind="UiIconKind.Swords" />@Text["Debug.Inspector.EnemyNumber", DebugTargetIds.GetDisplayPosition(enemy.Position)] · @Text["Debug.Overview.LevelValue", enemy.Level]</b>
+                        <strong>@enemy.SpeciesName</strong>
+                    </span>
                     <span class="research-types">
                         @foreach (string type in enemy.Types)
                         {
                             <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
                         }
                     </span>
-                    <b>@Text["Debug.Inspector.EnemyNumber", DebugTargetIds.GetDisplayPosition(enemy.Position)]</b><UiIcon Kind="UiIconKind.ArrowUpRight" />
+                    <UiIcon Kind="UiIconKind.ArrowUpRight" />
                 </button>
             }
         }

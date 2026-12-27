@@ -35,13 +35,13 @@
                         <span>@(!slot.Loadable ? Text["Prism.Unavailable"].Value : $"{slot.Trainer} · {slot.Location}")</span>
                         @if (slot.Loadable)
                         {
-                            <small><UiIcon Kind="UiIconKind.Award" /> @slot.Badges / 8
+                            <small><UiIcon Kind="UiIconKind.Award" /> @Text[slot.Badges == 1 ? "Prism.Badge" : "Prism.Badges", slot.Badges]
                             @if (slot.PlaySeconds is long seconds) { <UiIcon Kind="UiIconKind.Clock" /> @SaveCard.FormatPlayTime(seconds) }</small>
                         }
                     </span>
                     @if (!string.IsNullOrEmpty(slot.LeadSpritePath))
                     {
-                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@slot.LeadSpritePath" Label="@(slot.LeadName ?? slot.Slot)" FitVisibleBounds="true" Interactive="false" Size="76" />
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@slot.LeadSpritePath" Label="@(slot.LeadName ?? slot.Slot)" Interactive="false" Size="76" />
                     }
                     <UiIcon Kind="@(slot.Slot == Selected?.Slot ? UiIconKind.CheckCircle : UiIconKind.Circle)" />
                 </button>

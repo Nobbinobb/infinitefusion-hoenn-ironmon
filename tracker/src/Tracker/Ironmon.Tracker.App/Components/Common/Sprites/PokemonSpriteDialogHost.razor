@@ -1,30 +1,67 @@
 @if (ActiveImage is (var request, var selected))
 {
-    <ModalDialog Title="@selected.Label" Eyebrow="@Text["Redesign.Sprite"]" Closed="CloseDialog" Class="tracker-base-shared-sprite-viewer">
+    <ModalDialog Title="@selected.Label" Closed="CloseDialog" Class="tracker-base-shared-sprite-viewer">
+        <SceneFrame Types="@selected.Types" Class="sprite-stage" FullScene="true">
+            <div class="tracker-base-sprite-preview pokemon-sprite-fitted" id="shared-sprite-image" style="@GetSizeStyle(request.Size)">
+                <img class="pokemon-sprite-image" src="@selected.Source" alt="@selected.Label" onload="window.ironmonTrackerUi.fitSprite(this)" />
+            </div>
+        </SceneFrame>
+        <div class="sprite-identity" aria-live="polite">
+            <p class="tracker-base-sprite-caption">
+                @if (GetComponentCaption(selected.Part, request.Label) is { } caption)
+                {
+                    @if (caption.Emphasis is { } role)
+                    {
+                        @caption.Before<span class="@selected.Part">@role</span>@caption.After
+                    }
+                    else
+                    {
+                        @caption.Before
+                    }
+                }
+                else if (request.FromStarter)
+                {
+                    @Text["Prism.Battle.Starter"]
+                }
+                else if (request.Images.Count > 1)
+                {
+                    @GetPartLabel(selected.Part)
+                }
+                @if (selected.BaseStatTotal is > 0)
+                {
+                    @if (request.Images.Count > 1 || request.FromStarter) { <span> · </span> }
+                    <span>BST <strong>@selected.BaseStatTotal</strong></span>
+                }
+            </p>
+            @if (GetArtistCredit(selected.Artist) is { } credit)
+            {
+                <p class="tracker-base-sprite-caption">
+                    @if (credit.Emphasis is { } artist)
+                    {
+                        @credit.Before<b>@artist</b>@credit.After
+                    }
+                    else
+                    {
+                        @credit.Before
+                    }
+                </p>
+            }
+        </div>
         @if (request.Images.Count > 1)
         {
             <div class="tracker-base-sprite-tabs" role="group" aria-label="@Text["PokemonSprite.ChooseSprite"]">
                 @foreach (PokemonSpriteDialogImage image in request.Images)
                 {
                     <button type="button" aria-pressed="@((image.Part == selected.Part).ToString().ToLowerInvariant())" title="@(image.Artist is null ? image.Label : Text["PokemonSprite.ArtistCredit", image.Artist].Value)" aria-controls="shared-sprite-image" aria-label="@Text["PokemonSprite.Enlarge", image.Label]" @onclick="() => SelectImage(image.Part)">
-                        <img src="@image.Source" alt="" />
-                        <small>@GetPartLabel(image.Part)</small>
+                        <span class="sprite-thumbnail pokemon-sprite-fitted"><img src="@image.Source" alt="" onload="window.ironmonTrackerUi.fitSprite(this)" /></span>
+                        <small class="@image.Part">@GetPartLabel(image.Part)</small>
                         <strong>@image.Label</strong>
+                        @if (image.BaseStatTotal is > 0) { <small>BST <b>@image.BaseStatTotal</b></small> }
+                        @if (image.Part == selected.Part) { <UiIcon Kind="UiIconKind.Check" /> }
                     </button>
                 }
             </div>
         }
-        <SceneFrame Types="@selected.Types" Class="sprite-stage" Switchable="true">
-            <div class="tracker-base-sprite-preview" id="shared-sprite-image"><img class="pokemon-sprite-image" style="@GetSizeStyle(request.Size)" src="@selected.Source" alt="@selected.Label" /></div>
-        </SceneFrame>
-        <p class="tracker-base-sprite-caption" aria-live="polite">
-            @if (request.Images.Count > 1) { @GetPartLabel(selected.Part) <span> · </span> }
-            <strong>@selected.Label</strong>
-            @if (selected.BaseStatTotal is > 0) { <span> · BST @selected.BaseStatTotal</span> }
-        </p>
-        @if (selected.Artist is { } artist)
-        {
-            <p class="tracker-base-sprite-caption" aria-live="polite">@Text["PokemonSprite.ArtistCredit", artist]</p>
-        }
+        <button type="button" class="sprite-return" @onclick="CloseDialog">@Text[request.FromStarter ? "Prism.Battle.BackToChoice" : "Prism.Back"]</button>
     </ModalDialog>
 }

@@ -42,6 +42,12 @@ public partial class AdaptiveMachineSetPicker
     public bool Reward { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the selected final set has a recorded replacement.
+    /// </summary>
+    [Parameter]
+    public bool Replaced { get; set; }
+
+    /// <summary>
     /// Gets or sets the currently displayed zero-based set index.
     /// </summary>
     [Parameter]

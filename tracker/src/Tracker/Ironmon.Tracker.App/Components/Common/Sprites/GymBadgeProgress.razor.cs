@@ -15,8 +15,9 @@ public partial class GymBadgeProgress
     private const string _unearnedClass = "unearned";
     private const string _unknownClass = "unknown";
     private const string _earnedSymbol = "✓";
-    private const string _unearnedSymbol = "—";
+    private const string _unearnedSymbol = "–";
     private const string _unknownSymbol = "?";
+    private const string _unknownCount = "—";
     private const string _earnedKey = "Badges.Earned";
     private const string _unearnedKey = "Badges.NotEarned";
     private const string _unknownKey = "Badges.Unknown";
@@ -25,6 +26,12 @@ public partial class GymBadgeProgress
     private static readonly string[] _nameKeys = ["Badges.Stone", "Badges.Knuckle", "Badges.Dynamo", "Badges.Heat", "Badges.Balance", "Badges.Feather", "Badges.Mind", "Badges.Rain"];
     private string? _loadedGameRoot;
     private string? _spriteSource;
+
+    /// <summary>
+    /// Gets or sets whether to show the full heading on the saved-run card.
+    /// </summary>
+    [Parameter]
+    public bool FullHeading { get; set; }
 
     /// <summary>
     /// Gets or sets the connected installation containing the trainer-card artwork.
@@ -63,7 +70,7 @@ public partial class GymBadgeProgress
     /// </summary>
     /// <returns>The earned count or an unknown marker.</returns>
     private string GetCountText()
-        => Badges is { Count: >= _badgeCount } ? Badges.Take(_badgeCount).Count(earned => earned).ToString(CultureInfo.CurrentCulture) : _unearnedSymbol;
+        => Badges is { Count: >= _badgeCount } ? Badges.Take(_badgeCount).Count(earned => earned).ToString(CultureInfo.CurrentCulture) : _unknownCount;
 
     /// <summary>
     /// Gets the accessible summary for the complete strip.

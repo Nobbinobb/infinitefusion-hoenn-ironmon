@@ -25,7 +25,7 @@ public partial class GeneratorDiagnostics
     /// <param name="key">The stable diagnostic key.</param>
     /// <returns>The visible label.</returns>
     private static string FormatLabel(string key)
-        => key.Replace('_', ' ').ToUpperInvariant();
+        => key.Length == 0 ? key : string.Concat(char.ToUpperInvariant(key[0]), key[1..].Replace('_', ' '));
 
     /// <summary>
     /// Gets whether a long diagnostic value should span the full grid width.

@@ -1,0 +1,29 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+@if (Members.Count > 1)
+{
+    <div class="tools-member" @onkeydown="HandleKey">
+        <button type="button" class="tracker-base-button" aria-expanded="@(_open ? "true" : "false")" @onclick="TogglePicker">
+            <span>@Text["Debug.Inspector.Player"]</span>
+            <PokemonSprite GameRoot="@GameRoot" SpritePath="@Selected.SpritePath" Label="@Selected.SpeciesName" Size="46" Interactive="false" FitVisibleBounds="true" />
+            <strong>@Label(Selected)</strong>
+            <UiIcon Kind="@(_open ? UiIconKind.ChevronUp : UiIconKind.ChevronDown)" />
+        </button>
+        @if (_open)
+        {
+            <div class="tools-member-list">
+                @foreach (PlayerPokemonSnapshot member in Members)
+                {
+                    <button type="button" disabled="@(member.MemberId is null)" aria-pressed="@(member == Selected ? "true" : "false")" @onclick="() => SelectAsync(member)">
+                        <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Label="@member.SpeciesName" Size="42" Interactive="false" FitVisibleBounds="true" />
+                        <strong>@Label(member)</strong>
+                        @if (member == Selected)
+                        {
+                            <UiIcon Kind="UiIconKind.Check" />
+                        }
+                    </button>
+                }
+            </div>
+        }
+    </div>
+}

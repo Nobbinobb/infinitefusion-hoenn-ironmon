@@ -3,7 +3,7 @@
 <section class="development-controls" aria-label="@Text["Development.Title"]" aria-busy="@(_loading ? "true" : "false")">
     <header class="tools-page-heading">
         <h3>@Text["Development.Title"]</h3>
-        <button type="button" class="tracker-base-button" disabled="@(_loading || _evolutionsLoading)" @onclick="LoadAsync"><UiIcon Kind="UiIconKind.Reset" />@Text["Development.Refresh"]</button>
+        <button type="button" class="tracker-base-button" disabled="@(_loading || _evolutionsLoading)" @onclick="LoadAsync"><UiIcon Kind="UiIconKind.Refresh" />@Text["Development.Refresh"]</button>
     </header>
     @if (InBattle)
     {
@@ -39,7 +39,7 @@
                         }
                         @if (CanFullHeal)
                         {
-                            <button type="button" class="tracker-base-button tools-heal" disabled="@(_loading || _state.Player is null)" @onclick="FullHealAsync"><UiIcon Kind="UiIconKind.Heart" />@Text["Development.FullHeal.CompactAction"]</button>
+                            <button type="button" class="tracker-base-button tools-heal" disabled="@(_loading || _state.Player is null)" @onclick="FullHealAsync"><UiIcon Kind="UiIconKind.HeartPulse" />@Text["Development.FullHeal.CompactAction"]</button>
                         }
                     </div>
                 }
@@ -48,7 +48,7 @@
                     <div class="tools-player-fields">
                         @if (CanAbility)
                         {
-                            <div class="tools-ability"><span class="tools-field-label">@Text["Development.Ability.Label"]</span><DevelopmentCatalogPicker Options="@_state.Abilities" SelectedId="@_abilityId" SelectedIdChanged="SetAbilitySelectionAsync" ClearSelectionOnInput="false" Placeholder="@Text["Development.Ability.Search"]" AriaLabel="@Text["Development.Ability.Title"]" EmptyText="@Text["Development.NoMatches"]" Disabled="@(_loading || _state.Player is null)" /></div>
+                            <div class="tools-ability"><span class="tools-field-label">@Text["Development.Ability.Label"]</span><DevelopmentCatalogPicker Options="@_state.Abilities" SelectedId="@_abilityId" SelectedIdChanged="SetAbilitySelectionAsync" ClearSelectionOnInput="false" Placeholder="@Text["Development.Ability.Search"]" AriaLabel="@Text["Development.Ability.Label"]" EmptyText="@Text["Development.NoMatches"]" Disabled="@(_loading || _state.Player is null)" /></div>
                         }
                         @if (CanLevel)
                         {
@@ -64,7 +64,7 @@
                 <div class="tools-moves">
                     @foreach (int index in Enumerable.Range(0, _moveIds.Length))
                     {
-                        <div><span class="tools-field-label">@Text["Redesign.Tools.MoveSlot", index + 1]</span><DevelopmentCatalogPicker Options="@_state.Moves" SelectedId="@_moveIds[index]" SelectedIdChanged="id => SetMoveSelectionAsync(index, id)" ClearSelectionOnInput="false" AllowClear="true" ClearLabel="@Text["Redesign.Tools.RemoveMove", index + 1]" Placeholder="@Text["Redesign.Tools.NoMove"]" AriaLabel="@Text["Development.Moves.Slot", index + 1]" EmptyText="@Text["Development.NoMatches"]" Disabled="@(_loading || _state.Player is null)" /></div>
+                        <div><span class="tools-field-label" title="@Text["Redesign.Tools.MoveSlot", index + 1]">@(index + 1)</span><DevelopmentCatalogPicker Options="@_state.Moves" Runners="@Runners" MoveSlots="@_moveIds" SelectedId="@_moveIds[index]" SelectedIdChanged="id => SetMoveSelectionAsync(index, id)" ClearSelectionOnInput="false" AllowClear="true" ClearLabel="@Text["Redesign.Tools.RemoveMove", index + 1]" Placeholder="@Text["Redesign.Tools.NoMove"]" AriaLabel="@Text["Development.Moves.Slot", index + 1]" EmptyText="@Text["Development.NoMatches"]" Disabled="@(_loading || _state.Player is null)" /></div>
                     }
                 </div>
             </ContentSection>
@@ -73,7 +73,7 @@
         {
             <ContentSection Title="@Text["Development.Item.Title"]" Icon="UiIconKind.PackagePlus" Class="tools-panel">
                 <div class="tools-item-row">
-                    <DevelopmentCatalogPicker Options="@_state.Items" SelectedId="@_itemId" SelectedIdChanged="SetItemSelection" Placeholder="@Text["Development.Item.Search"]" AriaLabel="@Text["Development.Item.Title"]" EmptyText="@Text["Development.NoMatches"]" Disabled="@_loading" />
+                    <DevelopmentCatalogPicker Options="@_state.Items" SelectedId="@_itemId" SelectedIdChanged="SetItemSelection" Placeholder="@Text["Prism.Tools.ChooseItem"]" AriaLabel="@Text["Development.Item.Title"]" EmptyText="@Text["Development.NoMatches"]" Disabled="@_loading" />
                     <label class="tools-quantity"><span aria-hidden="true">×</span><input type="number" min="1" max="999" @bind="_quantity" aria-label="@Text["Development.Item.Quantity"]" disabled="@_loading" @onkeydown:stopPropagation="true" /></label>
                     <button type="button" class="tracker-base-button tracker-base-settings-primary" disabled="@(_loading || string.IsNullOrWhiteSpace(_itemId))" @onclick="GiveItemAsync">@Text["Development.Item.Action"]</button>
                 </div>
@@ -89,11 +89,11 @@
                 <div class="tools-evolution-options">
                     @if (_state.Evolutions.Count > 0)
                     {
-                        <div><span class="tools-field-label">@Text["Development.Evolution.EvolveAction"]</span><DevelopmentCatalogPicker Options="@_state.Evolutions" SelectedId="@_evolutionId" SelectedIdChanged="EvolveSelectionAsync" Placeholder="@Text["Development.Evolution.SelectEvolution"]" AriaLabel="@Text["Development.Evolution.EvolveAction"]" EmptyText="@Text["Development.Evolution.None"]" Disabled="@_loading" /></div>
+                        <div><span class="tools-field-label">@Text["Development.Evolution.EvolveAction"]</span><DevelopmentCatalogPicker Options="@_state.Evolutions" GameRoot="@GameRoot" EvolutionSource="@_state.Player?.SpeciesName" SelectedId="@_evolutionId" SelectedIdChanged="EvolveSelectionAsync" Placeholder="@Text["Development.Evolution.SelectEvolution"]" AriaLabel="@Text["Development.Evolution.EvolveAction"]" EmptyText="@Text["Development.Evolution.None"]" Disabled="@_loading" /></div>
                     }
                     @if (_state.Devolutions.Count > 0)
                     {
-                        <div><span class="tools-field-label">@Text["Development.Evolution.DevolveAction"]</span><DevelopmentCatalogPicker Options="@_state.Devolutions" SelectedId="@_devolutionId" SelectedIdChanged="DevolveSelectionAsync" Placeholder="@Text["Development.Evolution.SelectDevolution"]" AriaLabel="@Text["Development.Evolution.DevolveAction"]" EmptyText="@Text["Development.Evolution.None"]" Disabled="@_loading" /></div>
+                        <div><span class="tools-field-label">@Text["Development.Evolution.DevolveAction"]</span><DevelopmentCatalogPicker Options="@_state.Devolutions" GameRoot="@GameRoot" EvolutionSource="@_state.Player?.SpeciesName" SelectedId="@_devolutionId" SelectedIdChanged="DevolveSelectionAsync" Placeholder="@Text["Development.Evolution.SelectDevolution"]" AriaLabel="@Text["Development.Evolution.DevolveAction"]" EmptyText="@Text["Development.Evolution.None"]" Disabled="@_loading" /></div>
                     }
                 </div>
             </ContentSection>
