@@ -7,14 +7,14 @@
         {
             @if (Encounter.DetailsRevealed)
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Encounter.SpritePath" Label="@Identity" Size="49" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Encounter.SpritePath" SpeciesId="@Encounter.SpeciesId" Label="@Identity" Size="49" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
             }
             else
             {
                 <span class="tracker-base-lookup-mystery" aria-hidden="true">?</span>
             }
             <div class="tracker-base-lookup-copy encounter-slot">
-                <small title="@Encounter.EncounterType">@(Compact ? $"#{Encounter.Slot}" : Text["Lookup.Areas.Slot", Encounter.Slot])</small>
+                <small title="@EncounterSources.Table(Text, Encounter.EncounterType)">@(Compact ? $"#{Encounter.Slot}" : Text["Lookup.Areas.Slot", Encounter.Slot])</small>
                 @if (Species is { } species)
                 {
                     <EncounterSpeciesActions Member="species" Expanded="@(_expandedSpeciesId == species.SpeciesId)" Research="Research" Toggled="ToggleSpecies" PokemonSelected="PokemonSelected" />
@@ -35,7 +35,7 @@
         {
             @if (Fusion.DetailsRevealed)
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Fusion.SpritePath" Label="@(Fusion.SpeciesName ?? Fusion.SpeciesId ?? string.Empty)" Size="49" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@Fusion.SpritePath" SpeciesId="@Fusion.SpeciesId" Label="@(Fusion.SpeciesName ?? Fusion.SpeciesId ?? string.Empty)" Size="49" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
             }
             else
             {
@@ -58,19 +58,12 @@
                 </div>
                 @if (Compact)
                 {
-                    @if (Odds?.Partner is not null && Fusion.FirstEncounterType == Fusion.SecondEncounterType)
-                    {
-                        <p>@Fusion.FirstEncounterType #@Fusion.FirstSlot → #@Fusion.SecondSlot</p>
-                    }
-                    else
-                    {
-                        <p>@Fusion.FirstEncounterType #@Fusion.FirstSlot + @Fusion.SecondEncounterType #@Fusion.SecondSlot</p>
-                    }
+                    <p class="encounter-pair-source">@EncounterSources.Format(Text, Fusion.FirstEncounterType, Fusion.FirstSlot, Fusion.SecondEncounterType, Fusion.SecondSlot, Odds?.Partner is not null)</p>
                     <p class="encounter-pair-level">@LevelRange(Fusion.MinimumLevel, Fusion.MaximumLevel)</p>
                 }
                 else
                 {
-                    <p>@Text["Lookup.Areas.FusionSources", Fusion.FirstEncounterType, Fusion.FirstSlot, Fusion.SecondEncounterType, Fusion.SecondSlot]</p>
+                    <p class="encounter-pair-source">@Text["Lookup.Areas.FusionSources", EncounterSources.Table(Text, Fusion.FirstEncounterType), Fusion.FirstSlot, EncounterSources.Table(Text, Fusion.SecondEncounterType), Fusion.SecondSlot]</p>
                     <p>@LevelRange(Fusion.MinimumLevel, Fusion.MaximumLevel) · @Origin</p>
                     <p class="tracker-base-lookup-roll">@Text["Lookup.Areas.FusionRoll", Fusion.FusionChancePercent]</p>
                 }
@@ -87,7 +80,8 @@
         }
         @if (State is not null && Odds is not null && Changed.HasDelegate)
         {
-            <EncounterActions State="State" Odds="Odds" Busy="@Busy" Name="@(Species?.Name ?? EntryId)" Changed="ChangeRowAsync" />
+            <EncounterActions State="State" Odds="Odds" Busy="@Busy" Name="@(Species?.Name ?? EntryId)"
+                              Encountered="@(Species is null ? null : Encounter?.Encountered ?? Fusion?.Encountered)" Changed="ChangeRowAsync" />
         }
         @if (CatchPartner is { } partner && (Encounter?.DetailsRevealed ?? Fusion?.DetailsRevealed) == true)
         {
@@ -98,7 +92,7 @@
                 }
                 @if (partner.SpritePath is not null)
                 {
-                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" Label="@partner.SpeciesName" Size="26" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                    <PokemonSprite GameRoot="@GameRoot" SpritePath="@partner.SpritePath" SpeciesId="@partner.SpeciesId" Label="@partner.SpeciesName" Size="26" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
                 }
                 @if (Companion is { } companion)
                 {

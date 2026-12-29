@@ -67,16 +67,22 @@
                     </marker>
                 </defs>
 
-                <g class="evolution-graph-paths">
-                    @foreach (var connection in GetVisibleConnections())
-                    {
-                        <path @key="connection.Edge.Key" class="@GetConnectionClass(connection.Active, connection.Available)" d="@GetPath(connection.Edge)" marker-end="@GetArrowMarkerReference(connection.Active, connection.Available)" />
-                    }
-                    @foreach ((string Key, string VisibleSpeciesId, int HiddenLevel, int HiddenPageIndex, bool HiddenIsSource, int Count, bool Active, bool Available) connection in _portalConnections)
-                    {
-                        <path @key="connection.Key" class="portal @GetConnectionClass(connection.Active, connection.Available)" d="@GetPortalPath(connection)" marker-end="@GetArrowMarkerReference(connection.Active, connection.Available)" />
-                    }
-                </g>
+                @foreach (bool active in _connectionLayers)
+                {
+                    <g class="evolution-graph-paths @(active ? _activeConnection : _faintConnection)">
+                        @foreach (var connection in GetVisibleConnections(active))
+                        {
+                            <path @key="connection.Edge.Key" class="@GetConnectionClass(active, connection.Available)" d="@GetPath(connection.Edge)" marker-end="@GetArrowMarkerReference(active, connection.Available)" />
+                        }
+                        @foreach (var connection in _portalConnections)
+                        {
+                            if (connection.Active != active)
+                                continue;
+
+                            <path @key="connection.Key" class="portal @GetConnectionClass(active, connection.Available)" d="@GetPortalPath(connection)" marker-end="@GetArrowMarkerReference(active, connection.Available)" />
+                        }
+                    </g>
+                }
             </svg>
 
             <div class="evolution-graph-edge-labels">

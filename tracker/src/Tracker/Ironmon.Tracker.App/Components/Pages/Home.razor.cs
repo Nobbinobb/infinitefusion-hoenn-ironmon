@@ -35,6 +35,7 @@ public partial class Home : IDisposable
     private const string _starterSourcesPhase = "starter_sources";
     private const string _transformationEvolutionsPhase = "transformation_evolutions";
     private const string _achievementsRoute = "/achievements";
+    private const string _playHintKey = "Startup.GameLaunch.PlayHint";
     private TrackerConnectionSnapshot _connection = new(TrackerConnectionStatus.Stopped, null, null, null);
     private TrackerObtainabilityProgressSnapshot _obtainabilityProgress = TrackerObtainabilityProgressSnapshot.Idle;
     private TrackerRunStateSnapshot _run = new(null, null);
@@ -187,7 +188,8 @@ public partial class Home : IDisposable
 
         CloseDrawer();
         _runDetailsOpen = false;
-        _startOpen = _waitingForGame = _openingRun = false;
+        _startOpen &= view == TrackerView.Archive;
+        _openingRun = false;
         if (view == TrackerView.Archive && _selectedView != TrackerView.Archive)
             _lastLiveView = _selectedView;
 
@@ -260,6 +262,7 @@ public partial class Home : IDisposable
             return;
 
         _achievementsOpen = false;
+        _startOpen = false;
         _playOpen = _drawerOpen || !_playOpen;
         CloseDrawer();
         _accessOpen = false;
@@ -493,6 +496,7 @@ public partial class Home : IDisposable
     {
         return _connection.Status switch
         {
+            TrackerConnectionStatus.Waiting when _startOpen => Text[_playHintKey],
             TrackerConnectionStatus.Waiting => Text["App.Shell.WaitingForGame"],
             TrackerConnectionStatus.Handshaking => Text["App.Shell.Connecting"],
             TrackerConnectionStatus.Connected => Text["App.Shell.GameConnected"],
@@ -653,11 +657,12 @@ public partial class Home : IDisposable
             _completedRunNavigationPending = false;
         }
 
+        bool resumedRun = _connection.CurrentState?.IronmonActive != true && next.CurrentState?.IronmonActive == true;
         _connection = next;
         _ = InvokeAsync(() =>
         {
-            if (_waitingForGame && next.Status == TrackerConnectionStatus.Connected)
-                BeginPlay();
+            if (resumedRun)
+                _startOpen = false;
 
             if (_playOpen && next.CurrentState?.IronmonActive == true && !IsStartupPreparationVisible && _openingRun)
                 ReturnToLive();
@@ -724,7 +729,7 @@ public partial class Home : IDisposable
         _rosterRunId = runId;
         _run = next;
         if (starterSelectionAppeared || (_openingRun && next.Player is not null && !IsStartupPreparationVisible))
-            _startOpen = _waitingForGame = _playOpen = _openingRun = false;
+            _startOpen = _playOpen = _openingRun = false;
 
         if (adaptiveMachineChoiceClosed || !CanOpenAdaptiveMachineSets)
             CloseAdaptiveMachineSets();
@@ -787,7 +792,7 @@ public partial class Home : IDisposable
         if (_seedsOpen || _achievementsOpen || UpdateNavigation?.IsUpdateOpen == true)
             return;
 
-        _startOpen = _waitingForGame = _openingRun = false;
+        _startOpen = _openingRun = false;
         _completedRunNavigationPending = true;
         _automaticArchiveSelection = true;
         _playOpen = false;

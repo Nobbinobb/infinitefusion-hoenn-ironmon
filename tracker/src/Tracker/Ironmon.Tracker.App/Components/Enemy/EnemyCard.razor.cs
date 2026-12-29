@@ -1,7 +1,6 @@
 using Ironmon.Tracker.App.Components.Common.Moves;
 using Ironmon.Tracker.App.Components.Player;
 using Microsoft.AspNetCore.Components;
-using System.Globalization;
 
 namespace Ironmon.Tracker.App.Components.Enemy;
 
@@ -28,6 +27,12 @@ public partial class EnemyCard : IDisposable
     /// </summary>
     [Parameter]
     public IReadOnlyList<EnemyPokemonSnapshot> Enemies { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the visible party indicators for each trainer, independent of active slots.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<IReadOnlyList<TrainerPartyCondition>>? TrainerParties { get; set; }
 
     /// <summary>
     /// Gets or sets the live team with its current battle positions.
@@ -208,14 +213,6 @@ public partial class EnemyCard : IDisposable
         var abilities = GetAbilities();
         return abilities.Count > 0 ? abilities[0].Name : Text["Enemy.Card.Unknown"];
     }
-
-    /// <summary>
-    /// Formats the current ordinary Poke Ball capture chance.
-    /// </summary>
-    /// <param name="catchChance">The percentage supplied by the game.</param>
-    /// <returns>The localized percentage label.</returns>
-    private static string FormatCatchChance(double catchChance)
-        => $"{catchChance.ToString("0.0", CultureInfo.CurrentCulture)}%";
 
     /// <summary>
     /// Formats the highest level encountered for the selected enemy species and form.

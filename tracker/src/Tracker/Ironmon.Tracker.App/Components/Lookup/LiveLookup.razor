@@ -13,7 +13,7 @@
             <p>@Text["Lookup.Live.NoActiveRunDescription"]</p>
             @if (MainMenuRequested.HasDelegate)
             {
-                <button class="tracker-base-button tracker-base-primary" type="button" @onclick="MainMenuRequested"><UiIcon Kind="UiIconKind.Home" />@Text["Prism.Lookup.Menu"]</button>
+                <button class="tracker-base-button tracker-base-primary" type="button" @onclick="MainMenuRequested"><UiIcon Kind="UiIconKind.Home" />@Text[_connection.Status == TrackerConnectionStatus.Connected ? "Prism.Lookup.Menu" : "Prism.Play"]</button>
             }
         </div>
     }

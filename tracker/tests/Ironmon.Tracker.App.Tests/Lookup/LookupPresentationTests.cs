@@ -33,11 +33,35 @@ public sealed class LookupPresentationTests
     private const string _trainerId = "trainer:10:1";
     private const string _trainerType = "Youngster";
     private const string _trainerName = "Allen";
+    private const string _slateportTrainer = "trainer:6:COOLTRAINER_F:Quinn";
+    private const string _petalburgTrainer = "trainer:7:ADVENTURER_KALOS:Sixtine";
+    private const string _routeTrainer = "trainer:10:YOUNGSTER:Allen";
+    private const string _unsafeTrainer = "trainer:6:../Characters/OUTSIDE:Quinn";
+    private const string _coolTrainer = "Cool Trainer";
+    private const string _quinn = "Quinn";
+    private const string _designer = "Designer";
+    private const string _sixtine = "Sixtine";
+    private const string _quinnPortrait = "Graphics/Trainers/COOLTRAINER_F.png";
+    private const string _allenPortrait = "Graphics/Trainers/YOUNGSTER.png";
+    private const string _unrelatedPortrait = "Graphics/Characters/OUTSIDE.png";
+    private const string _kalosBody = "Graphics/Characters/player/base/trainer/trainer_5.png";
+    private const string _kalosClothes = "Graphics/Characters/player/clothes/Ramos/clothes_trainer_Ramos.png";
+    private const string _kalosHair = "Graphics/Characters/player/hair/naveen/hair_trainer_2_naveen.png";
+    private const string _kalosHat = "Graphics/Characters/player/hat/serena/hat_trainer_serena.png";
+    private const string _portraitClass = "lookup-trainer-portrait";
+    private const string _imageSource = "data:image/png;base64,";
+    private const string _portraitCaptureName = "trainer-{0}.html";
     private const string _speciesId = "GENGAR";
     private const string _speciesName = "Gengar";
     private const string _fusionId = "encounter_fusion:10:standard_cross:0:Land:1:0:Water:2";
     private const string _origin = "standard_cross";
     private const string _land = "Land";
+    private const string _landMorning = "LandMorning";
+    private const string _waterNight = "WaterNight";
+    private const string _fusionName = "Luxode";
+    private const string _sourceMarkup = "<p class=\"encounter-pair-source\">{0}</p>";
+    private const string _captureDirectory = "IRONMON_PRISM_CAPTURE";
+    private const string _captureName = "encounter-{0}-{1}-{2}.html";
     private const string _water = "Water";
     private const string _environment = "grass";
     private const string _abilityId = "VOLTABSORB";
@@ -72,6 +96,8 @@ public sealed class LookupPresentationTests
     private const string _chooseConditions = "ToggleConditions";
     private const string _banButton = "class=\"encounter-ban\"";
     private const string _boostButton = "class=\"encounter-boost\"";
+    private const string _locked = "class=\"encounter-locked\"";
+    private const string _lockedBase = "Unban the first slot to edit this pair.";
     private const string _pressed = "aria-pressed=\"true\"";
 
     /// <summary>
@@ -92,6 +118,16 @@ public sealed class LookupPresentationTests
         Assert.DoesNotContain(_speciesName, hidden);
         Assert.DoesNotContain(_banButton, hidden);
         Assert.DoesNotContain(_boostButton, hidden);
+        Assert.DoesNotContain(_locked, hidden);
+        parameters[nameof(EncounterActions.Encountered)] = true;
+        parameters[nameof(EncounterActions.Odds)] = new EncounterRowOdds { BaseBanned = true };
+        string locked = await RenderAsync<EncounterActions>(parameters);
+        Assert.Contains(_lockedBase, locked);
+        Assert.DoesNotContain(_banButton, locked);
+        Assert.DoesNotContain(_boostButton, locked);
+        parameters[nameof(EncounterActions.State)] = new EncounterControlState { Permissions = [EncounterAction.Time] };
+        Assert.DoesNotContain(_locked, await RenderAsync<EncounterActions>(parameters));
+        parameters[nameof(EncounterActions.State)] = state;
         parameters[nameof(EncounterActions.Odds)] = new EncounterRowOdds { CanEdit = true, ProtectedSlot = true, Boosted = true };
         string protectedSlot = await RenderAsync<EncounterActions>(parameters);
         Assert.Contains(_banButton, protectedSlot);
@@ -269,6 +305,96 @@ public sealed class LookupPresentationTests
     }
 
     /// <summary>
+    /// Checks the catalog identity, legacy fallback and path validation without disclosing a trainer's party.
+    /// </summary>
+    /// <param name="entryId">The trainer entry identifier.</param>
+    /// <param name="type">The visible class label.</param>
+    /// <param name="name">The trainer's public name.</param>
+    /// <param name="path">The available image beneath the test installation.</param>
+    /// <param name="expected">Whether the image belongs to this trainer.</param>
+    /// <returns>Completion after rendering the trainer row.</returns>
+    [Theory]
+    [InlineData(_slateportTrainer, _coolTrainer, _quinn, _quinnPortrait, true)]
+    [InlineData(_routeTrainer, _trainerType, _trainerName, _allenPortrait, true)]
+    [InlineData(_trainerId, _trainerType, _trainerName, _allenPortrait, true)]
+    [InlineData(_unsafeTrainer, _coolTrainer, _quinn, _unrelatedPortrait, false)]
+    public async Task TrainerPortraitResolvesTheCatalogClass(string entryId, string type, string name, string path, bool expected)
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            WritePortrait(root, path, 1);
+            AreaTrainerEntryPayload trainer = new()
+            {
+                EntryId = entryId, TrainerType = type, TrainerName = name, PartySize = 2,
+                Party = [new() { SpeciesId = _speciesId, SpeciesName = _speciesName, Level = 87 }]
+            };
+            string html = await RenderAsync<AreaTrainerRow>(new() { [nameof(AreaTrainerRow.Trainer)] = trainer, [nameof(AreaTrainerRow.GameRoot)] = root.FullName });
+            Assert.Contains(_portraitClass, html);
+            Assert.Equal(expected, html.Contains(_imageSource, StringComparison.Ordinal));
+            Assert.DoesNotContain(_speciesName, html);
+            if (expected && entryId != _trainerId && Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+                await File.WriteAllTextAsync(Path.Combine(directory, string.Format(_portraitCaptureName, name)), html);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    /// <summary>
+    /// Checks an incomplete outfit remains hidden and that connecting the game supplies all four layers in paint order.
+    /// </summary>
+    /// <returns>Completion after refreshing the same trainer row with the local artwork.</returns>
+    [Fact]
+    public async Task PetalburgDesignerRequiresACompletePortrait()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            WritePortrait(root, _kalosBody, 1);
+            WritePortrait(root, _kalosClothes, 2);
+            WritePortrait(root, _kalosHair, 3);
+            AreaTrainerEntryPayload trainer = new() { EntryId = _petalburgTrainer, MapId = 7, TrainerType = _designer, TrainerName = _sixtine, PartySize = 2 };
+            Dictionary<string, object?> parameters = new() { [nameof(AreaTrainerRow.Trainer)] = trainer, [nameof(AreaTrainerRow.GameRoot)] = root.FullName };
+            string html = await RenderAsync<AreaTrainerRow>(parameters, async (component, render) =>
+            {
+                Assert.Contains(_portraitClass, render());
+                Assert.DoesNotContain(_imageSource, render());
+                await component.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(AreaTrainerRow.GameRoot)] = null }));
+                WritePortrait(root, _kalosHat, 4);
+                await component.SetParametersAsync(ParameterView.FromDictionary(parameters));
+            });
+            int position = -1;
+            for (byte layer = 1; layer <= 4; layer++)
+            {
+                position = html.IndexOf(_imageSource + Convert.ToBase64String([layer]), position + 1, StringComparison.Ordinal);
+                Assert.True(position >= 0);
+            }
+
+            if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+                await File.WriteAllTextAsync(Path.Combine(directory, string.Format(_portraitCaptureName, _sixtine)), html);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    /// <summary>
+    /// Writes a distinct image marker for a local portrait or outfit layer.
+    /// </summary>
+    /// <param name="root">The private game installation for this test.</param>
+    /// <param name="relativePath">The image's game-relative path.</param>
+    /// <param name="marker">The byte that identifies the image in rendered markup.</param>
+    private static void WritePortrait(DirectoryInfo root, string relativePath, byte marker)
+    {
+        string path = Path.Combine(root.FullName, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, [marker]);
+    }
+
+    /// <summary>
     /// Verifies undisclosed parties show their size and slots but never species or levels.
     /// </summary>
     [Fact]
@@ -303,12 +429,47 @@ public sealed class LookupPresentationTests
         };
 
         string html = await RenderAsync<AreaEncounterRow>(new() { [nameof(AreaEncounterRow.Fusion)] = fusion });
-        Assert.Contains("Land slot 1", html);
+        Assert.Contains("Grass slot 1", html);
         Assert.Contains("Water slot 2", html);
         Assert.Contains("5% fusion roll", html);
         Assert.Contains("standard encounter", html);
         Assert.Contains("Unknown", html);
         Assert.DoesNotContain(_speciesName, html);
+    }
+
+    /// <summary>
+    /// Keeps both slot numbers visible while reducing repeated source text beside the disclosure button.
+    /// </summary>
+    /// <param name="partnerType">The second authored table.</param>
+    /// <param name="partnerSlot">The one-based partner slot.</param>
+    /// <param name="weighted">Whether the game supplies an ordered partner draw.</param>
+    /// <param name="expected">The readable pair label.</param>
+    /// <returns>Completion when the real compact encounter row has been checked.</returns>
+    [Theory]
+    [InlineData(_landMorning, 2, false, "Morning grass #2 + #2")]
+    [InlineData(_landMorning, 12, true, "Morning grass #2 → #12")]
+    [InlineData(_waterNight, 3, false, "Morning grass #2 + Night water #3")]
+    [InlineData(_waterNight, 10, true, "Morning grass #2 → Night water #10")]
+    public async Task CompactFusionShowsReadableSourcesAndKeepsBothDraws(string partnerType, int partnerSlot, bool weighted, string expected)
+    {
+        AreaEncounterFusionEntryPayload fusion = new()
+        {
+            EntryId = _fusionId, Origin = _origin, Environment = _environment, CrossEnvironment = partnerType != _landMorning,
+            FirstEncounterType = _landMorning, FirstSlot = 2, SecondEncounterType = partnerType, SecondSlot = partnerSlot,
+            MinimumLevel = 4, MaximumLevel = 6, FusionChancePercent = 5, SpeciesName = _fusionName, SpeciesId = _speciesId, DetailsRevealed = true
+        };
+        EncounterControlState state = new() { Rows = new Dictionary<string, EncounterRowOdds> { [_fusionId] = new() { Partner = 16, Chance = 4 } } };
+        string html = await RenderAsync<AreaEncounterRow>(new()
+        {
+            [nameof(AreaEncounterRow.Fusion)] = fusion,
+            [nameof(AreaEncounterRow.Compact)] = true,
+            [nameof(AreaEncounterRow.State)] = weighted ? state : null
+        });
+        Assert.Contains(string.Format(_sourceMarkup, expected), System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains(_fusionName, html);
+        Assert.Contains(_partyLinkMarkup, html);
+        if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+            await File.WriteAllTextAsync(Path.Combine(directory, string.Format(_captureName, partnerType, partnerSlot, weighted)), html);
     }
 
     /// <summary>

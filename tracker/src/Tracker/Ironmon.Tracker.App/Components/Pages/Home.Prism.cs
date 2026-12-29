@@ -27,7 +27,6 @@ public partial class Home
     private bool _toolsOpen;
     private bool _drawerOpen;
     private bool _startOpen;
-    private bool _waitingForGame;
     private bool _openingRun;
     private bool _runDetailsOpen;
     private bool _painted;
@@ -47,7 +46,12 @@ public partial class Home
     /// <summary>
     /// Gets whether the live navigation strip is visible.
     /// </summary>
-    private bool LiveTabs => !ToolOpen && _selectedView != TrackerView.Archive;
+    private bool LiveTabs => !_startOpen && !ToolOpen && _selectedView != TrackerView.Archive;
+
+    /// <summary>
+    /// Gets whether the lake is visible below the menu button, with no tool or history page covering it.
+    /// </summary>
+    private bool OnStartScreen => _startOpen && !ToolOpen && _selectedView != TrackerView.Archive;
 
     /// <summary>
     /// Gets whether either source of diagnostic authorization currently permits tools.
@@ -106,28 +110,6 @@ public partial class Home
         _startOpen = !_updateNavigationResuming && !_achievementsOpen && _run.Player is null && _run.Roster is null
             && _run.Enemies.Count == 0 && _run.StarterSelection is null && _connection.CurrentState?.IronmonActive != true;
         _launcher = Services.GetService(typeof(TrackerGameLauncher)) as TrackerGameLauncher;
-        if (_launcher is not null)
-        {
-            _launcher.LaunchFailed += HandleLaunchFailed;
-            if (_launcher.Failed)
-                HandleLaunchFailed();
-        }
-    }
-
-    /// <summary>
-    /// Preserves the native error alert and exposes the repair path under Settings.
-    /// </summary>
-    private void HandleLaunchFailed()
-    {
-        _ = InvokeAsync(() =>
-        {
-            if (!_startOpen || _connection.Status == TrackerConnectionStatus.Connected)
-                return;
-
-            _startOpen = _waitingForGame = false;
-            _playOpen = true;
-            StateHasChanged();
-        });
     }
 
     /// <summary>
@@ -136,7 +118,6 @@ public partial class Home
     private void DisposePrism()
     {
         _access?.Changed -= AccessChanged;
-        _launcher?.LaunchFailed -= HandleLaunchFailed;
 
         _encounterNavigation.SettingsRequested -= ShowEncounterSettings;
         _encounterNavigation.LookupRequested -= ShowEncounterLookup;
@@ -247,27 +228,42 @@ public partial class Home
     /// </summary>
     private void ShowStart()
     {
-        ReturnToLive();
+        SelectView(_lastLiveView);
         _startOpen = true;
     }
 
     /// <summary>
-    /// Returns to Play without entering the file picker when the game later connects.
+    /// Opens the save picker immediately while the requested game starts in the background.
     /// </summary>
-    private void CancelWaiting()
-        => _waitingForGame = false;
+    /// <returns>Completion after the launch attempt finishes or the existing game is reused.</returns>
+    private Task BeginPlay()
+    {
+        if (IsStartupPreparationVisible || UpdateNavigation?.IsUpdateOpen == true)
+            return Task.CompletedTask;
+
+        if (_playOpen)
+        {
+            CloseDrawer();
+            return Task.CompletedTask;
+        }
+
+        TogglePlay();
+        return RetryLaunch();
+    }
 
     /// <summary>
-    /// Waits for the game before mounting the file picker.
+    /// Handles an explicit launch or retry without restarting a connected game.
     /// </summary>
-    private void BeginPlay()
+    /// <returns>Completion when the launcher has processed the request.</returns>
+    private Task RetryLaunch()
     {
-        _waitingForGame = _connection.Status != TrackerConnectionStatus.Connected;
-        if (_waitingForGame)
-            return;
+        if (!_playOpen || _launcher is null || IsStartupPreparationVisible || UpdateNavigation?.IsUpdateOpen == true
+            || _connection.Status is TrackerConnectionStatus.Connected or TrackerConnectionStatus.Handshaking)
+        {
+            return Task.CompletedTask;
+        }
 
-        _startOpen = false;
-        TogglePlay();
+        return _launcher.StartAsync();
     }
 
     /// <summary>
@@ -282,11 +278,17 @@ public partial class Home
     }
 
     /// <summary>
-    /// Returns from menu navigation without cycling the current teammate.
+    /// Restores the lake after offline navigation, or returns to the previous live view.
     /// </summary>
     private void ReturnToLive()
     {
-        _openingRun = false;
-        SelectView(_lastLiveView);
+        if (_startOpen)
+        {
+            ShowStart();
+        }
+        else
+        {
+            SelectView(_lastLiveView);
+        }
     }
 }

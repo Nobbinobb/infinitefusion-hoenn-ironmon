@@ -28,6 +28,12 @@ public partial class SaveCard
     public bool Latest { get; set; }
 
     /// <summary>
+    /// Gets or sets whether this card still awaits verification by the game.
+    /// </summary>
+    [Parameter]
+    public bool Cached { get; set; }
+
+    /// <summary>
     /// Gets or sets whether recorded rules are visible.
     /// </summary>
     [Parameter]

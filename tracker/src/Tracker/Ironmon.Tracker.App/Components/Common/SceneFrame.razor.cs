@@ -73,20 +73,26 @@ public partial class SceneFrame
     /// <summary>
     /// Resolves the canonical unordered type pair or the requested scenic illustration.
     /// </summary>
-    private string Source
+    private string SceneKey
     {
         get
         {
             if (Scene is not null)
-            {
-                string format = Scene == _grassland && !FullScene ? _webp : _avif;
-                return string.Format(CultureInfo.InvariantCulture, _scenePath, Scene, StyleName, format);
-            }
+                return Scene;
 
             var ids = (Types ?? []).Select(type => type.ToLowerInvariant()).Where(_types.Contains).Distinct().Take(2).Order(StringComparer.Ordinal);
-            string key = string.Join('-', ids.DefaultIfEmpty(_normal));
-            bool illustrated = FullScene && _illustrations.Contains(key);
-            return string.Format(CultureInfo.InvariantCulture, _scenePath, key, StyleName, illustrated ? _avif : _webp);
+            return string.Join('-', ids.DefaultIfEmpty(_normal));
         }
+    }
+
+    /// <summary>
+    /// Selects the available scenery format for this style and presentation size.
+    /// </summary>
+    /// <param name="key">The same canonical scene key used to position the sprite.</param>
+    /// <returns>The landscape path relative to the app's web root.</returns>
+    private string GetSource(string key)
+    {
+        bool illustrated = Scene is null ? FullScene && _illustrations.Contains(key) : key != _grassland || FullScene;
+        return string.Format(CultureInfo.InvariantCulture, _scenePath, key, StyleName, illustrated ? _avif : _webp);
     }
 }

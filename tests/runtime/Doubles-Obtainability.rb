@@ -158,8 +158,19 @@ module IronmonDoublesObtainabilityChecks
       raise "A spent body passed material preparation for #{species}" if service.send(:compatible_pivot?, species, :CHARMANDER)
       raise "A spent body appeared in the lookup for #{species}" if service.prove_player_fusion_pair(species, :CHARMANDER, :B25H4)
     end
+    raise "Unfusion mark finalized too early" unless service.passive_identity_status(:PIKACHU) == "calculating"
+    service.instance_variable_set(:@fusion_mapping_complete, true)
+    service.instance_variable_set(:@tracker_fusion_origins, "")
+    raise "Spent path missing on search" unless service.passive_identity_status(:PIKACHU) == "unfusion_only"
+    raise "Evolution lost the spent action" unless service.passive_identity_status(:RAICHU) == "unfusion_only"
+    raise "Spent path missing on details" unless service.target_snapshot(GameData::Species.get(:PIKACHU))["status"] == "unfusion_only"
+    marks = service.snapshot(nil, ["PIKACHU:0", "CHARMANDER:0"])
+    raise "Spent path missing in graph" unless marks["unfusion_only_species_ids"] == ["PIKACHU:0"]
+    raise "Amber should still be obtainable" unless marks["obtainable_species_ids"].include?("PIKACHU:0")
     service.send(:add_direct_source, :PIKACHU, "Gift", "Take Pikachu instead", {}, false, "one-event")
     service.send(:close_normal_evolutions)
+    raise "A fresh route should win" unless service.passive_identity_status(:PIKACHU) == "obtainable"
+    raise "A fresh evolution route should win" unless service.passive_identity_status(:RAICHU) == "obtainable"
     bodies = service.instance_variable_get(:@fusion_body_plans)
     kept.each do |species|
       plan = bodies.fetch(species).first

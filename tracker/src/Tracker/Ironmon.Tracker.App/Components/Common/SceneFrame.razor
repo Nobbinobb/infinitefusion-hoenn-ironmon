@@ -1,5 +1,5 @@
-<div class="scene-frame @Class" data-art="@StyleName">
-    <img class="scene-landscape" src="@Source" alt="" draggable="false" />
+<div class="scene-frame @Class" data-art="@StyleName" data-scene="@SceneKey">
+    <img class="scene-landscape" src="@GetSource(SceneKey)" alt="" draggable="false" />
     @ChildContent
     @if (Switchable)
     {

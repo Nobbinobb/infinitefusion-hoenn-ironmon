@@ -45,6 +45,10 @@ public sealed partial class ArchiveNavigationTests
     private const string _showHistory = "ShowHistory";
     private const string _toggle = "Toggle";
     private const string _selectFile = "SelectFile";
+    private const string _pickRun = "SelectRunAsync";
+    private const string _pickerMenu = "archive-run-menu";
+    private const string _pickerCapture = "IRONMON_PRISM_CAPTURE";
+    private const string _pickerPreview = "archive-picker.html";
     private const string _openHistory = "OpenHistoryAsync";
     private const string _keyDown = "HandleKeyDown";
     private const string _selectSlot = "SelectSlot";
@@ -235,6 +239,37 @@ public sealed partial class ArchiveNavigationTests
             await InvokeAsync(archive, _showHistory);
             await InvokeAsync(archive, _historyRun, _firstRun);
             Assert.Equal(ArchiveSection.Summary, typeof(ArchiveView).GetField(_selectedSection, _members)!.GetValue(archive));
+        });
+    }
+
+    /// <summary>
+    /// Keeps the header picker mounted when the archive refreshes between focusing and clicking a control.
+    /// </summary>
+    /// <returns>Completion after filtering and selecting an archived run through the header outlet.</returns>
+    [Fact]
+    public async Task HeaderPickerSurvivesArchiveRefreshUntilRunSelection()
+    {
+        await RenderAsync<ArchiveHost>([], async (components, html) =>
+        {
+            ArchiveView archive = components.Get<ArchiveView>();
+            await InvokeAsync(archive, _selectRun, _firstRun);
+            ArchiveRunPicker picker = components.Get<ArchiveRunPicker>();
+            await InvokeAsync(picker, _toggle);
+            Assert.Contains(_pickerMenu, html());
+            if (Environment.GetEnvironmentVariable(_pickerCapture) is { Length: > 0 } directory)
+                await File.WriteAllTextAsync(Path.Combine(directory, _pickerPreview), html());
+
+            await InvokeAsync(archive, _render);
+            Assert.Same(picker, components.Get<ArchiveRunPicker>());
+            Assert.Contains(_pickerMenu, html());
+            await InvokeAsync(picker, _selectFile, _secondSlot);
+            await InvokeAsync(archive, _render);
+            Assert.Contains(_pickerMenu, html());
+            Assert.Contains("Run 2", html());
+            Assert.Equal(_firstRun, picker.SelectedRecipe?.RunId);
+            await InvokeAsync(picker, _pickRun, _secondRun);
+            Assert.DoesNotContain(_pickerMenu, html());
+            Assert.Equal(_secondRun, components.Get<ArchiveRunPicker>().SelectedRecipe?.RunId);
         });
     }
 

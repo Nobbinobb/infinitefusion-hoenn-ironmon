@@ -28,13 +28,17 @@ For download and setup instructions, start with the [repository README](../READM
 
 ### Starting and continuing runs
 
-- The tracker starts the game automatically and reuses a game already running
-  from the same installation.
-- The **Play** header action creates or continues Ironmon runs from the title
-  screen or main menu. Ironmon is available on a fresh installation.
+- Open the tracker to browse **Run history**, **Achievements** or **Settings**
+  with the game closed.
+- **Play** opens the run menu and starts Infinite Fusion. A new game process
+  goes straight to the Ironmon waiting screen after required startup checks.
+  The tracker reuses a game already running from the same installation.
+- **Continue** can be selected from a saved preview while the game starts.
+  The tracker checks that the same file is still available and unchanged
+  before requesting a load. An installation without previews gets its list
+  from the game.
 - New runs support **File A–H**, reusable rule profiles, and a review step.
   Replacing an occupied normal or Ironmon save requires confirmation.
-- Continue supports valid Ironmon saves, including **Auto 1** and **Auto 2**.
 - Wild, trainer, and starter policies are configured independently. Unfusion
   supports either a random retained component or a player choice.
 - A run keeps the rules copied into its save. Editing a reusable profile changes
@@ -318,7 +322,6 @@ Existing saved preferences are retained; these are the defaults for new settings
 | Enforce BST limit | On | Apply the saved nonzero starter BST ceiling. |
 | Autoselect starter | On | Use automatic selection for the next starter scene. |
 | Automatic reset after a loss | On | Reset failed attempts after battle cleanup, subject to opening-battle rules. |
-| Start tracker minimized | Off | Start with the tracker window minimized while services remain active. |
 
 Turning a switch off preserves its saved configuration, favorites, and bindings.
 Display switches do not change Repel duration, game speed, or achievement progress.

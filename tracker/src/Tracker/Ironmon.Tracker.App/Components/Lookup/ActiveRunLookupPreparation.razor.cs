@@ -11,7 +11,7 @@ public partial class ActiveRunLookupPreparation : IDisposable
     private const string _backgroundKey = "Lookup.Live.PrepareBackground";
     private const string _calculatingKey = "Lookup.Live.PrepareCalculating";
     private const string _calculateKey = "Lookup.Live.PrepareButton";
-    private const string _calculatingButtonKey = "Lookup.Live.PrepareBusyButton";
+    private const string _calculatingPhaseKey = "Lookup.Obtainability.Calculating";
     private const string _retryKey = "Lookup.Live.PrepareRetry";
     private static readonly TimeSpan _pollInterval = TimeSpan.FromMilliseconds(250);
     private readonly CancellationTokenSource _lifetime = new();

@@ -88,7 +88,7 @@ public partial class TrackerPlayPage : IDisposable
     /// <summary>
     /// Gets the valid run carousel in game order.
     /// </summary>
-    private List<GameSaveSlotPayload> Saves => [.. Manual.Where(slot => slot.Ironmon && slot.Loadable)];
+    private List<GameSaveSlotPayload> Saves => CanManageRuns ? [.. Manual.Where(SavePreviewStore.IsPlayable)] : [.. _previews];
 
     /// <summary>
     /// Gets the latest saved run when a modification time is available.
@@ -113,7 +113,7 @@ public partial class TrackerPlayPage : IDisposable
     /// <summary>
     /// Gets the formats supported by the connected game.
     /// </summary>
-    private IReadOnlyList<(string, string, bool)> Formats => [(string.Empty, Text[_singles], false), (RunManagementProtocol.ExperimentalDoubles, Text[_doubles], ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)];
+    private IReadOnlyList<(string, string, bool)> Formats => [(string.Empty, Text[_singles], false), (RunManagementProtocol.ExperimentalDoubles, Text[_doubles], CanManageRuns && ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)];
 
     /// <summary>
     /// Gets the unfusion policies.
@@ -141,7 +141,11 @@ public partial class TrackerPlayPage : IDisposable
     /// <summary>
     /// Gets whether the connected game is ready for run management at the title screen or main menu.
     /// </summary>
-    private bool CanManageRuns => ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected && _snapshot?.State is RunManagementProtocol.MainMenuState or RunManagementProtocol.TitleScreenState;
+    private bool CanManageRuns => ConnectionState.Snapshot is { Status: TrackerConnectionStatus.Connected, Game: { } game }
+        && ReferenceEquals(_menuGame, game) && game.ManagementProtocolVersion == RunManagementProtocol.Version
+        && !string.IsNullOrWhiteSpace(game.SessionId) && _snapshot?.ProtocolVersion == RunManagementProtocol.Version
+        && _snapshot.State is RunManagementProtocol.MainMenuState or RunManagementProtocol.TitleScreenState
+        && !string.IsNullOrWhiteSpace(_snapshot.MenuId);
 
     /// <summary>
     /// Unsubscribes from connection changes and cancels polling when the page is disposed.
@@ -149,6 +153,9 @@ public partial class TrackerPlayPage : IDisposable
     public void Dispose()
     {
         ConnectionState.Changed -= ConnectionChanged;
+        _launcher?.LaunchFailed -= LaunchFailed;
+
+        _pending = null;
         _cancellation.Cancel();
     }
 
@@ -176,22 +183,13 @@ public partial class TrackerPlayPage : IDisposable
         => setting == RunManagementProtocol.RandomUnfusion ? _random : _choice;
 
     /// <summary>
-    /// Starts title-state polling for the mounted page.
-    /// </summary>
-    protected override void OnInitialized()
-    {
-        ConnectionState.Changed += ConnectionChanged;
-        _ = PollAsync();
-    }
-
-    /// <summary>
     /// Rotates the carousel while preserving an available rules overlay.
     /// </summary>
     /// <param name="delta">The signed file offset.</param>
     private void StepSave(int delta)
     {
         var saves = Saves;
-        if (_busy || saves.Count == 0)
+        if (_busy || _pending is not null || saves.Count == 0)
             return;
 
         var next = saves[(saves.IndexOf(CurrentSave!) + delta + saves.Count) % saves.Count];
@@ -230,109 +228,16 @@ public partial class TrackerPlayPage : IDisposable
     }
 
     /// <summary>
-    /// Rerenders run availability when the shared connection state changes.
-    /// </summary>
-    /// <param name="sender">The shared connection state.</param>
-    /// <param name="args">The connection change notification.</param>
-    private void ConnectionChanged(object? sender, EventArgs args)
-    {
-        _ = InvokeAsync(() =>
-        {
-            if (ConnectionState.Snapshot.Status != TrackerConnectionStatus.Connected)
-            {
-                _snapshot = null;
-                _accepted = _confirm = _profileOpen = false;
-                _busy = false;
-            }
-
-            StateHasChanged();
-        });
-    }
-
-    /// <summary>
-    /// Refreshes game-owned slot and menu state without simulating game input.
-    /// </summary>
-    /// <returns>A task representing polling until the page is disposed.</returns>
-    private async Task PollAsync()
-    {
-        using PeriodicTimer timer = new(TimeSpan.FromSeconds(2));
-        try
-        {
-            do
-            {
-                if (ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected && (!_busy || _accepted))
-                {
-                    try
-                    {
-                        GameManagementPayload next = await Requests.GetGameManagementAsync(_cancellation.Token);
-                        await InvokeAsync(() =>
-                        {
-                            if (_cancellation.IsCancellationRequested || (_busy && !_accepted))
-                                return;
-
-                            if (_accepted && ConnectionState.StartupPreparation.Snapshot.Status == TrackerStartupPreparationStatus.Running)
-                                return;
-
-                            if (_accepted && next.State == _snapshot?.State && next.MenuId == _snapshot?.MenuId && ConnectionState.StartupPreparation.Snapshot.Status != TrackerStartupPreparationStatus.Failed)
-                            {
-                                if (DateTimeOffset.UtcNow - _acceptedAt < TimeSpan.FromSeconds(30))
-                                    return;
-
-                                _status = Text[_timeoutKey];
-                            }
-                            _busy = _accepted = false;
-                            if (_snapshot?.MenuId != next.MenuId)
-                            {
-                                _creating = _confirm = _profileOpen = _showRules = false;
-                                _selected = null;
-                            }
-                            else if (_selected is { } reviewed && !next.Slots.Any(slot => slot.Slot == reviewed.Slot && slot.Revision == reviewed.Revision))
-                            {
-                                _confirm = _profileOpen = false;
-                                _selected = null;
-                                _step = 1;
-                                _status = Text[_changed];
-                            }
-
-                            if (_snapshot is null && !_accepted && !_creating && !_profileOpen)
-                                _status = null;
-                            _snapshot = next;
-                            if (_file is not null && !Saves.Exists(slot => slot.Slot == _file))
-                            {
-                                _status = Text[_changed];
-                                _showRules = false;
-                            }
-
-                            _file = CurrentSave?.Slot;
-                            StateHasChanged();
-                        });
-                    }
-                    catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException or TrackerProtocolException)
-                    {
-                        await InvokeAsync(() =>
-                        {
-                            if (_cancellation.IsCancellationRequested)
-                                return;
-
-                            _confirm = _profileOpen = false;
-                            _snapshot = null;
-                            _status = error.Message;
-                            StateHasChanged();
-                        });
-                    }
-                }
-            } while (await timer.WaitForNextTickAsync(_cancellation.Token));
-        }
-        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
-    }
-
-    /// <summary>
-    /// Opens the save-selection step.
+    /// Begins with rule editing when the live file list is still loading.
     /// </summary>
     private void BeginNew()
     {
+        if (_pending is not null || _busy)
+            return;
+
         _creating = true;
-        _selected = Manual.FirstOrDefault(slot => !slot.Occupied);
+        _rulesFirst = !CanManageRuns;
+        _selected = _rulesFirst ? null : Manual.FirstOrDefault(slot => !slot.Occupied);
         _step = 1;
         _status = null;
         ApplyProfile();
@@ -356,7 +261,10 @@ public partial class TrackerPlayPage : IDisposable
     /// Advances the new-run wizard.
     /// </summary>
     private void Next()
-        => _step++;
+    {
+        if (CanAdvance)
+            _step++;
+    }
 
     /// <summary>
     /// Returns to the previous step or closes the wizard.
@@ -457,6 +365,9 @@ public partial class TrackerPlayPage : IDisposable
     /// <returns>A completed task when confirmation is required, or the task that requests the new run.</returns>
     private Task RequestStart()
     {
+        if (!CanManageRuns || _selected is null)
+            return Task.CompletedTask;
+
         if (_format == RunManagementProtocol.ExperimentalDoubles && ConnectionState.Snapshot.Game?.DoublesRosterVersion != 1)
         {
             _status = Text[_needsDoublesKey];
@@ -487,14 +398,6 @@ public partial class TrackerPlayPage : IDisposable
         => ExecuteAsync(RunManagementProtocol.StartCommand, _selected!, overwrite, Rules());
 
     /// <summary>
-    /// Requests continuation of the selected Ironmon save.
-    /// </summary>
-    /// <param name="slot">The selected saved run.</param>
-    /// <returns>A task representing the run-management request and status update.</returns>
-    private Task ContinueAsync(GameSaveSlotPayload slot)
-        => ExecuteAsync(RunManagementProtocol.ContinueCommand, slot, false, null);
-
-    /// <summary>
     /// Sends a request for the reviewed menu and save revision, then displays acceptance or failure.
     /// </summary>
     /// <param name="command">The title action.</param>
@@ -504,15 +407,25 @@ public partial class TrackerPlayPage : IDisposable
     /// <returns>A task representing the request and its displayed outcome.</returns>
     private async Task ExecuteAsync(string command, GameSaveSlotPayload slot, bool overwrite, IronmonRunRules? rules)
     {
-        if (_busy || !CanManageRuns || !_snapshot!.Slots.Any(current => current.Slot == slot.Slot && current.Revision == slot.Revision))
+        if (_busy || _cancellation.IsCancellationRequested)
             return;
+
+        if (!CanManageRuns || !_snapshot!.Slots.Any(current => current.Slot == slot.Slot && current.Revision == slot.Revision && current.Manual
+            && (command != RunManagementProtocol.ContinueCommand || SavePreviewStore.IsPlayable(current))))
+        {
+            _status = Text[_changed];
+            return;
+        }
+
+        GameHandshakePayload? game = _menuGame;
 
         _busy = true;
         _status = null;
+        StateHasChanged();
         try
         {
             GameManagementResponsePayload response = await Requests.ManageGameAsync(command, new() { MenuId = _snapshot?.MenuId, Slot = slot.Slot, Revision = slot.Revision, Overwrite = overwrite, Rules = rules }, _cancellation.Token);
-            if (_cancellation.IsCancellationRequested)
+            if (_cancellation.IsCancellationRequested || !ReferenceEquals(game, ConnectionState.Snapshot.Game))
                 return;
 
             if (response.Accepted)

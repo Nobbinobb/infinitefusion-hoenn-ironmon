@@ -14,6 +14,7 @@ using Ironmon.Tracker.Connection.RunState;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Connection;
 using Ironmon.Tracker.Protocol.Live;
+using Ironmon.Updater.Infrastructure;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -35,6 +36,12 @@ public sealed partial class StartupPreparationPanelTests
     private const string _toggleSeeds = "ToggleSeeds";
     private const string _toggleAccess = "ToggleAccess";
     private const string _togglePlay = "TogglePlay";
+    private const string _beginPlay = "BeginPlay";
+    private const string _returnToLive = "ReturnToLive";
+    private const string _playOpen = "_playOpen";
+    private const string _lakeElement = "prism-lake";
+    private const string _menuClass = "prism-menu";
+    private const string _openDialogPattern = @"<dialog\b[^>]*\sopen(?:\s|=|>)";
     private const string _toggleAchievements = "ToggleAchievements";
     private const string _handleKeyDown = "HandleKeyDown";
     private const string _handleGlobalView = "HandleGlobalViewRequested";
@@ -56,6 +63,105 @@ public sealed partial class StartupPreparationPanelTests
     private const string _headerClass = "tracker-header";
     private const string _tablistRole = "role=\"tablist\"";
     private const BindingFlags _members = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    /// <summary>
+    /// Exercises offline tools and verifies that Play mounts the save picker during installation verification.
+    /// </summary>
+    /// <param name="fromDrawer">Whether to press Play in the open navigation drawer.</param>
+    /// <returns>Completion after the delayed game launch is released and counted.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OfflineToolsDoNotLaunchAndPlayOpensPickerBeforeGameConnects(bool fromDrawer)
+    {
+        TaskCompletionSource<GameCompatibilityResult> inspection = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int launches = 0;
+        int inspections = 0;
+        TrackerGameLauncher launcher = new(Path.GetTempPath, _ => false, (_, _) => launches++, () =>
+        {
+            Interlocked.Increment(ref inspections);
+            return inspection.Task;
+        });
+        Task? pending = null;
+        await WithHomeAsync((state, activator, markup) =>
+        {
+            state.Publish(TrackerConnectionStatus.Waiting);
+            Home home = activator.Home!;
+            Assert.Contains(_lakeElement, markup());
+            Assert.Contains(_menuClass, markup());
+            Assert.DoesNotContain(_tablistRole, markup());
+            Navigate(home, _openDrawer);
+            Assert.Contains("Run history", markup());
+            Assert.Contains("Settings", markup());
+            Navigate(home, _toggleSettings);
+            Assert.DoesNotContain(_lakeElement, markup());
+            Navigate(home, _toggleSettings);
+            Assert.Contains(_lakeElement, markup());
+            Navigate(home, _selectView, TrackerView.Archive);
+            Assert.DoesNotContain(_lakeElement, markup());
+            Navigate(home, _returnToLive);
+            Assert.Contains(_lakeElement, markup());
+            if (fromDrawer)
+            {
+                Navigate(home, _openDrawer);
+                Assert.Contains("Play</button>", markup());
+            }
+
+            Assert.Equal(0, inspections);
+            pending = (Task)typeof(Home).GetMethod(_beginPlay, _members)!.Invoke(home, null)!;
+            typeof(ComponentBase).GetMethod(_render, _members)!.Invoke(home, null);
+            Assert.False(pending.IsCompleted);
+            Assert.True((bool)typeof(Home).GetField(_playOpen, _members)!.GetValue(home)!);
+            Assert.DoesNotContain(_lakeElement, markup());
+            AssertInteractivePicker(markup());
+            Navigate(home, _openDrawer);
+            Assert.Contains(_modalAttribute, MainMarkup(markup()));
+            Navigate(home, _beginPlay);
+            AssertInteractivePicker(markup());
+            Assert.Equal(0, launches);
+        }, renderCards: true, launcher: launcher);
+
+        inspection.SetResult(new(true, string.Empty));
+        await pending!.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, inspections);
+        Assert.Equal(1, launches);
+    }
+
+    /// <summary>
+    /// Verifies the drawer is closed, the shell is interactive and the separate preparation dialog is dormant.
+    /// </summary>
+    /// <param name="markup">The rendered tracker shell with its persistent preparation panel.</param>
+    private static void AssertInteractivePicker(string markup)
+    {
+        string main = MainMarkup(markup);
+        Assert.DoesNotContain(_modalAttribute, main);
+        Assert.DoesNotMatch(_inertPattern, main);
+        Assert.DoesNotMatch(_openDialogPattern, markup);
+        AssertWaitingHidden(markup);
+    }
+
+    /// <summary>
+    /// Checks that Play attaches to an existing game without triggering another launch on reconnect.
+    /// </summary>
+    /// <returns>Completion after simulating a connected game and reconnect.</returns>
+    [Fact]
+    public async Task ConnectedPlayAndReconnectDoNotStartAnotherGame()
+    {
+        int probes = 0;
+        TrackerGameLauncher launcher = new(Path.GetTempPath, _ => ++probes > 0, (_, _) => throw new InvalidOperationException(), () => throw new InvalidOperationException());
+        await WithHomeAsync((state, activator, markup) =>
+        {
+            GameHandshakePayload game = new(_version, _version, false, false, Path.GetTempPath(), null, null);
+            state.Publish(TrackerConnectionStatus.Connected, game);
+            Assert.Contains(_lakeElement, markup());
+            Navigate(activator.Home!, _beginPlay);
+            Assert.DoesNotContain(_lakeElement, markup());
+            state.Publish(TrackerConnectionStatus.Waiting);
+            state.Publish(TrackerConnectionStatus.Connected, game);
+            Assert.True((bool)typeof(Home).GetField(_playOpen, _members)!.GetValue(activator.Home)!);
+        }, launcher: launcher);
+        Assert.Equal(0, probes);
+    }
 
     /// <summary>
     /// Keeps the existing page mounted and inert while both pointer and keyboard navigation are blocked by takeover.
@@ -229,8 +335,9 @@ public sealed partial class StartupPreparationPanelTests
     /// <param name="roster">The companion roster supplied by a Doubles game.</param>
     /// <param name="renderCards">Whether the real player and enemy cards should render their selectors.</param>
     /// <param name="profiles">The keyboard and controller bindings for shortcut interactions.</param>
+    /// <param name="launcher">The isolated launcher for retaining and exercising the opening screen.</param>
     /// <returns>Completion after rendering and subscription cleanup.</returns>
-    private static async Task WithHomeAsync(Action<TrackerConnectionState, HomeActivator, Func<string>> check, bool withEnemies = false, PlayerRosterSnapshot? roster = null, bool renderCards = false, ControlProfiles? profiles = null)
+    private static async Task WithHomeAsync(Action<TrackerConnectionState, HomeActivator, Func<string>> check, bool withEnemies = false, PlayerRosterSnapshot? roster = null, bool renderCards = false, ControlProfiles? profiles = null, TrackerGameLauncher? launcher = null)
     {
         TrackerKnowledgeOptions storage = new(Path.Combine(Path.GetTempPath(), _firstPreparation, Guid.NewGuid().ToString()));
         TrackerConnectionState state = new();
@@ -263,13 +370,16 @@ public sealed partial class StartupPreparationPanelTests
         services.AddSingleton(options);
         services.AddSingleton(connection);
         services.AddSingleton(connection.Requests);
+        if (launcher is not null)
+            services.AddSingleton(launcher);
+
         services.AddSingleton(new TrackerGlobalShortcutService(state, connection, profiles ?? new ControlProfiles(() => null, _ => { })));
         await using ServiceProvider provider = services.BuildServiceProvider();
         await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var shell = await renderer.RenderComponentAsync<Home>(ParameterView.Empty);
-            if (!withEnemies && roster is null)
+            if (!withEnemies && roster is null && launcher is null)
                 Navigate(activator.Home!, _selectView, TrackerView.Player);
 
             check(state, activator, shell.ToHtmlString);

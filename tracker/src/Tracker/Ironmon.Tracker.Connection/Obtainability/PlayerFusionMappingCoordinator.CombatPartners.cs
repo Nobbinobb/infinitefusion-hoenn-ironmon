@@ -62,9 +62,10 @@ internal sealed partial class PlayerFusionMappingCoordinator
     /// <param name="supply">The run-wide evolution item quantities available to the combined plan.</param>
     /// <param name="nextOrder">The next proof order to assign, advanced for each compatible combination examined.</param>
     /// <param name="nonPartner">The optional set of species obtainable through a non-partner action, even if an earlier proof dominates the material plan.</param>
+    /// <param name="origins">The optional acquisition costs retained independently for display.</param>
     internal static void AddCombatMaterialProofs(PlayerFusionMappedPair mapping, Dictionary<int, List<PlayerFusionProofPlan>> all,
         Dictionary<int, List<PlayerFusionProofPlan>> bodies, Dictionary<int, List<PlayerFusionProofPlan>> incoming, HashSet<int> free, IReadOnlyDictionary<string, int> supply,
-        ref long nextOrder, Dictionary<int, List<IReadOnlyDictionary<string, int>>>? nonPartner = null)
+        ref long nextOrder, Dictionary<int, List<IReadOnlyDictionary<string, int>>>? nonPartner = null, FusionOrigins? origins = null)
     {
         long order = nextOrder;
         Combine(mapping.FirstMaterialId, mapping.SecondMaterialId, mapping.FirstResultId);
@@ -82,17 +83,23 @@ internal sealed partial class PlayerFusionMappingCoordinator
             {
                 foreach (PlayerFusionProofPlan second in acquired)
                 {
-                    if (free.Contains(target) && (nonPartner is null || nonPartner.TryGetValue(target, out var costs) && costs[0].Count == 0))
+                    bool covered = free.Contains(target) && (nonPartner is null || nonPartner.TryGetValue(target, out var costs) && costs[0].Count == 0);
+                    if (covered && (origins is null || origins.CoversCreation(target)))
                         return;
 
                     if (!MaterialPlansCompatible(first, second, supply))
+                        continue;
+
+                    var items = MergeCounts(first.Items, second.Items);
+                    origins?.Created(target, items);
+                    if (covered)
                         continue;
 
                     Dictionary<string, string> constraints = new(first.Constraints, StringComparer.Ordinal);
                     foreach ((string key, string value) in second.Constraints)
                         constraints[key] = value;
 
-                    PlayerFusionProofPlan fused = new(MergeCounts(first.Items, second.Items), constraints, MergeCounts(first.SourceUses, second.SourceUses),
+                    PlayerFusionProofPlan fused = new(items, constraints, MergeCounts(first.SourceUses, second.SourceUses),
                         checked(first.PathLength + second.PathLength + 1), order++);
 
                     if (nonPartner is not null)

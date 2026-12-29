@@ -200,17 +200,6 @@ public partial class TrackerSettingsPage : IDisposable
     }
 
     /// <summary>
-    /// Saves the minimized startup preference for the next tracker launch.
-    /// </summary>
-    /// <param name="enabled">Whether the tracker should start minimized.</param>
-    private void HandleStartMinimizedChanged(bool enabled)
-    {
-        TrackerStartupSettings.StartMinimized = enabled;
-        _feedback = LaunchKey;
-        _localSettingsSaved = true;
-    }
-
-    /// <summary>
     /// Persists and synchronizes the live automatic-reset preference.
     /// </summary>
     /// <param name="enabled">Whether lost attempts should reset automatically.</param>

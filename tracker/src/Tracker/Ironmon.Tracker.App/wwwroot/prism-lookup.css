@@ -65,7 +65,9 @@
     border-color:#83e5d7;
     color:white;
 }
-.prism :is(.tracker-base-lookup,.tracker-base-archive,.tracker-base-tools) button:enabled:hover { filter:brightness(1.18); }
+/* A filter on the button would re-anchor its absolutely positioned labels and arrows. */
+.prism :is(.tracker-base-lookup,.tracker-base-archive,.tracker-base-tools) button:enabled:hover:where(:not(.encounter-species-toggle,.fusion-outcome .lookup-relation-action)),
+.prism .fusion-outcome .lookup-relation:has(.lookup-relation-action:enabled:hover) { filter:brightness(1.18); }
 .prism .tracker-base-pager {
     display:flex;
     justify-content:center;
@@ -142,13 +144,28 @@
 .tracker-base-lookup-state:not([aria-busy]) .lookup-book-lines { display:none; }
 .lookup-phase {
     display:flex; justify-content:space-between; align-items:center; width:min(100%,340px); gap:12px;
-    border-block:1px solid #aebfe735; margin-top:24px; padding:14px 3px; text-align:left;
+    margin-top:24px; padding:0 0 10px; text-align:left;
     color:#8be8d5; font:615 15px/1.3 var(--prism-text-font);
 }
-.prism .lookup-phase + progress:not([value]) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.prism .lookup-phase:has(+ progress:not([value])) { margin-bottom:-7px; }
 .lookup-phase strong { color:#e3eafe; font-weight:inherit; font-variant-numeric:tabular-nums; }
-.lookup-phase + progress { width:100%; margin:8px 0 17px; height:7px; accent-color:var(--positive); }
+.prism .lookup-phase + progress { width:min(100%,340px); margin:0; }
+@media (forced-colors:none) {
+    .prism :is(.lookup-phase + progress,.drawer-connection progress) {
+        appearance:none; border:none; height:8px; border-radius:8px; overflow:hidden;
+        background:#354369; flex-shrink:0;
+    }
+    .prism :is(.lookup-phase + progress,.drawer-connection progress)::-webkit-progress-bar { background:transparent; }
+    .prism :is(.lookup-phase + progress,.drawer-connection progress)::-webkit-progress-value {
+        background:linear-gradient(90deg,#49c6bd,#90f5d6); border-radius:8px;
+    }
+    .prism .lookup-phase + progress:indeterminate {
+        background:#354369 linear-gradient(90deg,transparent,#85edda,transparent) center / 55% 100% no-repeat;
+    }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+    .prism .lookup-phase + progress:indeterminate { animation:lookup-preparing 1.6s ease-in-out infinite alternate; }
+    @keyframes lookup-preparing { from { background-position:0 0; } to { background-position:100% 0; } }
+}
 .prism .tracker-base-lookup-state details { margin-bottom:16px; color:#ffb1bd; overflow-wrap:anywhere; }
 .prism .tracker-base-area-lookup { --count-width:clamp(67px,21vw,100px); }
 .prism-directory-head {
@@ -657,6 +674,7 @@
 
 /* Species search and shared research cards */
 .prism .research-search { display:flex; align-items:stretch; gap:9px; margin:4px 0 15px; }
+.prism :is(.prism-archive-search,.fusion-search) .research-search :is(input,button):focus-visible { outline-offset:-2px; }
 .prism .research-search .research-search-field {
     display:flex;
     align-items:center;
@@ -720,6 +738,13 @@
 .prism .research-search-list.prism-wide-results .research-search-match { min-height:74px; }
 .prism .research-search-list .research-search-match:focus-visible { outline-offset:-3px; }
 .prism .research-search-list .research-search-match > span:first-child { flex:none; }
+.prism .research-match-art { display:grid; justify-items:center; gap:1px; }
+.prism .research-match-art:has(.research-fusion-tag) { width:52px; }
+.prism .prism-archive-search .research-search-list:not(.prism-wide-results) .research-match-art { width:48px; }
+.prism .research-fusion-tag {
+    font:650 11px/15px var(--prism-text-font); color:#e0cfff; background:#493e71;
+    padding:0 6px; border-radius:5px;
+}
 .prism .research-search-match .prism-match-label { display:grid; gap:2px; min-width:0; flex:1; overflow-wrap:anywhere; }
 .prism .research-search-match .prism-match-label strong { font-size:15px; font-weight:700; color:#f0f5ff; }
 .prism .research-search-match .prism-match-label small { font-size:12px; color:#b2c2e0; }
@@ -756,6 +781,8 @@
 .prism .research-result-panel .research-search-legend > span:has(.obtainable),
 .prism .research-result-panel .pokemon-obtainability-mark.obtainable { color:#79edcb; }
 .prism .research-result-panel .research-search-legend > span:has(.partner-only) { color:#d5bbff; }
+.prism .research-result-panel .research-search-legend > span:has(.action-only),
+.prism :is(.pokemon-obtainability-mark,.obtainability-state).action-only { color:#ffd180; }
 .prism :is(.research-result-panel,.fusion-search) .pokemon-obtainability-mark.partner-only {
     display:inline-block; flex:none; width:16px; height:16px; font-size:0;
     background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 17H7a5 5 0 0 1 0-10h2m6 0h2a5 5 0 0 1 0 10h-2M8 12h8' fill='none' stroke='%23d5bbff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -926,11 +953,11 @@
 }
 .prism .research-all-pairs svg,.prism .research-abilities .tools-text-button svg { width:14px; height:14px; }
 .prism .tracker-base-research .research-identity {
-    min-height:128px;
+    min-height:112px;
     border-radius:15px;
     background:radial-gradient(ellipse 195px 154px at 15% 10%,#41627b,transparent),linear-gradient(110deg,#2c4264,#1d2b4b 75%);
     border:1px solid #53688a;
-    padding:10px 16px;
+    padding:4px 16px;
     gap:23px;
 }
 .prism .tracker-base-research .research-identity { box-shadow:var(--prism-light); border:none; padding-inline:17px 15px; }
@@ -980,9 +1007,20 @@
 }
 .prism .tracker-base-research > .pokemon-information-tabs button[aria-selected="true"] { color:var(--lookup-mint); }
 .prism .tracker-base-research .research-page { flex:1; gap:10px; padding:0; }
+.prism .tracker-base-research .research-page > .tracker-base-dialog-scope { display:contents; }
+/* The tracker stays 810px tall on larger screens. Reserve space for the collapsed generator.
+   Its expanded contents use the page's normal scrolling. */
+.prism .tracker-base-research .research-page:has(> .research-generator) {
+    --research-stat-height:44px;
+    --research-move-height:43px;
+}
+@media (max-height:800px) {
+    .prism .research-explorer .research-breadcrumb { margin-bottom:6px; }
+    .prism .research-explorer .tracker-base-research .research-identity { margin-bottom:4px; }
+    .prism .research-explorer .tracker-base-research > .pokemon-information-tabs { margin-bottom:6px; }
+}
 .prism .tracker-base-research .research-related-title { margin:2px 0 0; font-size:16px; }
 .prism .tracker-base-research .research-related-title + .prism-related + .lookup-relations { margin-top:8px; }
-.prism .tracker-base-research .research-page .prism-occurrence-links { padding-bottom:10px; }
 .prism .tracker-base-research .research-page:has(.lookup-relation-grid) > .lookup-relations + .lookup-relations,
 .prism .tracker-base-research .research-page > .lookup-relations + .prism-related:not(:empty) { margin-top:12px; }
 .prism .tracker-base-research .research-page:has(.research-runner) > .lookup-relations + :is(.lookup-relations,.prism-related) { margin-top:0; }
@@ -1149,12 +1187,19 @@
     position:relative; display:grid; grid-template-columns:42px minmax(0,1fr) 18px; align-items:center;
     min-height:49px; padding:0 11px 0 7px; gap:9px; border:0;
 }
+.prism .tracker-base-research .fusion-search .prism-wide-results .research-search-match:has(> .research-types) {
+    grid-template-columns:42px minmax(0,1fr) auto 18px; padding-block:4px;
+}
+.prism .tracker-base-research .fusion-search .prism-wide-results .research-types {
+    justify-content:flex-end; max-width:32vw;
+}
 .prism .tracker-base-research .fusion-search .research-search-match .pokemon-sprite { min-width:40px; min-height:40px; --sprite-inset:0; filter:drop-shadow(0 2px 2px #05082150); }
 .prism .tracker-base-research .fusion-search .research-search-match .prism-match-label { gap:3px; }
 .prism .tracker-base-research .fusion-search .research-search-match strong { color:#f9faff; font:650 15px/1.15 var(--lookup-display); }
 .prism .tracker-base-research .fusion-search .research-search-match small { margin:0; font:535 12px/18px var(--prism-text-font); color:var(--lookup-soft); font-variant-numeric:tabular-nums; }
 .prism .tracker-base-research .fusion-search .research-search-match .pokemon-obtainability-mark { justify-self:center; }
-.prism .tracker-base-research .fusion-search .research-search-match:nth-child(n+3)::before {
+.prism .tracker-base-research .fusion-search .research-search-match:nth-child(n+3)::before,
+.prism .tracker-base-research .fusion-search .prism-wide-results .research-search-match:nth-child(2)::before {
     content:""; position:absolute; inset:0 6px auto; height:1px; background:#a7b9ef2a;
 }
 .prism .tracker-base-research .fusion-search .research-search-list:not(.prism-wide-results) .research-search-match:nth-child(even)::after {
@@ -1240,7 +1285,7 @@
 .prism .tracker-base-research :is(.research-pairs,.fusion-outcome) .lookup-relation-action > svg {
     width:16px; height:16px; color:#abbde2; stroke-width:1.55;
 }
-.prism :is(.research-result-panel,.research-pairs,.fusion-search) .pokemon-obtainability-mark:is(.obtainable,.unobtainable) {
+.prism :is(.research-result-panel,.research-pairs,.fusion-search) .pokemon-obtainability-mark:is(.obtainable,.action-only,.unobtainable) {
     display:inline-grid; place-items:center; flex:none; width:15px; height:15px; border-radius:50%; border:1.5px solid currentColor;
     font:bold 10px/1 "Segoe UI",sans-serif;
 }
@@ -1248,10 +1293,10 @@
 .prism .tracker-base-research :is(.research-pairs,.fusion-search) .lookup-relation .pokemon-obtainability-mark {
     font:bold 10px/1 "Segoe UI",sans-serif; display:inline-grid; width:15px; height:15px; place-items:center;
 }
-.prism :is(.research-result-panel,.tracker-base-research .research-pairs,.tracker-base-research .fusion-search) .pokemon-obtainability-mark:is(.obtainable,.unobtainable) {
+.prism :is(.research-result-panel,.tracker-base-research .research-pairs,.tracker-base-research .fusion-search) .pokemon-obtainability-mark:is(.obtainable,.action-only,.unobtainable) {
     display:inline-flex; justify-content:center; align-items:center; font-size:0; border:0; box-shadow:inset 0 0 0 1.5px currentColor;
 }
-.prism :is(.research-result-panel,.research-pairs,.fusion-search) .pokemon-obtainability-mark.obtainable::before {
+.prism :is(.research-result-panel,.research-pairs,.fusion-search) .pokemon-obtainability-mark:is(.obtainable,.action-only)::before {
     content:""; width:5px; height:3px; margin-top:-1px; border-left:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(-45deg);
 }
 .prism :is(.research-result-panel,.research-pairs,.fusion-search) .pokemon-obtainability-mark.unobtainable::before {
@@ -1260,8 +1305,8 @@
 }
 @media(min-width:420px) {
     .prism :where(.research-explorer) .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-runner)) > .lookup-relations:has(.lookup-relation-grid) > header { margin-bottom:10px; }
-    .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations { gap:7.25px; }
-    .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations > header { min-height:24px; margin-bottom:8px; }
+    .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations { gap:8px; }
+    .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations > header { min-height:24px; margin-bottom:0; }
     .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations > header:has(.research-all-pairs) { min-height:32px; }
     .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations + .lookup-relations { margin-top:9.25px; }
     .prism .research-explorer .tracker-base-research .research-page:has(.prism-species-facts):not(:has(.research-related-title)):not(:has(.research-runner)) > .lookup-relations + .prism-related:not(:empty) { margin-top:12.25px; }
@@ -1353,12 +1398,14 @@
         font-size:0; color:#abbbdb; height:39px; background:currentColor;
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center/16px 16px no-repeat;
     }
-    .prism :is(.prism-archive-search .research-result-panel,.research-explorer .research-pairs .lookup-relation,.research-explorer .fusion-search .research-search-match) .pokemon-obtainability-mark:is(.obtainable,.unobtainable) {
+    .prism :is(.prism-archive-search .research-result-panel,.research-explorer .research-pairs .lookup-relation,.research-explorer .fusion-search .research-search-match) .pokemon-obtainability-mark:is(.obtainable,.action-only,.unobtainable) {
         width:16px; height:16px; background:currentColor; box-shadow:none;
     }
-    .prism :is(.prism-archive-search .research-result-panel,.research-explorer .research-pairs .lookup-relation,.research-explorer .fusion-search .research-search-match) .pokemon-obtainability-mark.obtainable {
+    .prism .evolution-graph-node .pokemon-obtainability-mark:is(.obtainable,.action-only),
+    .prism :is(.prism-archive-search .research-result-panel,.research-explorer .research-pairs .lookup-relation,.research-explorer .fusion-search .research-search-match) .pokemon-obtainability-mark:is(.obtainable,.action-only) {
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") center/contain no-repeat;
     }
+    .prism .evolution-graph-node .pokemon-obtainability-mark.unobtainable,
     .prism :is(.prism-archive-search .research-result-panel,.research-explorer .research-pairs .lookup-relation,.research-explorer .fusion-search .research-search-match) .pokemon-obtainability-mark.unobtainable {
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6m0-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat;
     }
@@ -1532,6 +1579,10 @@
         grid-template-columns:117px minmax(0,1fr) 67px 17px;
     }
     .prism .tracker-base-research .move-access:has(.move-access-tutor-summary) .move-access-row { min-height:59px; }
+    .prism .tracker-base-research .move-access:has(.move-access-tutor-summary):has(.move-access-row:nth-child(7)) .move-access-row {
+        min-height:40px;
+        padding-block:3px;
+    }
     .prism .tracker-base-research .move-access:has(.pm-lookup-search) :is(.move-access-row,.move-access-heading) {
         grid-template-columns:82px minmax(0,1fr) 17px;
     }
@@ -1548,7 +1599,7 @@
 .prism .tracker-base-research .base-stat-source { width:19px; height:19px; font-size:12px; border-radius:5px; }
 .prism .tracker-base-research .base-stat-table .base-stat-comparison:nth-child(-n+3) .base-stat-source { color:#93e5d9; background:#23485a; border-color:#3a757b; }
 .prism .tracker-base-research .move-access-row {
-    min-height:49px;
+    min-height:var(--research-move-height,49px);
     padding:5px 13px;
     gap:9px;
     font-size:15px;
@@ -1598,7 +1649,7 @@
     font:550 13px/1.2 var(--prism-text-font); color:#c6d3f0;
 }
 .prism .tracker-base-research .move-access .move-access-tutor-summary {
-    color:#c1ceee; margin:5px 3px 14px; font:535 14px/1.26 system-ui,sans-serif;
+    color:#c1ceee; margin:2px 3px 8px; font:535 14px/1.26 system-ui,sans-serif;
 }
 .prism .tracker-base-research .move-access .move-access-filter input.pm-lookup-search {
     min-height:38px; height:38px; padding:0 39px 0 37px; border:0; box-shadow:inset 0 0 0 1px #a0b7eb66;
@@ -1615,7 +1666,8 @@
 .prism .tracker-base-research .move-access .lookup-pager button[aria-current="page"] {
     border:0; box-shadow:inset 0 0 0 1.5px #8be8d5; color:#cefff5; background:#244963;
 }
-.prism .tracker-base-research .move-access .lookup-pager { margin-top:8px; }
+.prism .tracker-base-research .research-page > .move-access .lookup-pager { margin-top:8px; }
+.prism .tracker-base-research .research-page:has(> .research-generator) .move-access-row { padding-block:3px; }
 .prism .tracker-base-research .move-access-row .lookup-move-name strong { color:var(--type-ink); font-size:15px; }
 .prism .tracker-base-research .move-access-row .category-icon { width:28px; height:28px; }
 .prism .tracker-base-research .fusion-evolution-candidates { display:flex; flex-direction:column; gap:10px; }
@@ -1686,6 +1738,33 @@
 .prism .tracker-base-research .evolution-targets:has(.evolution-target:nth-child(4)) .evolution-target-copy strong { font-size:15px; }
 .prism .tracker-base-research .evolution-targets:has(.evolution-target:nth-child(4)) .evolution-target-copy small { grid-row:1/3; }
 .prism .tracker-base-research .evolution-targets:has(.evolution-target:nth-child(4)) .obtainability-state { font-size:12px; }
+.prism .tracker-base-research .predecessor-search { flex:none; align-self:flex-start; min-height:36px; gap:7px; padding:0 12px; }
+.prism .predecessor-search svg { width:16px; height:16px; }
+.prism .tracker-base-research .evolution-predecessor {
+    display:flex; flex:none; align-items:center; min-height:58px; border-radius:15px;
+    background:var(--prism-card); box-shadow:var(--prism-light); color:var(--lookup-soft);
+    font:580 13px/1.2 var(--prism-text-font); font-variant-numeric:tabular-nums;
+}
+.prism .evolution-predecessor button {
+    display:flex; align-items:center; justify-content:center; flex:none; align-self:stretch;
+    padding:0 10px; background:none; border:none; color:inherit; border-radius:12px;
+}
+.prism .evolution-predecessor button:not(:disabled):hover { background:#708adb1f; }
+.prism .evolution-predecessor button:disabled:not(.predecessor-open) { opacity:.4; }
+.prism .evolution-predecessor button > svg { width:16px; height:16px; flex:none; stroke-width:1.55; }
+.prism .evolution-predecessor .predecessor-open { gap:8px; flex:1; min-width:0; text-align:left; font:inherit; padding:4px 12px; }
+.prism .evolution-predecessor .predecessor-copy { flex:1 0 128px; display:grid; min-width:0; gap:3px; }
+.prism .evolution-predecessor small { font-size:13px; }
+.prism .evolution-predecessor [data-side="Head"] { color:#8be8d5; }
+.prism .evolution-predecessor [data-side="Body"] { color:#d5bbff; }
+.prism .evolution-predecessor strong { color:#f9faff; font:670 16px/20px var(--lookup-display); }
+.prism .evolution-predecessor .predecessor-method { min-width:0; max-width:32%; }
+.prism .evolution-predecessor :is(strong,.predecessor-method) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:450px) {
+    .prism .evolution-predecessor button { padding-inline:7px; }
+    .prism .evolution-predecessor .predecessor-open { gap:6px; padding-inline:8px; }
+}
+
 .prism .native-evolutions { flex:none; }
 .prism .native-evolutions h3 { display:flex; align-items:center; min-height:28px; font:660 16px/1.2 var(--lookup-display); color:#f9faff; margin:0 1px 10px; }
 .prism .native-evolutions > div { background:var(--prism-card); box-shadow:var(--prism-light); border-radius:15px; }
@@ -1724,7 +1803,7 @@
 .prism .tracker-base-research .iv-bars > div {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; gap:0;
     padding:0 16px; font-size:15px; font-weight:600; text-align:right;
-    min-height:51px; border:0; border-top:1px solid #9db8ec30; background:none; border-radius:0;
+    min-height:var(--research-stat-height,51px); border:0; border-top:1px solid #9db8ec30; background:none; border-radius:0;
 }
 .prism .tracker-base-research .stat-comparison-panel :is(.base-stat-bar-row,.stat-bars-total,.stat-bars-heading) {
     grid-template-columns:minmax(0,102px) minmax(0,1fr) 68px; column-gap:12px;
@@ -1735,7 +1814,7 @@
 .prism .stat-comparison-panel :is(.base-stat-comparison,.stat-bars-heading,.stat-bars-total) > :first-child,
 .prism .iv-bars > div > :first-child { text-align:left; }
 .prism .tracker-base-research .stat-comparison-panel .base-stat-total,.prism .tracker-base-research .stat-comparison-panel .stat-bars-total {
-    background:#a2bad80c; min-height:51px; margin:0;
+    background:#a2bad80c; min-height:var(--research-stat-height,51px); margin:0;
 }
 .prism .tracker-base-research .stat-comparison-panel .base-stat-name { display:flex; gap:8px; align-items:center; text-align:left; }
 .prism .stat-comparison-panel .base-stat-name strong,.prism .iv-bar-row strong { font:615 15px/1.26 var(--prism-text-font); color:#f9faff; }
@@ -2395,12 +2474,13 @@
 }
 .prism .evolution-graph-dialog .pokemon-sprite { --sprite-inset:0; }
 .prism .evolution-graph-node .pokemon-sprite-image { filter:drop-shadow(0 2px 2px #05082150); }
+.prism .evolution-graph-node .evolution-target-shell .evolution-target-action { padding-right:0; }
 .prism .evolution-graph-node .evolution-target-shell .evolution-target-copy {
     position:relative; top:var(--graph-label-offset,0px);
 }
-.prism .evolution-graph-node .evolution-target-shell .evolution-target-copy strong { font:600 12px/1.2 var(--prism-display-font); }
+.prism .evolution-graph-node .evolution-target-shell .evolution-target-copy strong { padding-right:14px; font:600 12px/1.2 var(--prism-display-font); }
 .prism .evolution-graph-node.related .evolution-target-shell .evolution-target { border-color:color-mix(in srgb,var(--move-type,#8899c4) 58%,#a8bce6); }
-.prism .evolution-graph-node .evolution-target-open { color:#c2d2ef; }
+.prism .evolution-graph-node .evolution-target-open { right:3px; color:#c2d2ef; }
 .prism .evolution-graph-node .evolution-target-open svg { width:16px; height:16px; }
 .prism .evolution-graph-node .evolution-target-shell .evolution-target-copy small { color:#b7c8e9; }
 .prism .evolution-graph-node.current .evolution-target-shell .evolution-target { border-color:#88f5e1; box-shadow:0 0 0 3px #88f5e139; }
@@ -2410,21 +2490,21 @@
     display:inline-grid; place-items:center; flex:none; width:16px; height:16px;
     margin:0; font:bold 11px/1 var(--prism-text-font);
 }
-.prism .evolution-graph-node .pokemon-obtainability-mark.unobtainable {
-    border:1px solid currentColor; border-radius:50%;
+.prism .evolution-graph-node .pokemon-obtainability-mark.obtainable { color:#79edcb; }
+@media (forced-colors:none) {
+    .prism .evolution-graph-node .pokemon-obtainability-mark:is(.obtainable,.action-only,.unobtainable,.partner-only) {
+        font-size:0; background:currentColor;
+    }
+    .prism .evolution-graph-node .pokemon-obtainability-mark.partner-only {
+        color:#d5bbff;
+        mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 7H7a5 5 0 000 10h2M15 7h2a5 5 0 010 10h-2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat;
+    }
 }
-.prism .evolution-graph-node .pokemon-obtainability-mark.obtainable {
-    color:#79edcb; font-size:0; background:currentColor;
-    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-.prism .evolution-graph-node .pokemon-obtainability-mark.partner-only {
-    color:#d5bbff; font-size:0; background:currentColor;
-    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 7H7a5 5 0 000 10h2M15 7h2a5 5 0 010 10h-2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-.prism .evolution-graph-paths path { stroke:#acc4ef; }
-.prism .evolution-graph-paths path.active { stroke:#88f5e1; }
-.prism .evolution-graph-paths path.unavailable { stroke:#ff7685; stroke-width:1.8; opacity:.92; }
-.prism .evolution-graph-paths path.unavailable.faint { stroke-width:1.4; opacity:.46; }
+/* Fade the background once, including arrowheads, so overlapping routes cannot build up opacity. */
+.prism .evolution-graph-paths.faint { opacity:.1; }
+.prism .evolution-graph-paths path { stroke:#acc4ef; opacity:1; }
+.prism .evolution-graph-paths.active path { stroke:#88f5e1; stroke-width:2.1; }
+.prism .evolution-graph-paths path.unavailable { stroke:#ff7685; }
 .prism .evolution-graph-lines marker.active path { fill:#88f5e1; }
 .prism .evolution-graph-lines marker.faint path { fill:#acc4ef; }
 .prism .evolution-graph-lines marker.unavailable path { fill:#ff7685; }

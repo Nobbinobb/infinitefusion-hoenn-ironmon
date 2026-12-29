@@ -21,11 +21,6 @@ internal static class TrackerApplicationConstants
     internal const string AutoSelectStarterPreferenceKey = "auto_select_starter";
 
     /// <summary>
-    /// Gets the persisted tracker-minimized startup preference key.
-    /// </summary>
-    internal const string StartMinimizedPreferenceKey = "start_minimized";
-
-    /// <summary>
     /// Gets the persisted maximum-starter-BST preference key.
     /// </summary>
     internal const string MaximumStarterBaseStatTotalPreferenceKey = "maximum_starter_base_stat_total";

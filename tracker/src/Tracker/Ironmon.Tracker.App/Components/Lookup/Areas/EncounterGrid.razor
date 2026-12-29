@@ -57,7 +57,7 @@
                     {
                         @if (State!.Rows.TryGetValue(row.EntryId, out var odds))
                         {
-                            <tr><th>@row.FirstEncounterType #@row.FirstSlot</th><td>@Text["Lookup.Areas.Probability", odds.Draw]</td><td>@(odds.Same)%</td><td>@(odds.Mixed)%</td><td>@(odds.BaseBanned ? 0 : 100 - odds.Same - odds.Mixed)%</td></tr>
+                            <tr><th>@EncounterSources.Format(Text, row.FirstEncounterType, row.FirstSlot)</th><td>@Text["Lookup.Areas.Probability", odds.Draw]</td><td>@(odds.Same)%</td><td>@(odds.Mixed)%</td><td>@(odds.BaseBanned ? 0 : 100 - odds.Same - odds.Mixed)%</td></tr>
                         }
                     }
                 </tbody>

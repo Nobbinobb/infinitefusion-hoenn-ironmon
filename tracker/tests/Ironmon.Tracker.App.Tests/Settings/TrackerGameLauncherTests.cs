@@ -6,7 +6,7 @@ using System.Reflection;
 namespace Ironmon.Tracker.App.Tests.Settings;
 
 /// <summary>
-/// Exercises mandatory startup, installation readiness, process identity, and cancellation without opening a player game.
+/// Exercises explicit Play requests, installation readiness, process identity, and cancellation without opening a player game.
 /// </summary>
 [Collection(nameof(SpriteSettingsCollection))]
 public sealed class TrackerGameLauncherTests
@@ -19,12 +19,14 @@ public sealed class TrackerGameLauncherTests
     private const string ProbeBoundary = "probe";
     private const string InspectBoundary = "inspect";
     private const string LaunchBoundary = "launch";
+    private const string TrackerLaunchVariable = "IRONMON_TRACKER_LAUNCH";
+    private const string TrackerLaunchValue = "1";
 
     /// <summary>
-    /// Verifies visible startup and automatic reset are the defaults, and preference changes can be read back.
+    /// Verifies automatic reset remains enabled by default and changes can be read back.
     /// </summary>
     [Fact]
-    public void TrackerStartsVisibleByDefaultAndPersistsMinimizedChoices()
+    public void AutomaticResetRemainsEnabledByDefault()
     {
         FieldInfo implementation = typeof(Preferences).GetFields(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(field => typeof(IPreferences).IsAssignableFrom(field.FieldType));
@@ -32,14 +34,9 @@ public sealed class TrackerGameLauncherTests
         implementation.SetValue(null, new StartupPreferences());
         try
         {
-            Assert.False(TrackerStartupSettings.StartMinimized);
             Assert.True(TrackerStartupSettings.AutomaticReset);
             TrackerStartupSettings.AutomaticReset = false;
             Assert.False(TrackerStartupSettings.AutomaticReset);
-            TrackerStartupSettings.StartMinimized = true;
-            Assert.True(TrackerStartupSettings.StartMinimized);
-            TrackerStartupSettings.StartMinimized = false;
-            Assert.False(TrackerStartupSettings.StartMinimized);
         }
         finally
         {
@@ -48,29 +45,76 @@ public sealed class TrackerGameLauncherTests
     }
 
     /// <summary>
-    /// Verifies concurrent startup callbacks launch only once and use the game directory rather than the shortcut directory.
+    /// Verifies concurrent Play requests share one launch and mark only the child process for tracker startup.
     /// </summary>
     /// <returns>A task representing concurrent startup and launch-configuration assertions.</returns>
     [Fact]
-    public async Task StartupAlwaysLaunchesOnlyOnceWithTheInstalledGameDirectory()
+    public async Task ConcurrentPlayRequestsLaunchOneChildWithTheInstalledGameDirectory()
     {
         string root = Path.Combine(Path.GetTempPath(), TestDirectory, Guid.NewGuid().ToString());
+        string? inherited = Environment.GetEnvironmentVariable(TrackerLaunchVariable);
+        TaskCompletionSource<GameCompatibilityResult> inspection = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int launches = 0;
         ProcessStartInfo? start = null;
         TrackerGameLauncher launcher = new(() => root, _ => false, (path, _) =>
         {
             Interlocked.Increment(ref launches);
             start = TrackerGameLauncher.CreateStartInfo(path);
-        }, () => Task.FromResult(new GameCompatibilityResult(true, string.Empty)));
+        }, () => inspection.Task);
 
-        string?[] results = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => launcher.StartAsync()));
+        Assert.Equal(root, launcher.GameRoot);
+        Assert.Equal(0, launches);
+        Task<string?>[] requests = [.. Enumerable.Range(0, 10).Select(_ => launcher.StartAsync())];
+        Assert.All(requests, request => Assert.Same(requests[0], request));
+        inspection.SetResult(new(true, string.Empty));
+        string?[] results = await Task.WhenAll(requests);
         Assert.All(results, Assert.Null);
         Assert.Equal(1, launches);
         Assert.NotNull(start);
         Assert.Equal(Path.Combine(root, GameExecutable), start.FileName);
         Assert.Equal(root, start.WorkingDirectory);
-        Assert.True(start.UseShellExecute);
+        Assert.False(start.UseShellExecute);
+        Assert.Equal(TrackerLaunchValue, start.Environment[TrackerLaunchVariable]);
+        Assert.Equal(inherited, Environment.GetEnvironmentVariable(TrackerLaunchVariable));
         Assert.Empty(start.ArgumentList);
+    }
+
+    /// <summary>
+    /// Verifies a failed check raises a single alert and a later explicit retry rechecks the installation.
+    /// </summary>
+    /// <returns>Completion after retrying and reusing a running game.</returns>
+    [Fact]
+    public async Task ExplicitRetryClearsFailureAndReusesRunningGame()
+    {
+        int checks = 0;
+        int alerts = 0;
+        int launches = 0;
+        TrackerGameLauncher launcher = new(() => TestDirectory, _ => launches > 0, (_, _) => launches++, () => Task.FromResult(new GameCompatibilityResult(++checks > 1, string.Empty)));
+        launcher.LaunchFailed += () => alerts++;
+        Assert.Equal(TrackerGameLauncher.InstallationNotReadyKey, await launcher.StartAsync());
+        Assert.True(launcher.Failed);
+        Assert.Equal(1, alerts);
+        Assert.Equal(0, launches);
+        Assert.Null(await launcher.StartAsync());
+        Assert.False(launcher.Failed);
+        Assert.Null(await launcher.StartAsync());
+        Assert.Equal(1, alerts);
+        Assert.Equal(2, checks);
+        Assert.Equal(1, launches);
+    }
+
+    /// <summary>
+    /// Verifies a broken installation cannot bind cached saves or crash tracker startup.
+    /// </summary>
+    /// <returns>Completion after reporting a recoverable launch failure.</returns>
+    [Fact]
+    public async Task InvalidInstallationDoesNotExposeACacheRoot()
+    {
+        TrackerGameLauncher launcher = new(() => throw new InvalidDataException(), _ => throw new InvalidOperationException(), (_, _) => throw new InvalidOperationException(), () => throw new InvalidOperationException());
+        Assert.Null(launcher.GameRoot);
+        Assert.False(launcher.Failed);
+        Assert.Equal(TrackerGameLauncher.FailedKey, await launcher.StartAsync());
+        Assert.True(launcher.Failed);
     }
 
     /// <summary>
@@ -109,7 +153,7 @@ public sealed class TrackerGameLauncherTests
     }
 
     /// <summary>
-    /// Verifies pending recovery or unsupported installed files prevent automatic game startup.
+    /// Verifies pending recovery or unsupported installed files prevent game startup on Play.
     /// </summary>
     /// <returns>A task representing incompatible-installation startup assertions.</returns>
     [Fact]
@@ -147,9 +191,12 @@ public sealed class TrackerGameLauncherTests
     /// <summary>
     /// Verifies closing the tracker during inspection never opens the game later.
     /// </summary>
+    /// <param name="closeWindow">Whether cancellation comes from the window or the request token.</param>
     /// <returns>A task representing cancellation and late-inspection assertions.</returns>
-    [Fact]
-    public async Task ClosingTrackerCancelsPendingGameStartup()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ClosingTrackerCancelsPendingGameStartup(bool closeWindow)
     {
         TaskCompletionSource<GameCompatibilityResult> inspection = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -162,8 +209,17 @@ public sealed class TrackerGameLauncherTests
 
         Task<string?> startup = launcher.StartAsync(cancellation.Token);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        cancellation.Cancel();
+        if (closeWindow)
+        {
+            launcher.CancelPending();
+        }
+        else
+        {
+            cancellation.Cancel();
+        }
+
         Assert.Null(await startup.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(launcher.Failed);
         inspection.SetResult(new(true, string.Empty));
     }
 

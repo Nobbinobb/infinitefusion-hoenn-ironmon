@@ -1,24 +1,46 @@
 (() => {
     const dialogs = new Map();
+    const isolated = new Set();
+    let active;
     let sequence = 0;
+
+    // The shared sprite viewer mounts beside the main tracker. Only the top dialog
+    // can own isolation, otherwise its host may still be inert from the graph.
+    function activate(state) {
+        active = state;
+        const siblings = new Set();
+        for (let node = state?.root; node && node !== document.body; node = node.parentElement) {
+            for (const sibling of node.parentElement.children) {
+                if (sibling !== node && !sibling.matches('dialog[data-startup-preparation], script, style, link'))
+                    siblings.add(sibling);
+            }
+        }
+        for (const element of isolated) {
+            if (siblings.has(element)) continue;
+            element.inert = false;
+            isolated.delete(element);
+        }
+        for (const element of siblings) {
+            if (element.inert) continue;
+            element.inert = true;
+            isolated.add(element);
+        }
+    }
+
     window.ironmonDialog = {
         attach(root) {
-            const dialog = root.querySelector('[role="dialog"]');
+            const dialog = root?.isConnected && root.querySelector('[role="dialog"]');
             if (!dialog) return 0;
             const previous = document.activeElement;
-            const isolated = [];
-            for (let node = root; node && node !== document.body; node = node.parentElement) {
-                for (const sibling of node.parentElement.children) {
-                    if (sibling !== node && !sibling.inert && !sibling.matches('dialog[data-startup-preparation]') && !['SCRIPT', 'STYLE', 'LINK'].includes(sibling.tagName)) {
-                        sibling.inert = true;
-                        isolated.push(sibling);
-                    }
-                }
-            }
             dialog.tabIndex = -1;
-            const controls = () => [...dialog.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]')].filter(e => e.getClientRects().length);
+            const controls = () => [...dialog.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]')].filter(e => e.getClientRects().length && !e.closest('[inert]'));
+            const focus = () => {
+                const items = controls();
+                const initial = items.find(element => element.hasAttribute('data-initial-focus'));
+                (initial || items[0] || dialog).focus({ preventScroll: true });
+            };
             const keydown = event => {
-                if (event.key !== 'Tab') return;
+                if (event.key !== 'Tab' || active?.root !== root) return;
                 const items = controls();
                 const first = items[0] || dialog;
                 const last = items.at(-1) || dialog;
@@ -30,15 +52,15 @@
             };
             root.addEventListener('keydown', keydown);
             const observer = new MutationObserver(() => {
-                if (dialog.isConnected && !root.closest('[inert]') && document.activeElement === document.body) {
-                    (controls()[0] || dialog).focus({ preventScroll: true });
-                }
+                if (active?.root === root && dialog.isConnected && document.activeElement === document.body)
+                    focus();
             });
             observer.observe(dialog, { childList: true, subtree: true });
-            const initial = controls().find(element => element.hasAttribute('data-initial-focus'));
-            (initial || controls()[0] || dialog).focus({ preventScroll: true });
             const handle = ++sequence;
-            dialogs.set(handle, { root, keydown, previous, isolated, observer });
+            const state = { root, keydown, previous, observer, focus };
+            dialogs.set(handle, state);
+            activate(state);
+            focus();
             return handle;
         },
         detach(handle) {
@@ -46,9 +68,16 @@
             if (!state) return;
             state.root.removeEventListener('keydown', state.keydown);
             state.observer.disconnect();
-            state.isolated.forEach(e => e.inert = false);
-            if (state.previous?.isConnected) state.previous.focus({ preventScroll: true });
             dialogs.delete(handle);
+            if (state !== active) {
+                for (const remaining of dialogs.values()) {
+                    if (state.root.contains(remaining.previous)) remaining.previous = state.previous;
+                }
+                return;
+            }
+            activate([...dialogs.values()].findLast(entry => entry.root.isConnected));
+            if (state.previous?.isConnected) state.previous.focus({ preventScroll: true });
+            if (document.activeElement === document.body) active?.focus();
         }
     };
 })();

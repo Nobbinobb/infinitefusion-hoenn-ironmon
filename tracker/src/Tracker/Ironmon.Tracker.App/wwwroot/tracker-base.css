@@ -1630,6 +1630,15 @@ body:has(.tracker-shell:is(.tracker-base,.tracker-base-access-shell)) {
     image-rendering:pixelated;
 }
 
+.tracker-base-badge-art svg {
+    width:24px;
+    height:24px;
+}
+
+.tracker-base-badge-art img:not([hidden]) + svg {
+    display:none;
+}
+
 .tracker-base-badge-status {
     display:grid;
     place-items:center;

@@ -21,8 +21,6 @@ public partial class PokemonLookupSupplementalData : IDisposable
     private bool _showWild;
     private bool _showPairs;
     private bool _showFusionSearch;
-    private IronmonFusionSearch? _fusionSearch;
-    private IReadOnlyList<FusionOutcomeSnapshot> _preview = [];
     private FusionMaterialSearchResponsePayload _fusionMaterials = new();
     private TrainerOccurrenceSearchResponsePayload _trainerOccurrences = new();
     private WildOccurrenceSearchResponsePayload _wildOccurrences = new();
@@ -134,7 +132,6 @@ public partial class PokemonLookupSupplementalData : IDisposable
         _occurrenceCancellation?.Dispose();
         _occurrenceCancellation = new CancellationTokenSource();
         _observedPokemonKey = key;
-        _preview = [];
         _showTrainers = _showWild = false;
         _showPairs = _showFusionSearch = false;
         _fusionMaterials = new FusionMaterialSearchResponsePayload();
@@ -205,21 +202,11 @@ public partial class PokemonLookupSupplementalData : IDisposable
         => _showTrainers = true;
 
     /// <summary>
-    /// Identifies the other material used to produce the previewed fusion.
-    /// </summary>
-    /// <param name="preview">The first fusion outcome shown in the overview.</param>
-    /// <returns>The name of the species paired with the current species.</returns>
-    private string GetOtherMaterialName(FusionOutcomeSnapshot preview)
-        => preview.Body.SpeciesId == Pokemon.Identity.SpeciesId ? preview.Head.SpeciesName : preview.Body.SpeciesName;
-
-    /// <summary>
-    /// Returns to the preview of the first material pair and restores the Overview links.
+    /// Closes the current drill-down and restores the species overview and its links.
     /// </summary>
     /// <returns>Completion when the initial material page is available again.</returns>
-    private async Task ReturnToOverviewAsync()
+    internal async Task ReturnToOverviewAsync()
     {
-        if (_showFusionSearch && _fusionSearch is not null)
-            _preview = _fusionSearch.Outcomes;
         _showWild = _showTrainers = _showPairs = _showFusionSearch = false;
         if (_fusionMaterialPagination.HasPrevious)
             await LoadFusionMaterialPageAsync(0);
@@ -450,14 +437,7 @@ public partial class PokemonLookupSupplementalData : IDisposable
     /// <param name="occurrence">The represented wild occurrence.</param>
     /// <returns>The compact slot label.</returns>
     private string FormatWildSlots(WildPokemonOccurrenceSnapshot occurrence)
-    {
-        string first = Text["Prism.Research.TableSlot", occurrence.EncounterType, occurrence.Slot];
-        if (occurrence.SecondarySlot is not int second)
-            return first;
-
-        string other = Text["Prism.Research.TableSlot", occurrence.SecondaryEncounterType ?? occurrence.EncounterType, second];
-        return $"{first} + {other}";
-    }
+        => EncounterSources.Format(Text, occurrence.EncounterType, occurrence.Slot, occurrence.SecondaryEncounterType, occurrence.SecondarySlot);
 
     /// <summary>
     /// Checks for a known source and no evidence that the slot is a derived encounter.

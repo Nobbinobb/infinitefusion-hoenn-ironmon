@@ -17,12 +17,6 @@ else
         <Selector>
             <PlayerRosterSelector GameRoot="@GameRoot" Roster="@Roster" SelectedMemberId="@Player.MemberId" SelectedMemberIdChanged="@SelectedMemberIdChanged" />
         </Selector>
-        <Metadata>
-            @if (HasDistinctNickname())
-            {
-                <p class="tracker-base-species">@Player.SpeciesName</p>
-            }
-        </Metadata>
         <Facts>
             <button type="button" disabled="@(Player?.AbilityDetails is null)" @onclick="() => SelectAbility(Player!.AbilityDetails!)"><span>@Text["Player.Card.Ability"]</span><strong>@(Player?.Ability ?? "—")</strong></button>
             <button type="button" disabled="@(Player?.HeldItem is null)" @onclick="OpenHeldItem"><span>@Text["Player.Card.Item"]</span><strong>@(Player?.HeldItem ?? (Player is null ? "—" : Text["Player.Card.None"]))</strong></button>
@@ -50,7 +44,7 @@ else
 
 @if (_defenseOpen && Player is not null)
 {
-    <DefenseDialog GameRoot="@GameRoot" SpritePath="@Player.SpritePath" Health="@GetHpText()" Name="@(Player.Transformed ? GetName() : Player.SpeciesName)" Defense="Player.DefensiveOverview" Closed="CloseDefense" />
+    <DefenseDialog GameRoot="@GameRoot" SpritePath="@Player.SpritePath" Types="@Player.Types" Health="@GetHpText()" Name="@(Player.Transformed ? GetName() : Player.SpeciesName)" Defense="Player.DefensiveOverview" Closed="CloseDefense" />
 }
 @if (_selectedAbility is not null)
 {

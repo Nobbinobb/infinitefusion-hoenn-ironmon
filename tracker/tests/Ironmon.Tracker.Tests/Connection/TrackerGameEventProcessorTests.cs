@@ -101,7 +101,7 @@ public sealed class TrackerGameEventProcessorTests
         {
             TrackerKnowledgeOptions storage = new(root);
             TrackerDiagnosticsStore diagnostics = new();
-            TrackerConnectionState connectionState = new();
+            TrackerConnectionState connectionState = new(storage);
             TrackerRunState runState = new();
             TrackerKnowledgeStore knowledge = new(storage);
             AreaDiscoveryStore areaDiscoveries = new(storage);
@@ -113,6 +113,13 @@ public sealed class TrackerGameEventProcessorTests
             GameHandshakePayload game = new("6.8.0", "0.7.8", true, false, TrackerTestPaths.GameRoot, "run-1", "battle-1");
             knowledge.SelectRun(game.RunId);
             TrackerConnectionSnapshot beforeStartup = connectionState.Snapshot;
+            const string file = "File A";
+            const string revision = "saved-revision";
+            GameSaveSlotPayload preview = new() { Slot = file, Revision = revision, Occupied = true, Manual = true, Ironmon = true, Loadable = true };
+            await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.SavePreview, 0, preview), game, CancellationToken.None);
+            Assert.Same(beforeStartup, connectionState.Snapshot);
+            Assert.Equal(revision, Assert.Single(new TrackerConnectionState(storage).SavePreviews.Read(game.GameRoot)).Revision);
+
             StartupPreparationProgressPayload startup = new() { PreparationId = _startupIdentity, Status = StartupPreparationProgressPayload.RunningStatus, Phase = _startupPhase };
             await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.StartupPreparationProgress, 0, startup, string.Empty), game, CancellationToken.None);
             TrackerStartupPreparationSnapshot loading = connectionState.StartupPreparation.Snapshot;
@@ -233,7 +240,7 @@ public sealed class TrackerGameEventProcessorTests
             await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.EnemyAbilityRevealed, 7, ability, "run-1"), game, CancellationToken.None);
             Assert.Equal("CHLOROPHYLL", Assert.Single(knowledge.GetAbilities("BELLOSSOM:0")).Id);
 
-            BattleSnapshot activeBattle = new() { BattleId = "battle-1" };
+            BattleSnapshot activeBattle = new() { BattleId = "battle-1", TrainerParties = [[TrainerPartyCondition.Healthy], [TrainerPartyCondition.Damaged]] };
             await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.BattleStarted, 8, activeBattle, "run-1", "battle-1"), game, CancellationToken.None);
 
             PlayerMoveMenuOpenedPayload moveMenu = new() { PokemonId = "player-1" };
@@ -243,6 +250,12 @@ public sealed class TrackerGameEventProcessorTests
             PlayerTargetChangedPayload target = new() { Position = 3 };
             await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.PlayerTargetChanged, 10, target, "run-1", "battle-1"), game, CancellationToken.None);
             Assert.Equal(3, runState.Snapshot.Battle?.SelectedTargetPosition);
+            Assert.Equal(TrainerPartyCondition.Damaged, Assert.Single(runState.Snapshot.Battle!.TrainerParties![1]));
+
+            BattleSnapshot updatedParty = new() { BattleId = activeBattle.BattleId, SelectedTargetPosition = 3, TrainerParties = [[TrainerPartyCondition.Damaged], [TrainerPartyCondition.Defeated]] };
+            await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.TrainerPartiesChanged, 10, updatedParty, game.RunId, activeBattle.BattleId), game, CancellationToken.None);
+            Assert.Equal(TrainerPartyCondition.Defeated, Assert.Single(runState.Snapshot.Battle!.TrainerParties![1]));
+            Assert.Equal(moveMenu.PokemonId, runState.Snapshot.MoveMenuPokemonId);
 
             await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(TrackerEvents.PlayerTargetChanged, 11, new PlayerTargetChangedPayload(), "run-1", "battle-1"), game, CancellationToken.None);
             Assert.Null(runState.Snapshot.Battle?.SelectedTargetPosition);

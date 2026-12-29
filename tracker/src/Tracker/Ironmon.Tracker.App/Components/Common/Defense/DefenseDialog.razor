@@ -6,7 +6,7 @@
         <div class="defense-title">
             @if (!string.IsNullOrEmpty(SpritePath))
             {
-                <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Label="@Name" Size="52" FitVisibleBounds="true" />
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@SpritePath" Types="@Types" Label="@Name" Size="52" FitVisibleBounds="true" />
             }
             <div title="@Health"><p class="card-kicker">@Name</p><h2>@Text["Defense.Title"]</h2></div>
             @if (HasDetails)

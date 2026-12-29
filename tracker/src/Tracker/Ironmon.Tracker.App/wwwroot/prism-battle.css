@@ -11,10 +11,26 @@
     display:flex;
     flex:1;
     flex-direction:column;
-    gap:8px;
-    min-height:710px;
+    --section-gap:12px;
+    --stat-padding:8px;
+    --badge-gap:22px;
+    gap:var(--section-gap);
+    min-height:0;
     margin:0;
+    padding:8px 0 12px;
+}
+.prism .prism-card:has(.tracker-base-stages) {
+    --section-gap:10px;
+    --stat-padding:6px;
+}
+.prism .prism-card:has(> .tracker-base-enemy-selector) {
+    --section-gap:8px;
+    --stat-padding:9px;
+    --badge-gap:8px;
     padding:0;
+}
+.prism .prism-card:not(:has(.tracker-base-stages)) > .tracker-base-enemy-selector ~ :is(.tracker-base-stat-section,.move-list,.tracker-base-badge-progress) {
+    margin-top:8px;
 }
 .prism-card :is(.tracker-base-identity,.tracker-base-stat-section,.move-list,.tracker-base-roster-entry) {
     background:var(--prism-card);
@@ -22,8 +38,10 @@
     box-shadow:var(--prism-light);
     border-radius:15px;
 }
-.prism .prism-card > .tracker-base-enemy-selector { height:56px; padding:0; margin:0; }
-.prism-card .tracker-base-roster-entry { padding:0 6px 0 11px; border-radius:13px; color:#f9faff; background:linear-gradient(115deg,#273054,#181e3a); --sprite-inset:0; }
+.prism .prism-card > .tracker-base-enemy-selector { flex:0 0 44px; height:44px; min-height:0; padding:0; margin:0; }
+.prism-card .tracker-base-roster-entry { padding:0 7px 0 36px; border-radius:11px; color:#f9faff; background:linear-gradient(115deg,#273054,#181e3a); --sprite-inset:0; }
+.prism-card .tracker-base-roster-entry .slot-number { inset:50% auto auto 10px; translate:0 -50%; width:18px; height:18px; }
+.prism-card .tracker-base-roster-entry .pokemon-sprite-host { width:34px; height:34px; }
 .prism-card .tracker-base-roster-entry:has([aria-pressed=true]) {
     background:linear-gradient(110deg,#3b608a,#3c427a);
     border:none;
@@ -35,15 +53,15 @@
     box-shadow:inset 0 0 0 1.5px #d2beff,inset 0 2px 7px #efdeff29,0 3px 8px #03061c38;
 }
 .prism-card :is(.tracker-base-enemy-option strong,.battle-name h2,.tracker-base-stats strong,.move-table-title .section-label,.move-name-line strong,.tracker-base-badge-heading strong) { font-family:var(--battle-heading); }
-.prism-card .tracker-base-enemy-option { padding:0 4px 0 6px; grid-template-columns:minmax(0,1fr); gap:2px; }
-.prism-card .tracker-base-enemy-option strong { color:#f9faff; font-size:16px; font-weight:685; line-height:1.12; letter-spacing:-.25px; }
-.prism-card .tracker-base-enemy-option small { font-size:12px; color:#cad2eb; font-weight:540; line-height:1.4; font-variant-numeric:normal; }
+.prism-card .tracker-base-enemy-option { padding:0 0 0 9px; grid-template-columns:minmax(0,1fr); gap:1px; }
+.prism-card .tracker-base-enemy-option strong { color:#f9faff; font-size:15px; font-weight:685; line-height:18px; letter-spacing:-.25px; }
+.prism-card .tracker-base-enemy-option small { font-size:12px; color:#cad2eb; font-weight:540; line-height:15px; font-variant-numeric:normal; }
 .prism-card .tracker-base-enemy-option .roster-species { color:#e1e9ff; font:540 12px/1.2 "Segoe UI Variable Text","Segoe UI",sans-serif; margin-left:7px; letter-spacing:.3px; }
-.prism-card .tracker-base-enemy-option small:has(b) { display:flex; gap:0 10px; align-items:center; flex-wrap:wrap; }
+.prism-card .tracker-base-enemy-option small:has(b) { display:flex; gap:8px; align-items:center; white-space:nowrap; }
 .prism-card .tracker-base-enemy-option small b { font-weight:600; color:#e6eeff; white-space:nowrap; }
 .prism-card .tracker-base-enemy-option[aria-pressed=true] small,
 .prism-card .tracker-base-enemy-option[aria-pressed=true] small b { color:#eef5ff; }
-.prism-card .tracker-base-roster-entry .pokemon-sprite { max-width:42px; max-height:43px; margin-right:2px; translate:0 .5px; filter:drop-shadow(0 2px 2px #05082150); }
+.prism-card .tracker-base-roster-entry .pokemon-sprite { max-width:34px; max-height:34px; filter:drop-shadow(0 2px 2px #05082150); }
 .prism-card.tracker-base-player .tracker-base-roster-entry .pokemon-sprite { --sprite-frame:tight; }
 .prism-card .slot-number, .prism-card .matchup-slot, .prism .starter-slot {
     position:absolute;
@@ -74,15 +92,14 @@
 }
 .prism-card [aria-pressed=true] .slot-number { color:#141631; background:#b4e5ff; box-shadow:0 1px 5px #070d2944; }
 .tracker-base-enemy [aria-pressed=true] .slot-number { background:#d2beff; color:#281c44; }
-.prism .tracker-base-catch { font-weight:650; color:#8bf4d9; text-align:center; }
 .prism-card .tracker-base-identity {
     display:flex;
-    flex:1;
+    flex:0 0 264px;
     flex-direction:column;
     overflow:hidden;
     padding:0;
     margin:0;
-    min-height:225px;
+    min-height:264px;
     position:relative;
     isolation:isolate;
     border-radius:16px;
@@ -101,21 +118,14 @@
     display:grid;
     position:relative;
     isolation:isolate;
-    grid-template-columns:44% minmax(0,1fr);
+    grid-template-columns:min(224px,49.56%) minmax(0,1fr);
     gap:0;
-    flex:1;
+    flex:0 0 175px;
     min-height:0;
     align-items:center;
     padding:0;
     overflow:hidden;
     background:#171d3b;
-}
-.prism-card .tracker-base-identity-top:has(.battle-portrait)::before {
-    content:"";
-    position:absolute;
-    inset:0;
-    z-index:-1;
-    background:linear-gradient(0deg,#1d2547,transparent 20%),linear-gradient(98deg,transparent 25%,#151c38a3 47%,#191e3e 75%),radial-gradient(ellipse 42% 76% at 20% 54%,transparent 52%,#0c10284d);
 }
 .prism-card .battle-portrait, .prism-card .starlight {
     display:grid;
@@ -146,34 +156,47 @@
     mask-image:linear-gradient(90deg,black 54%,transparent 88%);
     opacity:.82;
 }
+/* Keep the sprite close to the center of the portrait while following the scene's floor. */
+.prism-card .battle-portrait {
+    isolation:isolate;
+    --sprite-x:calc(round(nearest,clamp(108,113 + (var(--scene-x,240) - 240) * .12,128),1) * 100% / 224);
+    --sprite-y:clamp(140px,round(nearest,144px + (var(--scene-foot,240) - 240) * .15px,1px),149px);
+}
 .battle-portrait .scene-landscape {
-    width:179.545%;
-    object-position:44% 64%;
+    width:min(262.5px,100% + 38.5px);
+    object-fit:contain;
+    object-position:center bottom;
     max-width:none;
-    mask-image:linear-gradient(90deg,black 14%,#080816d1 42%,transparent 93%);
+    mask-image:linear-gradient(to right,#000 calc(100% - 88.5px),#000e calc(100% - 73.5px),#000a calc(100% - 61.5px),#0006 calc(100% - 50.5px),rgba(0,0,0,.17) calc(100% - 38.5px),transparent);
 }
 .prism-card .battle-portrait .pokemon-sprite-host {
     position:absolute;
-    inset:max(39px,19%) 7% 10% 13%;
+    inset:calc(var(--sprite-y) - 120px) auto auto var(--sprite-x);
+    width:min(128px,84%);
+    height:120px;
+    translate:-50% 0;
     --sprite-inset:0;
     --sprite-align:bottom;
+    --sprite-frame:contain;
     display:grid;
     grid-template:minmax(0,1fr) / minmax(0,1fr);
     place-items:end center;
 }
-/* Without a stage row the portrait gets the extra space above the stats. */
-.prism-card.tracker-base-player:not(:has(.tracker-base-stages)) .battle-portrait .pokemon-sprite-host { --sprite-frame:contain; }
-.prism-card.tracker-base-player .battle-portrait .tracker-base-sprite .pokemon-sprite-image { object-position:center bottom; }
+.prism-card .battle-portrait .tracker-base-sprite .pokemon-sprite-image { object-position:center bottom; }
 .prism-card .battle-portrait .tracker-base-sprite {
-    min-width:100%;
+    max-width:100%;
     max-height:100%;
     background:none;
     border:0;
     box-shadow:none;
     padding:0;
-    filter:drop-shadow(1px 4px 3px #09062366);
+    filter:drop-shadow(0 2px 2px #0f09294d);
 }
-.prism-card .tracker-base-name { align-self:center; padding:6px 15px 6px 2px; min-width:0; }
+.prism .prism-card .tracker-base-name { align-self:center; padding:6px 12px 6px 2px; min-width:0; }
+.prism-card .battle-portrait + .tracker-base-name { position:relative; }
+.prism-card .battle-portrait + .tracker-base-name :is(.card-kicker,.battle-name,.tracker-base-species,.tracker-base-hp-caption) {
+    text-shadow:0 1px 3px #0e1028,0 0 7px #0e10289e;
+}
 .prism-card .tracker-base-name .card-kicker { font-size:11px; font-weight:665; height:24px; line-height:1.2; letter-spacing:1.15px; color:#b8c6f4; margin:0 0 2px; }
 .prism-card.tracker-base-enemy .tracker-base-name .card-kicker { color:#d2beff; letter-spacing:1px; }
 .prism-card .tracker-base-sprite-level { font-variant-numeric:normal; font-size:14px; font-weight:600; line-height:24px; letter-spacing:0; color:#edf1ff; }
@@ -181,9 +204,30 @@
 .prism-card .tracker-base-sprite-level .female { color:#ffabce; }
 .prism-card .tracker-base-sprite-level .male { color:#97dbff; }
 .prism-card .tracker-base-name h2 { font-size:29px; font-weight:750; letter-spacing:-.7px; color:white; line-height:1.18; overflow-wrap:anywhere; }
-.prism-card .battle-portrait > .art-switch { width:36px; height:36px; left:10px; top:10px; }
-.prism-card .tracker-base-name .tracker-base-species { margin:2px 0 0; line-height:1.26; font-weight:535; font-size:14px; height:17.64px; color:#ccd8fa; }
-.prism-card .tracker-base-fusion-components:not(:hover,:focus-visible) svg { opacity:0; }
+.prism-card .battle-portrait > .art-switch { width:32px; height:32px; left:8px; top:8px; }
+.prism-card .battle-name h2,
+.prism-card .tracker-base-name .tracker-base-species {
+    min-width:0;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+}
+.prism-card .battle-name h2 { padding:4px 3px 6px; margin:-4px -3px -6px; }
+.prism-card .tracker-base-name .tracker-base-species {
+    text-align:left;
+    height:23px;
+    padding:2px 0 3px;
+    margin:0 0 -3px;
+    line-height:1.26;
+    font-weight:535;
+    font-size:14px;
+    color:#ccd8fa;
+}
+.prism-card .tracker-base-name .tracker-base-fusion-components { display:flex; align-items:center; justify-content:start; gap:4px; }
+.prism-card .tracker-base-fusion-components > span:not(.tracker-sr-only) { padding-block:2px 3px; margin-block:-2px -3px; }
+.prism-card .tracker-base-fusion-components > svg { opacity:.72; flex:none; }
+.prism-card .tracker-base-hp-caption:has(.condition-badge + .condition-badge) { gap:4px; }
+.prism-card .tracker-base-hp-caption:has(.condition-badge + .condition-badge) .condition-badge { padding-inline:3px; }
 .prism-card .tracker-base-types { margin:0; gap:6px; min-height:32px; align-items:center; }
 .prism-card .tracker-base-types .typing-type,
 .tracker-base .prism-move .detail-tags .typing-type,
@@ -246,6 +290,7 @@
     grid-template-columns:repeat(3,minmax(0,1fr));
     gap:0;
     padding:0 6px;
+    flex:0 0 50px;
     min-height:50px;
     border:0;
     background:none;
@@ -282,6 +327,7 @@
     margin:0;
     padding:0;
     border-top:1px solid #a7b9ef2a;
+    flex:0 0 39px;
     min-height:39px;
     gap:0;
 }
@@ -304,6 +350,10 @@
 .prism-card .tracker-base-identity-footer button:first-child strong { font-weight:620; }
 .prism-card .tracker-base-identity-footer button:hover { background:#55639344; }
 .prism-card .tracker-base-identity-footer button:nth-child(2) { flex:1.26; }
+.prism-card.tracker-base-player .tracker-base-identity-footer button:nth-child(2):last-child { flex:1; }
+.prism-card.tracker-base-player .tracker-base-identity-actions {
+    grid-template-columns:repeat(3,minmax(0,1fr)); padding:0; border-top:1px solid #a7b9ef2a;
+}
 .prism .tracker-base-identity-footer button strong { font-size:13px; font-variant-numeric:tabular-nums; color:inherit; }
 .prism-card .tracker-base-identity-footer svg { width:15px; height:15px; color:#aabff5; }
 .prism-card .tracker-base-identity-footer button:nth-child(2) svg { color:#ff8099; }
@@ -313,7 +363,8 @@
     grid-template-rows:41px;
     gap:2px 0;
     margin:0;
-    padding:9px 5px;
+    flex:none;
+    padding:var(--stat-padding) 5px;
     border-radius:14px;
     position:relative;
 }
@@ -362,7 +413,16 @@
     inset:9px 78px 9px auto;
     border-left:1px solid #a7b9ef2a;
 }
-.prism .prism-card > .move-list { display:grid; grid-template-rows:47px repeat(4,52px); gap:0; padding:0; margin:0; overflow:hidden; }
+.prism .prism-card > .move-list {
+    display:grid;
+    flex:1;
+    grid-template-rows:47px repeat(4,minmax(0,1fr));
+    min-height:215px;
+    gap:0;
+    padding:0;
+    margin:0;
+    overflow:hidden;
+}
 .prism .prism-card .move-list > :is(.move-table-heading,.move-placeholder) {
     display:grid;
     grid-template-columns:minmax(0,1fr) repeat(3,46px);
@@ -433,9 +493,10 @@
     grid-template-columns:56px minmax(0,1fr);
     gap:18.25px;
     align-items:center;
+    flex:0 0 58px;
     height:58px;
     border:0;
-    margin:0;
+    margin:calc(var(--badge-gap) - var(--section-gap)) 0 0;
     padding:0 5px 10px;
 }
 .prism .prism-card .tracker-base-badge-heading { display:grid; margin:0; gap:3px; font-size:11px; line-height:1.2; color:#bcc8ee; font-weight:680; letter-spacing:.45px; }
@@ -447,51 +508,27 @@
 .prism-card .tracker-base-badge-status { height:12px; line-height:12px; }
 
 
-.prism-card .tracker-base-enemy-option:has(.tracker-base-catch) { grid-template-columns:minmax(0,1fr) auto; gap:3px; }
-.prism-card .tracker-base-enemy-option .tracker-base-catch {
-    display:flex;
-    align-items:center;
-    grid-area:1/2/3/3;
-    gap:4px;
-    font-size:14px;
-}
-.prism-card > .tracker-base-catch {
-    padding:11px;
-    background:var(--prism-card);
-    border:var(--prism-line);
-    border-radius:12px;
-}
-.prism-card .battle-name { display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; }
-.prism-card.tracker-base-enemy .battle-name:has(.condition-badge:only-child) { column-gap:8px; }
-.prism-card.tracker-base-enemy .battle-name .condition-badge:only-child { padding-inline:6px; }
-.prism-card.tracker-base-enemy .battle-portrait::before { left:17%; right:10%; }
-.prism-card.tracker-base-enemy .battle-portrait .pokemon-sprite-host {
-    left:round(down,13%,1px);
-    --sprite-frame:contain;
-}
+.prism-card .battle-name { display:flex; align-items:center; }
+.prism-card.tracker-base-enemy .tracker-base-hp-caption { flex-wrap:wrap; }
 .prism-card.tracker-base-enemy .slot-number { font-variant-numeric:tabular-nums; }
 .prism-card.tracker-base-enemy .tracker-base-roster-entry:not(:has([aria-pressed=true])) .slot-number { color:#ebefff; }
 .prism .prism-card.tracker-base-enemy .matchup-heading .matchup-slot { color:#e8edff; font-weight:700; }
 .prism .prism-card .matchup-heading .pokemon-sprite { --sprite-frame:contain; filter:drop-shadow(0 2px 2px #05082150); }
 .prism-card .battle-name h2.long-name { font-size:clamp(17px,calc(4.7vw - 1.316px),22px); letter-spacing:-.45px; text-wrap:balance; }
-.prism-card .battle-name > span { display:flex; gap:4px; }
-.prism-card .battle-name .condition-badge {
-    font-size:12px; font-weight:665; padding:3px 4px; border:0; border-radius:6px;
-    background:color-mix(in srgb,currentColor 14%,#171d36);
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 36%,transparent);
-}
 .prism-card .tracker-base-hidden-detail strong { display:flex; align-items:center; gap:5px; }
 .prism-card .tracker-base-hidden-detail svg { width:14px; height:14px; color:#cad4f3; }
-.prism-card .battle-portrait::before {
+.prism-card .battle-portrait::before, .sprite-stage::before {
     content:"";
     position:absolute;
-    inset:auto 8% 2% 16%;
-    height:15%;
-    background:radial-gradient(ellipse,#060a23c7 5%,#0a0c2855 42%,transparent 69%);
+    inset:var(--sprite-y) auto auto var(--sprite-x);
+    translate:-50% -50%;
+    width:35%;
+    height:8%;
+    pointer-events:none;
+    background:radial-gradient(ellipse,#0d0a2470,transparent 71%);
 }
 .prism .prism-card.tracker-base-enemy:has(.starlight) {
     --vacant:#8b9bc5;
-    & .tracker-base-types { margin-top:calc(1.26em + 2px); }
     & .tracker-base-types > span {
         width:clamp(42px,25%,62px);
         text-align:center;
@@ -920,7 +957,8 @@
 .tracker-base .prism-move .move-power-details :is(th,td) { padding:6px 4px; font-size:13px; overflow-wrap:anywhere; border-color:#839ad638; }
 .tracker-base .prism-move .move-power-details thead th { text-transform:none; font-size:12px; letter-spacing:0; }
 .tracker-base .prism-move .move-power-details [aria-current] { background:#433c78; }
-.prism-comparison { --sprite-inset:0; --target-columns:minmax(0,1fr) 17% 21% 24%; margin:15px 0 -20px; font-variant-numeric:tabular-nums; }
+.tracker-base .detail-panel.prism-move:has(> .prism-comparison) { padding-bottom:8px; }
+.prism-comparison { --sprite-inset:0; --target-columns:minmax(0,1fr) 17% 21% 24%; margin-top:15px; font-variant-numeric:tabular-nums; }
 .move-distribution + .prism-comparison { margin-top:8px; }
 .prism-comparison header,
 .prism-comparison .matchup-details .matchup-value {
@@ -966,7 +1004,6 @@
 /* Full-size artwork, with the same inspector for the starter, live and archived views. */
 .tracker-base .detail-overlay:has(> .tracker-base-shared-sprite-viewer) { background:#070b21ac; }
 .tracker-base .detail-panel.tracker-base-shared-sprite-viewer {
-    --sprite-stage-height:344px;
     isolation:isolate;
     font:500 14px/1.35 var(--prism-text-font);
     color:#fbfbff;
@@ -975,7 +1012,7 @@
     flex-direction:column;
     gap:0;
     padding:0 18px 18px;
-    background:linear-gradient(#1d2341 var(--sprite-stage-height),#141936);
+    background:linear-gradient(#1d2341 50%,#141936);
     border:none;
     border-radius:20px;
     --sprite-inset:0;
@@ -988,14 +1025,14 @@
 .tracker-base-shared-sprite-viewer .detail-close { display:none; }
 .sprite-stage {
     order:-1;
-    display:grid;
-    place-items:center;
-    height:var(--sprite-stage-height);
+    aspect-ratio:3 / 2;
+    align-self:stretch;
     margin-inline:-18px;
     --sprite-align:bottom;
-    --sprite-anchor:50%;
+    --sprite-x:calc(round(nearest,clamp(166,210 + (var(--scene-x,240) - 240) * .36,254),1) * 100% / 420);
+    --sprite-y:calc(round(nearest,clamp(222,229 + (var(--scene-foot,240) - 240) * .30,238),1) * 100% / 280);
 }
-.sprite-stage .scene-landscape { object-position:center 55%; mask-image:linear-gradient(#000 77%,transparent); }
+.sprite-stage .scene-landscape { object-fit:contain; }
 .tracker-base-shared-sprite-viewer .sprite-stage > .art-switch {
     top:10px;
     left:10px;
@@ -1005,30 +1042,17 @@
 }
 .sprite-stage .art-switch svg { stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .sprite-stage .art-switch circle { r:.5px; }
-.sprite-stage:has([src^="scenery/fire-normal-"]) { --sprite-anchor:51.43%; }
-.sprite-stage:has([src^="scenery/fire-pixel."],[src^="scenery/fire-painted."]) { --sprite-anchor:48.54%; }
-.sprite-stage:has([src^="scenery/normal-pixel."],[src^="scenery/normal-painted."]) { --sprite-anchor:50.4167%; }
-.sprite-stage::before {
-    content:"";
-    position:absolute;
-    left:var(--sprite-anchor);
-    translate:-50% 50%;
-    bottom:33px;
-    width:46%;
-    height:23px;
-    background:radial-gradient(ellipse,#0c102cce,#11103280 45%,transparent 72%);
-}
 .sprite-stage .tracker-base-sprite-preview {
     --sprite-frame:contain;
     position:absolute;
-    left:var(--sprite-anchor);
+    left:var(--sprite-x);
     translate:-50% 0;
-    bottom:30px;
+    bottom:calc(100% - var(--sprite-y));
     margin:0;
-    max-width:96%;
+    max-width:calc(100% * 214 / 420);
+    max-height:calc(100% * 202 / 280);
     min-height:0;
     background:none;
-    filter:drop-shadow(0 4px 3px #09062366);
 }
 .sprite-stage .tracker-base-sprite-preview img { max-width:none; image-rendering:pixelated; object-position:center bottom; }
 .sprite-identity .tracker-base-sprite-caption { text-wrap:balance; overflow-wrap:anywhere; color:#c6cef2; margin:5px 0 0; font-size:15px; font-weight:470; line-height:1.4; }
@@ -1130,11 +1154,15 @@
 .tracker-base .battle-fact .detail-description { text-wrap:pretty; }
 .tracker-base .tracker-base-ability-entry .detail-description { margin-top:8px; }
 
+@media (max-width:479px) {
+    .prism-card .battle-portrait .scene-landscape { object-fit:cover; object-position:left bottom; }
+    .prism-card .battle-portrait .pokemon-sprite-host { top:42px; height:calc(var(--sprite-y) - 42px); }
+    .tracker-base-shared-sprite-viewer .sprite-stage > .art-switch { width:min(36px,10%); height:auto; aspect-ratio:1; }
+}
 @media (max-width:440px) {
     .prism .prism-card .tracker-base-badge-progress { gap:3px; }
     .prism .prism-card .tracker-base-badge-row { grid-template-columns:repeat(8,minmax(0,1fr)); }
     .prism-card .tracker-base-identity-top { grid-template-columns:40% minmax(0,1fr); }
-    .prism-card .battle-portrait .tracker-base-sprite { max-width:100%; }
     .prism-card .tracker-base-name h2 { font-size:22px; }
     .prism-card .tracker-base-hp-caption { flex-wrap:wrap; }
     .prism .prism-card .tracker-base-identity-footer button { flex:1 1 auto; font-size:12px; }
@@ -1144,8 +1172,6 @@
     .prism .prism-card .move-table-title > span { display:none; }
     .prism .prism-card .tracker-base-stats strong { font-size:16px; }
     .prism .prism-card .tracker-base-stat-note { width:95%; }
-    .prism-card .tracker-base-enemy-option .tracker-base-catch { grid-area:auto; font-size:11px; }
-    .prism-card .tracker-base-enemy-option:has(.tracker-base-catch) { grid-template-columns:minmax(0,1fr); gap:0; }
     .prism-card .tracker-base-enemy-option small { font-size:10px; white-space:normal; }
     .prism-card .tracker-base-enemy-option strong { font-size:14px; }
     .tracker-base .detail-panel.prism-defense { padding:12px; }

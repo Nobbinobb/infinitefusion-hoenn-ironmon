@@ -67,6 +67,13 @@ public sealed class FusionSpriteComponentsTests
     private const string _moveStats = "<div class=\"move-stats\">";
     private const string _matchupDetails = "<span class=\"matchup-details\">";
     private const string _matchupSectionEnd = "</section>";
+    private const string _hpCaption = "<div class=\"tracker-base-hp-caption\">";
+    private const string _hpCaptionEnd = "</div>";
+    private const string _conditionBadge = "class=\"condition-badge\"";
+    private const string _poison = "POISON";
+    private const string _poisonBadge = "data-status=\"POISON\"";
+    private const string _confusionBadge = "data-status=\"CONFUSION\"";
+    private const string _hiddenStatus = "<span class=\"tracker-sr-only\">Status hidden</span>";
 
     /// <summary>
     /// Loads displayed head/body metadata independently of a gameplay fusion identity.
@@ -119,6 +126,31 @@ public sealed class FusionSpriteComponentsTests
             Assert.DoesNotContain(_componentsMarkup, rendered);
             Assert.Contains(_speciesMarkup + _fusionName, rendered);
             await Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Reserves both name lines for unnicknamed players, including older blank nicknames.
+    /// </summary>
+    /// <param name="nickname">The original species name or a blank nickname.</param>
+    /// <returns>A task that completes after rendering both name lines.</returns>
+    [Theory]
+    [InlineData(_bodyName)]
+    [InlineData("")]
+    public async Task UnnicknamedPlayerShowsSpeciesOnBothLines(string nickname)
+    {
+        using SpriteFixture fixture = new();
+        PlayerPokemonSnapshot player = new()
+        {
+            PokemonId = _bodyName, SpeciesId = _bodyName, Nickname = nickname, SpeciesName = _bodyName,
+            SpritePath = _bodyPath, Gender = _gender, Status = _status, Ability = _ability, Level = 32, Healing = new()
+        };
+        await RenderAsync<PlayerCard>(fixture, new() { [nameof(PlayerCard.Player)] = player, [nameof(PlayerCard.GameRoot)] = fixture.Root }, (_, html, _) =>
+        {
+            string rendered = WebUtility.HtmlDecode(html());
+            Assert.Contains($">{_bodyName}</h2>", rendered);
+            Assert.Contains(_speciesMarkup + _bodyName, rendered);
+            return Task.CompletedTask;
         });
     }
 
@@ -355,6 +387,113 @@ public sealed class FusionSpriteComponentsTests
     }
 
     /// <summary>
+    /// Checks that visible conditions and the hidden-status announcement belong to the enemy HP caption.
+    /// </summary>
+    /// <param name="visible">Whether the game reports the enemy's HP and conditions.</param>
+    /// <returns>Completion after checking the rendered portrait and health markup.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EnemyCardPlacesConditionsInHealthCaption(bool visible)
+    {
+        using SpriteFixture fixture = new();
+        EnemyPokemonSnapshot enemy = new() { EnemyId = _pokemonId, SpeciesId = _recipeIdentity, SpeciesName = _fusionName, Level = 32, HpPercent = visible ? 25 : null, Status = visible ? _poison : null, Confused = visible };
+        await RenderAsync<EnemyCard>(fixture, new() { [nameof(EnemyCard.Enemies)] = new[] { enemy } }, (_, html, _) =>
+        {
+            string[] sections = html().Split(_hpCaption, StringSplitOptions.None);
+            Assert.Equal(2, sections.Length);
+            Assert.DoesNotContain(_conditionBadge, sections[0]);
+            string caption = sections[1][..sections[1].IndexOf(_hpCaptionEnd, StringComparison.Ordinal)];
+            if (visible)
+            {
+                Assert.Contains(_poisonBadge, caption);
+                Assert.Contains(_confusionBadge, caption);
+                Assert.DoesNotContain(_hiddenStatus, caption);
+            }
+            else
+            {
+                Assert.DoesNotContain(_conditionBadge, caption);
+                Assert.Contains(_hiddenStatus, caption);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Checks the footer's six slots, condition markers and trainer grouping independently of active battler count.
+    /// </summary>
+    /// <param name="groups">The number of trainers, with zero representing an idle card.</param>
+    /// <returns>Completion after rendering the enemy identity footer.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task EnemyCardShowsTrainerParties(int groups)
+    {
+        const string slotClass = "class=\"party-slot\"";
+        const string trainerClass = "class=\"trainer-party\"";
+        const string healthy = "data-condition=\"Healthy\"";
+        const string damaged = "data-condition=\"Damaged\"";
+        const string defeated = "data-condition=\"Defeated\"";
+        using SpriteFixture fixture = new();
+        IReadOnlyList<IReadOnlyList<TrainerPartyCondition>>? parties = groups switch
+        {
+            1 => [[TrainerPartyCondition.Healthy, TrainerPartyCondition.Damaged, TrainerPartyCondition.Defeated]],
+            2 => [[TrainerPartyCondition.Healthy, TrainerPartyCondition.Damaged], [TrainerPartyCondition.Defeated]],
+            _ => null
+        };
+        EnemyPokemonSnapshot opponent = new() { EnemyId = _pokemonId, SpeciesId = _recipeIdentity, SpeciesName = _fusionName, Level = 32 };
+        EnemyPokemonSnapshot[] enemies = groups > 0 ? [opponent] : [];
+        await RenderAsync<EnemyCard>(fixture, new() { [nameof(EnemyCard.TrainerParties)] = parties, [nameof(EnemyCard.Enemies)] = enemies }, (_, html, _) =>
+        {
+            string markup = html();
+            Assert.Equal(6, markup.Split(slotClass).Length - 1);
+            Assert.Equal(Math.Max(1, groups), markup.Split(trainerClass).Length - 1);
+            Assert.Equal(groups > 0, markup.Contains(healthy, StringComparison.Ordinal));
+            Assert.Equal(groups > 0, markup.Contains(damaged, StringComparison.Ordinal));
+            Assert.Equal(groups > 0, markup.Contains(defeated, StringComparison.Ordinal));
+            if (groups == 2)
+                Assert.True(markup.IndexOf(defeated, StringComparison.Ordinal) < markup.IndexOf(healthy, StringComparison.Ordinal));
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Verifies wild capture odds remain below the identity details and follow screen order.
+    /// </summary>
+    /// <param name="multiple">Whether both wild opponents are on the field.</param>
+    /// <returns>Completion after checking the rendered selector and footer.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EnemyCardShowsCatchOddsInFooter(bool multiple)
+    {
+        const string footer = "tracker-base-identity-footer";
+        const string leftChance = "52%";
+        const string rightChance = "38%";
+        const string catchLabel = "Poké Ball catch chance";
+        using SpriteFixture fixture = new();
+        EnemyPokemonSnapshot left = new() { EnemyId = _headName, SpeciesId = _headName, SpeciesName = _headName, Position = 3, Level = 12, CatchChancePercent = 52 };
+        EnemyPokemonSnapshot right = new() { EnemyId = _bodyName, SpeciesId = _bodyName, SpeciesName = _bodyName, Position = 1, Level = 10, CatchChancePercent = 38 };
+        EnemyPokemonSnapshot[] enemies = multiple ? [left, right] : [right];
+        await RenderAsync<EnemyCard>(fixture, new() { [nameof(EnemyCard.Enemies)] = enemies }, (_, html, _) =>
+        {
+            string[] sections = WebUtility.HtmlDecode(html()).Split(footer);
+            Assert.Equal(2, sections.Length);
+            Assert.DoesNotContain(catchLabel, sections[0]);
+            Assert.Contains(catchLabel, sections[1]);
+            Assert.Contains(rightChance, sections[1]);
+            Assert.Equal(multiple, sections[1].Contains(leftChance, StringComparison.Ordinal));
+            if (multiple)
+                Assert.True(sections[1].IndexOf(leftChance, StringComparison.Ordinal) < sections[1].IndexOf(rightChance, StringComparison.Ordinal));
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
     /// Verifies an enemy move's left and right icons follow active player positions after the party order has changed.
     /// </summary>
     /// <returns>Completion after checking both visible matchup icons and excluding a fainted runner.</returns>
@@ -435,7 +574,7 @@ public sealed class FusionSpriteComponentsTests
     private static Task CheckBattlePortraits<T>(CapturingActivator<T> activator, Func<string> markup, PokemonSpriteDialogService dialog) where T : IComponent
     {
         Assert.Contains("aria-haspopup=\"dialog\"", markup());
-        int portraitSize = typeof(T) == typeof(MoveTableHeading) ? 34 : typeof(T) == typeof(MoveDetailPanel) ? 40 : 44;
+        int portraitSize = typeof(T) == typeof(MoveDetailPanel) ? 40 : 34;
         PokemonSprite[] portraits = [.. activator.Sprites.Where(sprite => sprite.Size == portraitSize)];
         Assert.Equal(2, portraits.Length);
         foreach (PokemonSprite portrait in portraits)

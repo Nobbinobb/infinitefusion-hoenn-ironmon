@@ -6,6 +6,54 @@ namespace Ironmon.Tracker.Tests.Protocol;
 public sealed class LookupObtainabilityStatusTests
 {
     /// <summary>
+    /// Checks the native wire names used in passive cards and detailed acquisition proofs.
+    /// </summary>
+    /// <param name="wire">The native status string.</param>
+    /// <param name="status">The corresponding positive proof state.</param>
+    [Theory]
+    [InlineData("unfusion_only", PokemonObtainabilityStatus.UnfusionOnly)]
+    [InlineData("reversal_only", PokemonObtainabilityStatus.ReversalOnly)]
+    [InlineData("fusion_only", PokemonObtainabilityStatus.FusionOnly)]
+    [InlineData("transformation_required", PokemonObtainabilityStatus.TransformationRequired)]
+    public void TransformationStatesUseNativeNames(string wire, PokemonObtainabilityStatus status)
+    {
+        using JsonDocument passive = JsonDocument.Parse($$"""{"species_id":"CHESPIN:0","species_name":"Chespin","obtainability_status":"{{wire}}"}""");
+        Assert.Equal(status, TrackerJson.DeserializePayload<PokemonSearchMatch>(passive.RootElement).ObtainabilityStatus);
+        JsonElement detail = TrackerJson.SerializePayload(new PokemonObtainabilitySnapshot { Status = status });
+        Assert.Equal(wire, detail.GetProperty("status").GetString());
+    }
+
+    /// <summary>
+    /// Verifies optional acquisition restrictions preserve existing positive membership and legacy replies.
+    /// </summary>
+    [Fact]
+    public void BatchResponseSeparatesOptionalAcquisitionSubsets()
+    {
+        using JsonDocument document = JsonDocument.Parse("""
+            {
+                "obtainable_species_ids":["A","B","C","D","E"],
+                "unfusion_only_species_ids":["A"],
+                "reversal_only_species_ids":["B"],
+                "fusion_only_species_ids":["C"],
+                "transformation_required_species_ids":["D"]
+            }
+            """);
+        PokemonObtainabilityResponsePayload batch = TrackerJson.DeserializePayload<PokemonObtainabilityResponsePayload>(document.RootElement);
+        Assert.Equal(5, batch.ObtainableSpeciesIds.Count);
+        Assert.Equal("A", Assert.Single(batch.UnfusionOnlySpeciesIds));
+        Assert.Equal("B", Assert.Single(batch.ReversalOnlySpeciesIds));
+        Assert.Equal("C", Assert.Single(batch.FusionOnlySpeciesIds));
+        Assert.Equal("D", Assert.Single(batch.TransformationRequiredSpeciesIds));
+
+        using JsonDocument original = JsonDocument.Parse("""{"obtainable_species_ids":["A"]}""");
+        PokemonObtainabilityResponsePayload legacy = TrackerJson.DeserializePayload<PokemonObtainabilityResponsePayload>(original.RootElement);
+        Assert.Empty(legacy.UnfusionOnlySpeciesIds);
+        Assert.Empty(legacy.ReversalOnlySpeciesIds);
+        Assert.Empty(legacy.FusionOnlySpeciesIds);
+        Assert.Empty(legacy.TransformationRequiredSpeciesIds);
+    }
+
+    /// <summary>
     /// Verifies search matches preserve an available passive status.
     /// </summary>
     [Fact]

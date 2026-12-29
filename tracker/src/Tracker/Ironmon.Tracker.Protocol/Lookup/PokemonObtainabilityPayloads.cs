@@ -220,6 +220,26 @@ public sealed class PokemonObtainabilityResponsePayload
     public IReadOnlyList<string> PartnerOnlySpeciesIds { get; init; } = [];
 
     /// <summary>
+    /// Gets the proven subset requiring unfusion.
+    /// </summary>
+    public IReadOnlyList<string> UnfusionOnlySpeciesIds { get; init; } = [];
+
+    /// <summary>
+    /// Gets the proven subset requiring a caught fusion's reversal.
+    /// </summary>
+    public IReadOnlyList<string> ReversalOnlySpeciesIds { get; init; } = [];
+
+    /// <summary>
+    /// Gets the proven subset requiring a player fusion.
+    /// </summary>
+    public IReadOnlyList<string> FusionOnlySpeciesIds { get; init; } = [];
+
+    /// <summary>
+    /// Gets the proven subset requiring one of several possible transformations.
+    /// </summary>
+    public IReadOnlyList<string> TransformationRequiredSpeciesIds { get; init; } = [];
+
+    /// <summary>
     /// Gets or initializes the requested evolution-edge keys backed by a proven executable route.
     /// </summary>
     public IReadOnlyList<string> ObtainableEvolutionEdgeKeys { get; init; } = [];
@@ -497,6 +517,12 @@ public sealed class PlayerFusionClosureResultPayload
     /// Gets the optional final membership bits for species whose only acquisition is a partner grant.
     /// </summary>
     public IReadOnlyList<uint>? PartnerOnlyWords { get; init; }
+
+    /// <summary>
+    /// Gets the optional two-bit fields in numeric species order for fusions requiring an action.
+    /// The low bit denotes reversal and the high bit denotes player fusion. Zero preserves the ordinary status.
+    /// </summary>
+    public byte[]? PackedFusionOrigins { get; init; }
 
     /// <summary>
     /// Gets the mapped fusion identifiers that can be caught through derived wild encounters.

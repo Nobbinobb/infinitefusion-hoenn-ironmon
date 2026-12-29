@@ -194,6 +194,7 @@ internal sealed partial class PlayerFusionMappingCoordinator
                 FusionBodyChecked = result.FusionBodyChecked,
                 ObtainableFusionWords = result.ObtainableFusionWords,
                 PartnerOnlyWords = result.PartnerOnlyWords,
+                PackedFusionOrigins = result.PackedFusionOrigins,
                 DirectEncounterFusionIds = result.DirectEncounterFusionIds,
                 PackedDirectUnfusionMaterials = result.PackedDirectUnfusionMaterials,
                 PackedExecutableEvolutionEdges = result.PackedExecutableEvolutionEdges,
@@ -215,6 +216,16 @@ internal sealed partial class PlayerFusionMappingCoordinator
     /// <returns>Whether native mapping is available without exposing a new active-run recipe.</returns>
     internal bool CanMapAreaFusions(string runId, CompletedRunRecipePayload? recipe)
         => recipe is null ? _runMaterialKeys.ContainsKey(runId) : Compatible(recipe);
+
+    /// <summary>
+    /// Checks whether a fusion's incoming routes can use the tracker index without starting a game-side scan.
+    /// </summary>
+    /// <param name="runId">The active run identifier, if connected.</param>
+    /// <param name="recipe">The completed-run recipe, or null for the active run.</param>
+    /// <param name="speciesId">The target fusion identifier.</param>
+    /// <returns>True when the same assignment source used by the predecessor search is available.</returns>
+    internal bool CanIndexFusionPredecessors(string? runId, CompletedRunRecipePayload? recipe, string speciesId)
+        => TryParseFusionTargetId(speciesId, out _) && (recipe is null ? !string.IsNullOrWhiteSpace(runId) && _runEvolutionKeys.ContainsKey(runId) : Compatible(recipe));
 
     /// <summary>
     /// Reuses the shared reverse index to identify every ordered normal pair producing a location-search target.
@@ -581,6 +592,7 @@ internal sealed partial class PlayerFusionMappingCoordinator
         return new PlayerFusionWorkerResult(obtainableFusionWords, provenDirect.DirectEncounterFusionIds, packedExecutableEdges, obtainableCount)
         {
             PartnerOnlyWords = partnerOnlyWords,
+            PackedFusionOrigins = provenDirect.Origins.Pack(executableAssignments, partners, context.Catalog, work.ResourceSupply),
             FusionBodyChecked = true
         };
     }
@@ -1084,7 +1096,17 @@ internal sealed partial class PlayerFusionMappingCoordinator
                 }
             }
         }
-        AddCaughtFusionReversalProofs(work, plansBySpecies, ref nextPlanOrder, context, nonPartner);
+        FusionOrigins origins = new();
+        foreach ((int id, var plans) in plansBySpecies)
+        {
+            if (id > context.Catalog.NormalSpeciesCount)
+            {
+                foreach (PlayerFusionProofPlan plan in plans)
+                    origins.Direct(id, plan.Items);
+            }
+        }
+
+        AddCaughtFusionReversalProofs(work, plansBySpecies, ref nextPlanOrder, context, nonPartner, origins);
         HashSet<int> itemFreeDirectProofIds =
         [
             .. plansBySpecies.Where(entry => entry.Value.Any(plan => plan.Items.Count == 0 && plan.Constraints.Count == 0 && plan.SourceUses.Count == 0)).Select(entry => entry.Key)
@@ -1108,15 +1130,17 @@ internal sealed partial class PlayerFusionMappingCoordinator
             if (excludedOffsets.Contains(index))
                 continue;
 
-            AddCombatMaterialProofs(mapping, plansBySpecies, bodies, incoming, itemFreeDirectProofIds, work.ResourceSupply, ref nextPlanOrder, nonPartner);
+            AddCombatMaterialProofs(mapping, plansBySpecies, bodies, incoming, itemFreeDirectProofIds, work.ResourceSupply, ref nextPlanOrder, nonPartner, origins);
         }
 
-        if (nonPartner is not null)
+        foreach (int id in directEncounterFusionIds)
         {
-            foreach (int id in directEncounterFusionIds)
+            origins.Direct(id, _emptyItemCost);
+            if (nonPartner is not null)
                 RetainItemCost(nonPartner, id, _emptyItemCost);
         }
-        return new PlayerFusionDirectProofResult(plansBySpecies, [.. directEncounterFusionIds.Order()], nextPlanOrder) { NonPartnerSpecies = nonPartner };
+
+        return new PlayerFusionDirectProofResult(plansBySpecies, [.. directEncounterFusionIds.Order()], nextPlanOrder) { NonPartnerSpecies = nonPartner, Origins = origins };
     }
 
     /// <summary>
@@ -1159,7 +1183,8 @@ internal sealed partial class PlayerFusionMappingCoordinator
     /// <param name="nextPlanOrder">The next stable plan order.</param>
     /// <param name="context">The workers bound to the pinned target pool.</param>
     /// <param name="nonPartner">The optional set of species with any acquisition apart from receiving a partner.</param>
-    private static void AddCaughtFusionReversalProofs(PlayerFusionClosureWorkPayload work, Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies, ref long nextPlanOrder, PlayerFusionWorkerContext context, Dictionary<int, List<IReadOnlyDictionary<string, int>>>? nonPartner)
+    /// <param name="origins">Independent acquisition costs for the status marks.</param>
+    private static void AddCaughtFusionReversalProofs(PlayerFusionClosureWorkPayload work, Dictionary<int, List<PlayerFusionProofPlan>> plansBySpecies, ref long nextPlanOrder, PlayerFusionWorkerContext context, Dictionary<int, List<IReadOnlyDictionary<string, int>>>? nonPartner, FusionOrigins origins)
     {
         if (work.ReversibleFusionIds.Count != work.ReversibleFusionIds.Distinct().Count())
             throw new InvalidDataException("The caught-fusion reversal list contains duplicate species.");
@@ -1190,6 +1215,7 @@ internal sealed partial class PlayerFusionMappingCoordinator
             foreach (PlayerFusionProofPlan plan in plans)
             {
                 PlayerFusionProofPlan reversed = new(plan.Items, plan.Constraints, plan.SourceUses, checked(plan.PathLength + 1), nextPlanOrder++);
+                origins.Reversed(reverseId, reversed.Items);
                 AddPlan(plansBySpecies, reverseId, reversed);
                 if (nonPartner is not null)
                     RetainItemCost(nonPartner, reverseId, reversed.Items);
@@ -1782,6 +1808,11 @@ internal sealed record PlayerFusionDirectProofResult(Dictionary<int, List<Player
     /// Gets the non-partner entry species and their alternative evolution-item costs.
     /// </summary>
     public Dictionary<int, List<IReadOnlyDictionary<string, int>>>? NonPartnerSpecies { get; init; }
+
+    /// <summary>
+    /// Gets the alternative entry costs before evolution and partner expansion.
+    /// </summary>
+    public required PlayerFusionMappingCoordinator.FusionOrigins Origins { get; init; }
 }
 
 /// <summary>
@@ -1823,4 +1854,10 @@ internal sealed record PlayerFusionWorkerResult(IReadOnlyList<uint> ObtainableFu
     /// Gets the optional final membership for species acquired exclusively as partners.
     /// </summary>
     public IReadOnlyList<uint>? PartnerOnlyWords { get; init; }
+
+    /// <summary>
+    /// Gets the optional two-bit fields in numeric species order for fusions requiring an action.
+    /// The low bit denotes reversal and the high bit denotes player fusion. Zero preserves the ordinary status.
+    /// </summary>
+    public byte[]? PackedFusionOrigins { get; init; }
 }

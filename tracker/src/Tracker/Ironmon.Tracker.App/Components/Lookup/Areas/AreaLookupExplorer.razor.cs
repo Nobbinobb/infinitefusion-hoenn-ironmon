@@ -766,7 +766,8 @@ public partial class AreaLookupExplorer : IDisposable
     private PaginationState GetDetailPagination(string areaId, string? encounterEnvironment = null)
     {
         string key = GetDetailKey(areaId, encounterEnvironment);
-        if (encounterEnvironment is not null && _fusionLists.Contains(GetEnvironmentKey(areaId, encounterEnvironment)))
+        bool fusionList = encounterEnvironment is not null && _fusionLists.Contains(GetEnvironmentKey(areaId, encounterEnvironment));
+        if (fusionList)
             key += _fusionListSuffix;
         if (_detailPagination.TryGetValue(key, out PaginationState? pagination))
             return pagination;
@@ -775,7 +776,7 @@ public partial class AreaLookupExplorer : IDisposable
         {
             AreaContentCategory.Item => 7,
             AreaContentCategory.Trainer => 1,
-            AreaContentCategory.Encounter => _encounterPageSize,
+            AreaContentCategory.Encounter => EncounterPageSize(Recipe is not null, fusionList, SlotBoundary(areaId, encounterEnvironment)),
             _ => _pageSize
         });
 

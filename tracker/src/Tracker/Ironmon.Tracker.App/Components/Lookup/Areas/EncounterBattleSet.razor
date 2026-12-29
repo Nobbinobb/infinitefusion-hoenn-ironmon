@@ -20,7 +20,7 @@
                     @ability.Name
                     @if (set.HiddenAbilityIds.Contains(ability.Id))
                     {
-                        <small>@Text["Prism.Lookup.Hidden"]</small>
+                        <span class="encounter-hidden-ability">@Text["Prism.Lookup.Hidden"]</span>
                     }
                 </button>
             }

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 namespace Ironmon.Tracker.App.Components.Pages;
 
 /// <summary>
-/// Keeps the lake canvases mounted while a connection or gameplay prompt covers Play.
+/// Renders the lake with the Play action or a gameplay prompt.
 /// </summary>
 public partial class PlayScene
 {
@@ -12,12 +12,6 @@ public partial class PlayScene
     /// </summary>
     [Parameter]
     public EventCallback PlayRequested { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether to hide Play while the game connects.
-    /// </summary>
-    [Parameter]
-    public bool Waiting { get; set; }
 
     /// <summary>
     /// Gets or sets the optional prompt presented over the lake.

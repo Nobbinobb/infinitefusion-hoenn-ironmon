@@ -475,6 +475,42 @@ module IronmonDoublesGameplayTests
     $PokemonTemp.battleRules.replace(rules)
   end
 
+  def self.test_tracker_trainer_parties
+    fields = [:@tracker_connection, :@tracker_battle, :@tracker_battle_id, :@tracker_enemy_battlers,
+      :@tracker_trainer_parties, :@tracker_next_enemy_state_at]
+    saved = fields.map { |field| Ironmon.instance_variable_get(field) }
+    trainers = Array.new(2) { NPCTrainer.new("Opponent", :YOUNGSTER) }
+    opponents = [:EEVEE, :PIKACHU, :RAICHU, :BULBASAUR].map { |id| Pokemon.new(id, 12) }
+    opponents[1].hp -= 1
+    opponents[2].status = :POISON
+    opponents[3].hp = 0
+    events = []
+    connection = Object.new
+    connection.define_singleton_method(:send_event) { |name, payload| events << [name, payload] }
+    battle = PokeBattle_Battle.new(nil, $Trainer.party, opponents, $Trainer, trainers)
+    battle.party2starts = [0, 2]
+    values = [connection, battle, "trainer-test", {}, nil, nil]
+    fields.zip(values) { |field, value| Ironmon.instance_variable_set(field, value) }
+    assert(Ironmon.tracker_battle_snapshot["trainer_parties"] == [%w[healthy damaged], %w[damaged defeated]],
+      "recovery groups HP loss, status and fainting by trainer without revealing hidden members")
+    Ironmon.update_tracker_enemies
+    Ironmon.instance_variable_set(:@tracker_next_enemy_state_at, nil)
+    Ironmon.update_tracker_enemies
+    assert(events.length == 1, "unchanged opposing party conditions are suppressed")
+    opponents[2].hp = 0
+    opponents[1].hp = opponents[1].totalhp
+    Ironmon.instance_variable_set(:@tracker_next_enemy_state_at, nil)
+    Ironmon.update_tracker_enemies
+    assert(events.length == 2 && events.last.first == "trainer_parties_changed" &&
+      events.last.last["trainer_parties"] == [%w[healthy healthy], %w[defeated defeated]],
+      "healing and fainting update party indicators even with no active battler")
+    wild = PokeBattle_Battle.new(nil, $Trainer.party, opponents.first(2), $Trainer, nil)
+    Ironmon.instance_variable_set(:@tracker_battle, wild)
+    assert(!Ironmon.tracker_battle_snapshot.key?("trainer_parties"), "wild battles omit trainer party indicators")
+  ensure
+    fields.zip(saved) { |field, value| Ironmon.instance_variable_set(field, value) }
+  end
+
   def self.test_tracker_departures(fainted, caught, switching)
     fields = [:@tracker_connection, :@tracker_battle_id, :@tracker_enemy_battlers, :@tracker_enemy_pokemon_ids,
       :@tracker_enemy_json, :@tracker_enemy_move_signatures, :@tracker_enemy_abilities, :@tracker_next_enemy_state_at]
@@ -779,6 +815,7 @@ module IronmonDoublesGameplayTests
     test_capture_menu
     test_capture_after_battle_return
     test_wild_battlers
+    test_tracker_trainer_parties
     test_tracker_weight_move_power
     test_battle
     test_settlement_and_capture_replay

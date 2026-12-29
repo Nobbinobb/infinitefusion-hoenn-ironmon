@@ -182,14 +182,7 @@ public partial class PlayerCard
     /// </summary>
     /// <returns>The card heading.</returns>
     private string GetName()
-        => Player?.Nickname ?? Text["Player.Card.WaitingForPlayer"];
-
-    /// <summary>
-    /// Gets whether the species name adds information beyond the visible nickname.
-    /// </summary>
-    /// <returns>Whether to show the species as secondary identity metadata.</returns>
-    private bool HasDistinctNickname()
-        => Player is not null && !string.Equals(Player.Nickname, Player.SpeciesName, StringComparison.OrdinalIgnoreCase);
+        => Player is null ? Text["Player.Card.WaitingForPlayer"] : string.IsNullOrWhiteSpace(Player.Nickname) ? Player.SpeciesName : Player.Nickname;
 
     /// <summary>
     /// Gets the active, transformed, and fusion-aware card heading.

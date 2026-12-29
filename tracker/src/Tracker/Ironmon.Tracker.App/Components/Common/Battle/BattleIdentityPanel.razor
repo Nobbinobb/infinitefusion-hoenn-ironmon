@@ -19,19 +19,18 @@
             </p>
             <div class="battle-name">
                 <h2 title="@Name" class="@(Name.Length > 14 ? "long-name" : null)">@Name</h2>
-                @if (Conditions is not null) { <span>@Conditions</span> }
             </div>
             @if (_components is not null)
             {
                 <button type="button" class="tracker-base-species tracker-base-fusion-components" aria-haspopup="dialog" aria-label="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" title="@Text["PokemonSprite.OpenComponents", _components.Head.Name, _components.Body.Name]" @onclick="OpenComponents">
-                    @if (SpriteLabel != Name) { <span>@SpriteLabel</span> }
-                    <span class="@(SpriteLabel != Name ? "tracker-sr-only" : null)">@_components.Head.Name + @_components.Body.Name</span>
+                    <span>@SpriteLabel</span>
+                    <span class="tracker-sr-only">@_components.Head.Name + @_components.Body.Name</span>
                     <UiIcon Kind="UiIconKind.ChevronDown" />
                 </button>
             }
             else
             {
-                @Metadata
+                <p class="tracker-base-species" aria-hidden="@(Level is null)">@(Level is null ? null : SpriteLabel)</p>
             }
             @Types
             <div class="tracker-base-hp">@Health</div>

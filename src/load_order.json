@@ -180,5 +180,6 @@
   { "source": "presentation/Achievements.rb", "output": "031_Achievements.rb" },
   { "source": "run/Alpha_Completion.rb", "output": "032_Alpha_Completion.rb" },
   { "source": "presentation/Startup_Preparation.rb", "output": "033_Startup_Preparation.rb" },
-  { "source": "presentation/Startup_Transport.rb", "output": "033_Startup_Transport.rb" }
+  { "source": "presentation/Startup_Transport.rb", "output": "033_Startup_Transport.rb" },
+  { "source": "presentation/Tracker_Standby.rb", "output": "033_Tracker_Standby.rb" }
 ]

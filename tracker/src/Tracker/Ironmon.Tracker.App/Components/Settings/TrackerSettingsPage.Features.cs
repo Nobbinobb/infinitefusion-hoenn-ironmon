@@ -19,7 +19,6 @@ public partial class TrackerSettingsPage
     private const string DeferredKey = "Prism.ChangesPending";
     private const string SendingKey = "Prism.ChangesSending";
     private const string AppliedKey = "Prism.ChangesApplied";
-    private const string LaunchKey = "Prism.MinimizeLaunch";
     private const string FailedKey = "Prism.ChangesError";
     private const string PaintedChangedName = "PaintedSceneryChanged";
     private const string AutoSelectKey = "Settings.Starter.AutoSelectStarter";
@@ -57,7 +56,7 @@ public partial class TrackerSettingsPage
     /// </summary>
     private UiIconKind SaveIcon => _feedback switch
     {
-        DeferredKey or SendingKey or LaunchKey => UiIconKind.Clock,
+        DeferredKey or SendingKey => UiIconKind.Clock,
         FailedKey or SceneryLocalKey => UiIconKind.Info,
         ScenerySavedKey or AppliedKey => UiIconKind.CheckCircle,
         _ => _localSettingsSaved ? UiIconKind.CheckCircle : UiIconKind.Info
@@ -97,7 +96,6 @@ public partial class TrackerSettingsPage
     /// </summary>
     private IReadOnlyList<FeatureOption> SessionFeatures =>
     [
-        CreateOption(nameof(TrackerStartupSettings.StartMinimized), TrackerStartupSettings.StartMinimized, enabled => { HandleStartMinimizedChanged(enabled); return Task.CompletedTask; }),
         CreateOption(nameof(TrackerStartupSettings.AutomaticReset), TrackerStartupSettings.AutomaticReset, HandleAutomaticResetChanged)
     ];
 

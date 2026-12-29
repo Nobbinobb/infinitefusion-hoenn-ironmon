@@ -2,14 +2,14 @@
 @using Ironmon.Tracker.App.Components.Lookup.Areas
 @using Ironmon.Tracker.App.Components.Lookup.Research
 
-<SectionContent SectionName="archive-navigation">
+<ArchiveNavigation>
     @if (BackRequested.HasDelegate)
     {
         <button type="button" class="prism-history-back" aria-label="@Text["Prism.Back"]" @onclick="BackRequested"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
     }
     <h2 class="prism-history-title">@Text["Prism.History.Title"]</h2>
     <ArchiveRunPicker Recipes="_recipes" GameRoot="@GameRoot" SelectedRecipe="GetSelectedRecipe()" HistorySelected="_showHistory" RunSelected="SelectRun" HistoryRequested="ShowHistory" />
-</SectionContent>
+</ArchiveNavigation>
 <section class="tracker-base-archive archive-navigation-view" role="tabpanel" aria-label="@Text["Archive.Title"]">
     <SaveSlotAttemptHistory Visible="@_showHistory" Slots="@CompletedRuns.GetLatestSaveSlotStatistics(CurrentStatistics)" CurrentSaveSlot="@CurrentStatistics?.SaveSlot" Recipes="_recipes" GameRoot="@GameRoot" RunSelected="OpenHistoryRun" />
     @if (!_showHistory && GetSelectedRecipe() is CompletedRunRecipePayload selectedRecipe)

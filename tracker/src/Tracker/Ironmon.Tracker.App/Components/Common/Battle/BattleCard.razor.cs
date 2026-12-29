@@ -14,12 +14,6 @@ public partial class BattleCard
     public bool Opponent { get; set; }
 
     /// <summary>
-    /// Gets or sets the visible opponent conditions displayed alongside the name.
-    /// </summary>
-    [Parameter]
-    public RenderFragment? Conditions { get; set; }
-
-    /// <summary>
     /// Gets or sets the visible base stat total for the enlarged portrait.
     /// </summary>
     [Parameter]
@@ -90,12 +84,6 @@ public partial class BattleCard
     /// </summary>
     [Parameter]
     public RenderFragment? Selector { get; set; }
-
-    /// <summary>
-    /// Gets or sets the metadata region supplied by the side adapter.
-    /// </summary>
-    [Parameter]
-    public RenderFragment? Metadata { get; set; }
 
     /// <summary>
     /// Gets or sets the facts region supplied by the side adapter.

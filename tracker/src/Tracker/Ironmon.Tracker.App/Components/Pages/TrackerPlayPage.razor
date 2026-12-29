@@ -5,7 +5,7 @@
 @inject TrackerConnectionState ConnectionState
 
 <section class="ironmon-play" aria-label="@Text["Prism.Main"]" @onkeydown="HandlePlayKey" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true">
-    @if (!CanManageRuns && _snapshot is not null && ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected)
+    @if (_snapshot?.State == RunManagementProtocol.GameplayState && ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected)
     {
         <PlayScene>
             <DialogFocusScope Closed="BackRequested">
@@ -19,28 +19,18 @@
             </DialogFocusScope>
         </PlayScene>
     }
-    else if (!CanManageRuns)
-    {
-        <div class="play-heading"><h2>@Text["Prism.Main"]</h2></div>
-        <div class="play-empty">
-            <UiIcon Kind="UiIconKind.Plug" />
-            <h2>@Text[ConnectionState.Snapshot.Status == TrackerConnectionStatus.Connected ? "App.Shell.GameConnected" : "App.Shell.WaitingForGame"]</h2>
-            @if (_snapshot is not null) { <p>@Text["Prism.Title"]</p> }
-            <button type="button" class="prism-button" @onclick="BackRequested">@Text["Prism.Back"]</button>
-        </div>
-    }
     else if (!_creating)
     {
         @if (CurrentSave is { } save)
         {
             <div class="play-heading file-arrows">
-                <button type="button" disabled="@(_busy || Saves.Count < 2)" aria-label="@Text["Prism.Previous"]" @onclick="() => StepSave(-1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+                <button type="button" disabled="@(_busy || _pending is not null || Saves.Count < 2)" aria-label="@Text["Prism.Previous"]" @onclick="() => StepSave(-1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
                 <strong aria-live="polite"><UiIcon Kind="UiIconKind.FolderOpen" />@save.Slot</strong>
-                <button type="button" disabled="@(_busy || Saves.Count < 2)" aria-label="@Text["Prism.Next"]" @onclick="() => StepSave(1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+                <button type="button" disabled="@(_busy || _pending is not null || Saves.Count < 2)" aria-label="@Text["Prism.Next"]" @onclick="() => StepSave(1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
             </div>
-            <SaveCard Slot="@save" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Latest="@(save.ModifiedSeconds is not null && save == Latest)" @bind-ShowRules="_showRules" />
-            <button type="button" class="prism-button primary continue-run" disabled="@_busy" @onclick="() => ContinueAsync(save)">
-                @if (_busy) { <span role="status">@Text["Prism.LoadFile", save.Slot]</span><span class="startup-preparation-track"><span class="startup-preparation-motion"></span></span> }
+            <SaveCard Slot="@save" GameRoot="@(CanManageRuns ? ConnectionState.Snapshot.Game?.GameRoot : _previewRoot)" Cached="@(!CanManageRuns)" Latest="@(save.ModifiedSeconds is not null && save == Latest)" @bind-ShowRules="_showRules" />
+            <button type="button" class="prism-button primary continue-run" disabled="@(!CanContinue)" @onclick="() => ContinueAsync(save)">
+                @if (_busy || _pending is not null) { <span role="status">@Text[_pending is null ? "Prism.LoadFile" : "Prism.WaitingForFile", save.Slot]</span><span class="startup-preparation-track"><span class="startup-preparation-motion"></span></span> }
                 else { <svg class="continue-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3-1.73l13 7a2 2 0 0 1 0 3.46l-13 7A2 2 0 0 1 5 19Z" /></svg>@Text["Prism.Continue"] }
             </button>
         }
@@ -48,37 +38,60 @@
         {
             <div class="play-heading"><h2>@Text["Prism.Main"]</h2></div>
             <SceneFrame Scene="grassland" Class="play-empty no-saves" FullScene="true">
-                <h2>@Text["Prism.NoSaves"]</h2>
-                <p>@Text["Prism.NoSavesHint"]</p>
+                @if (CanManageRuns)
+                {
+                    <h2>@Text["Prism.NoSaves"]</h2>
+                    <p>@Text["Prism.NoSavesHint"]</p>
+                }
+                else
+                {
+                    <h2 role="status">@Text[CanRetry ? "Prism.GameUnavailable" : "App.Shell.WaitingForGame"]</h2>
+                    <p>@Text["Prism.StartupHint"]</p>
+                }
                 @foreach (var unavailable in UnavailableSaves)
                 {
                     <p>@unavailable.Slot · @Text["Prism.Unavailable"]</p>
                 }
             </SceneFrame>
         }
-        <button class="prism-button" type="button" disabled="@_busy" @onclick="BeginNew"><UiIcon Kind="UiIconKind.Plus" />@Text["Prism.New"]</button>
+        @if (_pending is not null)
+        {
+            <button type="button" class="prism-button" @onclick="CancelContinue">@Text["Prism.Cancel"]</button>
+        }
+        else
+        {
+            <button class="prism-button" type="button" disabled="@_busy" @onclick="BeginNew"><UiIcon Kind="UiIconKind.Plus" />@Text["Prism.New"]</button>
+        }
     }
     else
     {
         <div class="wizard-title">
             <button type="button" class="prism-button" aria-label="@Text["Prism.Back"]" disabled="@_busy" @onclick="Back"><UiIcon Kind="UiIconKind.ArrowRight" /></button>
             <h2>@Text["Prism.New"]</h2>
-            @if (_step != 2) { <ArtworkSwitch /> }
-            else if (_step == 2) { <strong>@_selected?.Slot</strong> }
+            @if (_step != RuleStep) { <ArtworkSwitch /> }
+            else if (_step == RuleStep) { <strong>@_selected?.Slot</strong> }
         </div>
         <ol class="run-steps" aria-label="@Text["Prism.New"]">
             @foreach (int index in Enumerable.Range(1, 3))
             {
                 <li class="@StepClass(index)" aria-current="@(_step == index ? StepAriaCurrent : null)">
-                    <button type="button" disabled="@(_busy || index >= _step)" @onclick="() => SelectStep(index)"><span>@(index < _step ? "✓" : index.ToString())</span>@Text[index == 1 ? "Prism.SaveFile" : index == 2 ? "Prism.RuleStep" : "Prism.Review"]</button>
+                    <button type="button" disabled="@(_busy || index >= _step)" @onclick="() => SelectStep(index)"><span>@(index < _step ? "✓" : index.ToString())</span>@Text[index == FileStep ? "Prism.SaveFile" : index == RuleStep ? "Prism.RuleStep" : "Prism.Review"]</button>
                 </li>
             }
         </ol>
-        @if (_step == 1)
+        @if (_step == FileStep && !CanManageRuns)
+        {
+            <div class="play-empty" role="status">
+                <UiIcon Kind="UiIconKind.FolderOpen" />
+                <h2>@Text[CanRetry ? "Prism.GameUnavailable" : "App.Shell.WaitingForGame"]</h2>
+                <p>@Text["Prism.LiveFileHint"]</p>
+            </div>
+        }
+        else if (_step == FileStep)
         {
             <SaveSlotPicker Slots="@ManualSlots" GameRoot="@ConnectionState.Snapshot.Game?.GameRoot" Selected="@_selected" Busy="@_busy" SelectedChanged="SelectSlot" />
         }
-        else if (_step == 2)
+        else if (_step == RuleStep)
         {
             <h2>@Text["Prism.Rules"]</h2>
             <div class="draft-rules">
@@ -107,14 +120,14 @@
             <h2>@Text["Prism.ReviewHeading"]</h2>
             <SceneFrame Class="review-save" Types="reviewed.LeadTypes" Scene="@(reviewed.Occupied ? null : "grassland")" Switchable="false">
                 <div><strong>@reviewed.Slot</strong><span>@(reviewed.Occupied ? $"{reviewed.Trainer} · {reviewed.Location}" : Text["Prism.EmptyFile"].Value)</span></div>
-                <button type="button" class="prism-button" disabled="@_busy" aria-label="@Text["Prism.Edit"]" @onclick="() => SelectStep(1)"><UiIcon Kind="UiIconKind.Pencil" /></button>
+                <button type="button" class="prism-button" disabled="@_busy" aria-label="@Text["Prism.Edit"]" @onclick="() => SelectStep(FileStep)"><UiIcon Kind="UiIconKind.Pencil" /></button>
             </SceneFrame>
             <div class="review-rules">
-                <header><h3>@Text["Prism.Rules"]</h3><button type="button" disabled="@_busy" @onclick="() => SelectStep(2)"><UiIcon Kind="UiIconKind.Pencil" />@Text["Prism.Edit"]</button></header>
+                <header><h3>@Text["Prism.Rules"]</h3><button type="button" disabled="@_busy" @onclick="() => SelectStep(RuleStep)"><UiIcon Kind="UiIconKind.Pencil" />@Text["Prism.Edit"]</button></header>
                 <RunRules Rules="Rules()" />
             </div>
         }
-        @if (_step != 2)
+        @if (_step != RuleStep && CanManageRuns)
         {
             <aside class="slot-advice @(_selected?.Occupied != false ? "warning" : null)" role="note">
                 <UiIcon Kind="@(_selected?.Occupied != false ? UiIconKind.Warning : UiIconKind.ShieldCheck)" />
@@ -128,13 +141,21 @@
         <footer class="run-wizard-actions">
             @if (_step < 3)
             {
-                <button class="prism-button primary" type="button" disabled="@(_selected is null || _busy)" @onclick="Next">@Text[_step == 1 ? "Prism.SetRules" : "Prism.ReviewRun"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
+                <button class="prism-button primary" type="button" disabled="@(!CanAdvance)" @onclick="Next">@Text[_step == 2 ? "Prism.ReviewRun" : _rulesFirst ? "Prism.SaveFile" : "Prism.SetRules"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             }
             else
             {
-                <button class="prism-button primary" type="button" disabled="@(_selected is null || _busy)" @onclick="RequestStart">@Text["Prism.StartRun"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
+                <button class="prism-button primary" type="button" disabled="@(!CanManageRuns || _selected is null || _busy)" @onclick="RequestStart">@Text["Prism.StartRun"]<UiIcon Kind="UiIconKind.ArrowRight" /></button>
             }
         </footer>
+    }
+    @if (CanRetry)
+    {
+        <button type="button" class="prism-button" @onclick="RetryAsync">@Text["Prism.RetryLaunch"]</button>
+    }
+    else if (_timedOut && _status is null && !CanManageRuns && _snapshot?.State != RunManagementProtocol.GameplayState)
+    {
+        <p class="tracker-base-settings-status" role="status">@Text["Prism.SlowStartup"]</p>
     }
     @if (_status is not null) { <p class="tracker-base-settings-status" role="status">@_status</p> }
 </section>

@@ -349,7 +349,7 @@ public partial class EvolutionGraph
             (string VisibleSpeciesId, int HiddenLevel, int HiddenPageIndex, bool HiddenIsSource) key = (visibleSpeciesId, hiddenNode.StageLevel, hiddenPageIndex, hiddenIsSource);
             (int count, bool active, bool anyAvailable) = portalConnections.GetValueOrDefault(key);
             bool available = UnavailableEdgeKeys?.Contains(edge.Key) != true;
-            portalConnections[key] = (count + 1, active || (available && IsActive(edge)), anyAvailable || available);
+            portalConnections[key] = (count + 1, active || IsActive(edge), anyAvailable || available);
             (int Level, int PageIndex) portalKey = (hiddenNode.StageLevel, hiddenPageIndex);
             _portalCounts[portalKey] = _portalCounts.GetValueOrDefault(portalKey) + 1;
         }

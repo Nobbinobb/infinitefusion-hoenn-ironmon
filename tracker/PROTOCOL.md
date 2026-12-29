@@ -423,7 +423,15 @@ battle flow. Its payload is:
 }
 ```
 
-`battle_ended` uses the same payload after the complete battle flow returns.
+Trainer battles include `trainer_parties` in the start and recovery snapshots.
+Each inner array describes one trainer's occupied party slots in party order,
+independently of the number of active battlers. Each value is `healthy`,
+`damaged` (lost HP, status or active confusion), or `defeated` (zero HP).
+For example, `[["healthy","defeated"],["damaged"]]` describes two trainers.
+`trainer_parties_changed` carries a replacement battle snapshot when those
+states change. No species identities or reserve HP values are included.
+
+`battle_ended` sends the battle ID after the complete battle flow returns.
 The tracker clears the active battle but retains the last player card.
 
 ## Player state
@@ -980,6 +988,22 @@ unavailable only when its key is missing from the completed response's
 `obtainable_evolution_edge_keys`. The two endpoints can both be obtainable
 through other routes.
 
+An obtainable species can require a transformation on every legal route.
+The detail and passive statuses are `unfusion_only`, `reversal_only`,
+`fusion_only`, or `transformation_required` when different actions work.
+Batch responses keep these species in `obtainable_species_ids` and identify
+the subsets in `unfusion_only_species_ids`, `reversal_only_species_ids`,
+`fusion_only_species_ids` and `transformation_required_species_ids`.
+An independent route with the action available takes precedence. The
+separate partner-only indication retains its existing priority.
+
+The closure worker can return `packed_fusion_origins`, a Base64-encoded
+array indexed by numeric species ID. Each byte holds four two-bit values,
+lowest ID in the least significant bits. For obtainable fusions, 0 means
+an unspent route exists, 1 means reversal, 2 means player fusion and 3
+means either action works. Membership still comes from the ownership
+bitset. An absent index preserves the original obtainable status.
+
 The machine list identifies the TM or TR item that teaches each compatible
 move. The tutor list includes only moves supported by a currently available
 ordinary tutor or by the Fusion Tutor's regular or legendary catalog. It also
@@ -1244,20 +1268,41 @@ every second independently of correlated requests. Eight seconds without a
 matching heartbeat revokes the connection. Buffered input is read before the
 timeout check to avoid false timeouts after lengthy game-owned work.
 
+Play sets `IRONMON_TRACKER_LAUNCH=1` on the child game process. The first
+title scene consumes the flag once. Normal engine startup, compatibility
+checks, first-run language selection and missing sprite credits recovery still
+run. A lightweight Ironmon screen then waits for a tracker command, skipping
+the movie, animated title and native chooser. Back while disconnected or
+eight seconds without a ready session returns to the ordinary title. Direct
+launches and later visits to the title use the normal game flow. The launch
+flag grants no session or save permissions.
+
 `game_management` returns `protocol_version`, `state`, `menu_id`, and `slots`.
-The native main-menu chooser reports `main_menu`; the animated title loop
-awaiting player input reports `title_screen`. Both expose saves and accept run
-actions. Gameplay and startup dialogs report `gameplay`. Slots contain the game's actual names, `manual`,
+During boot, including any first-run prompts, `starting` has a null menu ID
+and no slots. The native chooser reports `main_menu`. Both the ordinary title
+awaiting input and Ironmon standby report `title_screen`. Only these two ready
+states expose saves and accept run actions. Once the first menu closes,
+`gameplay` covers play and transitions outside an open menu.
+Slots contain the game's actual names, `manual`,
 `occupied`, `ironmon`, `loadable`, SHA-256 `revision` (or `empty`), trainer,
 location, badge count, attempt number, and saved rules. Filesystem paths are
 never accepted from the client.
 
+After a successful manual Ironmon save the game sends a best-effort
+`save_preview` event to the verified tracker. Its payload is one slot in
+the same format as a menu entry, including the final file revision and any
+cached lead art. New run publishes once after the staged save has been
+validated, renamed and committed. Autosaves and failed saves emit no
+preview. The tracker can display a cached slot while the game boots.
+Continuing still requires the live menu ID and a matching current revision.
+
 `start_ironmon` requires current `menu_id`, manual `slot`, exact `revision`,
 explicit `overwrite: true` for occupied files, and `rules` containing only
-`wild_policy`, `trainer_policy`, and `unfusion_setting`. `continue_ironmon`
+`wild_policy`, `starter_policy`, `trainer_policy`, `unfusion_setting`, and the
+optional negotiated Doubles `run_format`. `continue_ironmon`
 uses the same menu/slot/revision checks, requires a valid Ironmon save, and
 includes autosaves. Both return `accepted` when queued. The response is flushed
-before unwinding the native chooser or title loop; the game checks again before action and
+before unwinding the chooser or title loop. The game checks again before action and
 reports creation/loading failures using its normal message UI.
 
 Handshake and `update_settings` carry `automatic_reset` (default true). This live

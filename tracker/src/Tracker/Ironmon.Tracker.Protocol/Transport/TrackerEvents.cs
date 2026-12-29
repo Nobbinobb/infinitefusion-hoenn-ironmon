@@ -41,6 +41,11 @@ public static class TrackerEvents
     public const string StartupPreparationProgress = "startup_preparation_progress";
 
     /// <summary>
+    /// Reports one committed manual save for the next tracker launch.
+    /// </summary>
+    public const string SavePreview = "save_preview";
+
+    /// <summary>
     /// Gets the metadata-only native rival fusion preparation event.
     /// </summary>
     public const string RivalFusionPrepare = "rival_fusion_prepare";
@@ -94,6 +99,11 @@ public static class TrackerEvents
     /// Gets the battle-start event.
     /// </summary>
     public const string BattleStarted = "battle_started";
+
+    /// <summary>
+    /// Gets the event for a change to an opposing trainer's party indicators.
+    /// </summary>
+    public const string TrainerPartiesChanged = "trainer_parties_changed";
 
     /// <summary>
     /// Gets the battle-end event.

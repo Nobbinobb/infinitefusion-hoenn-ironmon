@@ -26,8 +26,8 @@ Keep your earlier installation and backups if you want to revisit those runs.
    replacing them. If an application must close, it names it and waits; close
    that application to continue without downloading again.
 5. Open `Ironmon Tracker/Ironmon Tracker.exe` when installation finishes.
-   It starts the game automatically. Use the tracker's **Play** header action
-   from the game's title screen or main menu to create or continue an Ironmon run.
+   Choose **Play** to open the run menu and start the game. Use **New run** or
+   **Continue** in the tracker.
 
 Setup defaults to the newest stable release and its matching game revision.
 Expand **Ironmon version** on the first page to choose another
@@ -83,10 +83,14 @@ The archive installs `Data/Scripts/997_Ironmon`,
 
 ## Playing and sprite downloads
 
-The tracker must stay connected during Ironmon play. A lost connection pauses
-the game until it reconnects, preserving the attempt. **Settings > Game session >
-Start tracker minimized** keeps background services active. Ordinary non-Ironmon
-play remains available without the tracker.
+Open the tracker on its own for **Settings** or **Run history**. Choose **Play**
+to launch Infinite Fusion. Complete any first-run prompts in the game window.
+If a previous save appears in the tracker, you can choose **Continue** while
+the game starts. The tracker checks the current file before loading it.
+
+Keep the tracker connected during Ironmon play. A lost connection pauses the
+game until it reconnects, preserving the attempt. For ordinary non-Ironmon
+play, open Infinite Fusion directly.
 
 Leave the game's **Download data** option enabled for missing sprites. Initial
 lookups can take longer while sprite sheets download, and temporary download
@@ -134,7 +138,7 @@ Save your game and review the release notes in the tracker. In the standalone
 updater, review any replaceable local-file conflicts and choose **Install**.
 The updater downloads and verifies the files, then closes the game and tracker
 before applying them. Close the official launcher if prompted. After the update
-finishes, choose **Open Tracker** to return to the game.
+finishes, choose **Open Tracker**, then **Play** when you are ready.
 
 Ironmon scripts and tracker update together. A game-changing update requires the
 active Ironmon attempt to finish first; closing the game does not finish it.

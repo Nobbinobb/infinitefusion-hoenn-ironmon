@@ -1,0 +1,64 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+@if (TrainerParties is { Count: > 0 } || Enemies.Count == 0)
+{
+    int groups = TrainerParties is { Count: > 0 } ? TrainerParties.Count : 1;
+    <div class="enemy-footer party-strip" aria-hidden="@(TrainerParties is { Count: > 0 } ? null : "true")">
+        @for (int trainer = groups - 1; trainer >= 0; trainer--)
+        {
+            IReadOnlyList<TrainerPartyCondition> party = TrainerParties is { Count: > 0 } ? TrainerParties[trainer] : [];
+            int slots = Math.Max(PartyCapacity / groups, party.Count);
+            <div class="trainer-party" role="group" aria-label="@Text["Enemy.Party.Trainer", trainer + 1]">
+                @for (int slot = 0; slot < slots; slot++)
+                {
+                    TrainerPartyCondition? condition = slot < party.Count ? party[slot] : null;
+                    string label = Text["Enemy.Party.Slot", slot + 1, Text[GetConditionKey(condition)]];
+                    <span class="party-slot" data-condition="@condition" role="img" aria-label="@label" title="@label">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true">
+                            @if (condition is null)
+                            {
+                                <circle cx="12" cy="12" r="9.3" fill="#111631" stroke="#4e5e85" stroke-width="1.3" />
+                                <path d="M3.3 12H21" stroke="#334161" stroke-width="1.5" />
+                                <circle cx="12" cy="12" r="2.7" fill="#141b36" stroke="#415173" stroke-width="1.3" />
+                            }
+                            else
+                            {
+                                <circle cx="12" cy="12" r="10.65" fill="var(--shell-shadow)" />
+                                <path d="M1.5 12h19C19.5 18 9 23 3 16Z" fill="var(--shell-base)" />
+                                <path d="M1.5 12a10.5 10.5 0 0 1 21 0Z" fill="var(--cap-shadow)" />
+                                <path d="M1.5 12a10.5 10.5 0 0 1 18.2-7.1Q21 9 15 12Z" fill="var(--cap-base)" />
+                                <path d="M5.2 7.6a8.3 8.3 0 0 1 5-3.5" stroke="#fff" opacity=".57" stroke-width="1.7" />
+                                <path d="M1.2 12h21.6" stroke="var(--band)" stroke-width="2.5" />
+                                <circle cx="12" cy="12" r="10.5" stroke="var(--rim)" stroke-width=".8" />
+                                <circle cx="12" cy="12" r="4.25" fill="var(--button)" stroke="var(--button-rim)" stroke-width="2" />
+                                <circle cx="12" cy="12" r="1.7" fill="var(--button-center)" />
+                                @if (condition == TrainerPartyCondition.Defeated)
+                                {
+                                    <path d="M4.6 19.4 19.4 4.6" stroke="#1b2138" stroke-width="4" />
+                                    <path d="M4.6 19.4 19.4 4.6" stroke="#adb9cd" stroke-width="1.85" />
+                                }
+                            }
+                        </svg>
+                    </span>
+                }
+            </div>
+        }
+    </div>
+}
+else if (Enemies.Any(enemy => enemy.CatchChancePercent.HasValue))
+{
+    <div class="enemy-footer catch-strip">
+        @foreach (EnemyPokemonSnapshot enemy in Enemies)
+        {
+            <div @key="enemy.EnemyId" class="catch-chance" aria-current="@(SelectedEnemyId == enemy.EnemyId ? "true" : null)" title="@Text["Enemy.Card.CatchChanceFor", enemy.SpeciesName]">
+                @if (Enemies.Count > 1)
+                {
+                    <span class="catch-name">@enemy.SpeciesName</span>
+                }
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="Graphics/Items/POKEBALL.png" Size="24" Label="@Text["Enemy.Card.PokeBall"]" Interactive="false" />
+                <span class="@(Enemies.Count > 1 ? "tracker-sr-only" : null)">@Text["Enemy.Card.CatchChance"]</span>
+                <strong>@FormatCatchChance(enemy.CatchChancePercent)</strong>
+            </div>
+        }
+    </div>
+}

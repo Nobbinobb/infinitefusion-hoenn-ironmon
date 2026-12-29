@@ -33,11 +33,15 @@
                 {
                     <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" />@Text["Lookup.Obtainability.Obtainable"]</span>
                 }
+                @if (TransformationLegend is { } transformation)
+                {
+                    <PokemonObtainabilityMark Status="transformation" ShowLabel="true" IncludeIcon="true" />
+                }
                 @if (_matches.Any(match => match.ObtainabilityStatus == PokemonObtainabilityStatus.Unobtainable))
                 {
                     <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Unobtainable" />@Text["Lookup.Obtainability.Unobtainable"]</span>
                 }
-                @if (_matches.Any(match => match.PartnerOnly))
+                @if (_matches.Any(match => match.PartnerOnly && match.ObtainabilityStatus is not null))
                 {
                     <span><PokemonObtainabilityMark Status="PokemonObtainabilityStatus.Obtainable" PartnerOnly="true" />@Text["Lookup.Obtainability.PartnerOnly"]</span>
                 }

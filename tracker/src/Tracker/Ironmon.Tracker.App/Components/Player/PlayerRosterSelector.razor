@@ -4,7 +4,7 @@
 {
     <BattleSlotSelector TSlot="PlayerPokemonSnapshot" Slots="MembersInScreenOrder(roster)" Class="tracker-base-player-selector" Label="@Text["Player.Roster.Choose"]" SlotKey="member => member.MemberId" Selection="@SelectedMemberId" Selected="@SelectedMemberIdChanged">
         <Portrait Context="member">
-            <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Types="@member.Types" BaseStatTotal="@member.BaseStatTotal" Label="@member.SpeciesName" Size="44" FitVisibleBounds="true" />
+            <PokemonSprite GameRoot="@GameRoot" SpritePath="@member.SpritePath" Types="@member.Types" BaseStatTotal="@member.BaseStatTotal" Label="@member.SpeciesName" Size="34" FitVisibleBounds="true" />
         </Portrait>
         <Content Context="member">
             <span class="slot-number">@SlotNumber(roster, member)</span>

@@ -61,12 +61,6 @@ public sealed class TrackerWindowService
     }
 
     /// <summary>
-    /// Minimizes the window while connection services keep running.
-    /// </summary>
-    internal void Minimize()
-        => _presenter?.Minimize();
-
-    /// <summary>
     /// Restores the attached tracker window to display startup failures.
     /// </summary>
     internal void Show()

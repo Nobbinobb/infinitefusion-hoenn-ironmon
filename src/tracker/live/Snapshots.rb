@@ -139,12 +139,31 @@ module Ironmon
     return @tracker_battle_id
   end
 
-  def self.tracker_battle_snapshot
+  def self.tracker_battle_snapshot(parties = tracker_trainer_parties)
     return nil if !@tracker_battle_id
-    return {
+    snapshot = {
       "battle_id" => @tracker_battle_id,
       "selected_target_position" => @tracker_selected_target_position
     }
+    snapshot["trainer_parties"] = parties if parties
+    return snapshot
+  end
+
+  def self.tracker_trainer_parties
+    battle = @tracker_battle
+    return nil unless battle && battle.respond_to?(:trainerBattle?) && battle.trainerBattle?
+    party = battle.pbParty(1)
+    starts = battle.pbPartyStarts(1)
+    return starts.each_with_index.map do |start, index|
+      finish = starts[index + 1] || party.length
+      party[start...finish].filter_map do |pokemon|
+        next if !pokemon || pokemon.egg?
+        next "defeated" if pokemon.fainted?
+        next "damaged" if pokemon.hp < pokemon.totalhp || pokemon.status != :NONE
+        battler = @tracker_enemy_battlers&.each_value&.find { |b| b.pokemon.equal?(pokemon) }
+        tracker_player_confused?(battler) ? "damaged" : "healthy"
+      end
+    end
   end
 
   def self.tracker_active_types(pokemon, battler = nil)

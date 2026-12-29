@@ -12,7 +12,8 @@ public partial class App : Application
     private readonly TrackerWindowService _windowService;
     private readonly TrackerGameLauncher _gameLauncher;
     private readonly IAchievementNotificationOverlay? _achievementOverlay;
-    private readonly CancellationTokenSource _startupCancellation = new();
+    private bool _windowClosing;
+    private bool _launchAlertOpen;
 
     /// <summary>
     /// Initializes the tracker application.
@@ -22,7 +23,7 @@ public partial class App : Application
     /// <param name="text">The localized tracker text.</param>
     /// <param name="windowService">The native tracker-window coordinator.</param>
     /// <param name="compatibility">The background installation revalidation service.</param>
-    /// <param name="gameLauncher">The optional automatic game-start coordinator.</param>
+    /// <param name="gameLauncher">The Play coordinator reporting launch errors to the native window.</param>
     /// <param name="achievementOverlay">The application-owned desktop notification renderer, when available.</param>
     public App(TrackerConnectionService connectionService, TrackerGlobalShortcutService shortcutService, IStringLocalizer<TrackerResources> text, TrackerWindowService windowService, TrackerInstallationCompatibility compatibility, TrackerGameLauncher gameLauncher, IAchievementNotificationOverlay? achievementOverlay = null)
     {
@@ -65,69 +66,30 @@ public partial class App : Application
             MaximumHeight = TrackerApplicationConstants.WindowHeight
         };
         window.HandlerChanged += HandleWindowHandlerChanged;
-        window.Created += HandleWindowCreated;
+        _gameLauncher.LaunchFailed += HandleLaunchFailed;
         window.Destroying += HandleWindowDestroying;
         return window;
     }
 
     /// <summary>
-    /// Starts the game after the tracker window exists and reports a failure without closing the tracker.
+    /// Dispatches a failed Play attempt to the native tracker window.
     /// </summary>
-    /// <param name="sender">The newly created tracker window.</param>
-    /// <param name="args">The native window creation event.</param>
-    private async void HandleWindowCreated(object? sender, EventArgs args)
-    {
-        if (sender is not Window window)
-            return;
-
-        window.Created -= HandleWindowCreated;
-        if (TrackerStartupSettings.StartMinimized)
-            _windowService.Minimize();
-
-        string? errorKey = await _gameLauncher.StartAsync(_startupCancellation.Token);
-        if (errorKey is not null && !_startupCancellation.IsCancellationRequested)
-        {
-            _gameLauncher.ReportFailure();
-            _windowService.Show();
-            await ShowLaunchFailureAsync(window, errorKey, _startupCancellation.Token);
-        }
-    }
+    private void HandleLaunchFailed()
+        => MainThread.BeginInvokeOnMainThread(ShowLaunchFailure);
 
     /// <summary>
-    /// Attaches the native recovery dialog only once WinUI has connected the page to its visual tree.
+    /// Shows a single native recovery dialog while the owning window remains open.
     /// </summary>
-    /// <param name="window">The owning tracker window.</param>
-    /// <param name="errorKey">The localized game startup failure key.</param>
-    /// <param name="cancellation">Cancellation on window destruction.</param>
-    /// <returns>Completion after closing the alert or abandoning startup.</returns>
-    private async Task ShowLaunchFailureAsync(Window window, string errorKey, CancellationToken cancellation)
+    private async void ShowLaunchFailure()
     {
-        if (window.Page is not { } page)
-            return;
-
-        if (!page.IsLoaded)
+        if (_windowClosing || _launchAlertOpen || _gameLauncher.FailureKey is not { } errorKey
+            || Windows.FirstOrDefault()?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native
+            || native.Content?.XamlRoot is not { } root)
         {
-            TaskCompletionSource loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            EventHandler handler = (_, _) => loaded.TrySetResult();
-            page.Loaded += handler;
-            try
-            {
-                await loaded.Task.WaitAsync(cancellation);
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-            {
-                return;
-            }
-            finally
-            {
-                page.Loaded -= handler;
-            }
+            return;
         }
 
-        if (cancellation.IsCancellationRequested || window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native ||
-            native.Content?.XamlRoot is not { } root)
-            return;
-
+        _windowService.Show();
         LaunchFailureDialog alert = new()
         {
             XamlRoot = root,
@@ -137,7 +99,19 @@ public partial class App : Application
             CloseButtonText = _text[TrackerGameLauncher.CloseKey].Value
         };
         alert.Resources[_dialogMaxWidth] = 396d;
-        await alert.ShowAsync();
+        _launchAlertOpen = true;
+        try
+        {
+            await alert.ShowAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            System.Diagnostics.Debug.WriteLine(error);
+        }
+        finally
+        {
+            _launchAlertOpen = false;
+        }
     }
 
     /// <summary>
@@ -166,7 +140,9 @@ public partial class App : Application
     /// <param name="args">The window destruction event arguments.</param>
     private async void HandleWindowDestroying(object? sender, EventArgs args)
     {
-        _startupCancellation.Cancel();
+        _windowClosing = true;
+        _gameLauncher.LaunchFailed -= HandleLaunchFailed;
+        _gameLauncher.CancelPending();
         await _shortcutService.StopAsync();
         await _connectionService.StopAsync();
         if (_achievementOverlay is not null)
