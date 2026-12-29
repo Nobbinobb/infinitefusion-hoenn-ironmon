@@ -39,6 +39,9 @@ module Ironmon
       :VERDANTURF, :LAVARIDGE, :FALLARBOR, :FORTREE, :LILYCOVE,
       :MOSSDEEP, :SOOTOPOLIS, :EVERGRANDE, :PACIFIDLOG
     ].freeze
+    FUSION_ORIGIN_STATUSES = [
+      "obtainable", "reversal_only", "fusion_only", "transformation_required"
+    ].freeze
     ITEM_EVOLUTION_METHODS = [
       :HappinessHoldItem, :HoldItem, :HoldItemMale, :HoldItemFemale,
       :DayHoldItem, :NightHoldItem, :HoldItemHappiness,
@@ -77,6 +80,7 @@ module Ironmon
       @excluded_material_pair_offsets = []
       @tracker_obtainable_fusion_words = nil
       @tracker_partner_only_words = nil
+      @tracker_fusion_origins = nil
       @non_partner_species = {}
       @normal_evolution_options = {}
       @direct_fusion_costs = {}
@@ -238,6 +242,13 @@ module Ironmon
       if @tracker_partner_only_words
         result["partner_only_species_ids"] = result["obtainable_species_ids"].select do |value|
           partner_only_identity?(value.split(":", 2)[0].to_sym)
+        end
+      end
+      if @tracker_fusion_origins
+        result["obtainable_species_ids"].each do |value|
+          status = acquisition_status(value.split(":", 2)[0].to_sym)
+          next if status == "obtainable"
+          (result["#{status}_species_ids"] ||= []) << value
         end
       end
       result["target"] = target_snapshot(species) if species
@@ -427,11 +438,23 @@ module Ironmon
       elsif !partner_words.nil?
         raise TrackerLookupError.new("invalid_query", "A Singles result cannot contain a partner-only bitset.")
       end
+      origins = decode_fusion_origins(batch["packed_fusion_origins"], maximum_number)
       edges = decode_tracker_executable_edges(encoded_edges)
+      @tracker_fusion_origins = origins
       @tracker_partner_only_words = partner_words
       @tracker_executable_evolution_edges = edges
       @tracker_obtainable_fusion_words = words
       @obtainable_count = obtainable_count
+    end
+
+    def decode_fusion_origins(encoded, maximum_number)
+      return nil if encoded.nil?
+      size = (maximum_number >> 2) + 1
+      if encoded.is_a?(String) && encoded.bytesize == ((size + 2) / 3) * 4
+        bytes = encoded.unpack1("m0") rescue nil
+        return bytes if bytes && bytes.bytesize == size
+      end
+      raise TrackerLookupError.new("invalid_query", "The fusion route index is malformed.")
     end
 
     def decode_tracker_executable_edges(encoded)
@@ -535,9 +558,9 @@ module Ironmon
           "required_items" => plan ? stringify_counts(plan[:items]) : {}
         }
       end
-      if plan && !partner_origin_pending?(identity)
+      if plan && !acquisition_pending?(identity)
         return {
-          "status" => "obtainable",
+          "status" => acquisition_status(identity),
           "reason" => plan[:reason] == :combat_partner ?
             "Partner of #{Ironmon.tracker_search_species_name(plan[:bulk_witness][2])}." : plan[:reason],
           "path" => materialize_plan_path(plan),
@@ -555,7 +578,7 @@ module Ironmon
       if species.is_a?(GameData::FusedSpecies) &&
          tracker_fusion_obtainable_number?(species.id_number)
         return {
-          "status" => "obtainable",
+          "status" => acquisition_status(identity, species.id_number),
           "reason" => "The tracker proved a valid acquisition path.",
           "path" => [],
           "required_items" => {}
@@ -577,10 +600,12 @@ module Ironmon
     def passive_identity_status(identity, fusion_number = nil)
       raise_if_failed
       plans = @plans.key?(identity) ? @plans[identity] : nil
-      return "obtainable" if plans && !plans.empty? && !partner_origin_pending?(identity)
+      if plans && !plans.empty? && !acquisition_pending?(identity)
+        return acquisition_status(identity, fusion_number)
+      end
       return "calculating" if !@fusion_mapping_complete
       if fusion_number && tracker_fusion_obtainable_number?(fusion_number)
-        return "obtainable"
+        return acquisition_status(identity, fusion_number)
       end
       return "unobtainable"
     end
@@ -594,14 +619,27 @@ module Ironmon
 
     private
 
-    def partner_origin_pending?(identity)
-      return !@fusion_mapping_complete && @configuration && @configuration.doubles? &&
-        !(@non_partner_species && @non_partner_species[identity])
+    def acquisition_pending?(identity)
+      return false if @fusion_mapping_complete
+      return true if @configuration && @configuration.doubles? && !@non_partner_species[identity]
+      return !@direct_caught_fusions.key?(identity) if Ironmon.fusion_species_identity(identity)
+      return !@fusion_body_plans.key?(identity)
+    end
+
+    # An unspent path can survive outside the bounded list of shortest ownership proofs.
+    def acquisition_status(identity, number = nil)
+      return "obtainable" if !@tracker_fusion_origins || partner_only_identity?(identity, number)
+      if !number && !Ironmon.fusion_species_identity(identity)
+        return @fusion_body_plans.key?(identity) ? "obtainable" : "unfusion_only"
+      end
+      number ||= species_number(identity)
+      bits = @tracker_fusion_origins.getbyte(number >> 2)
+      return FUSION_ORIGIN_STATUSES[(bits >> ((number & 3) * 2)) & 3]
     end
 
     def obtainable_identity?(identity)
       plans = @plans.key?(identity) ? @plans[identity] : nil
-      return true if plans && !plans.empty? && !partner_origin_pending?(identity)
+      return true if plans && !plans.empty? && !acquisition_pending?(identity)
       species = GameData::Species.try_get(identity)
       return false if !species || !species.is_a?(GameData::FusedSpecies)
       return tracker_fusion_obtainable_number?(species.id_number)

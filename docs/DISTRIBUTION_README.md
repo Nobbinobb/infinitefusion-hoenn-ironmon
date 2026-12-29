@@ -21,12 +21,14 @@ the existing `Data` directory. Ironmon's main Ruby scripts are installed beneath
 `Data/Scripts/000_Ironmon_Guard.rb` and compatibility data under `Data/Ironmon`;
 copy the complete archive so these files stay together.
 
-Starting with version 0.8.10, the tracker is required while playing Ironmon.
-It starts the game automatically, manages run setup and save selection, and
-handles work moved out of the game's Ruby runtime to improve performance.
-Use the Play header action from the title screen or main menu to create or
-continue a run. Settings can start the tracker minimized while its background
-services remain active. A lost connection pauses Ironmon until reconnecting.
+Open **Ironmon Tracker** and choose **Play** to launch the game and open the
+run menu. If the tracker remembers a save, you can choose **Continue** while
+the game starts. The game checks the file before loading. Choose **New run**
+to set up a fresh attempt. You can open **Settings** or **Run history** from
+the start screen without launching the game.
+
+Keep the tracker open while playing Ironmon. A lost connection pauses the
+attempt until the tracker reconnects.
 
 Since version 0.8.8, Ironmon includes a standalone installer and signed updates
 inside the tracker.

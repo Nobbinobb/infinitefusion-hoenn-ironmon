@@ -3,6 +3,7 @@ using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.Components.Debug;
 using Ironmon.Tracker.App.Components.Lookup;
 using Ironmon.Tracker.App.Components.Lookup.Areas;
+using Ironmon.Tracker.App.Components.Lookup.Evolution;
 using Ironmon.Tracker.App.Components.Lookup.Research;
 using Ironmon.Tracker.App.Tests.Settings;
 using Ironmon.Tracker.Connection.Access;
@@ -56,6 +57,13 @@ public sealed partial class PokemonResearchTests
     private const string _closeMove = "CloseMove";
     private const string _selectTab = "SelectTab";
     private const string _normalType = "Normal";
+    private const string _steelType = "Steel";
+    private const string _grassType = "Grass";
+    private const string _groundType = "Ground";
+    private const string _lookupSpritePath = "portrait.png";
+    private const string _openSpriteDialog = "OpenDialog";
+    private const string _steelGroundScene = "src=\"scenery/ground-steel-pixel.webp\"";
+    private const string _grassGroundScene = "src=\"scenery/grass-ground-pixel.webp\"";
     private const string _movePrefix = "Move ";
     private const string _moveRow = "class=\"move-access-row ";
     private const string _wideNickname = "WWWWWWWWWWWWWWWW";
@@ -77,6 +85,14 @@ public sealed partial class PokemonResearchTests
     private const string _queryField = "_query";
     private const string _matchesField = "_matches";
     private const string _searchedField = "_searched";
+    private const string _fusionOutcomes = "_outcomes";
+    private const string _fusionTag = "class=\"research-fusion-tag\">Fusion</span>";
+    private const string _fusionId = "B80H79";
+    private const string _openFusionSearch = "OpenFusionSearch";
+    private const string _returnToOverview = "ReturnToOverviewAsync";
+    private const string _selectInformationPage = "SelectPageAsync";
+    private const string _foregroundField = "_calculating";
+    private const string _progressCapture = "lookup-priority-{0}.html";
     private const BindingFlags _instanceMembers = BindingFlags.Instance | BindingFlags.NonPublic;
 
     /// <summary>
@@ -106,6 +122,172 @@ public sealed partial class PokemonResearchTests
             Assert.Contains(_speciesName, html());
             Assert.Contains(_partnerName, html());
             return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Shows a single progress indicator while foreground calculation owns the lookup.
+    /// </summary>
+    /// <param name="total">The total pair count, or zero when it is still unknown.</param>
+    /// <returns>Completion when the initial and prioritized states have been checked.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    public async Task PriorityLookupShowsOneProgressIndicator(int total)
+    {
+        const string phase = "Calculating evolution paths";
+        const string priority = "Prioritize calculation";
+        TrackerObtainabilityProgressSnapshot progress = new(TrackerObtainabilityProgressStatus.Running, TrackerObtainabilityProgressScope.ActiveRun, phase, total / 2, total, 0, TimeSpan.FromSeconds(14), TimeSpan.Zero, null);
+        await RenderAsync<ActiveRunLookupPreparation>(new()
+        {
+            [nameof(ActiveRunLookupPreparation.Progress)] = progress
+        }, false, async (component, html) =>
+        {
+            Assert.Contains(priority, html());
+            typeof(ActiveRunLookupPreparation).GetField(_foregroundField, _instanceMembers)!.SetValue(component, true);
+            await InvokeAsync(component, _render);
+            string active = html();
+            Assert.DoesNotContain("<button", active);
+            Assert.Contains(phase, active);
+            Assert.Contains("0:14", active);
+            Assert.Equal(2, active.Split("<progress").Length);
+            Assert.Equal(total > 0, active.Contains("value=\"50\"", StringComparison.Ordinal));
+            Assert.Equal(total > 0, active.Contains("max=\"100\"", StringComparison.Ordinal));
+            if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+                await File.WriteAllTextAsync(Path.Combine(directory, string.Format(_progressCapture, total)), active);
+        });
+    }
+
+    /// <summary>
+    /// Marks only the fused match when two search results have identical visible names.
+    /// </summary>
+    /// <param name="total">The total number of results that determines the column count.</param>
+    /// <returns>Completion after checking both result labels.</returns>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(15)]
+    public async Task SearchDistinguishesNamesakesByFusionFlag(int total)
+    {
+        const string name = "Slowbro";
+        const string normalId = "SLOWBRO";
+        await RenderAsync<SpeciesResults>(new()
+        {
+            [nameof(SpeciesResults.Total)] = total,
+            [nameof(SpeciesResults.Matches)] = new PokemonSearchMatch[]
+            {
+                new() { SpeciesName = name, SpeciesId = normalId },
+                new() { SpeciesName = name, SpeciesId = _fusionId, Fusion = true }
+            }
+        }, false, (_, html) =>
+        {
+            string[] rows = html().Split("</button>");
+            Assert.DoesNotContain(_fusionTag, rows[0]);
+            Assert.Contains(_fusionTag, rows[1]);
+            Assert.Contains(name, rows[0]);
+            Assert.Contains(name, rows[1]);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Opens the main research portrait and checks the shared viewer uses both public types for its scenery.
+    /// </summary>
+    /// <param name="primaryType">The visible first type paired with Ground.</param>
+    /// <param name="expectedScene">The expected canonical landscape source in the enlarged viewer.</param>
+    /// <returns>Completion after opening the enlarged sprite and checking its rendered scene.</returns>
+    [Theory]
+    [InlineData(_steelType, _steelGroundScene)]
+    [InlineData(_grassType, _grassGroundScene)]
+    public async Task EnlargedLookupPortraitUsesBothPublicTypes(string primaryType, string expectedScene)
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllBytes(Path.Combine(root.FullName, _lookupSpritePath), [1, 2, 3]);
+            PokemonSprite? portrait = null;
+            await RenderAsync<PokemonLookupCard>(new()
+            {
+                [nameof(PokemonLookupCard.GameRoot)] = root.FullName,
+                [nameof(PokemonLookupCard.Pokemon)] = new PokemonLookupSnapshot
+                {
+                    Identity = new() { SpeciesId = _speciesId, SpeciesName = _speciesName, SpritePath = _lookupSpritePath, Types = [primaryType, _groundType] },
+                    Overview = new()
+                }
+            }, false, async (_, html) =>
+            {
+                Assert.NotNull(portrait);
+                Assert.True(portrait.Interactive);
+                Assert.DoesNotContain(expectedScene, html());
+                await InvokeAsync(portrait, _openSpriteDialog);
+                Assert.Contains(expectedScene, html());
+            }, created: component => portrait ??= component as PokemonSprite);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    /// <summary>
+    /// Checks that opening a graph node uses the destination's public types even when they differ from the root.
+    /// </summary>
+    /// <returns>Completion after the target sprite has been rendered and checked.</returns>
+    [Fact]
+    public async Task EvolutionPortraitUsesTargetTypes()
+    {
+        EvolutionTargetSnapshot target = new() { SpeciesId = _speciesId, SpeciesName = _speciesName, Types = [_groundType, _steelType] };
+        PokemonSprite? portrait = null;
+        await RenderAsync<EvolutionTargetButton>(new() { [nameof(EvolutionTargetButton.Target)] = target }, false, (_, _) =>
+        {
+            Assert.NotNull(portrait);
+            Assert.Equal(target.Types, portrait.Types);
+            return Task.CompletedTask;
+        }, created: component => portrait ??= component as PokemonSprite);
+    }
+
+    /// <summary>
+    /// Restores the same overview after a completed search whether the breadcrumb or tab is used.
+    /// </summary>
+    /// <param name="useTab">Whether to select the already active Overview tab.</param>
+    /// <returns>Completion after checking the restored species details.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeavingFusionResultsRestoresSpeciesOverview(bool useTab)
+    {
+        PokemonLookupSupplementalData? overview = null;
+        IronmonFusionSearch? picker = null;
+        await RenderAsync<PokemonLookupCard>(new()
+        {
+            [nameof(PokemonLookupCard.Pokemon)] = PartnerOverview(_speciesId, _speciesName, _partnerId, _partnerName)
+        }, false, async (card, html) =>
+        {
+            string initial = html();
+            Assert.Contains("Find a fusion", initial);
+            await InvokeAsync(overview!, _openFusionSearch);
+            FusionOutcomeSnapshot[] outcomes = [new()
+            {
+                Body = new() { SpeciesId = _speciesId, SpeciesName = _speciesName, Label = "Body material" },
+                Head = new() { SpeciesId = _partnerId, SpeciesName = _partnerName, Label = "Head material" },
+                Result = new() { SpeciesId = _fusionId, SpeciesName = "Test fusion", Label = "Ironmon result" }
+            }];
+            typeof(IronmonFusionSearch).GetField(_fusionOutcomes, _instanceMembers)!.SetValue(picker, outcomes);
+            await InvokeAsync(picker!, _render);
+            Assert.Contains("Test fusion", html());
+            if (useTab)
+            {
+                await InvokeAsync(card, _selectInformationPage, PokemonInformationPage.Overview);
+            }
+            else
+            {
+                await InvokeAsync(overview!, _returnToOverview);
+            }
+
+            Assert.Equal(initial, html());
+        }, created: component =>
+        {
+            overview ??= component as PokemonLookupSupplementalData;
+            picker ??= component as IronmonFusionSearch;
         });
     }
 
@@ -581,7 +763,7 @@ public sealed partial class PokemonResearchTests
     }
 
     /// <summary>
-    /// Renders real components with an isolated request client that cannot contact a game.
+    /// Renders real components and the shared sprite viewer with an isolated request client that cannot contact a game.
     /// </summary>
     /// <typeparam name="T">The component under test.</typeparam>
     /// <param name="parameters">The component inputs.</param>
@@ -622,7 +804,8 @@ public sealed partial class PokemonResearchTests
             await renderer.Dispatcher.InvokeAsync(async () =>
             {
                 var view = await renderer.RenderComponentAsync<T>(ParameterView.FromDictionary(parameters));
-                await check(activator.Component!, view.ToHtmlString);
+                var viewer = await renderer.RenderComponentAsync<PokemonSpriteDialogHost>();
+                await check(activator.Component!, () => view.ToHtmlString() + viewer.ToHtmlString());
             });
         }
         finally

@@ -1,0 +1,58 @@
+@using Ironmon.Tracker.App.Components.Common.Sprites
+
+@if (_entries.Count > 0)
+{
+    EvolutionTargetSnapshot entry = _entries[_index];
+    string methods = string.Join(", ", entry.EffectiveMethods);
+    <section class="evolution-predecessor" aria-label="@Text["Lookup.Card.PreviousEvolutions"]" aria-busy="@(_loading ? "true" : "false")">
+        <button type="button" class="predecessor-open" disabled="@(!CanOpen)" @onclick="OpenAsync">
+            @if (entry.SpritePath is not null)
+            {
+                <PokemonSprite GameRoot="@GameRoot" SpritePath="@entry.SpritePath" Label="@entry.SpeciesName" Size="46" FitVisibleBounds="true" Interactive="false" />
+            }
+            <span class="predecessor-copy" aria-live="polite">
+                <small>
+                    @Text["Prism.Research.From"]
+                    @if (entry.ComponentSide != EvolutionCandidateSide.Normal)
+                    {
+                        <text> · </text><span data-side="@entry.ComponentSide">@Text[entry.ComponentSide == EvolutionCandidateSide.Head ? "Common.BaseStats.Head" : "Common.BaseStats.Body"]</span>
+                    }
+                </small>
+                <strong title="@entry.SpeciesName">@entry.SpeciesName</strong>
+            </span>
+            <span class="predecessor-method" title="@methods">@methods</span>
+            @if (CanOpen)
+            {
+                <UiIcon Kind="UiIconKind.ArrowUpRight" />
+            }
+        </button>
+        @if (_entries.Count > 1 || _nextOffset is not null)
+        {
+            <button type="button" disabled="@(_loading || _index == 0)" aria-label="@Text["Lookup.Search.Previous"]" @onclick="() => _index--"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+            <span>@(_index + 1)/@_entries.Count@(_nextOffset.HasValue ? "+" : "")</span>
+            <button type="button" disabled="@(_loading || _index + 1 == _entries.Count && _nextOffset is null)" aria-label="@Text["Lookup.Search.Next"]" @onclick="NextAsync"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+        }
+    </section>
+}
+else if (_loading)
+{
+    <p class="lookup-message" role="status">@Text["Lookup.Graph.LoadingPredecessors", 0]</p>
+}
+else if (_manual && _error is null)
+{
+    @if (_nextOffset.HasValue)
+    {
+        <button type="button" class="tracker-base-button predecessor-search" @onclick="LoadNextPageAsync"><UiIcon Kind="UiIconKind.Search" />@Text["Lookup.Card.PreviousEvolutions"]</button>
+    }
+    else
+    {
+        <p class="lookup-message" role="status">@Text["Lookup.Card.PreviousEvolutions"] · @Text["Lookup.Card.None"]</p>
+    }
+}
+@if (_error is not null)
+{
+    <div class="evolution-candidate-status">
+        <p class="lookup-error" role="alert">@_error</p>
+        <button type="button" disabled="@_loading" @onclick="LoadNextPageAsync">@Text["Lookup.Graph.Retry"]</button>
+    </div>
+}

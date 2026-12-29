@@ -8,6 +8,7 @@ namespace Ironmon.Tracker.App.Components.Lookup.Areas;
 public partial class AreaLookupExplorer
 {
     private const int _encounterPageSize = 7;
+    private const int _archiveFusionPageSize = 6;
     private const string _fusionListSuffix = ":fusions";
     private const string _controlRequest = "encounter-controls";
     private readonly HashSet<string> _fusionLists = [];
@@ -66,6 +67,16 @@ public partial class AreaLookupExplorer
         => environment is null ? null : _details.GetValueOrDefault(GetDetailKey(area))?.EncounterEnvironments.FirstOrDefault(item => item.Key == environment)?.SlotCount;
 
     /// <summary>
+    /// Leaves room for the second source line on archive fusion pages, including mixed-only environments.
+    /// </summary>
+    /// <param name="archive">Whether Run History is showing its extra navigation tabs.</param>
+    /// <param name="fusionList">Whether the separate chance fusion list was selected.</param>
+    /// <param name="slots">The number of authored slots, zero for mixed pairs, or null for a legacy list.</param>
+    /// <returns>The number of collapsed encounter rows per page.</returns>
+    internal static int EncounterPageSize(bool archive, bool fusionList, int? slots)
+        => archive && (fusionList || slots == 0) ? _archiveFusionPageSize : _encounterPageSize;
+
+    /// <summary>
     /// Calculates an offset and limit without crossing a list boundary.
     /// </summary>
     /// <param name="area">The logical area.</param>
@@ -77,14 +88,15 @@ public partial class AreaLookupExplorer
         if (environment is null)
             return (0, _pageSize);
 
-        int offset = (requestedPage ?? GetDetailPagination(area, environment).PageIndex) * _encounterPageSize;
+        PaginationState pagination = GetDetailPagination(area, environment);
+        int offset = (requestedPage ?? pagination.PageIndex) * pagination.PageSize;
         if (SlotBoundary(area, environment) is not int slots || slots == 0)
-            return (offset, _encounterPageSize);
+            return (offset, pagination.PageSize);
 
         if (_fusionLists.Contains(GetEnvironmentKey(area, environment)))
-            return (offset + slots, _encounterPageSize);
+            return (offset + slots, pagination.PageSize);
 
-        return (offset, Math.Clamp(slots - offset, 1, _encounterPageSize));
+        return (offset, Math.Clamp(slots - offset, 1, pagination.PageSize));
     }
 
     /// <summary>
@@ -189,9 +201,12 @@ public partial class AreaLookupExplorer
                 _controls = state;
                 if (change?.Action is EncounterAction.Time or EncounterAction.Weather
                     && state.ConditionOffset is >= 0 and int offset && offset < EncounterListCount(page)
-                    && page.Encounters.Count > 0 && GetDetailPagination(page.AreaId, environment).PageIndex != offset / _encounterPageSize)
+                    && page.Encounters.Count > 0)
                 {
-                    await LoadAreaDetailsAsync(page.AreaId, false, environment, offset / _encounterPageSize);
+                    PaginationState pagination = GetDetailPagination(page.AreaId, environment);
+                    int targetPage = offset / pagination.PageSize;
+                    if (pagination.PageIndex != targetPage)
+                        await LoadAreaDetailsAsync(page.AreaId, false, environment, targetPage);
                 }
             }
         }

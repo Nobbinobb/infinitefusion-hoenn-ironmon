@@ -93,12 +93,14 @@ module Ironmon
     @tracker_battle_command = nil
     @tracker_player_target_selection_active = false
     @tracker_selected_target_position = nil
-    tracker_connection.send_event("battle_started", tracker_battle_snapshot)
+    @tracker_trainer_parties = tracker_trainer_parties
+    tracker_connection.send_event("battle_started", tracker_battle_snapshot(@tracker_trainer_parties))
   end
 
   def self.end_tracker_battle
     return if !@tracker_battle_id
-    tracker_connection.send_event("battle_ended", tracker_battle_snapshot)
+    tracker_connection.send_event("battle_ended", tracker_battle_snapshot(nil))
+    @tracker_trainer_parties = nil
     @tracker_battle = nil
     @tracker_battle_id = nil
     @tracker_player_battler = nil
@@ -232,6 +234,11 @@ module Ironmon
     now = tracker_uptime_seconds
     return if @tracker_next_enemy_state_at && now < @tracker_next_enemy_state_at
     @tracker_next_enemy_state_at = now + TRACKER_STATE_INTERVAL_SECONDS
+    parties = tracker_trainer_parties
+    if parties && parties != @tracker_trainer_parties
+      @tracker_trainer_parties = parties
+      tracker_connection.send_event("trainer_parties_changed", tracker_battle_snapshot(parties))
+    end
     @tracker_enemy_battlers.each do |position, battler|
       unless tracker_visible_enemy?(battler)
         tracker_connection.send_event("enemy_left_field", {

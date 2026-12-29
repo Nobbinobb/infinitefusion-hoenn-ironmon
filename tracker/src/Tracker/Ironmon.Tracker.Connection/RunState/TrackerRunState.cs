@@ -72,6 +72,18 @@ public sealed class TrackerRunState
     }
 
     /// <summary>
+    /// Refreshes the party indicators without resetting the active battlers or move menu.
+    /// </summary>
+    /// <param name="battle">The current battle with its updated trainer parties.</param>
+    internal void UpdateTrainerParties(BattleSnapshot battle)
+    {
+        ArgumentNullException.ThrowIfNull(battle);
+        TrackerRunStateSnapshot current = Snapshot;
+        if (battle.BattleId == current.Battle?.BattleId)
+            Publish(battle, current.Player, current.Enemies, current.MoveMenuPokemonId, current.StarterSelection);
+    }
+
+    /// <summary>
     /// Ends the active battle while preserving the last initialized player Pokemon.
     /// </summary>
     internal void EndBattle()
@@ -147,7 +159,7 @@ public sealed class TrackerRunState
         if (current is null)
             return;
 
-        BattleSnapshot battle = new() { BattleId = current.BattleId, SelectedTargetPosition = payload.Position };
+        BattleSnapshot battle = new() { BattleId = current.BattleId, SelectedTargetPosition = payload.Position, TrainerParties = current.TrainerParties };
         Publish(battle, Snapshot.Player, Snapshot.Enemies, Snapshot.MoveMenuPokemonId, Snapshot.StarterSelection);
     }
 

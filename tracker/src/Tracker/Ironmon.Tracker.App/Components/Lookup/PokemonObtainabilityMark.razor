@@ -1,14 +1,12 @@
 @if (Status is not null)
 {
-    @if (ShowLabel)
+    @if (ShowLabel && IncludeIcon)
     {
-        <span class="@CssClass" title="@Label">
-            @if (IncludeIcon)
-            {
-                <span aria-hidden="true">@Icon</span>
-            }
-            @Label
-        </span>
+        <span><span class="@CssClass" aria-hidden="true">@Icon</span>@Label</span>
+    }
+    else if (ShowLabel)
+    {
+        <span class="@CssClass" title="@Label">@Label</span>
     }
     else
     {

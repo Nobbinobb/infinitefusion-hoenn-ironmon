@@ -180,7 +180,7 @@
                 <EncounterBattleSet @key="observation.Member.SpeciesId" Pokemon="observation.Member" ObservedRunId="@RunId">
                     <ObservedHeader Context="highestLevel">
                         <header class="encounter-observed-header">
-                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@observation.Member.SpritePath" Label="@observation.Member.Name" Size="136" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
+                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@observation.Member.SpritePath" SpeciesId="@observation.Member.SpeciesId" Label="@observation.Member.Name" Size="136" FitVisibleBounds="true" CssClass="tracker-base-lookup-sprite" />
                             <div>
                                 <small>@Text["Lookup.Live.Observed"]</small>
                                 <h2>@observation.Member.Name</h2>

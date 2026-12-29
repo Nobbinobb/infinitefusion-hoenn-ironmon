@@ -870,6 +870,30 @@
   <data name="Enemy.Card.PokeBall" xml:space="preserve">
     <value>Poké Ball</value>
   </data>
+  <data name="Enemy.Card.CatchChance" xml:space="preserve">
+    <value>Poké Ball catch chance</value>
+  </data>
+  <data name="Enemy.Card.CatchChanceFor" xml:space="preserve">
+    <value>Poké Ball catch chance for {0}</value>
+  </data>
+  <data name="Enemy.Party.Trainer" xml:space="preserve">
+    <value>Trainer {0}</value>
+  </data>
+  <data name="Enemy.Party.Slot" xml:space="preserve">
+    <value>Slot {0} · {1}</value>
+  </data>
+  <data name="Enemy.Party.Healthy" xml:space="preserve">
+    <value>Healthy</value>
+  </data>
+  <data name="Enemy.Party.Damaged" xml:space="preserve">
+    <value>HP lost or status</value>
+  </data>
+  <data name="Enemy.Party.Defeated" xml:space="preserve">
+    <value>Defeated</value>
+  </data>
+  <data name="Enemy.Party.Empty" xml:space="preserve">
+    <value>Empty</value>
+  </data>
   <data name="Enemy.Card.StatusHidden" xml:space="preserve">
     <value>Status hidden</value>
   </data>
@@ -1434,9 +1458,8 @@
   <data name="Lookup.Live.Automatic" xml:space="preserve"><value>Starts automatically after your first rival victory.</value></data>
   <data name="Lookup.Live.Observed" xml:space="preserve"><value>Observed species</value></data>
   <data name="Lookup.Live.PrepareBackground" xml:space="preserve"><value>You can keep playing or give Lookup priority while this tab is open.</value></data>
-  <data name="Lookup.Live.PrepareCalculating" xml:space="preserve"><value>Preparing lookup data. The lookup tabs will appear automatically when everything is ready.</value></data>
+  <data name="Lookup.Live.PrepareCalculating" xml:space="preserve"><value>Lookup has priority while this tab is open. Results will appear automatically.</value></data>
   <data name="Lookup.Live.PrepareButton" xml:space="preserve"><value>Calculate lookup data</value></data>
-  <data name="Lookup.Live.PrepareBusyButton" xml:space="preserve"><value>Calculating…</value></data>
   <data name="Lookup.Live.PrepareRetry" xml:space="preserve"><value>Retry calculation</value></data>
   <data name="Lookup.Live.Sections" xml:space="preserve"><value>Active run lookup sections</value></data>
   <data name="Lookup.Live.NoActiveRun" xml:space="preserve"><value>No active run</value></data>
@@ -1724,6 +1747,10 @@
   <data name="Lookup.Graph.ShowOnlyObtainableHint" xml:space="preserve"><value>Arrows show executable evolution routes. Select the green filter icon to hide evolution-unreachable Pokémon.</value></data>
   <data name="Lookup.Graph.ShowAllPossibleHint" xml:space="preserve"><value>Arrows show executable evolution routes. Select the green filter icon to restore the original unfiltered graph.</value></data>
   <data name="Lookup.Obtainability.Obtainable" xml:space="preserve"><value>Obtainable</value></data>
+  <data name="Lookup.Obtainability.UnfusionOnly" xml:space="preserve"><value>Unfusion only</value></data>
+  <data name="Lookup.Obtainability.ReversalOnly" xml:space="preserve"><value>Reversal only</value></data>
+  <data name="Lookup.Obtainability.FusionOnly" xml:space="preserve"><value>Fusion only</value></data>
+  <data name="Lookup.Obtainability.TransformationRequired" xml:space="preserve"><value>Transformation required</value></data>
   <data name="Lookup.Obtainability.Unobtainable" xml:space="preserve"><value>Not obtainable</value></data>
   <data name="Lookup.Obtainability.Calculating" xml:space="preserve"><value>Calculating</value></data>
   <data name="Lookup.Obtainability.Checking" xml:space="preserve"><value>Checking…</value></data>
@@ -2358,12 +2385,10 @@
     <value>Review recovery</value>
   </data>
   <data name="Settings.Startup.Group" xml:space="preserve"><value>Startup</value></data>
-  <data name="Settings.Startup.AutoStartGame" xml:space="preserve"><value>Start game with tracker</value></data>
-  <data name="Settings.Startup.AutoStartGameDescription" xml:space="preserve"><value>Automatically open Infinite Fusion when you next start the tracker. An already running game stays open.</value></data>
-  <data name="Startup.GameLaunch.ErrorTitle" xml:space="preserve"><value>Game could not start automatically</value></data>
+  <data name="Startup.GameLaunch.ErrorTitle" xml:space="preserve"><value>Could not start Infinite Fusion</value></data>
   <data name="Startup.GameLaunch.Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Startup.GameLaunch.Failed" xml:space="preserve"><value>Start Infinite Fusion manually from its installation folder.</value></data>
-  <data name="Startup.GameLaunch.InstallationNotReady" xml:space="preserve"><value>The game installation requires an update or recovery before it can start automatically. Open Check for updates in Settings to review the installation.</value></data>
+  <data name="Startup.GameLaunch.Failed" xml:space="preserve"><value>Try again or open Infinite Fusion manually from its installation folder.</value></data>
+  <data name="Startup.GameLaunch.InstallationNotReady" xml:space="preserve"><value>The game installation requires an update or recovery. Open Check for updates in Settings to review the installation.</value></data>
   <data name="Updates.AdvancedVersions" xml:space="preserve">
     <value>Advanced: Ironmon version</value>
   </data>
@@ -2690,8 +2715,6 @@
   <data name="Prism.Switch.EnforceBstLimit" xml:space="preserve"><value>Enforce BST limit</value></data>
   <data name="Prism.Help.EnforceBstLimit" xml:space="preserve"><value>Apply the maximum starter BST from General. Turning this off keeps the saved value. A value of 0 or an empty field always means no limit.</value></data>
   <data name="Prism.Group.Session" xml:space="preserve"><value>Game session</value></data>
-  <data name="Prism.Switch.StartMinimized" xml:space="preserve"><value>Start tracker minimized</value></data>
-  <data name="Prism.Help.StartMinimized" xml:space="preserve"><value>Open the tracker minimized while its background services stay active. The game always starts with the tracker.</value></data>
   <data name="Prism.Switch.AutomaticReset" xml:space="preserve"><value>Automatic reset after a loss</value></data>
   <data name="Prism.Help.AutomaticReset" xml:space="preserve"><value>Automatically return to starter selection with a fresh seed after losing. This applies immediately and does not change saved run rules or shared seeds.</value></data>
   <data name="Prism.Lookup.Menu" xml:space="preserve"><value>Main menu</value></data>
@@ -2791,6 +2814,13 @@
   <data name="Prism.SaveProfile" xml:space="preserve"><value>Save profile</value></data>
   <data name="Prism.Available" xml:space="preserve"><value>{0:N0} Pokémon available</value></data>
   <data name="Prism.Saved" xml:space="preserve"><value>Last played</value></data>
+  <data name="Prism.CachedSave" xml:space="preserve"><value>Last known save</value></data>
+  <data name="Prism.WaitingForFile" xml:space="preserve"><value>Waiting to load {0}…</value></data>
+  <data name="Prism.StartupHint" xml:space="preserve"><value>Your saves will appear once the game has checked them. You can set up a new run now.</value></data>
+  <data name="Prism.SlowStartup" xml:space="preserve"><value>Check the game window for any startup prompts. Your files will refresh when it’s ready.</value></data>
+  <data name="Prism.LiveFileHint" xml:space="preserve"><value>Choose a file once the game has checked your saves.</value></data>
+  <data name="Prism.GameUnavailable" xml:space="preserve"><value>Game unavailable</value></data>
+  <data name="Prism.RetryLaunch" xml:space="preserve"><value>Retry game launch</value></data>
   <data name="Prism.SelectionChanged" xml:space="preserve"><value>This file changed. Review it again before continuing.</value></data>
   <data name="Prism.Unavailable" xml:space="preserve"><value>This file is unavailable.</value></data>
   <data name="Prism.NextStep" xml:space="preserve"><value>Next</value></data>
@@ -2879,6 +2909,53 @@
   <data name="Encounter.Condition.fog" xml:space="preserve"><value>Fog</value></data>
   <data name="Encounter.Condition.storm" xml:space="preserve"><value>Storm</value></data>
   <data name="Encounter.Condition.snow" xml:space="preserve"><value>Snow</value></data>
+  <data name="Encounter.SourceSlot" xml:space="preserve"><value>#{0}</value></data>
+  <data name="Encounter.SourcePair" xml:space="preserve"><value>{0} + {1}</value></data>
+  <data name="Encounter.OrderedSourcePair" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="Encounter.Table.Land" xml:space="preserve"><value>Grass</value></data>
+  <data name="Encounter.Table.Land1" xml:space="preserve"><value>Grass 1</value></data>
+  <data name="Encounter.Table.Land2" xml:space="preserve"><value>Grass 2</value></data>
+  <data name="Encounter.Table.Land3" xml:space="preserve"><value>Grass 3</value></data>
+  <data name="Encounter.Table.Land4" xml:space="preserve"><value>Grass 4</value></data>
+  <data name="Encounter.Table.Puddle" xml:space="preserve"><value>Puddle</value></data>
+  <data name="Encounter.Table.Cave" xml:space="preserve"><value>Cave</value></data>
+  <data name="Encounter.Table.Water" xml:space="preserve"><value>Water</value></data>
+  <data name="Encounter.Table.OldRod" xml:space="preserve"><value>Old Rod</value></data>
+  <data name="Encounter.Table.GoodRod" xml:space="preserve"><value>Good Rod</value></data>
+  <data name="Encounter.Table.SuperRod" xml:space="preserve"><value>Super Rod</value></data>
+  <data name="Encounter.Table.RockSmash" xml:space="preserve"><value>Rock Smash</value></data>
+  <data name="Encounter.Table.HeadbuttLow" xml:space="preserve"><value>Headbutt (low)</value></data>
+  <data name="Encounter.Table.HeadbuttHigh" xml:space="preserve"><value>Headbutt (high)</value></data>
+  <data name="Encounter.Table.BugContest" xml:space="preserve"><value>Bug Contest</value></data>
+  <data name="Encounter.Table.TallGrass" xml:space="preserve"><value>Tall grass</value></data>
+  <data name="Encounter.Table.TallGrassNight" xml:space="preserve"><value>Tall grass at night</value></data>
+  <data name="Encounter.Table.LandMorning" xml:space="preserve"><value>Morning grass</value></data>
+  <data name="Encounter.Table.LandDay" xml:space="preserve"><value>Daytime grass</value></data>
+  <data name="Encounter.Table.LandAfternoon" xml:space="preserve"><value>Afternoon grass</value></data>
+  <data name="Encounter.Table.LandEvening" xml:space="preserve"><value>Evening grass</value></data>
+  <data name="Encounter.Table.LandNight" xml:space="preserve"><value>Night grass</value></data>
+  <data name="Encounter.Table.CaveMorning" xml:space="preserve"><value>Morning cave</value></data>
+  <data name="Encounter.Table.CaveDay" xml:space="preserve"><value>Daytime cave</value></data>
+  <data name="Encounter.Table.CaveAfternoon" xml:space="preserve"><value>Afternoon cave</value></data>
+  <data name="Encounter.Table.CaveEvening" xml:space="preserve"><value>Evening cave</value></data>
+  <data name="Encounter.Table.CaveNight" xml:space="preserve"><value>Night cave</value></data>
+  <data name="Encounter.Table.WaterMorning" xml:space="preserve"><value>Morning water</value></data>
+  <data name="Encounter.Table.WaterDay" xml:space="preserve"><value>Daytime water</value></data>
+  <data name="Encounter.Table.WaterAfternoon" xml:space="preserve"><value>Afternoon water</value></data>
+  <data name="Encounter.Table.WaterEvening" xml:space="preserve"><value>Evening water</value></data>
+  <data name="Encounter.Table.WaterNight" xml:space="preserve"><value>Night water</value></data>
+  <data name="Encounter.Table.LandRain" xml:space="preserve"><value>Grass · Rain</value></data>
+  <data name="Encounter.Table.LandSunny" xml:space="preserve"><value>Grass · Sunny</value></data>
+  <data name="Encounter.Table.LandWind" xml:space="preserve"><value>Grass · Wind</value></data>
+  <data name="Encounter.Table.LandFog" xml:space="preserve"><value>Grass · Fog</value></data>
+  <data name="Encounter.Table.LandStorm" xml:space="preserve"><value>Grass · Storm</value></data>
+  <data name="Encounter.Table.LandSnow" xml:space="preserve"><value>Grass · Snow</value></data>
+  <data name="Encounter.Table.WaterRain" xml:space="preserve"><value>Water · Rain</value></data>
+  <data name="Encounter.Table.WaterSunny" xml:space="preserve"><value>Water · Sunny</value></data>
+  <data name="Encounter.Table.WaterWind" xml:space="preserve"><value>Water · Wind</value></data>
+  <data name="Encounter.Table.WaterFog" xml:space="preserve"><value>Water · Fog</value></data>
+  <data name="Encounter.Table.WaterStorm" xml:space="preserve"><value>Water · Storm</value></data>
+  <data name="Encounter.Table.WaterSnow" xml:space="preserve"><value>Water · Snow</value></data>
   <data name="Prism.History.Title" xml:space="preserve"><value>Run history</value></data>
   <data name="Prism.History.Team" xml:space="preserve"><value>Pokémon used in this run</value></data>
   <data name="Prism.History.Slot" xml:space="preserve"><value>Slot {0}</value></data>
@@ -3123,12 +3200,10 @@
   <data name="Prism.ReturnToTracker" xml:space="preserve"><value>Return to tracker</value></data>
   <data name="Prism.ChangesSending" xml:space="preserve"><value>Saved here. Waiting for the game to confirm.</value></data>
   <data name="Prism.ChangesApplied" xml:space="preserve"><value>Saved and applied in the game.</value></data>
-  <data name="Prism.MinimizeLaunch" xml:space="preserve"><value>Saved. Applies on the next tracker launch.</value></data>
   <data name="Prism.MoveProgressNext" xml:space="preserve"><value>{0}/{1} · Next Lv. {2}</value></data>
   <data name="Prism.MoveProgressComplete" xml:space="preserve"><value>{0}/{1} · Complete</value></data>
   <data name="Prism.MoveProgress" xml:space="preserve"><value>{0}/{1}</value></data>
-  <data name="Prism.Connect" xml:space="preserve"><value>Connect the game</value></data>
-  <data name="Prism.ConnectHint" xml:space="preserve"><value>Open Infinite Fusion. This menu will update when the game connects.</value></data>
+  <data name="Startup.GameLaunch.PlayHint" xml:space="preserve"><value>Choose Play to start Infinite Fusion.</value></data>
   <data name="Prism.ProfileTitle" xml:space="preserve"><value>Save rules as a profile</value></data>
   <data name="Prism.ProfileHint" xml:space="preserve"><value>Reuse these rules in future runs. Existing saves stay unchanged.</value></data>
   <data name="Prism.ProfileEmpty" xml:space="preserve"><value>Enter a name to save this profile.</value></data>
@@ -3208,7 +3283,6 @@
   <data name="Prism.Update.Today" xml:space="preserve"><value>Last checked today at {0}</value></data>
   <data name="Prism.Update.CheckFailed" xml:space="preserve"><value>Can’t reach the update service</value></data>
   <data name="Prism.Research.Related" xml:space="preserve"><value>Related Pokémon</value></data>
-  <data name="Prism.Research.FusionsWith" xml:space="preserve"><value>Fusions with {0}</value></data>
   <data name="Prism.Am.Replaced" xml:space="preserve"><value>Replaced</value></data>
   <data name="Prism.Research.Level" xml:space="preserve"><value>Level</value></data>
   <data name="Prism.Research.Gender" xml:space="preserve"><value>Gender</value></data>
@@ -3253,4 +3327,7 @@
   <data name="Prism.Research.HiddenSlots" xml:space="preserve"><value>Hidden slots</value></data>
   <data name="Prism.Research.WildSlot" xml:space="preserve"><value>Wild slot</value></data>
   <data name="Prism.Research.ChanceFusion" xml:space="preserve"><value>Chance fusion</value></data>
+  <data name="Encounter.LockedUnseen" xml:space="preserve"><value>Encounter this slot or pair in this run to unlock changes.</value></data>
+  <data name="Encounter.LockedBase" xml:space="preserve"><value>Unban the first slot to edit this pair.</value></data>
+  <data name="Encounter.LockedOther" xml:space="preserve"><value>Changes are unavailable for this encounter.</value></data>
 </root>

@@ -4,7 +4,28 @@ This Windows x64 test release brings a redesigned tracker and Setup to
 Pokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1). We may replace the
 downloads during testing without changing the displayed version.
 
+**Already running 0.12.0?** Back up your saves, close the game and tracker,
+then [download the current Setup](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/download/v0.12.0/Ironmon-Setup-win-x64.exe).
+Choose your existing game folder, expand **Ironmon version**, select
+**0.12.0 (Test release)** again and review the changes. Setup keeps your
+package type. The tracker only offers updates with a higher display version.
+
 ## Changes in this test build
+
+- Open the tracker to browse **Run history**, **Achievements** or **Settings**
+  with the game closed. Choose **Play** to launch the game and open the run
+  menu. Tracker launches skip the intro after any first-run prompts.
+- Choose **Continue** as soon as your saved run appears, or set up rules
+  for a **New run** while the game starts. Before loading a save, the
+  tracker checks that the file still matches the preview you selected.
+- Trainer battles show which party slots are healthy, damaged or defeated
+  without revealing the identities of Pokémon waiting to enter battle.
+- In **Lookup**, amber marks explain when getting a Pokémon requires
+  fusion, reversal or unfusion. The **Evolutions** tab lets you follow
+  known paths back to the previous stage. Selected paths stay visible
+  above the rest of the graph.
+
+## Earlier improvements in 0.12.0
 
 - The tracker has clearer headings, revised icons and more room for names
   and numbers across run setup, battle cards, the bag, Lookup, Run history
@@ -62,6 +83,4 @@ Run Archive. Keep the old installation and backups to revisit those runs.
 - **For a manual installation**, use one complete ZIP. The standard ZIP
   includes the runtime. The smaller runtime-required ZIP needs the
   [Windows x64 .NET 11 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0#runtime-11.0.0).
-- **For a replacement build of 0.12.0**, download the latest Setup and
-  select 0.12.0 again, or reinstall the complete matching ZIP. Automatic
-  tracker updates require a higher display version.
+- **For a manual refresh of 0.12.0**, reinstall the complete matching ZIP.

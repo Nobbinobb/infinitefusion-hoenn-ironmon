@@ -717,10 +717,44 @@ public sealed class PlayerFusionMappingWorkerTests
         Assert.True(result.FusionBodyChecked);
         bool canFuse = canAcquireHead && canFuseBody.Value;
         Assert.Equal(canFuse, IsObtainable(result, pair.FirstResultId));
+        Assert.NotNull(result.PackedFusionOrigins);
+        Assert.Equal(canFuse ? 2 : 0, (result.PackedFusionOrigins[pair.FirstResultId >> 2] >> ((pair.FirstResultId & 3) * 2)) & 3);
         Assert.False(IsObtainable(result, pair.SecondResultId));
         Assert.Null(result.PartnerOnlyWords);
         if (!canFuse)
             Assert.Equal(materials.Length, result.ObtainableCount);
+    }
+
+    /// <summary>
+    /// Checks independent acquisition routes, including a direct path which cannot afford a second evolution item.
+    /// </summary>
+    [Fact]
+    public void FusionOriginsFollowFeasiblePathsAndPreferDirectAcquisitions()
+    {
+        PlayerFusionMappingWorkerCatalog catalog = PlayerFusionMappingWorkerCatalog.Load();
+        PlayerFusionEvolutionBranch method = catalog.EvolutionBranches.First(branch => branch.ItemOptions.Count == 1 && branch.ItemOptions[0].Length > 0);
+        Dictionary<string, int> one = new() { [method.ItemOptions[0]] = 1 };
+        Dictionary<string, int> none = [];
+        PlayerFusionMappingCoordinator.FusionOrigins origins = new();
+        int n = catalog.NormalSpeciesCount;
+        origins.Direct(n + 1, one);
+        origins.Created(n + 1, none);
+        origins.Reversed(n + 3, none);
+        origins.Reversed(n + 4, none);
+        origins.Created(n + 4, none);
+        origins.Direct(n + 5, none);
+        origins.Reversed(n + 5, none);
+        FusionEvolutionAssignedBranch edge = new(FusionComponentSide.Body, method.Identity, n + 2, 400);
+        FusionEvolutionSourceAssignment evolution = new((1 << 10) | 1, 350, [edge]);
+
+        byte[] packed = origins.Pack([evolution], null, catalog, one);
+
+        int Origin(int id) => (packed[id >> 2] >> ((id & 3) * 2)) & 3;
+        Assert.Equal(0, Origin(n + 1));
+        Assert.Equal(2, Origin(n + 2));
+        Assert.Equal(1, Origin(n + 3));
+        Assert.Equal(3, Origin(n + 4));
+        Assert.Equal(0, Origin(n + 5));
     }
 
     /// <summary>
@@ -950,7 +984,10 @@ public sealed class PlayerFusionMappingWorkerTests
         int sourceBodyId = reference.PackedSourceComponents >> 10;
         int sourceHeadId = reference.PackedSourceComponents & 0x3FF;
         int expectedSourceId = sourceBodyId * catalog.NormalSpeciesCount + sourceHeadId;
-        IReadOnlyList<EvolutionPredecessorAssignmentPayload>? earlyPredecessorAssignments = await coordinator.GetActiveEvolutionPredecessorAssignmentsAsync(WorkerRunId, $"{FusionBodyPrefix}{targetBodyId}{FusionHeadSeparator}{targetHeadId}{DefaultFormSuffix}", CancellationToken.None);
+        string predecessorTarget = $"{FusionBodyPrefix}{targetBodyId}{FusionHeadSeparator}{targetHeadId}{DefaultFormSuffix}";
+        Assert.False(coordinator.CanIndexFusionPredecessors(null, null, predecessorTarget));
+        Assert.True(coordinator.CanIndexFusionPredecessors(WorkerRunId, null, predecessorTarget));
+        IReadOnlyList<EvolutionPredecessorAssignmentPayload>? earlyPredecessorAssignments = await coordinator.GetActiveEvolutionPredecessorAssignmentsAsync(WorkerRunId, predecessorTarget, CancellationToken.None);
         Assert.NotNull(earlyPredecessorAssignments);
         Assert.Contains(earlyPredecessorAssignments, assignment => assignment.SourceId == expectedSourceId && assignment.ComponentBranchIdentity == reference.Branches[0].ComponentBranchIdentity);
 

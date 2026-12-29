@@ -46,11 +46,17 @@ public partial class GymBadgeProgress
     public IReadOnlyList<bool>? Badges { get; set; }
 
     /// <summary>
-    /// Loads the badge sheet when the connected installation changes.
+    /// Gets or sets the saved total when the individual flags are incomplete.
+    /// </summary>
+    [Parameter]
+    public int? ReportedCount { get; set; }
+
+    /// <summary>
+    /// Reuses a loaded sheet and retries a missed read on the next refresh.
     /// </summary>
     protected override void OnParametersSet()
     {
-        if (_loadedGameRoot == GameRoot)
+        if (_loadedGameRoot == GameRoot && _spriteSource is not null)
             return;
 
         _loadedGameRoot = GameRoot;
@@ -66,11 +72,16 @@ public partial class GymBadgeProgress
         => Badges is not null && index < Badges.Count ? Badges[index] : null;
 
     /// <summary>
-    /// Gets the earned total only when all eight ownership flags are known.
+    /// Prefers complete ownership data and otherwise uses a reported total without inferring which badges were earned.
     /// </summary>
     /// <returns>The earned count or an unknown marker.</returns>
     private string GetCountText()
-        => Badges is { Count: >= _badgeCount } ? Badges.Take(_badgeCount).Count(earned => earned).ToString(CultureInfo.CurrentCulture) : _unknownCount;
+    {
+        if (Badges is { Count: >= _badgeCount })
+            return Badges.Take(_badgeCount).Count(earned => earned).ToString(CultureInfo.CurrentCulture);
+
+        return ReportedCount is >= 0 and <= _badgeCount ? ReportedCount.Value.ToString(CultureInfo.CurrentCulture) : _unknownCount;
+    }
 
     /// <summary>
     /// Gets the accessible summary for the complete strip.

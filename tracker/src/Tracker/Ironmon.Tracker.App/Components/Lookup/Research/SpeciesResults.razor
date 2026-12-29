@@ -5,7 +5,13 @@
     @foreach (PokemonSearchMatch match in Matches)
     {
         <button @key="match.SpeciesId" @ref="_buttons[match.SpeciesId]" type="button" class="research-search-match" disabled="@Disabled" @onclick="() => Selected.InvokeAsync(match)">
-            <PokemonSprite FitVisibleBounds="true" Interactive="false" GameRoot="@GameRoot" SpritePath="@_sprites.GetValueOrDefault(match.SpeciesId)" Label="@match.SpeciesName" Size="@(MaterialPicker ? 40 : 52)" />
+            <span class="research-match-art">
+                <PokemonSprite FitVisibleBounds="true" Interactive="false" GameRoot="@GameRoot" SpritePath="@_sprites.GetValueOrDefault(match.SpeciesId)" Label="@match.SpeciesName" Size="@(MaterialPicker || match.Fusion ? 40 : 52)" />
+                @if (match.Fusion && !MaterialPicker)
+                {
+                    <span class="research-fusion-tag">@Text["PokemonSprite.Fusion"]</span>
+                }
+            </span>
             <span class="prism-match-label">
                 <strong>@match.SpeciesName</strong>
                 <small>@match.SpeciesId

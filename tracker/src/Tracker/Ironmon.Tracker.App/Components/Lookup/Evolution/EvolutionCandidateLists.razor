@@ -1,7 +1,7 @@
 <div class="evolution-candidate-lists">
     @if (HasNormal)
     {
-        <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Normal" Heading="@Text["Redesign.Research.EvolutionCandidates"].Value" AriaLabel="@Text["Lookup.Card.EvolutionCandidates"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" RulesOpened="OpenRules" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
+        <EvolutionCandidateList SpeciesId="@SpeciesId" Side="EvolutionCandidateSide.Normal" SourceName="@SpeciesName" Heading="@Text["Redesign.Research.EvolutionCandidates"].Value" AriaLabel="@Text["Lookup.Card.EvolutionCandidates"].Value" Recipe="@Recipe" DebugMode="@DebugMode" DebugTarget="@DebugTarget" DebugEnemyPosition="@DebugEnemyPosition" GameRoot="@GameRoot" RulesOpened="OpenRules" ShowGraphAction="@ShowGraphAction" GraphOpened="@GraphOpened" Selected="@Selected" />
     }
     @if (HasHead || HasBody)
     {

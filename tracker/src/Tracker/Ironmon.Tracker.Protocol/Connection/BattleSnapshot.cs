@@ -21,4 +21,10 @@ public sealed class BattleSnapshot
     /// Gets or initializes the opposing battler position currently highlighted by the player.
     /// </summary>
     public int? SelectedTargetPosition { get; init; }
+
+    /// <summary>
+    /// Gets the occupied party slots of each opposing trainer in native order.
+    /// Wild battles and older game builds omit this field.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<TrainerPartyCondition>>? TrainerParties { get; init; }
 }

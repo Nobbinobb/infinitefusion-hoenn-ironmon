@@ -17,7 +17,7 @@
         }
     </SceneFrame>
     <h2>@(Slot.AttemptNumber is int run ? Text["Prism.Run", run].Value : Slot.Slot)
-        @if (Latest) { <small><UiIcon Kind="UiIconKind.Clock" />@Text["Prism.Saved"]</small> }
+        @if (Cached || Latest) { <small><UiIcon Kind="UiIconKind.Clock" />@Text[Cached ? "Prism.CachedSave" : "Prism.Saved"]</small> }
     </h2>
     <div class="save-facts">
         @if (!string.IsNullOrWhiteSpace(Slot.Trainer)) { <span><UiIcon Kind="UiIconKind.Person" />@Slot.Trainer</span> }
@@ -38,7 +38,6 @@
                 }
             </div>
         }
-        @if (Slot.BadgeFlags is not null) { <GymBadgeProgress FullHeading="true" GameRoot="@GameRoot" Badges="@Slot.BadgeFlags" /> }
-        else { <span><UiIcon Kind="UiIconKind.Award" /> @Slot.Badges / 8</span> }
+        <GymBadgeProgress FullHeading="true" GameRoot="@GameRoot" Badges="@Slot.BadgeFlags" ReportedCount="@Slot.Badges" />
     </div>
 </section>

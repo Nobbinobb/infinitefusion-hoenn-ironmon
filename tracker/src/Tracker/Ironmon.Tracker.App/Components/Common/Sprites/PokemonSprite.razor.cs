@@ -1,3 +1,4 @@
+using Ironmon.Tracker.Connection.Obtainability;
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
 
@@ -46,6 +47,11 @@ public partial class PokemonSprite
     [Parameter]
     public IReadOnlyList<string>? Types { get; set; }
 
+    /// <summary>
+    /// Gets or sets a disclosed lookup identity for resolving scenery when the row has no type list.
+    /// </summary>
+    [Parameter]
+    public string? SpeciesId { get; set; }
 
     /// <summary>
     /// Gets or sets the Pokemon label shown in the enlarged-image dialog.
@@ -126,7 +132,12 @@ public partial class PokemonSprite
     /// </summary>
     private void OpenDialog()
     {
-        if (_spriteSource is not null)
-            Dialog.Open(_spriteSource, Label, EnlargedSize, GameRoot, SpritePath, types: Types, baseStatTotal: BaseStatTotal, fromStarter: FromStarter);
+        if (_spriteSource is null)
+            return;
+
+        IReadOnlyList<string>? types = Types is not { Count: > 0 } && !string.IsNullOrWhiteSpace(SpeciesId)
+            ? RecordedSpecies.Describe(SpeciesId).Types
+            : Types;
+        Dialog.Open(_spriteSource, Label, EnlargedSize, GameRoot, SpritePath, types: types, baseStatTotal: BaseStatTotal, fromStarter: FromStarter);
     }
 }

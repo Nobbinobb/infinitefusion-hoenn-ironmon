@@ -15,6 +15,7 @@ public partial class PokemonLookupCard
     private readonly Dictionary<PokemonInformationPage, PokemonLookupSnapshot> _sections = [];
     private readonly LatestRequestCoordinator<PokemonInformationPage> _sectionRequests = new();
     private PokemonInformationPage _selectedPage = PokemonInformationPage.Overview;
+    private PokemonLookupSupplementalData? _overview;
     private PokemonInformationPage? _loadingPage;
     private string? _observedSpeciesId;
     private string? _sectionError;
@@ -299,6 +300,12 @@ public partial class PokemonLookupCard
     {
         if (!CanShowPage(page))
             return;
+
+        if (page == _selectedPage && page == PokemonInformationPage.Overview && _overview is not null)
+        {
+            await _overview.ReturnToOverviewAsync();
+            return;
+        }
 
         if (_selectedPage != page)
             CancelSectionLoad();

@@ -29,6 +29,29 @@ public partial class PokemonLookupExplorer : IDisposable
     private string? _observedRequestedSpeciesId;
 
     /// <summary>
+    /// Gets one legend entry for the amber mark, naming the action when all visible amber marks agree.
+    /// </summary>
+    private PokemonObtainabilityStatus? TransformationLegend
+    {
+        get
+        {
+            PokemonObtainabilityStatus? visible = null;
+            foreach (PokemonSearchMatch match in _matches)
+            {
+                if (match.PartnerOnly || !PokemonObtainabilityMark.RequiresTransformation(match.ObtainabilityStatus))
+                    continue;
+
+                if (visible is not null && visible != match.ObtainabilityStatus)
+                    return PokemonObtainabilityStatus.TransformationRequired;
+
+                visible = match.ObtainabilityStatus;
+            }
+
+            return visible;
+        }
+    }
+
+    /// <summary>
     /// Gets or initializes the active game request client.
     /// </summary>
     [Inject]
@@ -308,22 +331,9 @@ public partial class PokemonLookupExplorer : IDisposable
                 if (!ReferenceEquals(_obtainabilityRefreshCancellation, cancellation))
                     return;
 
-                HashSet<string> obtainable = new(response.ObtainableSpeciesIds, StringComparer.OrdinalIgnoreCase);
-                HashSet<string> partnerOnly = new(response.PartnerOnlySpeciesIds, StringComparer.OrdinalIgnoreCase);
                 bool complete = response.Complete || response.BackgroundComplete;
-                _matches = [.. _matches.Select(match => new PokemonSearchMatch
-                {
-                    SpeciesId = match.SpeciesId,
-                    SpeciesName = match.SpeciesName,
-                    Types = match.Types,
-                    Fusion = match.Fusion,
-                    PartnerOnly = match.PartnerOnly || partnerOnly.Contains(match.SpeciesId),
-                    ObtainabilityStatus = obtainable.Contains(match.SpeciesId)
-                        ? PokemonObtainabilityStatus.Obtainable
-                        : complete && speciesIds.Contains(match.SpeciesId, StringComparer.OrdinalIgnoreCase)
-                            ? PokemonObtainabilityStatus.Unobtainable
-                            : match.ObtainabilityStatus
-                })];
+                ObtainabilityBatch batch = new(speciesIds, response, complete);
+                _matches = [.. _matches.Select(batch.Refresh)];
 
                 await InvokeAsync(StateHasChanged);
                 if (complete)

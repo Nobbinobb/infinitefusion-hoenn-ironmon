@@ -427,12 +427,11 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// <returns>A task representing the paged lookup.</returns>
     private async Task LoadPredecessorPagesAsync(string speciesId, bool root, CancellationToken cancellationToken)
     {
+        EvolutionPredecessorQuery query = new(speciesId, Recipe, DebugMode, root ? DebugTarget : null, root ? DebugEnemyPosition : null);
         int offset = 0;
         while (true)
         {
-            EvolutionPredecessorSearchResponsePayload response = await SearchPredecessorsAsync(speciesId, offset, root, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            ValidatePage(response, offset);
+            EvolutionPredecessorSearchResponsePayload response = await query.ReadAsync(Connection, offset, cancellationToken);
             foreach (EvolutionTargetSnapshot predecessor in response.Matches)
             {
                 AddNode(predecessor);
@@ -460,21 +459,6 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         return DebugMode
             ? Connection.LookupDebugPokemonAsync(speciesId, PokemonLookupSection.Evolutions, cancellationToken)
             : Connection.LookupPokemonAsync(Recipe ?? throw new InvalidOperationException("A completed-run recipe is required to load the evolution tree."), speciesId, PokemonLookupSection.Evolutions, cancellationToken);
-    }
-
-    /// <summary>
-    /// Requests one predecessor page, retaining the secure live target only for the original node.
-    /// </summary>
-    /// <param name="speciesId">The destination species identifier.</param>
-    /// <param name="offset">The requested page offset.</param>
-    /// <param name="root">Whether this is the original node.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The requested predecessor page.</returns>
-    private Task<EvolutionPredecessorSearchResponsePayload> SearchPredecessorsAsync(string speciesId, int offset, bool root, CancellationToken cancellationToken)
-    {
-        return DebugMode
-            ? Connection.SearchDebugEvolutionPredecessorsAsync(speciesId, offset, TrackerProtocol.EvolutionPredecessorPageSize, root ? DebugTarget : null, root ? DebugEnemyPosition : null, cancellationToken)
-            : Connection.SearchEvolutionPredecessorsAsync(Recipe ?? throw new InvalidOperationException("A completed-run recipe is required to load evolution predecessors."), speciesId, offset, TrackerProtocol.EvolutionPredecessorPageSize, cancellationToken);
     }
 
     /// <summary>
@@ -678,7 +662,7 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
                 _classifiedEvolutionEdgeKeys.UnionWith(graphEvolutionEdgeKeys);
                 _executableEvolutionEdgeKeys.Clear();
                 _executableEvolutionEdgeKeys.UnionWith(response.ObtainableEvolutionEdgeKeys);
-                UpdateNodeObtainability(graphSpeciesIds, response.ObtainableSpeciesIds, response.PartnerOnlySpeciesIds, response.Complete);
+                UpdateNodeObtainability(graphSpeciesIds, response);
                 await InvokeAsync(StateHasChanged);
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (response.Complete && ObtainabilityCoversCurrentGraph)
@@ -731,23 +715,16 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
     /// Replaces stale graph-node status snapshots with the latest shared obtainability result.
     /// </summary>
     /// <param name="requestedSpeciesIds">The node identifiers included in the request.</param>
-    /// <param name="obtainableSpeciesIds">The requested identifiers currently backed by a valid path.</param>
-    /// <param name="partnerOnlySpeciesIds">The requested identifiers obtainable only as partners.</param>
-    /// <param name="complete">Whether every requested node has received its final classification.</param>
-    private void UpdateNodeObtainability(IReadOnlyList<string> requestedSpeciesIds, IReadOnlyList<string> obtainableSpeciesIds, IReadOnlyList<string> partnerOnlySpeciesIds, bool complete)
+    /// <param name="response">The latest proof classifications for this graph request.</param>
+    private void UpdateNodeObtainability(IReadOnlyList<string> requestedSpeciesIds, PokemonObtainabilityResponsePayload response)
     {
-        HashSet<string> obtainable = new(obtainableSpeciesIds.Select(value => value.Split(':', 2)[0]), StringComparer.OrdinalIgnoreCase);
-        HashSet<string> partnerOnly = new(partnerOnlySpeciesIds.Select(value => value.Split(':', 2)[0]), StringComparer.OrdinalIgnoreCase);
+        ObtainabilityBatch batch = new(requestedSpeciesIds, response, response.Complete);
         foreach (string requestedSpeciesId in requestedSpeciesIds)
         {
             if (!_nodes.TryGetValue(requestedSpeciesId, out EvolutionTargetSnapshot? node))
                 continue;
 
-            PokemonObtainabilityStatus status = obtainable.Contains(requestedSpeciesId.Split(':', 2)[0])
-                ? PokemonObtainabilityStatus.Obtainable
-                : complete ? PokemonObtainabilityStatus.Unobtainable : PokemonObtainabilityStatus.Calculating;
-
-            bool viaPartner = status == PokemonObtainabilityStatus.Obtainable && partnerOnly.Contains(requestedSpeciesId.Split(':', 2)[0]);
+            (PokemonObtainabilityStatus status, bool viaPartner) = batch[requestedSpeciesId];
             if (node.ObtainabilityStatus == status && node.PartnerOnly == viaPartner)
                 continue;
 
@@ -825,20 +802,6 @@ public partial class EvolutionGraphDialog : IAsyncDisposable
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// Validates that one page can safely advance the progressive lookup.
-    /// </summary>
-    /// <param name="response">The page returned by the game.</param>
-    /// <param name="expectedOffset">The offset requested by the tracker.</param>
-    private static void ValidatePage(EvolutionPredecessorSearchResponsePayload response, int expectedOffset)
-    {
-        if (response.Offset != expectedOffset)
-            throw new TrackerProtocolException("The evolution predecessor response returned an unexpected offset.");
-
-        if (response.Continuation != EvolutionPredecessorContinuation.Complete && (response.NextOffset is null || response.NextOffset <= expectedOffset))
-            throw new TrackerProtocolException("The evolution predecessor response cannot advance to another page.");
     }
 
     /// <summary>

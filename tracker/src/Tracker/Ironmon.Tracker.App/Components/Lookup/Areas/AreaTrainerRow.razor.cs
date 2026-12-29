@@ -1,4 +1,3 @@
-using Ironmon.Tracker.App.Components.Common.Sprites;
 using Microsoft.AspNetCore.Components;
 
 namespace Ironmon.Tracker.App.Components.Lookup.Areas;
@@ -14,6 +13,8 @@ public partial class AreaTrainerRow
     private bool _observedAbilityAccess;
     private bool _observedMoveAccess;
     private AreaTrainerEntryPayload? _observedTrainer;
+    private string? _portraitRoot;
+    private (string[] Layers, int HairHue) _portrait = ([], 0);
 
     /// <summary>
     /// Gets or sets the trainer entry with its disclosure state.
@@ -31,28 +32,6 @@ public partial class AreaTrainerRow
     /// </summary>
     [Parameter]
     public string? GameRoot { get; set; }
-
-    /// <summary>
-    /// Gets trainer artwork when a corresponding local class sprite is available.
-    /// </summary>
-    private string? TrainerPortrait { get; set; }
-
-    /// <summary>
-    /// Gets the local sprite for a disclosed trainer class. Unknown classes use the text-only layout.
-    /// </summary>
-    /// <returns>The game artwork data source, when available.</returns>
-    private string? LoadPortrait()
-    {
-        string key = Trainer.TrainerType switch
-        {
-            "Gym Leader" => $"LEADER_{Trainer.TrainerName}",
-            "Battle Girl" => "CRUSHGIRL",
-            _ => Trainer.TrainerType.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant()
-        };
-        return key.Length > 0 && key.All(character => char.IsAsciiLetterOrDigit(character) || character == '_')
-            ? LocalSpriteLoader.Load(GameRoot, $"Graphics/Trainers/{key}.png")
-            : null;
-    }
 
     /// <summary>
     /// Gets or sets whether the current source permits ability information.
@@ -110,9 +89,12 @@ public partial class AreaTrainerRow
 
         _observedEntryId = Trainer.EntryId;
         if (!ReferenceEquals(_observedTrainer, Trainer))
-        {
             _description = null;
-            TrainerPortrait = LoadPortrait();
+
+        if (!ReferenceEquals(_observedTrainer, Trainer) || _portraitRoot != GameRoot)
+        {
+            _portraitRoot = GameRoot;
+            _portrait = TrainerPortraitLoader.Load(GameRoot, Trainer);
         }
 
         _observedTrainer = Trainer;

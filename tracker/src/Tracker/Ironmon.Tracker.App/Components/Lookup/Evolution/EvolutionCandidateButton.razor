@@ -3,14 +3,14 @@
 @using Ironmon.Tracker.Connection.Obtainability
 
 <div class="evolution-target">
-    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Candidate.SpritePath" Label="@Candidate.SpeciesName" Size="64" CssClass="evolution-target-sprite" />
+    <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Candidate.SpritePath" Types="@RecordedSpecies.Describe(Candidate.SpeciesId).Types" Label="@Candidate.SpeciesName" Size="64" CssClass="evolution-target-sprite" />
     <button class="evolution-target-action" disabled="@Disabled" type="button" @onclick="SelectAsync">
         <span class="evolution-target-copy">
             <strong>@Candidate.SpeciesName</strong>
-            @if (RecordedSpecies.Describe(Candidate.SpeciesId).Types is { Count: > 0 } types)
+            @if (RecordedSpecies.Describe(Candidate.SpeciesId).Types.Count > 0)
             {
                 <span class="research-types">
-                    @foreach (string type in types)
+                    @foreach (string type in RecordedSpecies.Describe(Candidate.SpeciesId).Types)
                     {
                         <span class="typing-type @MovePresentation.GetTypeColorClass(type)">@type</span>
                     }

@@ -6,7 +6,7 @@
 
     <article @key="Pokemon.Identity.SpeciesId" class="lookup-pokemon tracker-base tracker-base-research" aria-label="@Text["Lookup.Card.GeneratedPokemonInformation"]">
         <header class="research-identity @(Pokemon.Identity.Types.FirstOrDefault() is string primaryType ? MovePresentation.GetTypeColorClass(primaryType) : null)">
-            <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Pokemon.Identity.SpritePath" Label="@Pokemon.Identity.SpeciesName" Size="102" />
+            <PokemonSprite FitVisibleBounds="true" GameRoot="@GameRoot" SpritePath="@Pokemon.Identity.SpritePath" Types="@Pokemon.Identity.Types" Label="@Pokemon.Identity.SpeciesName" Size="102" />
             <div class="research-identity-copy">
                 <div class="research-name-line">
                     <h2>@Pokemon.Identity.SpeciesName</h2>
@@ -72,7 +72,7 @@
             }
             @if (_selectedPage == PokemonInformationPage.Overview)
             {
-                <PokemonLookupSupplementalData Pokemon="@ActivePokemon"
+                <PokemonLookupSupplementalData @ref="_overview" Pokemon="@ActivePokemon"
                                                Recipe="@Recipe"
                                                DebugMode="@DebugMode"
                                                DebugTarget="@DebugTarget"
@@ -139,6 +139,12 @@
             }
             else if (_selectedPage == PokemonInformationPage.Evolutions)
             {
+                @if (HasEvolutionResults && ActivePokemon.Evolutions is not null && !HasNativeEvolutionLine && (DebugMode || Recipe is not null))
+                {
+                    EvolutionPredecessorQuery source = new(ActivePokemon.Identity.SpeciesId, Recipe, DebugMode, DebugTarget, DebugEnemyPosition);
+                    <EvolutionPredecessors @key="source" Source="@source" Fusion="@IsFusion()" GameRoot="@GameRoot" Selected="@PokemonSelected" />
+                }
+
                 @if (HasEvolutionCandidates && !HasNativeEvolutionLine)
                 {
                     <EvolutionCandidateLists SpeciesId="@ActivePokemon.Identity.SpeciesId"
@@ -170,7 +176,7 @@
                                     <div class="native-evolution">
                                         @if (entry.SpritePath is not null)
                                         {
-                                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@entry.SpritePath" Label="@entry.SpeciesName" Size="46" FitVisibleBounds="true" />
+                                            <PokemonSprite GameRoot="@GameRoot" SpritePath="@entry.SpritePath" SpeciesId="@entry.SpeciesId" Label="@entry.SpeciesName" Size="46" FitVisibleBounds="true" />
                                         }
                                         <button type="button" @onclick="() => PokemonSelected.InvokeAsync(entry.SpeciesId)" disabled="@(!PokemonSelected.HasDelegate)">
                                             <span>

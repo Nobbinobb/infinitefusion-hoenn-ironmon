@@ -1,22 +1,38 @@
 # Ironmon configuration
 
-Open the tracker's **Play** header action to manage runs, and **Settings** for
-tracker preferences. The [mechanics manual](../IRONMON_MECHANICS.html) explains
-how the rules affect gameplay.
+Use the menu on the tracker start screen to open **Settings**, **Run history**
+or **Achievements** while the game is closed. The
+[mechanics manual](../IRONMON_MECHANICS.html) explains how the rules affect gameplay.
 
 ## Start or continue a run
 
-Start from the game's title screen or main menu. During gameplay, Play asks you
-to return there first. The **New run** wizard has three steps:
+Choose **Play** to open the run menu and launch Infinite Fusion. A game
+started this way waits on the Ironmon screen for your selection. Complete
+any first-run prompts in the game window. If the game is already running,
+the tracker reuses it. Return to the game's title screen or main menu before
+switching runs.
 
-1. **Save:** select **File A–H**. Replacing an occupied normal or Ironmon file
-   requires a separate confirmation; the game's normal backup is retained.
-2. **Rules:** choose a profile or set the rules below.
-3. **Review:** check the selected file and rules, then start.
+If you see **Last known save**, you can choose **Continue** immediately.
+Choose **Cancel** to withdraw the request while the tracker waits for the
+game. When the game is ready, the tracker checks that the selected file still
+matches the preview before loading it. If the file changed or disappeared,
+review the refreshed list and choose again. Without a cached preview, the
+tracker waits for the game's save list.
 
-Saved runs list only valid Ironmon files, including **Auto 1** and **Auto 2**.
-Choose **Continue** to load one. The game's native loading menus also require a
-compatible connected tracker for Ironmon saves.
+If the game fails to open, choose **Retry game launch**. After a retry, choose
+**Continue** again to load a save. If the Ironmon screen in the game cannot
+connect to the tracker, press **Back** there to open the usual title screen.
+
+Choose **New run** to create a save. While the game is starting you can set up
+your rules first. Once the game is ready, the wizard can start with file selection.
+
+- **Save** lets you select **File A–H**. Replacing an occupied normal or
+  Ironmon file requires separate confirmation. The game keeps its usual backup.
+- **Rules** lets you choose a profile or set the rules below.
+- **Review** shows the file and rules before you start.
+
+Loading an Ironmon save through the game's own menus also requires a compatible
+connected tracker.
 
 ## Saved run rules
 
@@ -43,16 +59,13 @@ from saved run rules and shared seed identities.
 
 **Game session**
 
-- **Start tracker minimized:** off by default. Background services stay active.
 - **Automatic reset after a loss:** on by default and changeable during play.
   A loss or draw is archived, then reset after battle and map-event cleanup.
   Wins never reset automatically. A failed reset leaves the completed run locked
   and shows an error rather than silently starting another attempt.
 
-Opening the tracker starts the game once, reusing a normal or performance game
-already running from the same installation. Closing the tracker leaves the game
-open; active Ironmon play pauses until reconnection. Closing the game does not
-cause the tracker to launch it again automatically.
+Closing the tracker leaves the game open. Active Ironmon play pauses until
+reconnection. After closing the game, choose **Play** again to reopen it.
 
 **Starter selection**
 

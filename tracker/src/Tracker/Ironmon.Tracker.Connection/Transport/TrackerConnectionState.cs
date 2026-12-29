@@ -11,9 +11,23 @@ public sealed class TrackerConnectionState
     /// <summary>
     /// Initializes the shared tracker connection state.
     /// </summary>
-    public TrackerConnectionState()
+    public TrackerConnectionState() : this(null)
     {
     }
+
+    /// <summary>
+    /// Initializes a shared connection with optional per-user save previews.
+    /// </summary>
+    /// <param name="options">The tracker data location, or null for memory-only previews.</param>
+    public TrackerConnectionState(TrackerKnowledgeOptions? options)
+    {
+        SavePreviews = new SavePreviewStore(options);
+    }
+
+    /// <summary>
+    /// Gets the display-only manual saves remembered across game sessions.
+    /// </summary>
+    public SavePreviewStore SavePreviews { get; }
 
     /// <summary>
     /// Occurs after the connection snapshot changes.

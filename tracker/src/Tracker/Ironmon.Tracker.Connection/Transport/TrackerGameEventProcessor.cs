@@ -112,6 +112,12 @@ internal sealed class TrackerGameEventProcessor
         if (message.Type != TrackerMessageType.Event)
             throw new ArgumentException("The game event processor requires an event message.", nameof(message));
 
+        if (message.Event == TrackerEvents.SavePreview)
+        {
+            _state.SavePreviews.Update(game.GameRoot, TrackerJson.DeserializePayload<GameSaveSlotPayload>(message.Payload));
+            return;
+        }
+
         if (message.Event == TrackerEvents.StartupPreparationProgress)
         {
             _state.StartupPreparation.Observe(TrackerJson.DeserializePayload<StartupPreparationProgressPayload>(message.Payload));
@@ -272,6 +278,7 @@ internal sealed class TrackerGameEventProcessor
         Action apply = message.Event switch
         {
             TrackerEvents.BattleStarted => () => ApplyBattleStarted(message),
+            TrackerEvents.TrainerPartiesChanged => () => _runState.UpdateTrainerParties(TrackerJson.DeserializePayload<BattleSnapshot>(message.Payload)),
             TrackerEvents.BattleEnded => ApplyBattleEnded,
             TrackerEvents.StarterSelectionChanged => () => _runState.UpdateStarterSelection(TrackerJson.DeserializePayload<StarterSelectionSnapshot>(message.Payload)),
             TrackerEvents.SeededRunImportStatus => () => _requestClient.PublishSeededRunImportStatus(TrackerJson.DeserializePayload<SeededRunImportStatusPayload>(message.Payload)),

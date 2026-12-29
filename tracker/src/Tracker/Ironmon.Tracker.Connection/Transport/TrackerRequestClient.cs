@@ -187,8 +187,15 @@ public sealed partial class TrackerRequestClient
     /// </summary>
     /// <param name="cancellationToken">The token that cancels the request.</param>
     /// <returns>A task containing the current game state and any available title-screen or main-menu save slots.</returns>
-    public Task<GameManagementPayload> GetGameManagementAsync(CancellationToken cancellationToken = default)
-        => _session.SendAsync<Dictionary<string, object?>, GameManagementPayload>(RunManagementProtocol.SnapshotCommand, [], null, cancellationToken);
+    public async Task<GameManagementPayload> GetGameManagementAsync(CancellationToken cancellationToken = default)
+    {
+        GameHandshakePayload? game = _state.Snapshot.Game;
+        GameManagementPayload menu = await _session.SendAsync<Dictionary<string, object?>, GameManagementPayload>(RunManagementProtocol.SnapshotCommand, [], null, cancellationToken).ConfigureAwait(false);
+        if (game?.ManagementProtocolVersion == RunManagementProtocol.Version && ReferenceEquals(game, _state.Snapshot.Game))
+            _state.SavePreviews.Replace(game.GameRoot, menu);
+
+        return menu;
+    }
 
     /// <summary>
     /// Requests a new or continued Ironmon run against the reviewed menu and save revision.
@@ -508,6 +515,15 @@ public sealed partial class TrackerRequestClient
     /// <returns>The requested candidate page.</returns>
     public Task<EvolutionCandidateSearchResponsePayload> SearchEvolutionCandidatesAsync(CompletedRunRecipePayload recipe, string speciesId, EvolutionCandidateSide side, string query, int offset = 0, CancellationToken cancellationToken = default)
         => _completedRunRequests.SearchEvolutionCandidatesAsync(recipe, speciesId, side, query, offset, cancellationToken);
+
+    /// <summary>
+    /// Checks whether an automatic fusion predecessor lookup can avoid the game's fallback scan.
+    /// </summary>
+    /// <param name="speciesId">The fusion to inspect.</param>
+    /// <param name="recipe">The completed-run recipe, or null for live inspection.</param>
+    /// <returns>True when the tracker can supply exact incoming assignments.</returns>
+    public bool CanIndexFusionPredecessors(string speciesId, CompletedRunRecipePayload? recipe)
+        => _fusionMappings.CanIndexFusionPredecessors(GetConnectedRunId(), recipe, speciesId);
 
     /// <summary>
     /// Requests one progressive page of generated evolution predecessors for a completed run.

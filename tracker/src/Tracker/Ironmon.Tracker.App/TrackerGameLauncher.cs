@@ -7,7 +7,7 @@ using Ironmon.Updater.Infrastructure;
 namespace Ironmon.Tracker.App;
 
 /// <summary>
-/// Starts the selected installation's game at tracker startup when that game is not already running.
+/// Starts the selected installation's game on Play when it is not already running.
 /// </summary>
 public sealed class TrackerGameLauncher
 {
@@ -15,6 +15,8 @@ public sealed class TrackerGameLauncher
     internal const string CloseKey = "Startup.GameLaunch.Close";
     internal const string FailedKey = "Startup.GameLaunch.Failed";
     internal const string InstallationNotReadyKey = "Startup.GameLaunch.InstallationNotReady";
+    internal const string TrackerLaunchVariable = "IRONMON_TRACKER_LAUNCH";
+    internal const string TrackerLaunchValue = "1";
     private const string GameExecutable = "InfiniteFusion2.exe";
     private const string MutexPrefix = "Local\\Ironmon.Tracker.GameLaunch.";
     private static readonly TimeSpan _launchLockTimeout = TimeSpan.FromSeconds(5);
@@ -24,12 +26,14 @@ public sealed class TrackerGameLauncher
     private readonly Action<string, CancellationToken> _launch;
     private readonly Func<Task<GameCompatibilityResult>> _inspect;
     private Task<string?>? _startup;
+    private CancellationTokenSource? _pending;
+    private volatile string? _failureKey;
 
     /// <summary>
     /// Connects game startup to the existing read-only installation check.
     /// </summary>
     /// <param name="compatibility">The startup installation check already shared with the updater.</param>
-    public TrackerGameLauncher(TrackerInstallationCompatibility compatibility) : this(FindGameRoot, IsGameRunning, LaunchGame, () => compatibility.Inspection)
+    public TrackerGameLauncher(TrackerInstallationCompatibility compatibility) : this(FindGameRoot, IsGameRunning, LaunchGame, () => compatibility.InspectForLaunchAsync())
     {
         ArgumentNullException.ThrowIfNull(compatibility);
     }
@@ -47,36 +51,86 @@ public sealed class TrackerGameLauncher
         _isRunning = isRunning;
         _launch = launch;
         _inspect = inspect;
+        GameRoot = TryFindGameRoot();
     }
 
     /// <summary>
-    /// Notifies the shell when native startup needs the disconnected menu.
+    /// Gets the local installation identity for save previews, or null if the installation cannot be located.
+    /// </summary>
+    internal string? GameRoot { get; }
+
+    /// <summary>
+    /// Notifies the tracker and native window once for each failed Play attempt.
     /// </summary>
     internal event Action? LaunchFailed;
 
     /// <summary>
-    /// Gets whether the native host reported a launch failure before the web interface mounted.
+    /// Gets whether the most recent attempt to launch the game failed.
     /// </summary>
-    internal bool Failed { get; private set; }
+    internal bool Failed => FailureKey is not null;
 
     /// <summary>
-    /// Performs at most one startup attempt without blocking the tracker window or retrying on reconnect.
+    /// Gets the localized error key for the most recent attempt, if unsuccessful.
+    /// </summary>
+    internal string? FailureKey => _failureKey;
+
+    /// <summary>
+    /// Shares a pending Play request and permits an explicit retry after the previous attempt finishes.
     /// </summary>
     /// <param name="cancellationToken">Cancels startup when the tracker closes.</param>
     /// <returns>A task containing a localized error key, or null when the game is already running, launch succeeds, or startup is canceled.</returns>
     public Task<string?> StartAsync(CancellationToken cancellationToken = default)
     {
         lock (_gate)
-            return _startup ??= Task.Run(() => LaunchAsync(cancellationToken));
+        {
+            if (_startup is { IsCompleted: false })
+                return _startup;
+
+            _failureKey = null;
+            CancellationTokenSource pending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _pending = pending;
+            _startup = Task.Run(() => RunAttemptAsync(pending));
+            return _startup;
+        }
     }
 
     /// <summary>
-    /// Makes repair settings reachable while the game remains disconnected.
+    /// Cancels pending verification on window close without closing any game process.
     /// </summary>
-    internal void ReportFailure()
+    internal void CancelPending()
     {
-        Failed = true;
-        LaunchFailed?.Invoke();
+        lock (_gate)
+            _pending?.Cancel();
+    }
+
+    /// <summary>
+    /// Reports one attempt's result and releases its cancellation registration.
+    /// </summary>
+    /// <param name="pending">The cancellation source owned by this attempt.</param>
+    /// <returns>The launch error resource key, or null after success or cancellation.</returns>
+    private async Task<string?> RunAttemptAsync(CancellationTokenSource pending)
+    {
+        try
+        {
+            string? errorKey = await LaunchAsync(pending.Token).ConfigureAwait(false);
+            if (pending.IsCancellationRequested)
+                return null;
+
+            if (errorKey is not null)
+            {
+                _failureKey = errorKey;
+                LaunchFailed?.Invoke();
+            }
+
+            return errorKey;
+        }
+        finally
+        {
+            lock (_gate)
+                _pending = null;
+
+            pending.Dispose();
+        }
     }
 
     /// <summary>
@@ -115,12 +169,19 @@ public sealed class TrackerGameLauncher
     }
 
     /// <summary>
-    /// Creates the installed game launch configuration with its own directory as the working directory.
+    /// Selects the Ironmon startup scene only for this direct child of the tracker.
     /// </summary>
     /// <param name="root">The verified game installation.</param>
     /// <returns>The fixed game launch configuration without shell commands or arguments.</returns>
     internal static ProcessStartInfo CreateStartInfo(string root)
-        => new(Path.Combine(root, GameExecutable)) { WorkingDirectory = root, UseShellExecute = true };
+    {
+        return new(Path.Combine(root, GameExecutable))
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            Environment = { [TrackerLaunchVariable] = TrackerLaunchValue }
+        };
+    }
 
     /// <summary>
     /// Starts the installed game and rechecks for a game opened during installation verification.
@@ -150,11 +211,35 @@ public sealed class TrackerGameLauncher
         {
             return null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or Win32Exception)
+        catch (Exception error) when (IsLaunchError(error))
         {
             return FailedKey;
         }
     }
+
+    /// <summary>
+    /// Resolves the installation for previews without requiring a valid installation to open the tracker.
+    /// </summary>
+    /// <returns>The local installation directory, or null if unavailable.</returns>
+    private string? TryFindGameRoot()
+    {
+        try
+        {
+            return _findRoot();
+        }
+        catch (Exception error) when (IsLaunchError(error))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Identifies recoverable installation and process failures.
+    /// </summary>
+    /// <param name="error">The exception encountered during discovery or launch.</param>
+    /// <returns>Whether the player can retry or repair the installation.</returns>
+    private static bool IsLaunchError(Exception error)
+        => error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or Win32Exception;
 
     /// <summary>
     /// Resolves the game from the tracker executable rather than the shortcut's working directory.

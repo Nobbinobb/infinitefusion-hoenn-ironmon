@@ -19,15 +19,6 @@ public static class TrackerStartupSettings
     }
 
     /// <summary>
-    /// Gets or sets whether the next tracker launch begins minimized.
-    /// </summary>
-    public static bool StartMinimized
-    {
-        get => Preferences.Default.Get(TrackerApplicationConstants.StartMinimizedPreferenceKey, false);
-        set => Preferences.Default.Set(TrackerApplicationConstants.StartMinimizedPreferenceKey, value);
-    }
-
-    /// <summary>
     /// Gets or sets whether a lost attempt resets automatically.
     /// </summary>
     public static bool AutomaticReset

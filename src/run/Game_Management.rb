@@ -6,6 +6,7 @@ require "digest"
 module Ironmon
   GAME_MANAGEMENT_PROTOCOL = 1
   TRACKER_HEARTBEAT_TIMEOUT = 8.0
+  @game_starting = true
   class TrackerRequiredError < StandardError; end
 
   def self.game_session_id
@@ -64,7 +65,7 @@ module Ironmon
     return Digest::SHA256.hexdigest(File.binread(path))
   end
 
-  def self.tracker_save_preview(data, player)
+  def self.tracker_save_preview(data, player, cached_art_only: false)
     preview = {}
     if data[:frame_count] && Graphics.frame_rate.to_i > 0
       preview["play_seconds"] = data[:frame_count].to_i / Graphics.frame_rate.to_i
@@ -76,7 +77,12 @@ module Ironmon
       preview["lead_name"] = lead.name.to_s
       preview["lead_level"] = lead.level
       preview["lead_types"] = tracker_active_types(lead)
-      preview["lead_sprite_path"] = tracker_sprite_path(lead)
+      # Saving must not roll a new sprite or start a download for the live party.
+      if cached_art_only
+        preview["lead_sprite_path"] = tracker_live_sprite_paths[tracker_sprite_cache_key(lead.pif_sprite)]
+      else
+        preview["lead_sprite_path"] = tracker_sprite_path(lead)
+      end
     end
     return preview
   rescue StandardError
@@ -84,9 +90,14 @@ module Ironmon
     return preview
   end
 
+  def self.game_management_state
+    return @management_screen_state if @main_menu_open
+    return @game_starting ? "starting" : "gameplay"
+  end
+
   def self.game_management_snapshot
     snapshot = { "protocol_version" => GAME_MANAGEMENT_PROTOCOL,
-      "state" => @main_menu_open ? @management_screen_state : "gameplay",
+      "state" => game_management_state,
       "menu_id" => @main_menu_open ? @main_menu_id : nil, "slots" => [] }
     return snapshot if !@main_menu_open
     @management_slot_snapshots ||= {}
@@ -98,44 +109,63 @@ module Ironmon
         snapshot["slots"] << cached[1]
         next
       end
-      entry = { "slot" => slot, "manual" => SaveData::MANUAL_SLOTS.include?(slot),
-        "revision" => save_revision(slot), "occupied" => File.file?(path),
-        "ironmon" => false, "loadable" => false }
-      if entry["occupied"]
-        begin
-          data = SaveData.read_from_file(path)
-          entry["ironmon"] = !!saved_ironmon?(data)
-          entry["loadable"] = SaveData.valid?(data)
-          player = data[:player]
-          entry["trainer"] = player ? player.name.to_s : ""
-          entry["badges"] = player ? player.badge_count : 0
-          if entry["ironmon"]
-            global = data[:global_metadata]
-            rules = global.ironmon_configuration
-            rules ||= Configuration.new
-            entry["loadable"] &&= current_run_save?(data) && rules.is_a?(Configuration) && rules.current?
-            if entry["loadable"]
-              entry.merge!(tracker_save_preview(data, player))
-              entry["modified_seconds"] = signature[1].to_i if signature
-              entry["rules"] = tracker_run_rules(rules) if global.ironmon_configuration
-            end
-            ledger = global.ironmon_run_ledger
-            attempt = ledger.is_a?(Hash) ? ledger["current_attempt"] : nil
-            entry["attempt_number"] = attempt["attempt_number"] if attempt.is_a?(Hash)
-          end
-          map = data[:map_factory]
-          entry["location"] = map && map.map ? pbGetMapNameFromId(map.map.map_id) : ""
-        rescue StandardError
-          entry["loadable"] = false
-        end
-      end
+      entry = game_save_slot(slot, signature && signature[1].to_i)
       snapshot["slots"] << entry
       @management_slot_snapshots[slot] = [signature, entry]
     end
     return snapshot
   end
 
+  def self.game_save_slot(slot, modified_seconds, just_saved: nil)
+    entry = { "slot" => slot, "manual" => SaveData::MANUAL_SLOTS.include?(slot),
+      "revision" => save_revision(slot), "occupied" => !modified_seconds.nil?,
+      "ironmon" => false, "loadable" => false }
+    return entry unless entry["occupied"]
+    begin
+      data = just_saved || SaveData.read_from_file(SaveData.get_full_path(slot))
+      entry["ironmon"] = !!saved_ironmon?(data)
+      entry["loadable"] = !just_saved.nil? || SaveData.valid?(data)
+      player = data[:player]
+      entry["trainer"] = player ? player.name.to_s : ""
+      entry["badges"] = player ? player.badge_count : 0
+      if entry["ironmon"]
+        global = data[:global_metadata]
+        rules = global.ironmon_configuration || Configuration.new
+        entry["loadable"] &&= current_run_save?(data) && rules.is_a?(Configuration) && rules.current?
+        if entry["loadable"]
+          entry.merge!(tracker_save_preview(data, player, cached_art_only: !just_saved.nil?))
+          entry["modified_seconds"] = modified_seconds
+          entry["rules"] = tracker_run_rules(rules) if global.ironmon_configuration
+        end
+        ledger = global.ironmon_run_ledger
+        attempt = ledger.is_a?(Hash) ? ledger["current_attempt"] : nil
+        entry["attempt_number"] = attempt["attempt_number"] if attempt.is_a?(Hash)
+      end
+      map = data[:map_factory]
+      entry["location"] = map && map.map ? pbGetMapNameFromId(map.map.map_id) : ""
+    rescue StandardError
+      entry["loadable"] = false
+    end
+    return entry
+  end
+
+  def self.publish_save_preview(slot)
+    return if @management_staging_slot || !$Trainer || !$PokemonGlobal || !$PokemonGlobal.ironmon_mode
+    slot ||= $Trainer.save_slot
+    return unless SaveData::MANUAL_SLOTS.include?(slot) && tracker_ready?
+    # Hash only the committed slot. Reuse the values just written instead of
+    # deserializing a second copy of the world or rescanning the other saves.
+    modified = File.mtime(SaveData.get_full_path(slot)).to_i
+    data = { :player => $Trainer, :global_metadata => $PokemonGlobal,
+      :map_factory => $MapFactory, :frame_count => SpeedClock.playtime_frame_count }
+    entry = game_save_slot(slot, modified, just_saved: data)
+    tracker_connection.send_event("save_preview", entry) if entry["loadable"] && entry["revision"] != "empty"
+  rescue StandardError => error
+    echoln "Ironmon save preview unavailable: #{error.message}"
+  end
+
   def self.open_game_menu(screen, state = "main_menu")
+    @game_starting = false
     @load_screen = screen
     @management_slot_snapshots = {}
     @main_menu_id = "#{game_session_id}:#{rand(2_147_483_647)}"
@@ -231,6 +261,7 @@ module Ironmon
       File.delete(checkpoint) if File.file?(checkpoint)
       initialize_alt_sprite_substitutions
       start_tracker_run
+      publish_save_preview(slot)
       return true
     rescue Exception
       restore_management_file(path, old_save)
@@ -334,6 +365,15 @@ module Ironmon
 end
 
 module IronmonGameTitleScreen
+  def main
+    return super unless ENV.delete("IRONMON_TRACKER_LAUNCH") == "1"
+    updateCreditsFile unless File.exist?(Settings::CREDITS_FILE_PATH)
+    request = Ironmon::TrackerStandby.new.wait_for_request
+    return super unless request
+    open_tracker_run(request)
+    Graphics.freeze
+  end
+
   def closeTitle
     Ironmon.close_game_menu
     super
@@ -351,16 +391,19 @@ module IronmonGameTitleScreen
     Ironmon.close_game_menu
     pbBGMStop(1.0)
     disposeTitle
-    begin
-      # No native chooser is opened, so unrelated startup dialogs and the last
-      # selected save cannot interrupt the action confirmed in the tracker.
-      Ironmon.perform_game_management(request, PokemonLoadScreen.allocate)
-    rescue StandardError => error
-      pbMessage(_INTL("Ironmon could not open this run: {1}", error.message))
-      $scene = Scene_Intro.new
-    end
+    open_tracker_run(request)
   ensure
     Ironmon.close_game_menu
+  end
+
+  private
+
+  def open_tracker_run(request)
+    # Keep difficulty and game-mode restoration without opening the native chooser.
+    Ironmon.perform_game_management(request, PokemonLoadScreen.allocate)
+  rescue StandardError => error
+    pbMessage(_INTL("Ironmon could not open this run: {1}", error.message))
+    $scene = Scene_Intro.new
   end
 end
 
@@ -444,3 +487,6 @@ PokemonLoadScreen.prepend(IronmonGameMenuOwner)
 PokemonLoad_Scene.prepend(IronmonGameMenuChooser)
 Game.singleton_class.prepend(IronmonGameLoadGate)
 SaveData.singleton_class.prepend(IronmonStagedSavePath)
+Ironmon.register_game_save_hook(:save_preview, nil, proc do |slot, auto, _safe, result, _previous|
+  Ironmon.publish_save_preview(slot) if result && !auto
+end)

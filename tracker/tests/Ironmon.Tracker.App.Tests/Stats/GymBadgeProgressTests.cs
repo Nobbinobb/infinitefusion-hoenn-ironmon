@@ -16,6 +16,9 @@ public sealed class GymBadgeProgressTests
     private const string _unknownClass = "tracker-base-badge unknown";
     private const string _buttonTag = "<button";
     private const string _dialogRole = "role=\"dialog\"";
+    private const string _sheetPath = "Graphics/Pictures/Trainer Card/icon_badges.png";
+    private const string _imageSource = "data:image/png;base64,";
+    private const string _fallbackIcon = "tracker-base-line-icon";
 
     /// <summary>
     /// Keeps out-of-order ownership distinct and provides no badge dialog action.
@@ -43,6 +46,76 @@ public sealed class GymBadgeProgressTests
 
         Assert.Equal(8, html.Split(_unknownClass).Length - 1);
         Assert.DoesNotContain(_earnedClass, html);
+    }
+
+    /// <summary>
+    /// Checks the count-only save preview and a later refresh with a readable sheet and complete ownership.
+    /// </summary>
+    /// <returns>Completion after the same strip has rendered both states.</returns>
+    [Fact]
+    public async Task SavedRunKeepsEightSlotsAndRecoversWhenArtworkAppears()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            BadgeActivator activator = new();
+            ServiceCollection services = new();
+            services.AddLogging();
+            services.AddSingleton<IComponentActivator>(activator);
+            services.AddSingleton<IStringLocalizer<TrackerResources>>(new BadgeLocalizer());
+            await using ServiceProvider provider = services.BuildServiceProvider();
+            await using HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+            await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                Dictionary<string, object?> parameters = new()
+                {
+                    [nameof(GymBadgeProgress.GameRoot)] = root.FullName,
+                    [nameof(GymBadgeProgress.FullHeading)] = true,
+                    [nameof(GymBadgeProgress.ReportedCount)] = 2
+                };
+                var view = await renderer.RenderComponentAsync<GymBadgeProgress>(ParameterView.FromDictionary(parameters));
+                string initial = view.ToHtmlString();
+                Assert.Contains("Hoenn badges", initial);
+                Assert.Contains("2 / 8", initial);
+                Assert.Equal(8, initial.Split(_fallbackIcon).Length - 1);
+                Assert.Equal(8, initial.Split(_unknownClass).Length - 1);
+                Assert.DoesNotContain(_imageSource, initial);
+
+                string sheet = Path.Combine(root.FullName, _sheetPath);
+                Directory.CreateDirectory(Path.GetDirectoryName(sheet)!);
+                File.WriteAllBytes(sheet, [1, 2, 3]);
+                parameters[nameof(GymBadgeProgress.Badges)] = new[] { true, false, false, true, false, false, false, true };
+                await activator.Strip.SetParametersAsync(ParameterView.FromDictionary(parameters));
+                string refreshed = view.ToHtmlString();
+                Assert.Equal(8, refreshed.Split(_imageSource).Length - 1);
+                Assert.Equal(3, refreshed.Split(_earnedClass).Length - 1);
+                Assert.Contains("3 / 8", refreshed);
+                Assert.DoesNotContain(_unknownClass, refreshed);
+            });
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    /// <summary>
+    /// Exposes the mounted component to a second parameter update.
+    /// </summary>
+    private sealed class BadgeActivator : IComponentActivator
+    {
+        /// <summary>
+        /// Gets the strip mounted by this renderer.
+        /// </summary>
+        internal GymBadgeProgress Strip { get; } = new();
+
+        /// <summary>
+        /// Creates child components while retaining the badge strip.
+        /// </summary>
+        /// <param name="componentType">The requested Blazor component type.</param>
+        /// <returns>The component to render.</returns>
+        public IComponent CreateInstance(Type componentType)
+            => componentType == typeof(GymBadgeProgress) ? Strip : (IComponent)Activator.CreateInstance(componentType)!;
     }
 
     /// <summary>

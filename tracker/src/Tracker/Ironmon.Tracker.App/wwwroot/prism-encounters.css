@@ -97,6 +97,7 @@
 .encounter-grid .tracker-base-lookup-copy>.tracker-base-lookup-fusion-title { flex-wrap:nowrap }
 .encounter-grid.weighted .tracker-base-lookup-fusion-title>small { display:none }
 .encounter-grid .tracker-base-lookup-copy :is(p,small) { font-size:11px;line-height:1.15;color:#c0cceb;margin:0 }
+.encounter-grid .encounter-pair-source { min-width:0; overflow-wrap:anywhere; text-wrap:balance; }
 .encounter-grid .tracker-base-lookup-entry :is(.tracker-base-lookup-sprite,.tracker-base-lookup-mystery) { width:40px;height:40px;max-width:40px;max-height:40px;justify-self:center }
 .encounter-grid .tracker-base-lookup-entry .tracker-base-lookup-mystery { border-radius:50%;background:#151c34;color:#b8c5e0;width:27px;height:27px;display:grid;place-items:center }
 .encounter-grid .tracker-base-lookup-copy .tracker-base-lookup-party-link { position:absolute;right:2px;top:8px;width:28px;height:36px;color:#cfdbff;padding:3px }
@@ -110,6 +111,20 @@
 .encounter-actions>* { width:34px;height:35px }
 .encounter-actions button { padding:0; border:0; border-radius:10px; }
 .encounter-actions button svg { stroke-width:2; }
+.encounter-actions .encounter-locked {
+    display:inline-flex; align-items:center; justify-content:center; gap:4px;
+    width:calc(100% - 6px); height:28px; border-radius:8px;
+    color:#b6c4df; background:#abbfff10; font:580 11px/1.2 var(--prism-text-font); cursor:help;
+}
+.encounter-actions .encounter-locked svg { width:14px; height:14px; flex:none; }
+.prism .encounter-species-toggle:enabled:hover > :is(strong,svg) { filter:brightness(1.18); }
+.prism .tracker-base-lookup-battle-ability button:has(.encounter-hidden-ability) {
+    display:inline-flex; align-items:center; gap:7px;
+}
+.prism .tracker-base-lookup-battle-ability .encounter-hidden-ability {
+    display:inline-flex; align-items:center; padding:3px 6px; border-radius:5px;
+    background:#463e6d; color:#e3ddff; font:650 11px/1.1 var(--prism-text-font);
+}
 .encounter-actions .encounter-boost { background:#29455b;color:#a8f3e5;box-shadow:inset 0 0 0 1px #7fdfc45c }
 .encounter-actions .encounter-ban { background:#513147a8;color:#ffb6b5;box-shadow:inset 0 0 0 1px #f490955c }
 .encounter-actions .encounter-ban[aria-pressed=true] { background:#ffb1b1;color:#381b2b }
@@ -228,8 +243,11 @@
     .prism .encounter-conditions:not(:has(.encounter-picks)) ~ section .encounter-grid.weighted .tracker-base-lookup-fusion {
         min-height:68px;
     }
-    .prism .encounter-grid.weighted .tracker-base-lookup-fusion::before {
-        position:absolute; left:5px; width:15px; height:15px;
+    /* Keep the fusion marker in the sprite row as battle details expand below it. */
+    .prism .encounter-grid.weighted .tracker-base-lookup-fusion::before,
+    .prism .encounter-grid .tracker-base-lookup-fusion:has(.encounter-pair-level)::before {
+        position:absolute; grid-row:1/2; inset-block:0; margin-block:auto;
+        left:calc((var(--slot-inset,34px) - 16px)/2); width:16px; height:16px; pointer-events:none;
         content:""; background:#c8b3ff;
         mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Ccircle cx='6' cy='5' r='3'/%3E%3Ccircle cx='18' cy='17' r='3'/%3E%3Cpath d='M6 8v14M6 10q0 7 9 7'/%3E%3C/svg%3E");
     }
@@ -263,7 +281,6 @@
     .prism .tracker-base-lookup .encounter-method .lookup-pager { padding-top:0; }
     .encounter-grid .tracker-base-lookup-entry[data-state=banned] .tracker-base-lookup-chance small { color:#ffa1aa; }
     .prism .encounter-grid:not(.weighted) .tracker-base-lookup-fusion:has(.encounter-pair-level) { min-height:68px; padding-left:28px; }
-    .prism .encounter-grid:not(.weighted) .tracker-base-lookup-fusion:has(.encounter-pair-level)::before { content:"⚭"; position:absolute; left:9px; color:#c8b3ff; font-size:18px; }
     .encounter-grid:not(.weighted) .tracker-base-lookup-fusion .tracker-base-lookup-copy:has(.encounter-pair-level) {
         display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:4px 0;
     }
@@ -289,6 +306,12 @@
     .encounter-grid .encounter-slot > strong { color:#b6c4df;font-weight:500; }
     .prism .encounter-grid:has(.lookup-catch-partner) .tracker-base-lookup-entry:has(.lookup-catch-partner)[data-expanded=false] { padding-block:5px; }
     .prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false]:has(.lookup-catch-partner) > .tracker-base-lookup-copy { margin-bottom:18px; }
+    .prism .tracker-base-area-lookup .encounter-grid .tracker-base-lookup-entry[data-expanded=false]:has(.lookup-catch-partner) > .tracker-base-lookup-copy:has(.encounter-pair-source) {
+        margin-bottom:var(--pair-partner-space,26px);
+    }
+    .prism .encounter-grid.weighted .tracker-base-lookup-entry[data-expanded=false]:has(.encounter-pair-source) .lookup-catch-partner {
+        flex-wrap:nowrap; white-space:nowrap;
+    }
     .prism .encounter-grid .tracker-base-lookup-entry[data-expanded=false] .lookup-catch-partner {
         position:absolute; left:var(--slot-label,9px); bottom:4px; margin:0;
     }
@@ -443,10 +466,6 @@
         display:grid; grid-template-columns:minmax(0,1fr) var(--level-space); gap:3px 0;
     }
     .prism .tracker-base-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-fusion .tracker-base-lookup-copy > p:not(.encounter-pair-level) { grid-column:1; }
-    .prism .tracker-base-lookup .encounter-grid:not(.weighted) .tracker-base-lookup-fusion:has(.encounter-pair-level)::before {
-        content:""; width:16px; height:16px; background:#c8b3ff;
-        mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Ccircle cx='6' cy='5' r='3'/%3E%3Ccircle cx='18' cy='17' r='3'/%3E%3Cpath d='M6 8v14M6 10q0 7 9 7'/%3E%3C/svg%3E");
-    }
     .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy :is(p,small) { font:525 12px/1.15 var(--prism-text-font); color:#becced; }
     .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle strong {
         color:#f9faff; font:680 16px/1.1 var(--prism-display-font);
@@ -467,6 +486,12 @@
     .prism .tracker-base-lookup .encounter-grid .tracker-base-lookup-copy .encounter-species-toggle svg {
         position:absolute; top:calc(var(--entry-height)/2 - 8px); right:calc(var(--number-space) + var(--level-space) + 6px);
         width:16px; height:16px; color:#aec8f7;
+    }
+    .encounter-grid .tracker-base-lookup-copy:has(.encounter-species-toggle) > .encounter-pair-source {
+        padding-inline-end:26px;
+    }
+    .encounter-grid.weighted .tracker-base-lookup-copy:has(.encounter-species-toggle) > .encounter-pair-source {
+        padding-inline-end:20px;
     }
     .prism .tracker-base-lookup .encounter-grid.weighted .tracker-base-lookup-copy .encounter-species-toggle svg {
         right:var(--number-space);
@@ -582,9 +607,6 @@
     .prism .tracker-base-area-lookup :is(.encounter-grid,.tracker-base-area-pokemon-lookup) .tracker-base-lookup-battle-ability button {
         display:flex; align-items:center; justify-content:center;
         padding:5px 10px; min-height:33px; border:0; border-radius:9px; background:#284058; box-shadow:inset 0 0 0 1px #8affeb42; color:#b2f3e8; font:635 14px/1.2 var(--prism-text-font);
-    }
-    .prism .tracker-base-area-lookup :is(.encounter-grid,.tracker-base-area-pokemon-lookup) .tracker-base-lookup-battle-ability button small {
-        margin-left:6px; font-size:11px; line-height:18px;
     }
     .prism .tracker-base-lookup .encounter-unrevealed-ability { font:535 13px/1.26 var(--prism-text-font); display:inline-flex; align-items:center; min-height:33px; color:#b4c3e3; border-color:#516186; border-radius:9px; padding:5px 10px; }
     .prism .tracker-base-lookup .encounter-move-heading { margin:9px 0 7px; min-height:35px; color:#c7d7f8; font:655 14px/1.2 var(--prism-display-font); }

@@ -47,13 +47,15 @@ third-party components remain in place.
 
 ## Tracker required
 
-Keep **Ironmon Tracker** running and connected while playing an Ironmon run.
-Opening the tracker starts the game automatically. Use the **Play** header
-button to create or continue a run from the game's title screen or main menu.
-If the connection is lost, the attempt pauses until the tracker reconnects.
+Open **Ironmon Tracker**, then choose **Play** to start Infinite Fusion and
+open the run menu. You can choose **Continue** as soon as a saved run appears.
+The tracker checks the selected file against the game before loading it.
+Choose **New run** to set up a fresh attempt.
 
-For a less visible tracker, enable **Settings > Features > Game session > Start
-tracker minimized**. Ordinary non-Ironmon play does not require the tracker.
+The start screen menu gives you access to **Settings** and **Run history**
+with the game closed. Keep the tracker connected during Ironmon play. If the
+connection drops, your attempt pauses until the tracker reconnects. Ordinary
+non-Ironmon play remains available without the tracker.
 
 ## Download
 

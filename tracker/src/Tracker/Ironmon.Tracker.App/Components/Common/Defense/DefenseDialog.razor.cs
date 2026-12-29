@@ -48,6 +48,12 @@ public partial class DefenseDialog
     public string? SpritePath { get; set; }
 
     /// <summary>
+    /// Gets or sets the visible types of the Pokémon being inspected.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<string> Types { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the displayed HP reading, filtered by the card owner.
     /// </summary>
     [Parameter]

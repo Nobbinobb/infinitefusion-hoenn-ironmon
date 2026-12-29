@@ -132,8 +132,7 @@ public sealed class SpriteDownloadSettingsTests
                 Assert.Contains("Enforce BST limit", featuresHtml);
                 Assert.Contains("Autoselect starter", featuresHtml);
                 Assert.Contains("Automatic reset after a loss", featuresHtml);
-                Assert.Contains("Start tracker minimized", featuresHtml);
-                Assert.False(TrackerStartupSettings.StartMinimized);
+                Assert.DoesNotContain("Start tracker minimized", featuresHtml);
                 Assert.True(TrackerStartupSettings.AutomaticReset);
                 Assert.Equal(new TrackerFeatureSettings(), TrackerFeaturePreferences.Load());
                 RunManagementViewTests.ExportPreview(FeaturesPreview, featuresHtml);

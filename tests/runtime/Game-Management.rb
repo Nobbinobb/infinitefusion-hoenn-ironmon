@@ -51,6 +51,10 @@ module IronmonGameManagementRuntimeTests
     connection.define_singleton_method(:flush_output) { @output_buffer.clear }
     connection.define_singleton_method(:read_input) { }
     Ironmon.instance_variable_set(:@tracker_connection, connection)
+    boot = Ironmon.game_management_snapshot
+    assert(boot["state"] == "starting" && boot["menu_id"].nil? && boot["slots"].empty?,
+      "the first handshake cannot expose a slot before the title scene is ready")
+    rejects("title screen") { Ironmon.request_game_management("start_ironmon", payload("File A")) }
     Ironmon.open_game_menu(nil)
     empty = Ironmon.game_management_snapshot
     assert(empty["slots"].map { |slot| slot["slot"] } == SaveData::MANUAL_SLOTS + SaveData::AUTO_SLOTS, "all eight lettered saves and both autosaves come from the actual game")
@@ -81,6 +85,7 @@ module IronmonGameManagementRuntimeTests
     assert(saved[:global_metadata].ironmon_configuration.wild_policy == :normal_only, "tracker rules persist in native save metadata")
     assert(saved[:global_metadata].ironmon_configuration.starter_policy == :custom_fusions_only, "tracker starter rules persist independently of wild rules")
     assert(select_game_mode == :IRONMON, "intro reuses tracker-created mode without the old configuration menu")
+    test_save_previews(connection)
     singles_import = seed_import_payload(connection)
     original_seed = $PokemonGlobal.ironmon_seed
     original_rules = Ironmon.configuration_snapshot
@@ -120,6 +125,7 @@ module IronmonGameManagementRuntimeTests
       false
     end
     rejects("could not be saved") { Ironmon.perform_game_management(action) }
+    assert(save_previews(connection).empty?, "a failed overwrite does not publish the temporary file")
     game_methods.alias_method(:save, :management_test_original_save)
     game_methods.remove_method(:management_test_original_save)
     assert(File.binread(path) == original_bytes && File.binread(checkpoint) == "original checkpoint", "failed overwrite restores exact save and checkpoint bytes")
@@ -225,6 +231,9 @@ module IronmonGameManagementRuntimeTests
     test_title_screen(connection, "continue_ironmon", "File A")
     assert($Trainer.save_slot == "File A" && $PokemonGlobal.ironmon_seed == saved[:global_metadata].ironmon_seed,
       "the title screen continues the selected Ironmon save without the native chooser")
+    test_tracker_standby(connection)
+    assert($Trainer.save_slot == "File A" && $PokemonGlobal.ironmon_seed == saved[:global_metadata].ironmon_seed,
+      "the managed title continues the verified save without constructing the animated title")
     original_attempt = Ironmon.ensure_tracker_run_id
     Ironmon.capture_checkpoint
     checkpoint = Ironmon.checkpoint_path
@@ -243,7 +252,11 @@ module IronmonGameManagementRuntimeTests
     assert(queued["status"] == "accepted", "a real native checkpoint accepts the Doubles seed: #{queued['message']}")
     assert(Ironmon.start_seed_import && $scene.is_a?(IronmonCheckpointLoadScene), "the queued import stages the checkpoint scene")
     $scene.main
-    assert(Ironmon.finish_pending_reset, "the native checkpoint import commits: #{Ironmon.instance_variable_get(:@reset_notice).inspect}")
+    notice = Ironmon.instance_variable_get(:@reset_notice)
+    assert(notice == :seed_import_success && !Ironmon.instance_variable_get(:@reset_in_progress),
+      "the native checkpoint scene commits the import and finishes the reset: #{notice.inspect}")
+    assert(save_previews(connection).last&.fetch("revision") == Ironmon.save_revision("File A"),
+      "the replacement attempt also updates the preview for the committed slot")
     imported = SaveData.read_from_file(SaveData.get_full_path("File A"))[:global_metadata]
     assert(imported.ironmon_configuration.doubles? && imported.ironmon_seed == paired_import["seed"] &&
       !imported.ironmon_run_id.to_s.empty? && imported.ironmon_run_id == Ironmon.ensure_tracker_run_id &&
@@ -251,10 +264,70 @@ module IronmonGameManagementRuntimeTests
       "replacing the Singles attempt writes the exported Doubles seed and reproduces its reciprocal partner")
     connection.send(:disconnect)
     assert(!Ironmon.tracker_ready?, "disconnect revokes session authorization")
-    File.binwrite(OUTPUT_PATH, "PASS: actual bundled runtime; all native slots; handshake/session gate; menu, rules and stale-save validation; Singles and Doubles creation, save and continue; reciprocal partner replay; bidirectional seed preflight and persisted Doubles replacement from Singles; separate live reset; failed overwrite restores save/checkpoint; load gate; native graphics pause/reconnect preserves attempt; title-screen start and continue without chooser or keypress.\n")
+    File.binwrite(OUTPUT_PATH, "PASS. Verified native slots, handshake and load gates, boot and standby, disconnected fallback, manual previews, menu and revision checks, Singles and Doubles, seed replacement, overwrite rollback, reconnect and direct title actions.\n")
   ensure
     Ironmon.close_game_menu
     $PokemonGlobal.ironmon_mode = false if $PokemonGlobal
+  end
+
+  def self.save_previews(connection)
+    connection.instance_variable_get(:@output_buffer).lines.filter_map do |line|
+      message = connection.send(:normalize_json, HTTPLite::JSON.parse(line))
+      message["payload"] if message["event"] == "save_preview"
+    end
+  end
+
+  def self.test_save_previews(connection)
+    previews = save_previews(connection)
+    assert(previews.length == 1 && previews.first["revision"] == Ironmon.save_revision("File A"),
+      "creating a run publishes just the committed manual file")
+    connection.send(:flush_output)
+    assert(Game.save, "an implicit manual save reuses the active slot")
+    updated = save_previews(connection)
+    Ironmon.open_game_menu(nil)
+    from_disk = Ironmon.game_management_snapshot["slots"].find { |entry| entry["slot"] == "File A" }
+    Ironmon.close_game_menu
+    assert(updated == [from_disk] && updated.first["revision"] != previews.first["revision"],
+      "manual save preview matches the new revision and metadata read at the menu")
+    connection.send(:flush_output)
+    assert(Game.save("Auto 1", true) && save_previews(connection).empty?, "autosaves do not change manual previews")
+    connection.instance_variable_set(:@session_ready, false)
+    Ironmon.publish_save_preview("File A")
+    assert(save_previews(connection).empty?, "unverified peers do not receive previews")
+  ensure
+    connection.instance_variable_set(:@session_ready, true)
+    Ironmon.close_game_menu
+  end
+
+  def self.test_tracker_standby(connection)
+    previous = ENV["IRONMON_TRACKER_LAUNCH"]
+    ENV["IRONMON_TRACKER_LAUNCH"] = "1"
+    connection.instance_variable_set(:@session_ready, false)
+    original_clock = Ironmon.method(:tracker_uptime_seconds)
+    stamp = original_clock.call
+    Ironmon.define_singleton_method(:tracker_uptime_seconds) { stamp }
+    connection.define_singleton_method(:update) { stamp += Ironmon::TRACKER_HEARTBEAT_TIMEOUT }
+    $scene = Scene_Intro.new
+    $scene.define_singleton_method(:playIntroCinematic) { throw :ordinary_title, true }
+    reached_title = catch(:ordinary_title) { $scene.main; false }
+    assert(reached_title && !Ironmon.instance_variable_get(:@main_menu_open),
+      "absent tracker falls back to the ordinary title and releases management")
+    Ironmon.define_singleton_method(:tracker_uptime_seconds, original_clock)
+    connection.instance_variable_set(:@session_ready, true)
+    ENV["IRONMON_TRACKER_LAUNCH"] = "1"
+    test_title_screen(connection, "start_ironmon", "File H", managed: true)
+    assert($Trainer.save_slot == "File H" && Ironmon.saved_ironmon?(SaveData.read_from_file(SaveData.get_full_path("File H"))),
+      "the managed title starts a new run without opening the native chooser")
+    $scene = Scene_Intro.new
+    $scene.define_singleton_method(:playIntroCinematic) { throw :ordinary_title, true }
+    assert(catch(:ordinary_title) { $scene.main; false }, "the next title visit uses the ordinary intro")
+    ENV["IRONMON_TRACKER_LAUNCH"] = "1"
+    test_title_screen(connection, "continue_ironmon", "File A", managed: true)
+    assert(!ENV.key?("IRONMON_TRACKER_LAUNCH"), "tracker launch intent is consumed once")
+  ensure
+    ENV["IRONMON_TRACKER_LAUNCH"] = previous
+    Ironmon.define_singleton_method(:tracker_uptime_seconds, original_clock) if original_clock
+    connection.instance_variable_set(:@session_ready, true)
   end
 
   def self.test_manual_cutoff_menu(saved)
@@ -325,11 +398,15 @@ module IronmonGameManagementRuntimeTests
     Ironmon.define_singleton_method(:generation_profile_store_directory, original_directory) if original_directory
   end
 
-  def self.test_title_screen(connection, command, slot)
+  def self.test_title_screen(connection, command, slot, managed: false)
     issued = false
     intro = Scene_Intro.new
-    screen = Settings::HOENN ? HoennIntroScreen.new : GenOneStyle.new
-    intro.instance_variable_set(:@screen, screen)
+    if managed
+      intro.define_singleton_method(:playIntroCinematic) { raise "The tracked launch entered the stock intro." }
+    else
+      screen = Settings::HOENN ? HoennIntroScreen.new : GenOneStyle.new
+      intro.instance_variable_set(:@screen, screen)
+    end
     intro.define_singleton_method(:closeTitle) { raise "The native main menu must not open for a tracker title action." }
     $scene = intro
     connection.define_singleton_method(:update) do
@@ -341,8 +418,8 @@ module IronmonGameManagementRuntimeTests
       Ironmon.request_game_management(command, IronmonGameManagementRuntimeTests.payload(slot, command == "start_ironmon"))
       @output_buffer = ""
     end
-    intro.update
-    assert(issued && $scene.is_a?(Scene_Map), "the actual animated title loop dispatches the tracker request without a keypress")
+    managed ? intro.main : intro.update
+    assert(issued && $scene.is_a?(Scene_Map), "the title loop dispatches the tracker request without a keypress")
     assert(!Ironmon.instance_variable_get(:@main_menu_open), "title-screen management is revoked after dispatch")
   ensure
     screen.dispose if screen && !screen.instance_variable_get(:@disposed)

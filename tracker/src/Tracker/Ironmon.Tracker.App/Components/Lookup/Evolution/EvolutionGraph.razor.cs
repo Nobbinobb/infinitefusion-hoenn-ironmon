@@ -35,6 +35,7 @@ public partial class EvolutionGraph : IAsyncDisposable
     private const double _rangeSelectorGap = 16;
     private const double _rowGap = 96;
     private const double _zoomStep = 1.16;
+    private static readonly bool[] _connectionLayers = [false, true];
     private readonly string _activeArrowMarkerId = $"evolution-arrow-active-{Guid.NewGuid():N}";
     private readonly string _unavailableArrowMarkerId = $"evolution-arrow-unavailable-{Guid.NewGuid():N}";
     private readonly string _faintArrowMarkerId = $"evolution-arrow-faint-{Guid.NewGuid():N}";
@@ -474,15 +475,16 @@ public partial class EvolutionGraph : IAsyncDisposable
     }
 
     /// <summary>
-    /// Classifies each visible connection using the same focus and availability rules as the hidden ranges.
+    /// Gets the visible connections for one layer so the focused branches always draw last.
     /// </summary>
-    /// <returns>Visible edges with their active and available flags.</returns>
-    private IEnumerable<(EvolutionGraphEdge Edge, bool Active, bool Available)> GetVisibleConnections()
+    /// <param name="active">True for focused paths or false for the muted background.</param>
+    /// <returns>Visible edges in the layer with their availability flags.</returns>
+    private IEnumerable<(EvolutionGraphEdge Edge, bool Available)> GetVisibleConnections(bool active)
     {
         foreach (EvolutionGraphEdge edge in _visibleEdges)
         {
-            bool available = UnavailableEdgeKeys?.Contains(edge.Key) != true;
-            yield return (edge, IsActive(edge), available);
+            if (IsActive(edge) == active)
+                yield return (edge, UnavailableEdgeKeys?.Contains(edge.Key) != true);
         }
     }
 

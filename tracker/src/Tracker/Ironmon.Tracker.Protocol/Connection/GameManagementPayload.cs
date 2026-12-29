@@ -197,6 +197,16 @@ public static class RunManagementProtocol
     public const string TitleScreenState = "title_screen";
 
     /// <summary>
+    /// Identifies a connected game which has not finished starting.
+    /// </summary>
+    public const string StartingState = "starting";
+
+    /// <summary>
+    /// Identifies a game outside startup and the run management menu.
+    /// </summary>
+    public const string GameplayState = "gameplay";
+
+    /// <summary>
     /// Gets the species-policy identifier that allows normal Pokémon and custom fusions.
     /// </summary>
     public const string MixedPolicy = "mixed";

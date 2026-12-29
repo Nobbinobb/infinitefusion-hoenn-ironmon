@@ -2,10 +2,13 @@
 @using Ironmon.Tracker.App.Components.Common.Sprites
 
 <article class="tracker-base-lookup-trainer" data-lookup-anchor="@Trainer.EntryId">
-    @if (TrainerPortrait is not null)
-    {
-        <img class="lookup-trainer-portrait" src="@TrainerPortrait" alt="" />
-    }
+    <span class="lookup-trainer-portrait" aria-hidden="true" style="--trainer-hair-hue:@(_portrait.HairHue)deg" @key="_portrait.Layers">
+        @foreach (string layer in _portrait.Layers)
+        {
+            <img src="@layer" alt="" hidden onload="this.hidden=false" />
+        }
+        <UiIcon Kind="UiIconKind.Person" />
+    </span>
     <header><strong><span>@Trainer.TrainerType</span> @Trainer.TrainerName</strong><CompletionStatus Complete="Trainer.Defeated" Label="@(Trainer.Defeated ? Text["Lookup.Areas.Defeated"] : Text["Lookup.Areas.NotDefeated"])" /></header>
     @if (Trainer.DetailsRevealed && Trainer.Party.Count > 0)
     {

@@ -115,6 +115,15 @@
     box-shadow:inset 0 0 0 1px #95acec3b;
     user-select:none;
 }
+.prism-inventory .bag-list > .empty-state {
+    display:grid;
+    place-items:center;
+    min-height:inherit;
+    margin:0;
+    padding:10px 14px;
+    text-align:center;
+    color:var(--bag-sub);
+}
 .prism .prism-inventory .bag-list .bag-stack {
     display:grid;
     position:relative;

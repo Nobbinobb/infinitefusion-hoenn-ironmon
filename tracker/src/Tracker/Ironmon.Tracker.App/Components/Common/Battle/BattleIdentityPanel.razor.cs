@@ -53,12 +53,6 @@ public partial class BattleIdentityPanel
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the condition tags grouped next to the opponent's name.
-    /// </summary>
-    [Parameter]
-    public RenderFragment? Conditions { get; set; }
-
-    /// <summary>
     /// Gets or sets the heading identifying the Pokémon's role or transformation.
     /// </summary>
     [Parameter]
@@ -87,12 +81,6 @@ public partial class BattleIdentityPanel
     /// </summary>
     [Parameter]
     public string DetailsLabel { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the species, level, or waiting explanation shown when visual-component metadata is unavailable.
-    /// </summary>
-    [Parameter]
-    public RenderFragment? Metadata { get; set; }
 
     /// <summary>
     /// Gets or sets the visibility-filtered identity details and actions.

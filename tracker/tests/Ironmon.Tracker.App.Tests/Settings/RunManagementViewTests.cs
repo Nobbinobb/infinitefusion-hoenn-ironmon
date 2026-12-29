@@ -20,7 +20,7 @@ namespace Ironmon.Tracker.App.Tests.Settings;
 /// Renders the production run manager through save selection, rules and blocked gameplay.
 /// </summary>
 [Collection(nameof(SpriteSettingsCollection))]
-public sealed class RunManagementViewTests
+public sealed partial class RunManagementViewTests
 {
     private const string TestRootName = "IronmonRunManagementViews";
     private const string SnapshotField = "_snapshot";
@@ -82,8 +82,8 @@ public sealed class RunManagementViewTests
                 Assert.Contains("Waiting for game", view.ToHtmlString());
                 List<GameSaveSlotPayload> slots = [.. Enumerable.Range(0, 8).Select(index => new GameSaveSlotPayload { Slot = ManualPrefix + (char)('A' + index), Manual = true, Ironmon = index == 0, Occupied = index <= 1, Loadable = true, Trainer = "Trainer", Location = "Littleroot Town", Badges = 2, AttemptNumber = 4, Rules = new(), Revision = "revision" })];
                 slots.Add(new() { Slot = AutoSlot, Ironmon = true, Occupied = true, Loadable = true, Trainer = "Trainer", Location = "Route 101", Rules = new(), Revision = "revision" });
-                Set(activator.Page!, SnapshotField, new GameManagementPayload { State = RunManagementProtocol.MainMenuState, MenuId = "menu", Slots = slots });
-                state.Publish(TrackerConnectionStatus.Connected);
+                Set(activator.Page!, SnapshotField, new GameManagementPayload { ProtocolVersion = RunManagementProtocol.Version, State = RunManagementProtocol.MainMenuState, MenuId = _menu, Slots = slots });
+                state.Publish(TrackerConnectionStatus.Connected, new(_version, _version, false, false, root, null, null) { ManagementProtocolVersion = RunManagementProtocol.Version, SessionId = _session });
                 Render(activator.Page!);
                 string continueHtml = view.ToHtmlString();
                 Assert.Contains(ManualPrefix + 'A', continueHtml);
@@ -124,7 +124,7 @@ public sealed class RunManagementViewTests
                 ExportPreview(OverwritePreview, view.ToHtmlString());
                 Set(activator.Page!, ConfirmField, false);
                 Set(activator.Page!, CreatingField, false);
-                Set(activator.Page!, SnapshotField, new GameManagementPayload { State = RunManagementProtocol.TitleScreenState, MenuId = RunManagementProtocol.TitleScreenState, Slots = slots });
+                Set(activator.Page!, SnapshotField, LiveMenu(slots));
                 Render(activator.Page!);
                 Assert.Contains("New run", view.ToHtmlString());
                 Assert.Contains("Continue", view.ToHtmlString());

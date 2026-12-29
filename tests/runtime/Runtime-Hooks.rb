@@ -46,7 +46,7 @@ module IronmonRuntimeHookTests
       "game-load callbacks retain their established unwind order"
     )
     assert(
-      Ironmon.game_save_hook_names == [:checkpoint, :run_lifecycle, :cosmetics, :gameplay_collection],
+      Ironmon.game_save_hook_names == [:checkpoint, :run_lifecycle, :cosmetics, :save_preview, :gameplay_collection],
       "game-save callbacks retain their established wrapper order"
     )
     assert(

@@ -19,8 +19,104 @@ public sealed partial class PokemonResearchTests
     private const string _wingAttack = "Wing Attack";
     private const string _seenMove = "Previously seen move";
     private const string _expandedPartnerLabel = "class=\"encounter-partner-caption\">Partner on catch</span>";
-    private const string _hiddenBadge = "<small>Hidden</small>";
+    private const string _hiddenBadge = "<span class=\"encounter-hidden-ability\">Hidden</span>";
     private const string _hiddenAbility = _abilityName + @"\s*" + _hiddenBadge;
+    private const string _buttonEnd = "</button>";
+    private const string _captureDirectory = "IRONMON_PRISM_CAPTURE";
+    private const string _abilityCapture = "encounter-abilities.html";
+    private const string _fusionCapture = "fusion-{0}-{1}.html";
+
+    /// <summary>
+    /// Exercises the compact fusion header together with a battle set that fills two ability rows.
+    /// </summary>
+    /// <param name="weighted">Whether the game supplies a partner draw for live controls.</param>
+    /// <returns>Completion after checking the collapsed and expanded row.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompactFusionRetainsSourceWhenSixAbilitiesExpand(bool weighted)
+    {
+        const string origin = "standard_cross";
+        const string environment = "grass";
+        const string firstTable = "LandMorning";
+        const string secondTable = "WaterNight";
+        const string entryId = $"encounter_fusion:1:{origin}:0:{firstTable}:2:0:{secondTable}:3";
+        string[] abilities = ["Overgrow", "Aerilate", "Contrary", "Air Lock", "Static", "Adaptability"];
+        string[] moves = ["Feint Attack", "Mystical Fire", "Fury Swipes", "Heat Wave"];
+        AreaEncounterFusionEntryPayload fusion = new()
+        {
+            EntryId = entryId, Origin = origin, Environment = environment, FirstEncounterType = firstTable,
+            FirstSlot = 2, SecondEncounterType = secondTable, SecondSlot = 3, FusionChancePercent = 5, SpeciesId = _encounterId,
+            SpeciesName = _speciesName, MinimumLevel = 3, MaximumLevel = 4, DetailsRevealed = true, Encountered = true
+        };
+        AreaEncounterBattleSetsPayload sets = new()
+        {
+            Wild = new()
+            {
+                Abilities = [.. abilities.Select(name => new AbilitySnapshot { Id = name, Name = name, Description = _description })],
+                HiddenAbilityIds = abilities[2..],
+                Moves = [.. moves.Select(EncounterMove)],
+                MoveSets = [new() { Levels = [3], MoveIds = moves }, new() { Levels = [4], MoveIds = moves[1..] }]
+            }
+        };
+        EncounterControlState state = new() { Rows = new Dictionary<string, EncounterRowOdds> { [entryId] = new() { Partner = 16, Chance = 4 } } };
+        await RenderAsync<AreaEncounterRow>(new()
+        {
+            [nameof(AreaEncounterRow.Fusion)] = fusion,
+            [nameof(AreaEncounterRow.Compact)] = true,
+            [nameof(AreaEncounterRow.BattleSets)] = sets,
+            [nameof(AreaEncounterRow.State)] = weighted ? state : null
+        }, false, async (component, html) =>
+        {
+            foreach (bool expanded in new[] { false, true })
+            {
+                if (expanded)
+                    await InvokeAsync(component, _toggleEncounterSpecies, _encounterId);
+                string markup = System.Net.WebUtility.HtmlDecode(html());
+                Assert.Contains(weighted ? "Morning grass #2 → Night water #3" : "Morning grass #2 + Night water #3", markup);
+                Assert.Equal(expanded ? 4 : 0, markup.Split(_hiddenBadge).Length - 1);
+                if (expanded)
+                {
+                    Assert.All(abilities, name => Assert.Contains(name, markup));
+                    AssertStartingMoves(markup, moves);
+                }
+                if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+                    await File.WriteAllTextAsync(Path.Combine(directory, string.Format(_fusionCapture, weighted, expanded)), html());
+            }
+        });
+    }
+
+    /// <summary>
+    /// Checks that only the hidden ability among three revealed abilities gets the inline label.
+    /// </summary>
+    /// <returns>Completion after rendering the encounter battle set.</returns>
+    [Fact]
+    public async Task HiddenAbilityLabelStaysInsideItsOwnButton()
+    {
+        const string hidden = "Long Reach";
+        const string first = "Aroma Veil";
+        const string second = "Mummy";
+        AreaEncounterSpecies species = new(_encounterId, _speciesName, null, 4, 6, true)
+        {
+            BattleSet = new()
+            {
+                Abilities =
+                [
+                    new() { Id = first, Name = first, Description = _description },
+                    new() { Id = second, Name = second, Description = _description },
+                    new() { Id = hidden, Name = hidden, Description = _description }
+                ],
+                HiddenAbilityIds = [hidden]
+            }
+        };
+        await RenderAsync<EncounterBattleSet>(new() { [nameof(EncounterBattleSet.Pokemon)] = species }, false, async (_, html) =>
+        {
+            string button = Assert.Single(html().Split(_buttonEnd), part => part.Contains(_hiddenBadge));
+            Assert.Contains(hidden, button);
+            if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+                await File.WriteAllTextAsync(Path.Combine(directory, _abilityCapture), html());
+        });
+    }
 
     /// <summary>
     /// Opens the generated wild or partner set without diagnostics and keeps an undisclosed row concealed.

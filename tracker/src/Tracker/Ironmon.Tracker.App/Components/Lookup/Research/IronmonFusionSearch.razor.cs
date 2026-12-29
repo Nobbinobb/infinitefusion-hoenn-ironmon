@@ -12,11 +12,6 @@ public partial class IronmonFusionSearch : IDisposable
     private readonly PaginationState _searchPagination = new(14);
     private IReadOnlyList<PokemonSearchMatch> _matches = [];
     private IReadOnlyList<FusionOutcomeSnapshot> _outcomes = [];
-
-    /// <summary>
-    /// Gets the visible material outcomes when returning to the species overview.
-    /// </summary>
-    internal IReadOnlyList<FusionOutcomeSnapshot> Outcomes => _outcomes;
     private CancellationTokenSource? _obtainabilityRefreshCancellation;
     private string _query = string.Empty;
     private string? _error;
@@ -292,24 +287,14 @@ public partial class IronmonFusionSearch : IDisposable
                 if (!ReferenceEquals(_obtainabilityRefreshCancellation, cancellation))
                     return;
 
-                HashSet<string> obtainable = new(response.ObtainableSpeciesIds, StringComparer.OrdinalIgnoreCase);
-                HashSet<string> partnerOnly = new(response.PartnerOnlySpeciesIds, StringComparer.OrdinalIgnoreCase);
                 bool complete = response.Complete || response.BackgroundComplete;
-                _matches = [.. _matches.Select(match => new PokemonSearchMatch
-                {
-                    SpeciesId = match.SpeciesId,
-                    SpeciesName = match.SpeciesName,
-                    Types = match.Types,
-                    Fusion = match.Fusion,
-                    PartnerOnly = match.PartnerOnly || partnerOnly.Contains(match.SpeciesId),
-                    ObtainabilityStatus = ResolveObtainabilityStatus(match.SpeciesId, match.ObtainabilityStatus, speciesIds, obtainable, complete)
-                })];
-
+                ObtainabilityBatch batch = new(speciesIds, response, complete);
+                _matches = [.. _matches.Select(batch.Refresh)];
                 _outcomes = [.. _outcomes.Select(outcome => new FusionOutcomeSnapshot
                 {
-                    Body = RefreshRelation(outcome.Body, speciesIds, obtainable, partnerOnly, complete),
-                    Head = RefreshRelation(outcome.Head, speciesIds, obtainable, partnerOnly, complete),
-                    Result = RefreshRelation(outcome.Result, speciesIds, obtainable, partnerOnly, complete)
+                    Body = batch.Refresh(outcome.Body),
+                    Head = batch.Refresh(outcome.Head),
+                    Result = batch.Refresh(outcome.Result)
                 })];
 
                 await InvokeAsync(StateHasChanged);
@@ -334,47 +319,6 @@ public partial class IronmonFusionSearch : IDisposable
 
             cancellation.Dispose();
         }
-    }
-
-    /// <summary>
-    /// Copies one relation with its newest request-scoped status.
-    /// </summary>
-    /// <param name="relation">The relation to copy.</param>
-    /// <param name="speciesIds">The identifiers included in the refresh.</param>
-    /// <param name="obtainable">The identifiers with proven paths.</param>
-    /// <param name="complete">Whether every requested target is resolved.</param>
-    /// <param name="partnerOnly">The requested identifiers obtainable only through combat partners.</param>
-    /// <returns>The refreshed relation.</returns>
-    private static PokemonRelationSnapshot RefreshRelation(PokemonRelationSnapshot relation, IReadOnlyList<string> speciesIds, IReadOnlySet<string> obtainable, IReadOnlySet<string> partnerOnly, bool complete)
-    {
-        return new PokemonRelationSnapshot
-        {
-            SpeciesId = relation.SpeciesId,
-            SpeciesName = relation.SpeciesName,
-            SpritePath = relation.SpritePath,
-            Label = relation.Label,
-            PartnerOnly = relation.PartnerOnly || partnerOnly.Contains(relation.SpeciesId),
-            ObtainabilityStatus = ResolveObtainabilityStatus(relation.SpeciesId, relation.ObtainabilityStatus, speciesIds, obtainable, complete)
-        };
-    }
-
-    /// <summary>
-    /// Resolves one requested identifier from the bounded response membership.
-    /// </summary>
-    /// <param name="speciesId">The identifier to resolve.</param>
-    /// <param name="current">The currently displayed state.</param>
-    /// <param name="requested">The identifiers included in the refresh.</param>
-    /// <param name="obtainable">The identifiers with proven paths.</param>
-    /// <param name="complete">Whether every requested target is resolved.</param>
-    /// <returns>The newest display state.</returns>
-    private static PokemonObtainabilityStatus? ResolveObtainabilityStatus(string speciesId, PokemonObtainabilityStatus? current, IReadOnlyList<string> requested, IReadOnlySet<string> obtainable, bool complete)
-    {
-        if (obtainable.Contains(speciesId))
-            return PokemonObtainabilityStatus.Obtainable;
-
-        return complete && requested.Contains(speciesId, StringComparer.OrdinalIgnoreCase)
-            ? PokemonObtainabilityStatus.Unobtainable
-            : current;
     }
 
     /// <summary>

@@ -38,9 +38,30 @@ public sealed class EncounterControlTests
     private const string _firstProtection = "Clover is the last available first draw";
     private const string _boostFirst = "Toggle boost for Clover";
     private const string _boostOther = "Toggle boost for Cinder";
+    private const string _locked = "class=\"encounter-locked\"";
+    private const string _lockedHint = "Encounter this slot or pair in this run to unlock changes.";
+    private const string _captureDirectory = "IRONMON_PRISM_CAPTURE";
+    private const string _liveCapture = "controls-live.html";
+    private const string _archiveCapture = "controls-archive.html";
     private const string _hundredPercent = "100%";
     private const string _rateTwenty = "20%";
     private const string _rateThirty = "30%";
+
+    /// <summary>
+    /// Reduces the page size only for the taller archived fusion rows.
+    /// </summary>
+    /// <param name="archive">Whether the view is Run History.</param>
+    /// <param name="fusionList">Whether the separate chance fusion tab is selected.</param>
+    /// <param name="slots">The game-supplied split between slots and pairs.</param>
+    /// <param name="expected">The number of rows that fit with the pager.</param>
+    [Theory]
+    [InlineData(true, false, 12, 7)]
+    [InlineData(true, true, 12, 6)]
+    [InlineData(true, false, 0, 6)]
+    [InlineData(false, true, 12, 7)]
+    [InlineData(false, false, 0, 7)]
+    public void ArchiveFusionsUseShorterPages(bool archive, bool fusionList, int slots, int expected)
+        => Assert.Equal(expected, AreaLookupExplorer.EncounterPageSize(archive, fusionList, slots));
 
     /// <summary>
     /// Checks the master, clear permission defaults and retention of disabled preferences.
@@ -152,6 +173,10 @@ public sealed class EncounterControlTests
             Assert.Contains(_firstProtection, html);
             Assert.Contains(_boostFirst, html);
             Assert.DoesNotContain(_boostOther, html);
+            Assert.Contains(_locked, html);
+            Assert.Contains(_lockedHint, html);
+            if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } directory)
+                await File.WriteAllTextAsync(Path.Combine(directory, _liveCapture), live.ToHtmlString());
             await controls.Actions.Single(action => action.Name == _name).Changed.InvokeAsync(EncounterAction.Boost);
             Assert.Equal(_first, received?.EntryId);
             Assert.Equal(EncounterAction.Boost, received?.Action);
@@ -160,6 +185,9 @@ public sealed class EncounterControlTests
             var archive = await renderer.RenderComponentAsync<EncounterGrid>(ParameterView.FromDictionary(parameters));
             Assert.DoesNotContain(_boostFirst, archive.ToHtmlString());
             Assert.DoesNotContain(_firstProtection, archive.ToHtmlString());
+            Assert.DoesNotContain(_locked, archive.ToHtmlString());
+            if (Environment.GetEnvironmentVariable(_captureDirectory) is { Length: > 0 } archiveDirectory)
+                await File.WriteAllTextAsync(Path.Combine(archiveDirectory, _archiveCapture), archive.ToHtmlString());
         });
     }
 

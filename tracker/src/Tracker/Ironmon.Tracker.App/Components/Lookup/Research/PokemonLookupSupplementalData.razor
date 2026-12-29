@@ -181,22 +181,7 @@ else
     {
         @if (_showFusionSearch)
         {
-            <IronmonFusionSearch @ref="_fusionSearch" Pokemon="@Pokemon" Recipe="@Recipe" DebugMode="@DebugMode" GameRoot="@GameRoot" PokemonSelected="PokemonSelected" />
-        }
-        else if (_preview.FirstOrDefault() is { } preview)
-        {
-            <section class="lookup-relations">
-                <header>
-                    <p class="section-label">@Text["Prism.Research.FusionsWith", GetOtherMaterialName(preview)]</p>
-                    <button type="button" class="research-all-pairs" @onclick="OpenFusionSearch">@Text["Prism.Research.FusionDetails"]<UiIcon Kind="UiIconKind.ChevronRight" /></button>
-                </header>
-                <div class="lookup-relation-grid">
-                    @foreach (FusionOutcomeSnapshot outcome in _preview)
-                    {
-                        <PokemonRelationButton Relation="@outcome.Result" GameRoot="@GameRoot" Selected="PokemonSelected" />
-                    }
-                </div>
-            </section>
+            <IronmonFusionSearch Pokemon="@Pokemon" Recipe="@Recipe" DebugMode="@DebugMode" GameRoot="@GameRoot" PokemonSelected="PokemonSelected" />
         }
         else
         {
