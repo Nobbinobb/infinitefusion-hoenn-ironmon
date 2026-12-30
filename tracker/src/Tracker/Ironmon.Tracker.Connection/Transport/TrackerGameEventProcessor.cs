@@ -112,6 +112,18 @@ internal sealed class TrackerGameEventProcessor
         if (message.Type != TrackerMessageType.Event)
             throw new ArgumentException("The game event processor requires an event message.", nameof(message));
 
+        if (message.Event == ControlProtocol.NicknameEvent)
+        {
+            if (game.NicknameProtocolVersion == 1 && message.Payload.ValueKind == JsonValueKind.Object
+                && message.Payload.TryGetProperty(ControlProtocol.ContextProperty, out JsonElement context)
+                && context.ValueKind == JsonValueKind.Number && context.TryGetInt32(out int id) && id >= 0)
+            {
+                _requestClient.NicknameControlContext = id;
+            }
+
+            return;
+        }
+
         if (message.Event == TrackerEvents.SavePreview)
         {
             _state.SavePreviews.Update(game.GameRoot, TrackerJson.DeserializePayload<GameSaveSlotPayload>(message.Payload));

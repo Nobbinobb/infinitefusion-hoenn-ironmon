@@ -1966,13 +1966,13 @@
     <value>Reveal all three and select the Random Pick, or choose between it and your favorites.</value>
   </data>
   <data name="Redesign.Settings.MaximumBstDescription" xml:space="preserve">
-    <value>A starter at the limit still qualifies. The limit applies to manual and automatic selection when Enforce BST limit is on in Features. Leave this empty or enter 0 for no limit. If no starter qualifies, Autoselect resets the attempt.</value>
+    <value>Set a BST limit of {0}–{1}. Leave the field blank or enter 0 for no limit. When Enforce BST limit is on in Features, both manual and automatic selection allow starters at or below the limit. If no starter qualifies, Autoselect resets the attempt.</value>
   </data>
   <data name="Redesign.Settings.ExpansionDepthDescription" xml:space="preserve">
-    <value>Predecessor and evolution layers around the initial Pokémon and each selected branch.</value>
+    <value>Load {0}–{1} layers of pre-evolutions and evolutions around the initial Pokémon and each branch you select.</value>
   </data>
   <data name="Redesign.Settings.NodesPerRowDescription" xml:space="preserve">
-    <value>Wrap a level after this many Pokémon.</value>
+    <value>Set the row limit to {0}–{1} Pokémon. If a level has more Pokémon, the rest wrap to the next row.</value>
   </data>
   <data name="Redesign.Settings.SpriteDescription" xml:space="preserve">
     <value>Keep custom fusion and normal-species sheets current. Only missing or changed image data is downloaded.</value>
@@ -2687,8 +2687,6 @@
   <data name="Prism.ChangesError" xml:space="preserve"><value>Saved here. The game could not confirm the change. It will retry on connection.</value></data>
   <data name="Prism.CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
   <data name="Prism.NoLimit" xml:space="preserve"><value>No limit</value></data>
-  <data name="Prism.StarterRange" xml:space="preserve"><value>{0}–{1} · 0 for no limit</value></data>
-  <data name="Prism.Range" xml:space="preserve"><value>{0}–{1}</value></data>
   <data name="Prism.SpriteSummary" xml:space="preserve"><value>Download only missing or changed sprite sheets for fusions and individual Pokémon.</value></data>
   <data name="Prism.Back" xml:space="preserve"><value>Back</value></data>
   <data name="Prism.SavedCount" xml:space="preserve"><value>{0} favorites</value></data>
@@ -3330,4 +3328,127 @@
   <data name="Encounter.LockedUnseen" xml:space="preserve"><value>Encounter this slot or pair in this run to unlock changes.</value></data>
   <data name="Encounter.LockedBase" xml:space="preserve"><value>Unban the first slot to edit this pair.</value></data>
   <data name="Encounter.LockedOther" xml:space="preserve"><value>Changes are unavailable for this encounter.</value></data>
+  <data name="Nickname.Provider.Title" xml:space="preserve"><value>Nickname provider</value></data>
+  <data name="Nickname.Provider.Enable" xml:space="preserve"><value>Enable provider</value></data>
+  <data name="Nickname.Provider.Options" xml:space="preserve"><value>Nickname options</value></data>
+  <data name="Nickname.Provider.Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="Nickname.Provider.Naming" xml:space="preserve"><value>Naming</value></data>
+  <data name="Nickname.Provider.Edits" xml:space="preserve"><value>Edits</value></data>
+  <data name="Nickname.Provider.Sharing" xml:space="preserve"><value>Sharing</value></data>
+  <data name="Nickname.Provider.NamingApp" xml:space="preserve"><value>Naming app</value></data>
+  <data name="Nickname.Provider.Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Nickname.Provider.Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="Nickname.Provider.Waiting" xml:space="preserve"><value>Waiting for setup</value></data>
+  <data name="Nickname.Provider.Reconnecting" xml:space="preserve"><value>Waiting to reconnect</value></data>
+  <data name="Nickname.Provider.Offline" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Nickname.Provider.Tracker" xml:space="preserve"><value>Tracker</value></data>
+  <data name="Nickname.Provider.Listening" xml:space="preserve"><value>Listening on this PC</value></data>
+  <data name="Nickname.Provider.Stopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Nickname.Provider.Port" xml:space="preserve"><value>Local port</value></data>
+  <data name="Nickname.Provider.Address" xml:space="preserve"><value>Local address</value></data>
+  <data name="Nickname.Provider.Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Nickname.Provider.Code" xml:space="preserve"><value>Setup code</value></data>
+  <data name="Nickname.Provider.Help" xml:space="preserve"><value>This code contains the port and a private key. Give it only to your naming app. The app saves it and reconnects whenever both programs are open.</value></data>
+  <data name="Nickname.Provider.Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Nickname.Provider.Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="Nickname.Provider.Copy" xml:space="preserve"><value>Copy setup code</value></data>
+  <data name="Nickname.Provider.Copied" xml:space="preserve"><value>Code copied</value></data>
+  <data name="Nickname.Provider.Replace" xml:space="preserve"><value>Replace setup code…</value></data>
+  <data name="Nickname.Provider.Revoke" xml:space="preserve"><value>Replace setup code?</value></data>
+  <data name="Nickname.Provider.RevokeNotice" xml:space="preserve"><value>This disconnects the app and makes the old code unusable. To pause connections temporarily, switch off Enable provider instead.</value></data>
+  <data name="Nickname.Provider.Clear" xml:space="preserve"><value>This also removes all saved replacements for this app ({0}).</value></data>
+  <data name="Nickname.Provider.Confirm" xml:space="preserve"><value>Replace code</value></data>
+  <data name="Nickname.Provider.ChangePort" xml:space="preserve"><value>Change local port</value></data>
+  <data name="Nickname.Provider.PortNotice" xml:space="preserve"><value>The app will need the updated setup code. Your nickname replacements will stay in place.</value></data>
+  <data name="Nickname.Provider.SavePort" xml:space="preserve"><value>Save port</value></data>
+  <data name="Nickname.Provider.Replaced" xml:space="preserve"><value>Old code revoked. Copy the new code to your app.</value></data>
+  <data name="Nickname.Provider.PortSaved" xml:space="preserve"><value>Port saved. Copy the new setup code to your app.</value></data>
+  <data name="Nickname.Provider.SavedDisabled" xml:space="preserve"><value>Changes saved. Enable the provider to copy the new code.</value></data>
+  <data name="Nickname.Error.Reserved" xml:space="preserve"><value>The tracker uses this port for the game. Choose another.</value></data>
+  <data name="Nickname.Error.Port" xml:space="preserve"><value>Enter a port from 1024 to 65535.</value></data>
+  <data name="Nickname.Error.PortUnavailable" xml:space="preserve"><value>This port is unavailable. Close the other app or choose another port.</value></data>
+  <data name="Nickname.Error.Save" xml:space="preserve"><value>Couldn’t save the provider settings. Check your Windows profile and try again.</value></data>
+  <data name="Nickname.Error.Load" xml:space="preserve"><value>Couldn’t open the saved provider settings. Restore the file or replace the setup code to start over.</value></data>
+  <data name="Nickname.Error.Copy" xml:space="preserve"><value>Couldn’t copy the setup code. Try again or use Show to copy it manually.</value></data>
+  <data name="Nickname.Provider.Reset" xml:space="preserve"><value>This replaces the unreadable configuration, including its saved replacements. You’ll need to set up the app again.</value></data>
+  <data name="Nickname.Options.Request" xml:space="preserve"><value>Request names</value></data>
+  <data name="Nickname.Options.Ask" xml:space="preserve"><value>Ask first</value></data>
+  <data name="Nickname.Options.Auto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Nickname.Options.Apply" xml:space="preserve"><value>Apply names</value></data>
+  <data name="Nickname.Options.Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Nickname.Options.Invalid" xml:space="preserve"><value>Invalid names</value></data>
+  <data name="Nickname.Options.Correct" xml:space="preserve"><value>Show for correction</value></data>
+  <data name="Nickname.Options.Retry" xml:space="preserve"><value>Reject and retry</value></data>
+  <data name="Nickname.Options.Individual" xml:space="preserve"><value>Individual rerolls</value></data>
+  <data name="Nickname.Options.Starter" xml:space="preserve"><value>After starter selection</value></data>
+  <data name="Nickname.Options.Pivot" xml:space="preserve"><value>After a pivot</value></data>
+  <data name="Nickname.Options.Timing" xml:space="preserve"><value>Timing &amp; fallback</value></data>
+  <data name="Nickname.Options.Response" xml:space="preserve"><value>Response time (sec)</value></data>
+  <data name="Nickname.Options.Attempts" xml:space="preserve"><value>Attempts per request</value></data>
+  <data name="Nickname.Options.Review" xml:space="preserve"><value>Review time (sec)</value></data>
+  <data name="Nickname.Options.ReviewHelp" xml:space="preserve"><value>Set this to 0 for no limit. If time runs out, the original names stay in place. The timer stops when you start editing.</value></data>
+  <data name="Nickname.Options.Fallback" xml:space="preserve"><value>If unavailable</value></data>
+  <data name="Nickname.Options.Manual" xml:space="preserve"><value>Manual entry</value></data>
+  <data name="Nickname.Options.Skip" xml:space="preserve"><value>Skip naming</value></data>
+  <data name="Nickname.Options.Memory" xml:space="preserve"><value>Save new edits</value></data>
+  <data name="Nickname.Options.Never" xml:space="preserve"><value>Never</value></data>
+  <data name="Nickname.Options.AskEach" xml:space="preserve"><value>Ask each time</value></data>
+  <data name="Nickname.Options.AutoSave" xml:space="preserve"><value>Auto-save invalid name fixes</value></data>
+  <data name="Nickname.Options.Use" xml:space="preserve"><value>Use saved replacements</value></data>
+  <data name="Nickname.Options.List" xml:space="preserve"><value>Replacements</value></data>
+  <data name="Nickname.Options.Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="Nickname.Options.UndoLabel" xml:space="preserve"><value>Undo removal of {0}</value></data>
+  <data name="Nickname.Options.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Nickname.Options.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Nickname.Options.Find" xml:space="preserve"><value>Search suggestions and replacements</value></data>
+  <data name="Nickname.Options.Placeholder" xml:space="preserve"><value>Search either name</value></data>
+  <data name="Nickname.Options.Suggestion" xml:space="preserve"><value>App suggestion</value></data>
+  <data name="Nickname.Options.Replace" xml:space="preserve"><value>Replace with</value></data>
+  <data name="Nickname.Options.Exact" xml:space="preserve"><value>Exact suggestion from app</value></data>
+  <data name="Nickname.Options.Count" xml:space="preserve"><value>{0} / 16</value></data>
+  <data name="Nickname.Options.Empty" xml:space="preserve"><value>No saved replacements</value></data>
+  <data name="Nickname.Options.NoMatch" xml:space="preserve"><value>No matching names</value></data>
+  <data name="Nickname.Options.Removed" xml:space="preserve"><value>Remove replacement for {0}</value></data>
+  <data name="Nickname.Options.Edit" xml:space="preserve"><value>Edit replacement for {0}, currently {1}</value></data>
+  <data name="Nickname.Options.NewRule" xml:space="preserve"><value>Add replacement</value></data>
+  <data name="Nickname.Options.EditRule" xml:space="preserve"><value>Edit replacement</value></data>
+  <data name="Nickname.Options.Outside" xml:space="preserve"><value>Saved. This entry no longer matches your search.</value></data>
+  <data name="Nickname.Options.Pages" xml:space="preserve"><value>Replacement pages</value></data>
+  <data name="Nickname.Options.Previous" xml:space="preserve"><value>Previous page</value></data>
+  <data name="Nickname.Options.Next" xml:space="preserve"><value>Next page</value></data>
+  <data name="Nickname.Options.Jump" xml:space="preserve"><value>Go to page</value></data>
+  <data name="Nickname.Options.EmptySource" xml:space="preserve"><value>Enter the exact name from the app.</value></data>
+  <data name="Nickname.Options.LongSource" xml:space="preserve"><value>Keep the original to 128 characters or fewer.</value></data>
+  <data name="Nickname.Options.UnsafeSource" xml:space="preserve"><value>Remove invisible characters from the original.</value></data>
+  <data name="Nickname.Options.Duplicate" xml:space="preserve"><value>That suggestion already has a replacement.</value></data>
+  <data name="Nickname.Options.EmptyTarget" xml:space="preserve"><value>Enter a replacement.</value></data>
+  <data name="Nickname.Options.Spaces" xml:space="preserve"><value>Remove spaces at the start or end.</value></data>
+  <data name="Nickname.Options.LongTarget" xml:space="preserve"><value>Shorten the replacement to 16 characters or fewer.</value></data>
+  <data name="Nickname.Options.UnsafeTarget" xml:space="preserve"><value>Remove invisible characters from the replacement.</value></data>
+  <data name="Nickname.Options.Unsupported" xml:space="preserve"><value>Unsupported character “{0}”.</value></data>
+  <data name="Nickname.Options.Unchanged" xml:space="preserve"><value>Choose a different replacement.</value></data>
+  <data name="Nickname.Options.Details" xml:space="preserve"><value>Pokémon details</value></data>
+  <data name="Nickname.Options.Preset" xml:space="preserve"><value>Sharing preset</value></data>
+  <data name="Nickname.Options.Full" xml:space="preserve"><value>Full</value></data>
+  <data name="Nickname.Options.Basic" xml:space="preserve"><value>Basic</value></data>
+  <data name="Nickname.Options.Slots" xml:space="preserve"><value>Slots only</value></data>
+  <data name="Nickname.Options.Custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="Nickname.Options.Species" xml:space="preserve"><value>Species &amp; form</value></data>
+  <data name="Nickname.Options.Level" xml:space="preserve"><value>Level</value></data>
+  <data name="Nickname.Options.Types" xml:space="preserve"><value>Types</value></data>
+  <data name="Nickname.Options.Fusion" xml:space="preserve"><value>Fusion status</value></data>
+  <data name="Nickname.Options.Gender" xml:space="preserve"><value>Gender</value></data>
+  <data name="Nickname.Options.Nature" xml:space="preserve"><value>Nature</value></data>
+  <data name="Nickname.Options.Shiny" xml:space="preserve"><value>Shiny status</value></data>
+  <data name="Nickname.Options.Height" xml:space="preserve"><value>Height</value></data>
+  <data name="Nickname.Options.Weight" xml:space="preserve"><value>Weight</value></data>
+  <data name="Nickname.Options.EggGroups" xml:space="preserve"><value>Egg groups</value></data>
+  <data name="Nickname.Options.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="Nickname.Options.Components" xml:space="preserve"><value>Revealed components</value></data>
+  <data name="Nickname.Controls.Group" xml:space="preserve"><value>Nicknames</value></data>
+  <data name="Nickname.Controls.Help" xml:space="preserve"><value>While typing, Enter confirms the edit and Esc cancels it. Letters always type text.</value></data>
+  <data name="Nickname.Controls.Apply" xml:space="preserve"><value>Apply / confirm</value></data>
+  <data name="Nickname.Controls.Edit" xml:space="preserve"><value>Edit nickname</value></data>
+  <data name="Nickname.Controls.Reroll" xml:space="preserve"><value>Reroll names</value></data>
+  <data name="Nickname.Controls.Skip" xml:space="preserve"><value>Skip / back</value></data>
 </root>

@@ -286,6 +286,11 @@ foreach ($scriptsRoot in (Split-Path -Parent $distribution), (Split-Path -Parent
     if ((Get-FileHash -LiteralPath $bootstrapPath).Hash -cne $bootstrap[0].Hash) { throw "The early bootstrap was not copied exactly." }
 }
 foreach ($dataRoot in $distributionData, $installationData) {
+    $nicknameGraphics = Join-Path $dataRoot 'graphics/Nicknames'
+    New-Item -ItemType Directory -Force -Path $nicknameGraphics | Out-Null
+    foreach ($image in 'duo.png', 'solo.png', 'scape.png', 'icons.png') {
+        Copy-Item -LiteralPath (Join-Path $projectRoot "resources/nicknames/$image") -Destination $nicknameGraphics -Force
+    }
     Copy-Item -LiteralPath (Join-Path $projectRoot 'data/updater/game-compatibility.json') -Destination (Join-Path $dataRoot 'game-compatibility.json') -Force
 }
 

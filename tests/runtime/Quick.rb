@@ -41,9 +41,13 @@ begin
   $ironmon_deterministic_hashing_test_output_path = File.join(output_root, "hashing.txt")
   $ironmon_battle_run_hotkey_test_output_path = File.join(output_root, "battle-run.txt")
   $ironmon_feature_settings_result = File.join(output_root, "features.txt")
+  $ironmon_controls_test_output_path = File.join(output_root, "controls.txt")
   [
     ["run format cutoff", "Run-Format-Cutoff.rb"],
     ["experimental doubles gameplay", "Experimental-Doubles-Gameplay.rb"],
+    ["nickname selection", "Nicknames.rb"],
+    ["nickname transport", "Nickname-Transport.rb"],
+    ["tracker controls", "Controls.rb"],
     ["species forms and single evolution", "Evolution-Party-Rules.rb"],
     ["combat partners", "Combat-Partners.rb"],
     ["doubles obtainability", "Doubles-Obtainability.rb"],

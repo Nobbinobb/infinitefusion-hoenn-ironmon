@@ -1,6 +1,7 @@
 using Ironmon.Tracker.App.Components.Common.Sprites;
 using Ironmon.Tracker.App.History;
 using Ironmon.Tracker.Collection;
+using Ironmon.Tracker.Connection.Nicknames;
 using Ironmon.SpriteLibrary;
 
 namespace Ironmon.Tracker.App;
@@ -22,6 +23,8 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddSingleton(TrackerTypeCoverageDatasetCatalog.Load());
         builder.Services.AddSingleton(CreateKnowledgeOptions());
+        builder.Services.AddSingleton<Nicknames.NicknameProvider>();
+        builder.Services.AddSingleton<INicknameExchange>(static services => services.GetRequiredService<Nicknames.NicknameProvider>());
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(static _ => new SeedTokenCodec(SeedTokenSharedKey.Material));
         builder.Services.AddSingleton<SeedTokenFileSaver>();

@@ -262,7 +262,7 @@ module Ironmon
   end
 
   def self.handle_reset_hotkey
-    return false if @reset_in_progress
+    return false if @reset_in_progress || nickname_controls_active?
     keyboard_requested = Input.trigger?(RESET_KEY)
     tracker_requested = @tracker_reset_requested == true
     return false if !active? || (!keyboard_requested && !tracker_requested)
@@ -279,7 +279,7 @@ module Ironmon
   end
 
   def self.request_tracker_reset
-    return false if !active? || @reset_in_progress || @tracker_seed_import_pending
+    return false if !active? || @reset_in_progress || @tracker_seed_import_pending || nickname_controls_active?
     @tracker_reset_requested = true
     return true
   end

@@ -10,7 +10,7 @@ namespace Ironmon.Tracker.Tests.Connection;
 /// <summary>
 /// Verifies persistent loopback connection, handshake, recovery, and error behavior.
 /// </summary>
-public sealed class TrackerConnectionServiceTests : IDisposable
+public sealed partial class TrackerConnectionServiceTests : IDisposable
 {
     private const string _starterScene = "run-2:starter-1";
     private const string _activeRunId = "active-run";

@@ -12,6 +12,17 @@ package type. The tracker only offers updates with a higher display version.
 
 ## Changes in this test build
 
+- Connect an optional nickname app under **Settings → Features → Game session
+  → Nickname provider**. Choose what to share, review or automatically apply
+  suggestions, and save corrections. In Doubles you can reroll either name
+  or the pair. The [nickname provider guide](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/blob/v0.12.0/docs/guides/NICKNAME_PROVIDER.md)
+  includes a working example for anyone building an app.
+- Customize nickname controls for keyboard, Xbox and PlayStation. Type names
+  directly with the keyboard while editing. General, Controls, Speed and
+  Maintenance now use more compact spacing.
+
+## Earlier improvements in 0.12.0
+
 - Open the tracker to browse **Run history**, **Achievements** or **Settings**
   with the game closed. Choose **Play** to launch the game and open the run
   menu. Tracker launches skip the intro after any first-run prompts.
@@ -24,8 +35,6 @@ package type. The tracker only offers updates with a higher display version.
   fusion, reversal or unfusion. The **Evolutions** tab lets you follow
   known paths back to the previous stage. Selected paths stay visible
   above the rest of the graph.
-
-## Earlier improvements in 0.12.0
 
 - The tracker has clearer headings, revised icons and more room for names
   and numbers across run setup, battle cards, the bag, Lookup, Run history

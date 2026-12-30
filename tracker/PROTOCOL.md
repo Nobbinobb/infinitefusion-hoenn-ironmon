@@ -5,6 +5,112 @@ required tracker sessions, run management, native fusion closure, and run-aware
 evolution additions. Later parts extend
 the payload catalog without changing the common envelope or transport.
 
+## Local nickname provider v1
+
+To build an app, start with the [nickname provider guide](../docs/guides/NICKNAME_PROVIDER.md).
+It includes a working Python client, a handshake test vector and a complete
+two-Pokémon exchange with a one-slot reroll.
+
+The tracker can listen for one authenticated app while the game is closed.
+This optional TCP socket has its own port and handshake. The game socket at
+`127.0.0.1:38521` and the envelope described below are reserved for the game.
+
+1. Copy the tracker’s private setup code, `IM1-<port>-<key>`. Split at the first
+   two hyphens only. The port is decimal and the key is 32 random bytes encoded
+   as unpadded Base64url. Store the code privately. Never log or transmit it.
+2. Connect to `127.0.0.1` on that port. Wait for the tracker’s challenge, send
+   one hello, then wait for the decision. Each line is a UTF-8 JSON object
+   followed by LF, with at most 1,024 bytes before LF. Complete the exchange
+   within five seconds.
+
+The three lines below show the directions tracker → app, app → tracker and
+tracker → app. Replace the angle-bracketed values with standard Base64.
+
+```jsonl
+{"type":"challenge","version":1,"challenge":"<nonce>"}
+{"type":"hello","version":1,"name":"My app","proof":"<proof>"}
+{"type":"accepted"}
+```
+
+Decode the fresh 32-byte nonce. Compute `HMAC-SHA256(key, nonce)` over the
+decoded bytes using the decoded setup key, then Base64-encode the 32-byte
+digest as `proof`. The app name is display text only. Use 1–64 UTF-16 code
+units after trimming, without control characters or a setup code.
+
+A refusal replaces the last line with an error such as
+`{"type":"error","error":"busy"}`. Retry `busy`, timeouts and disconnects
+with increasing delays. For `invalid_key`, obtain the current code. For
+`unsupported_version`, update the incompatible peer. For `invalid_greeting`,
+check the frame format and name before retrying.
+
+After acceptance, leave the socket open and wait for requests. The tracker
+accepts one app at a time. Changing the port or replacing the key disconnects
+the app and requires copying the new setup code. Pausing and resuming the
+provider retains the existing code.
+
+### Nickname requests and decisions
+
+Each subsequent line is a UTF-8 JSON object with up to 8,192 bytes before LF.
+Split on LF even if a single socket read includes multiple messages. An
+unsupported command, a malformed frame or an oversized line ends the session.
+The tracker assigns a fresh opaque `id` to each attempt. Reply once with the
+same `id` within `response_seconds`. Replies to earlier attempts are ignored.
+
+The following exchange shows a two-slot request, an app suggestion and the
+tracker's final decision.
+
+```jsonl
+{"type":"request","id":"a1","targets":[1,2],"members":[{"slot":1,"species":"Pikachu","level":12},{"slot":2,"species":"Eevee","level":12}],"max_length":16,"response_seconds":5}
+{"type":"suggestion","id":"a1","names":[{"slot":1,"name":"Toast"},{"slot":2,"name":"Jam"}]}
+{"type":"result","id":"a1","status":"applied","slots":[1,2]}
+```
+
+Slots are one-based. Singles have one member and one target. Doubles include
+both members even when only one name is rerolled. Include each target exactly
+once, in either order. To decline all targets send `{"type":"pass","id":"a1"}`.
+Use no additional messages while idle.
+
+Only `slot` is required in a member. The tracker filters each member according
+to the user's sharing settings. Available fields are `species` and `form`,
+`level`, `types`, `fusion`, `gender`, `nature`, `shiny`, `height` in decimeters,
+`weight` in hectograms, `egg_groups`, `category` and already revealed
+`components`. Types, egg groups and components are lists of strings. The
+tracker keeps moves, abilities, save identities and replacement rules private.
+
+The game accepts up to 16 characters, with no leading or trailing spaces.
+The nickname must differ from the displayed species name. Accepted characters
+are the following letters in either case, digits, a space and these symbols.
+
+```text
+ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁÂÄÃÆÈÉÊËÇÌÍÎÏÑÒÓÔÖÕÝÙÚÛÜ
+0123456789.,!?-♂♀'
+```
+
+Suggestions may contain up to 128 Unicode scalars to allow local corrections.
+Blank names, control characters, invisible formatting characters and line
+separators invalidate the reply. The tracker checks exact saved replacements
+before the game validates a name. Depending on the player's settings, the
+game offers an edit or requests another attempt for an invalid name.
+
+A result settles only its listed slots. Keep reading while the player decides.
+A reroll can arrive before the first result, and one attempt can receive
+separate results for each slot. If the player rerolls only the second name
+before applying `a1`, the following messages can replace the combined result
+above. This example uses slots-only sharing for the new request.
+
+```jsonl
+{"type":"request","id":"a2","targets":[2],"members":[{"slot":1},{"slot":2}],"max_length":16,"response_seconds":5}
+{"type":"suggestion","id":"a2","names":[{"slot":2,"name":"Honey"}]}
+{"type":"result","id":"a1","status":"rerolled","slots":[2]}
+{"type":"result","id":"a1","status":"applied","slots":[1]}
+{"type":"result","id":"a2","status":"applied","slots":[2]}
+```
+
+Result status values are `applied`, `skipped`, `rerolled`, `rejected`,
+`passed`, `timeout` and `cancelled`. An applied suggestion may have been
+edited. The final spelling stays private. Discard unresolved attempts if the
+socket disconnects. Results are scoped to the original connection.
+
 ## Transport
 
 - IPv4 loopback only: `127.0.0.1:38521`.
@@ -152,6 +258,51 @@ lease. Disabling the override with `{"enabled": false}`, disconnecting, or
 allowing the lease to expire restores native input. Unknown actions or malformed
 action arrays cannot renew the lease. The game never saves this transient state
 to its native control configuration.
+
+### Game nickname events
+
+The game advertises `nickname_protocol_version: 1` in `game_connected`. A
+supporting tracker includes `nickname_settings` in the matching management
+session's `tracker_connected` payload. The tracker sends a new snapshot as
+the payload of a `nickname_settings` event when preferences or availability
+change. A missing snapshot or `enabled: false` keeps normal game naming.
+
+The snapshot contains `session_id`, `enabled`, `generation`, `online`, the
+connected app's optional display name `provider`, `automatic_request`,
+`automatic_apply`, `reject_invalid`, `individual_rerolls`, `after_starter`,
+`after_pivot`, `skip_if_unavailable`, `response_seconds`, `attempts`,
+`review_seconds`, `memory` and `use_replacements`. Pairing credentials and
+the replacement table stay in the tracker. Changing the pairing generation
+invalidates outstanding results and prevents learning from old drafts.
+
+Each attempt and its decisions carry the current `run_id` in the envelope
+and `session_id` in the payload. The game uses a local `id`. The tracker
+assigns a separate opaque ID for the app and filters the member fields
+according to the sharing settings described under Local nickname provider v1.
+
+1. The game sends `nickname_requested` with `id`, `generation`, `members` and
+   `targets`. Both members travel together in doubles, including a reroll
+   of one slot. Each attempt gets a fresh ID.
+2. The tracker sends `nickname_result` with `id`, `generation`, `status` and
+   `names`. A `suggested` result includes one object per target containing
+   `slot`, original spelling `raw`, displayed `value` and a Boolean `saved`
+   indicating an exact replacement. With automatic replacements disabled,
+   an optional `prior` lets the game ask before overwriting a matching edit.
+   Other statuses are `pass`, `invalid`,
+   `timeout` and `unavailable`, each with an empty list.
+3. The game sends `nickname_completed` with `id`, `outcome` and `edits`.
+   An empty list closes every remaining slot. Each entry otherwise identifies
+   a single `slot` and can include `value` and `remember` for an applied edit.
+   The tracker only saves approved edits after application. Possible outcomes
+   are `applied`, `skipped`, `rejected`, `rerolled`, `cancelled` and `timeout`.
+   Cancelling before a reply releases the attempt. A later result cannot
+   overwrite the current draft.
+
+The game also sends `nickname_controls` with a new positive `context` when
+entering a naming screen and zero on exit. During naming, `controls_state`
+echoes `nickname_context`, reports `nickname_device` as `keyboard`, `xbox`
+or `playstation`, and includes `nickname_labels`, a map from action ID to
+displayed binding. Stale contexts cannot trigger actions in the next screen.
 
 ### Explicit seeded-run export
 

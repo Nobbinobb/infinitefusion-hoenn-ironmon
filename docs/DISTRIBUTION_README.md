@@ -30,6 +30,10 @@ the start screen without launching the game.
 Keep the tracker open while playing Ironmon. A lost connection pauses the
 attempt until the tracker reconnects.
 
+To connect an optional naming app, open **Settings → Features → Game session
+→ Nickname provider**. The [nickname provider guide](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/blob/v0.12.0/docs/guides/NICKNAME_PROVIDER.md)
+explains how to pair an app or build one yourself.
+
 Since version 0.8.8, Ironmon includes a standalone installer and signed updates
 inside the tracker.
 Setup can install the game and Ironmon together, optionally download sprite sheets,

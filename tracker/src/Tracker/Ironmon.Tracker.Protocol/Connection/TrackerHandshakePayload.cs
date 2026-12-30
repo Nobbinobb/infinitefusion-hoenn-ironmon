@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Ironmon.Tracker.Protocol.Connection;
 
 /// <summary>
@@ -107,6 +109,11 @@ public sealed class TrackerHandshakePayload
     /// Gets the Experimental Doubles roster and command contract accepted by the tracker.
     /// </summary>
     public int DoublesRosterVersion { get; init; }
+
+    /// <summary>
+    /// Gets the initial game-facing nickname configuration, or null for a legacy connection.
+    /// </summary>
+    public JsonElement? NicknameSettings { get; init; }
 
     /// <summary>
     /// Gets or initializes the exact catalogue fingerprint echoed when stateless display completion is negotiated.

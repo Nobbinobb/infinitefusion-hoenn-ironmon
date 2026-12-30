@@ -81,6 +81,15 @@ public sealed partial class TrackerRequestClient
     public TrackerWardrobeClient Wardrobe { get; }
 
     /// <summary>
+    /// Gets the current nickname screen identifier for input polling, or zero during gameplay.
+    /// </summary>
+    public int NicknameControlContext
+    {
+        get => Volatile.Read(ref field);
+        internal set => Volatile.Write(ref field, value);
+    }
+
+    /// <summary>
     /// Sends a temporary input snapshot without waiting for a correlated game request.
     /// </summary>
     /// <param name="payload">The current managed game input state.</param>
@@ -782,6 +791,7 @@ public sealed partial class TrackerRequestClient
     /// </summary>
     internal void Disconnect()
     {
+        NicknameControlContext = 0;
         _pausedPreparationRunId = null;
         ResetAchievementOverlay();
         _session.Disconnect();

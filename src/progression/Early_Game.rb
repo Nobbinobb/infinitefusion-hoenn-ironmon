@@ -349,7 +349,7 @@ module Ironmon
 
   def self.give_lab_starter(starter)
     return false unless pbAddPokemon(starter, 5, true, true)
-    prompt_runner_nicknames
+    prompt_runner_nicknames(:starter)
     return true
   end
 

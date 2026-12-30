@@ -1,0 +1,172 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+@using Ironmon.Tracker.Connection.Nicknames
+
+@if (Tab == _naming)
+{
+    <div class="nickname-options" data-tab="@Tab">
+        <SettingRow Label="@Text["Nickname.Options.Request"]">
+            <div class="segments" role="group" aria-label="@Text["Nickname.Options.Request"]">
+                <button type="button" aria-pressed="@Pressed(!Settings.AutomaticRequest)" @onclick="() => SaveAsync(Settings with { AutomaticRequest = false })">@Text["Nickname.Options.Ask"]</button>
+                <button type="button" aria-pressed="@Pressed(Settings.AutomaticRequest)" @onclick="() => SaveAsync(Settings with { AutomaticRequest = true })">@Text["Nickname.Options.Auto"]</button>
+            </div>
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Apply"]">
+            <div class="segments" role="group" aria-label="@Text["Nickname.Options.Apply"]">
+                <button type="button" aria-pressed="@Pressed(!Settings.AutomaticApply)" @onclick="() => SetApprovalAsync(false)">@Text["Nickname.Options.Confirm"]</button>
+                <button type="button" aria-pressed="@Pressed(Settings.AutomaticApply)" @onclick="() => SetApprovalAsync(true)">@Text["Nickname.Options.Auto"]</button>
+            </div>
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Invalid"]" ControlId="nickname-invalid">
+            <select id="nickname-invalid" value="@Settings.RejectInvalid.ToString()" @onchange="SetRejectionAsync">
+                <option value="@(bool.FalseString)">@Text["Nickname.Options.Correct"]</option>
+                <option value="@(bool.TrueString)">@Text["Nickname.Options.Retry"]</option>
+            </select>
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Individual"]" ControlId="nickname-individual">
+            <ToggleField Label="@Text["Nickname.Options.Individual"]" ControlId="nickname-individual" LabelMode="LabelMode.External" Value="Settings.IndividualRerolls" ValueChanged="value => SaveAsync(Settings with { IndividualRerolls = value })" />
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Starter"]" ControlId="nickname-starter">
+            <ToggleField Label="@Text["Nickname.Options.Starter"]" ControlId="nickname-starter" LabelMode="LabelMode.External" Value="Settings.AfterStarter" ValueChanged="value => SaveAsync(Settings with { AfterStarter = value })" />
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Pivot"]" ControlId="nickname-pivot">
+            <ToggleField Label="@Text["Nickname.Options.Pivot"]" ControlId="nickname-pivot" LabelMode="LabelMode.External" Value="Settings.AfterPivot" ValueChanged="value => SaveAsync(Settings with { AfterPivot = value })" />
+        </SettingRow>
+        <h3>@Text["Nickname.Options.Timing"]</h3>
+        <SettingRow Label="@Text["Nickname.Options.Response"]" ControlId="nickname-response">
+            <NumberField @key="_numberVersion" ControlId="nickname-response" Label="@Text["Nickname.Options.Response"]" Min="1" Max="600" Value="Settings.ResponseSeconds" Changed="e => SetNumberAsync(e, 1, 600, n => Settings with { ResponseSeconds = n })" />
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Attempts"]" ControlId="nickname-attempts">
+            <NumberField @key="_numberVersion" ControlId="nickname-attempts" Label="@Text["Nickname.Options.Attempts"]" Min="1" Max="10" Value="Settings.Attempts" Changed="e => SetNumberAsync(e, 1, 10, n => Settings with { Attempts = n })" />
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Review"]" Help="@Text["Nickname.Options.ReviewHelp"]" ControlId="nickname-review">
+            <NumberField @key="_numberVersion" ControlId="nickname-review" Label="@Text["Nickname.Options.Review"]" Min="0" Max="600" Value="Settings.ReviewSeconds" Changed="e => SetNumberAsync(e, 0, 600, n => Settings with { ReviewSeconds = n })" />
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Fallback"]" ControlId="nickname-fallback">
+            <select id="nickname-fallback" value="@Settings.SkipIfUnavailable.ToString()" @onchange="e => SaveAsync(Settings with { SkipIfUnavailable = Equals(e.Value, bool.TrueString) })">
+                <option value="@(bool.FalseString)">@Text["Nickname.Options.Manual"]</option>
+                <option value="@(bool.TrueString)">@Text["Nickname.Options.Skip"]</option>
+            </select>
+        </SettingRow>
+    </div>
+}
+else if (Tab == _edits)
+{
+    bool editing = _editing.HasValue;
+    int first = _page * _pageSize;
+    int pageCount = (_matches.Length + _pageSize - 1) / _pageSize;
+    bool paged = pageCount > 1 && !editing;
+    <div class="nickname-options" data-tab="@Tab" @onkeydown="HandleEditorKey" @onkeydown:stopPropagation="editing">
+        <SettingRow Label="@Text["Nickname.Options.Memory"]" ControlId="nickname-memory">
+            <select id="nickname-memory" @bind:get="Settings.Memory" @bind:set="SetMemoryAsync">
+                <option value="@NicknameMemory.Never">@Text["Nickname.Options.Never"]</option>
+                <option value="@NicknameMemory.Ask">@Text["Nickname.Options.AskEach"]</option>
+                <option value="@NicknameMemory.InvalidOnly">@Text["Nickname.Options.AutoSave"]</option>
+            </select>
+        </SettingRow>
+        <SettingRow Label="@Text["Nickname.Options.Use"]" ControlId="nickname-use">
+            <ToggleField Label="@Text["Nickname.Options.Use"]" ControlId="nickname-use" LabelMode="LabelMode.External" Value="Settings.UseReplacements" ValueChanged="value => SaveAsync(Settings with { UseReplacements = value })" />
+        </SettingRow>
+        <div class="ed-top">
+            <h3>@Text["Nickname.Options.List"] <span aria-live="polite">(@_matches.Length)</span></h3>
+            <div class="ed-tools">
+                @if (_removed is { } removed && !editing)
+                {
+                    <button type="button" class="ed-link" aria-label="@Text["Nickname.Options.UndoLabel", removed.Rule.Suggestion]" @ref="_undo" @onclick="UndoAsync">@Text["Nickname.Options.Undo"]</button>
+                }
+                <button type="button" class="ed-primary" @ref="_add" disabled="@editing" @onclick="() => Edit(_newIndex)"><UiIcon Kind="UiIconKind.Plus" />@Text["Nickname.Options.Add"]</button>
+            </div>
+        </div>
+        <div class="ed-find">
+            <UiIcon Kind="UiIconKind.Search" />
+            <input type="search" aria-label="@Text["Nickname.Options.Find"]" placeholder="@Text["Nickname.Options.Placeholder"]" autocomplete="off" spellcheck="false" disabled="@editing" @ref="_find" @bind="_query" @bind:event="oninput" @bind:after="Search" @onkeydown="HandleSearchKey" @onkeydown:stopPropagation="@(_query.Length > 0)" />
+            @if (_query.Length > 0 && !editing)
+            {
+                <button type="button" aria-label="@Text["Prism.Research.ClearSearch"]" @onclick="ClearSearch"><UiIcon Kind="UiIconKind.Close" /></button>
+            }
+        </div>
+        @if (_outside)
+        {
+            <div class="ed-notice" role="status">@Text["Nickname.Options.Outside"]</div>
+        }
+        @if (_matches.Length > 0 && (!editing || _editing != _newIndex && _editing != _matches[first]))
+        {
+            <div class="ed-head"><span>@Text["Nickname.Options.Suggestion"]</span><span>@Text["Nickname.Options.Replace"]</span></div>
+        }
+        <div class="ed-list @(paged ? "paged" : null)">
+            @if (_matches.Length == 0 && !editing)
+            {
+                <div class="ed-empty" role="status">@Text[_query.Length > 0 ? "Nickname.Options.NoMatch" : "Nickname.Options.Empty"]</div>
+            }
+            @foreach (int index in VisibleRows())
+            {
+                if (index == _editing)
+                {
+                    var issues = Validation();
+                    bool showSource = issues.Source is not null && (_suggestionTouched || _suggestion.Length > 0);
+                    bool showTarget = issues.Target is not null && (_replacementTouched || _replacement.Length > 0);
+                    <div class="ed-form" role="group" aria-label="@Text[index == _newIndex ? "Nickname.Options.NewRule" : "Nickname.Options.EditRule"]">
+                        <label for="nickname-source">
+                            @Text["Nickname.Options.Exact"]
+                            <input id="nickname-source" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" dir="auto" aria-describedby="nickname-source-error" aria-invalid="@Pressed(showSource)" @ref="_from" @bind="_suggestion" @bind:event="oninput" @bind:after="TouchSource" @onkeydown="HandleInputKeyAsync" />
+                        </label>
+                        <div id="nickname-source-error" class="ed-error" role="alert">@(showSource ? issues.Source : null)</div>
+                        <label for="nickname-target">
+                            <span>@Text["Nickname.Options.Replace"] <span class="@(issues.Length > _limit ? "over" : null)">@Text["Nickname.Options.Count", issues.Length]</span></span>
+                            <input id="nickname-target" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" dir="auto" aria-describedby="nickname-target-error" aria-invalid="@Pressed(showTarget)" @ref="_to" @bind="_replacement" @bind:event="oninput" @bind:after="TouchTarget" @onkeydown="HandleInputKeyAsync" />
+                        </label>
+                        <div id="nickname-target-error" class="ed-error" role="alert">@(showTarget ? issues.Target : null)</div>
+                        <div class="ed-actions">
+                            @if (index != _newIndex)
+                            {
+                                <button type="button" class="ed-link ed-danger" @onclick="() => RemoveAsync(index)"><UiIcon Kind="UiIconKind.Trash" />@Text["Nickname.Options.Remove"]</button>
+                            }
+                            <button type="button" @onclick="Cancel">@Text["Prism.Cancel"]</button>
+                            <button type="button" class="ed-primary" disabled="@(issues.Source is not null || issues.Target is not null)" @onclick="SaveRuleAsync">@Text["Prism.Save"]</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    NicknameReplacement rule = Settings.Replacements[index];
+                    <div class="ed-item" @key="@((rule.Suggestion, index))">
+                        <button type="button" class="ed-pair" @ref="_entries[index]" disabled="@editing" aria-label="@Text["Nickname.Options.Edit", rule.Suggestion, rule.Replacement]" @onclick="() => Edit(index)">
+                            <bdi>@rule.Suggestion</bdi><UiIcon Kind="UiIconKind.ArrowRight" /><bdi>@rule.Replacement</bdi>
+                        </button>
+                        <button type="button" class="ed-remove" disabled="@editing" aria-label="@Text["Nickname.Options.Removed", rule.Suggestion]" @onclick="() => RemoveAsync(index)"><UiIcon Kind="UiIconKind.Close" />@Text["Nickname.Options.Remove"]</button>
+                    </div>
+                }
+            }
+        </div>
+        @if (paged)
+        {
+            <nav class="tracker-base-pager" aria-label="@Text["Nickname.Options.Pages"]">
+                <button type="button" class="tracker-base-button" aria-label="@Text["Nickname.Options.Previous"]" disabled="@(_page == 0)" @onclick="() => SetPage(_page - 1)"><UiIcon Kind="UiIconKind.ChevronLeft" /></button>
+                <select @ref="_picker" aria-label="@Text["Nickname.Options.Jump"]" @bind="_page">
+                    @for (int n = 0; n < pageCount; n++)
+                    {
+                        <option value="@n">@Text["Prism.FavoritePage", n + 1, pageCount]</option>
+                    }
+                </select>
+                <button type="button" class="tracker-base-button" aria-label="@Text["Nickname.Options.Next"]" disabled="@(_page + 1 >= pageCount)" @onclick="() => SetPage(_page + 1)"><UiIcon Kind="UiIconKind.ChevronRight" /></button>
+            </nav>
+        }
+    </div>
+}
+else if (Tab == _sharing)
+{
+    <div class="nickname-options" data-tab="@Tab">
+        <h3>@Text["Nickname.Options.Details"]</h3>
+        <div class="segments" role="group" aria-label="@Text["Nickname.Options.Preset"]">
+            @foreach (var preset in _profiles)
+            {
+                <button type="button" aria-pressed="@Pressed(preset.Value == SelectedPreset)" @onclick="() => SelectPresetAsync(preset.Value)">@Text[preset.Key]</button>
+            }
+        </div>
+        <div class="sharefields">
+            @foreach (var field in _fields)
+            {
+                <label><input type="checkbox" checked="@Settings.Sharing.HasFlag(field.Value)" @onchange="e => SetFieldAsync(field.Value, e.Value is true)" />@Text[field.Key]</label>
+            }
+        </div>
+    </div>
+}
