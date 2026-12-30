@@ -110,9 +110,17 @@ public sealed class TrackerGameEventProcessorTests
             using TrackerRequestSession requestSession = new(diagnostics);
             TrackerRequestClient requestClient = new(requestSession, options, connectionState, areaDiscoveries);
             TrackerGameEventProcessor processor = new(connectionState, runState, knowledge, areaDiscoveries, completedRuns, requestSession, requestClient);
-            GameHandshakePayload game = new("6.8.0", "0.7.8", true, false, TrackerTestPaths.GameRoot, "run-1", "battle-1");
+            GameHandshakePayload game = new("6.8.0", "0.7.8", true, false, TrackerTestPaths.GameRoot, "run-1", "battle-1") { NicknameProtocolVersion = 1 };
             knowledge.SelectRun(game.RunId);
             TrackerConnectionSnapshot beforeStartup = connectionState.Snapshot;
+            await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(ControlProtocol.NicknameEvent, 0, new { context = 17 }), game, CancellationToken.None);
+            Assert.Equal(17, requestClient.NicknameControlContext);
+            await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(ControlProtocol.NicknameEvent, 0, new { context = -1 }), game, CancellationToken.None);
+            Assert.Equal(17, requestClient.NicknameControlContext);
+            await processor.ProcessAsync(TrackerMessageFactory.CreateEvent(ControlProtocol.NicknameEvent, 0, new { context = 0 }), game, CancellationToken.None);
+            Assert.Equal(0, requestClient.NicknameControlContext);
+            Assert.Same(beforeStartup, connectionState.Snapshot);
+
             const string file = "File A";
             const string revision = "saved-revision";
             GameSaveSlotPayload preview = new() { Slot = file, Revision = revision, Occupied = true, Manual = true, Ironmon = true, Loadable = true };

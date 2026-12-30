@@ -138,6 +138,11 @@ public sealed class GameHandshakePayload
     public int DoublesRosterVersion { get; init; }
 
     /// <summary>
+    /// Gets the game's live nickname request version, or zero when unsupported.
+    /// </summary>
+    public int NicknameProtocolVersion { get; init; }
+
+    /// <summary>
     /// Gets or initializes the trainer-location assignment version supported by the game, or zero for native Ruby lookup.
     /// </summary>
     public int TrainerLocationIndexVersion { get; init; }

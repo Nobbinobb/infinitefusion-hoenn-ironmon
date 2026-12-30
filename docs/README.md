@@ -12,6 +12,7 @@
 
 ## Development and releases
 
+- [Build a nickname provider](guides/NICKNAME_PROVIDER.md) with a working Python example, handshake test vector, JSON messages and single and double rerolls.
 - [Development](guides/DEVELOPMENT.md): source workflow, builds, runtime validation,
   and diagnostic access.
 - [Sprite validation](guides/SPRITE_VALIDATION.md): refreshing and validating sprite inputs.

@@ -125,6 +125,7 @@ your existing game folder. Future updates start from the tracker.
 - [Full feature list](docs/FEATURES.md): detailed gameplay and tracker features.
 - [Mechanics manual](docs/IRONMON_MECHANICS.html): complete gameplay rules and tracker features.
 - [Configuration guide](docs/guides/CONFIGURATION.md): run settings and controls.
+- [Nickname provider guide](docs/guides/NICKNAME_PROVIDER.md) covers pairing your own app, the JSON protocol and a working Python example.
 - [Installation guide](docs/guides/INSTALLATION.md): setup, updates, and troubleshooting.
 - [Development guide](docs/guides/DEVELOPMENT.md): source builds and validation.
 - [Release notes](docs/releases/): changes included in each release.

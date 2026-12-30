@@ -272,12 +272,20 @@ module IronmonDoublesGameplayTests
       acquire(Pokemon.new(:PIKACHU, 30), :swap)
       original = Ironmon.usable_party
       owned = original[slot]
+      owned.name = "Toast"
       owned.moves = [Pokemon::Move.new(:GROWL)]
       original[1-slot].moves = [Pokemon::Move.new(:TACKLE), Pokemon::Move.new(:STRUGGLE)]
       stock = Ironmon.partner_machine_state[:stock].dup
       candidate = slot.zero? ? :DRATINI : :BULBASAUR
       acquire(Pokemon.new(candidate, 30), action, slot)
       result = Ironmon.usable_party[slot]
+      assert(!result.nicknamed? && result.name == result.speciesName && result.original_body.name == "Toast",
+        "fusion starts with its species name and preserves the original material")
+      context = Ironmon::Nicknames.context(result, slot + 1)
+      assert(context["fusion"] && context["components"] == [owned.speciesName, result.original_head.speciesName],
+        "nickname context contains only the player's known fusion ingredients")
+      partner = Ironmon::Nicknames.context(Ironmon.usable_party[1 - slot], 2 - slot)
+      assert(partner["fusion"] && !partner.key?("components"), "unrevealed fusion components stay private")
       assert(result.species == :B1H4 && Ironmon.usable_party[1 - slot].species == :B25H133,
         "owned material slot retained in #{action}")
       assert(Ironmon.pivot_state.caught_partners[:B1H4] == :B25H133, "a fusion pivot records the resulting partnership")

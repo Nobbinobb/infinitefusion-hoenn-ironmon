@@ -63,6 +63,9 @@ module Ironmon
           DEFENSE_DAMAGE_PROFILE_VERSION : 0
         @last_heartbeat = Ironmon.tracker_uptime_seconds
         @doubles_roster_version = @session_ready && payload["doubles_roster_version"] == 1 ? 1 : 0
+        @nickname_requests = {}
+        @nickname_settings = nil
+        receive_nickname_settings(payload["nickname_settings"])
         @debug_requested = payload["debug_requested"] == true
         @diagnostic_capabilities = normalize_diagnostic_capabilities(
           payload["diagnostic_capabilities"]
@@ -87,6 +90,10 @@ module Ironmon
         Ironmon::Cosmetics.receive_achievement_rewards(message["payload"], self) if wardrobe_achievement_rewards_supported?
       elsif message["type"] == "event" && message["event"] == "controls_state"
         Ironmon.receive_tracker_controls(message["payload"])
+      elsif message["type"] == "event" && message["event"] == "nickname_settings"
+        receive_nickname_settings(message["payload"])
+      elsif message["type"] == "event" && message["event"] == "nickname_result"
+        receive_nickname_result(message)
       elsif message["type"] == "event" && message["event"] == "rival_fusion_result"
         Ironmon.receive_tracker_rival_fusion(message)
       elsif message["type"] == "event" &&

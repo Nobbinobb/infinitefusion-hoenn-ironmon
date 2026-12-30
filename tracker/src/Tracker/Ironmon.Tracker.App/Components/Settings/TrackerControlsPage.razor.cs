@@ -10,7 +10,7 @@ namespace Ironmon.Tracker.App.Components.Settings;
 /// </summary>
 public partial class TrackerControlsPage
 {
-    private static readonly UiIconKind[] CategoryIcons = [UiIconKind.Move, UiIconKind.Footprints, UiIconKind.Panels, UiIconKind.Swords, UiIconKind.Monitor, UiIconKind.Sliders];
+    private static readonly UiIconKind[] _categoryIcons = [UiIconKind.Move, UiIconKind.Footprints, UiIconKind.Panels, UiIconKind.Swords, UiIconKind.Monitor, UiIconKind.Sliders, UiIconKind.Pencil];
     private const string _profileControlId = "settings-control-profile";
     private const string _keyboardProfile = "keyboard";
     private const string _actionsPanelId = "settings-control-actions";
@@ -301,8 +301,15 @@ public partial class TrackerControlsPage
         {
             _arrowLeftKey => category - 1,
             _arrowRightKey => category + 1,
-            _arrowUpKey => category - 3,
-            _arrowDownKey => category + 3,
+            _arrowUpKey or _arrowDownKey => category switch
+            {
+                0 => 4,
+                1 or 2 => 5,
+                3 => 6,
+                4 => 0,
+                5 => 1,
+                _ => 3
+            },
             _homeKey => 0,
             _endKey => ControlCatalog.Groups.Count - 1,
             _ => category

@@ -16,6 +16,26 @@ public static class TrackerEvents
     public const string TrackerConnected = "tracker_connected";
 
     /// <summary>
+    /// Reports an updated provider status or naming preference to the current game.
+    /// </summary>
+    public const string NicknameSettings = "nickname_settings";
+
+    /// <summary>
+    /// Requests one suggestion attempt for one or both slots.
+    /// </summary>
+    public const string NicknameRequested = "nickname_requested";
+
+    /// <summary>
+    /// Returns the correlated result of one nickname attempt to the game.
+    /// </summary>
+    public const string NicknameResult = "nickname_result";
+
+    /// <summary>
+    /// Settles some or all of a nickname attempt's slots.
+    /// </summary>
+    public const string NicknameCompleted = "nickname_completed";
+
+    /// <summary>
     /// Gets the live tracker-to-game diagnostic-access replacement event.
     /// </summary>
     public const string DiagnosticAccessChanged = "diagnostic_access_changed";

@@ -21,12 +21,15 @@ public sealed partial class TrackerGlobalShortcutService
     private readonly TrackerConnectionState _connectionState;
     private readonly TrackerConnectionService _connectionService;
     private readonly ControlProfiles _profiles;
+    private readonly NicknameControlInput _nicknameInput = new();
     private readonly Lock _sync = new();
     private CancellationTokenSource? _cancellation;
     private Task? _pollTask;
     private IReadOnlyList<ControllerReading> _controllers = [];
     private HashSet<string> _previousActions = [];
     private HashSet<string> _lastGameActions = [];
+    private int _lastNicknameContext;
+    private string? _lastNicknameDevice;
     private long _lastWrite;
     private bool _overrideEnabled;
     private string? _captureAction;
@@ -519,23 +522,16 @@ public sealed partial class TrackerGlobalShortcutService
                 }
 
                 bool foreground = !capturing && IsConnectedGameForeground();
-                HashSet<string> keyboardActions = foreground ? ControlMatcher.Match(ControlCatalog.Actions.ToDictionary(action => action.Id, _profiles.Keyboard), keyboard) : [];
-                HashSet<string> controllerActions = [];
-                if (foreground)
-                {
-                    foreach (ControllerReading controller in controllers)
-                        controllerActions.UnionWith(ControlMatcher.Match(ControlCatalog.Actions.ToDictionary(action => action.Id, action => _profiles.Controller(action, controller.Identity, controller.Mapped)), controller.Pressed));
-                }
-
-                HashSet<string> actions = [.. keyboardActions, .. controllerActions];
+                int context = _connectionService.Requests.NicknameControlContext;
+                HashSet<string> actions = foreground ? _nicknameInput.Read(_profiles, context, keyboard, controllers) : [];
                 DispatchShortcuts(actions);
-                SendGameState(foreground, actions);
+                SendGameState(foreground, actions, context);
                 token.WaitHandle.WaitOne(_pollIntervalMilliseconds);
             }
         }
         finally
         {
-            SendGameState(false, []);
+            SendGameState(false, [], _connectionService.Requests.NicknameControlContext);
         }
     }
 
@@ -660,7 +656,8 @@ public sealed partial class TrackerGlobalShortcutService
     /// </summary>
     /// <param name="enabled">Whether the tracker should own the connected game's input.</param>
     /// <param name="actions">The currently held game and tracker actions.</param>
-    private void SendGameState(bool enabled, HashSet<string> actions)
+    /// <param name="context">The nickname screen identifier, or zero during gameplay.</param>
+    private void SendGameState(bool enabled, HashSet<string> actions, int context)
     {
         if (_connectionState.Snapshot.Status != TrackerConnectionStatus.Connected || _connectionState.Snapshot.Game?.ControlOverridesSupported != true)
         {
@@ -674,17 +671,31 @@ public sealed partial class TrackerGlobalShortcutService
         if (!supportsMoveSwap)
             gameActions.Remove(ControlCatalog.BattleMoveSwap);
         long now = Environment.TickCount64;
-        if (enabled == _overrideEnabled && gameActions.SetEquals(_lastGameActions) && (!enabled || now - _lastWrite < _keepAliveMilliseconds))
+        if (enabled == _overrideEnabled && context == _lastNicknameContext && _nicknameInput.Device == _lastNicknameDevice
+            && gameActions.SetEquals(_lastGameActions) && (!enabled || now - _lastWrite < _keepAliveMilliseconds))
+        {
             return;
+        }
 
         using CancellationTokenSource timeout = new(_writeTimeoutMilliseconds);
         try
         {
             string[] managed = supportsMoveSwap ? ControlCatalog.GameActions : [.. ControlCatalog.GameActions.Where(action => action != ControlCatalog.BattleMoveSwap)];
-            ControlStatePayload payload = new(enabled, managed, [.. gameActions]);
+            if (context > 0)
+                managed = [.. managed, .. ControlCatalog.NicknameActions.Select(action => action.Id).Where(ControlCatalog.IsNicknameAction)];
+
+            ControlStatePayload payload = new(enabled, managed, [.. gameActions])
+            {
+                NicknameContext = context > 0 ? context : null,
+                NicknameDevice = enabled ? _nicknameInput.Device : null,
+                NicknameLabels = enabled ? _nicknameInput.Labels(_profiles) : null
+            };
+
             _connectionService.Requests.SendControlStateAsync(payload, timeout.Token).GetAwaiter().GetResult();
             _overrideEnabled = enabled;
             _lastGameActions = gameActions;
+            _lastNicknameContext = context;
+            _lastNicknameDevice = _nicknameInput.Device;
             _lastWrite = now;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or OperationCanceledException)

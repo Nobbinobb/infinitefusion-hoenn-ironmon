@@ -161,7 +161,8 @@ public sealed class TrackerDiagnosticsStore
         if (IsBlocked(GetMessageName(message)))
             return;
 
-        if (message.Event is GameplayCollectionProtocol.AchievementOverlayStart or GameplayCollectionProtocol.AchievementOverlayFrame or GameplayCollectionProtocol.AchievementOverlayStop)
+        if (message.Event is TrackerEvents.NicknameRequested or TrackerEvents.NicknameCompleted
+            or GameplayCollectionProtocol.AchievementOverlayStart or GameplayCollectionProtocol.AchievementOverlayFrame or GameplayCollectionProtocol.AchievementOverlayStop)
             return;
 
         if (message.Event is GameplayCollectionProtocol.Batch or GameplayCollectionProtocol.CompressedBatch or GameplayCollectionProtocol.Chunk)
@@ -184,7 +185,7 @@ public sealed class TrackerDiagnosticsStore
         if (IsBlocked(GetMessageName(message)))
             return;
 
-        if (message.Event == GameplayCollectionProtocol.AchievementOverlayReady)
+        if (message.Event is GameplayCollectionProtocol.AchievementOverlayReady or TrackerEvents.NicknameResult)
             return;
 
         if (message.Event == GameplayCollectionProtocol.AchievementNotifications)

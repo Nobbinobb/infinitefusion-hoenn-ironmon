@@ -1,0 +1,110 @@
+@using Ironmon.Tracker.App.Components.Common.Forms
+@using Ironmon.Tracker.App.Nicknames
+
+<SettingRow Label="@Text["Nickname.Provider.Title"]" ControlId="nickname-provider" Class="encounter-master" Error="@RowError">
+    <button type="button" class="encounter-configure" @onclick="Open">@Text["Encounter.Configure"] <UiIcon Kind="UiIconKind.ChevronRight" /></button>
+    <ToggleField Label="@Text["Nickname.Provider.Title"]" ControlId="nickname-provider" LabelMode="LabelMode.External" Value="Provider.Enabled" Disabled="@_busy" ValueChanged="SetEnabledAsync" />
+</SettingRow>
+@if (_open)
+{
+    int generation = Provider.Generation;
+    var previous = _pendingSettings is { } pending && pending.Generation == generation ? pending.Settings : Provider.Settings;
+    <ModalDialog Title="@Text["Nickname.Provider.Title"]" Class="prism-settings-dialog nickname-provider" Closed="Close">
+        <div class="nickname-master">
+            <label for="nickname-enable">@Text["Nickname.Provider.Enable"]</label>
+            <ToggleField Label="@Text["Nickname.Provider.Enable"]" ControlId="nickname-enable" LabelMode="LabelMode.External" Value="Provider.Enabled" Disabled="@_busy" ValueChanged="SetEnabledAsync" />
+        </div>
+        <nav class="tracker-settings-tabs" aria-label="@Text["Nickname.Provider.Options"]">
+            @foreach (var tab in _tabs)
+            {
+                <button type="button" aria-pressed="@(_tab == tab.Id ? "true" : "false")" @onclick="() => SelectTab(tab.Id)">@Text[tab.Label]</button>
+            }
+        </nav>
+        @if (_tab == Connection)
+        {
+            <div class="nickname-connection">
+                <div class="nickname-status">
+                    <div class="nickname-device">
+                        <span>
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0ZM12 19v3" />
+                            </svg>
+                        </span>
+                        <div>
+                            <h3>@(Provider.ConnectedApp ?? Provider.PairedApp ?? Text["Nickname.Provider.NamingApp"].Value)</h3>
+                            <span role="status" class="nickname-flag @(Provider.ConnectedApp is null ? "waiting" : null)">@Text[StatusKey]</span>
+                        </div>
+                    </div>
+                    <div class="nickname-line">
+                        <span>@Text["Nickname.Provider.Tracker"]</span>
+                        <span class="nickname-flag @(!Provider.Listening ? "stopped" : null)">@(Provider.Listening ? Text["Nickname.Provider.Listening"] : Text["Nickname.Provider.Stopped"])</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="nickname-line">
+                        <span>@Text["Nickname.Provider.Port"]</span>
+                        <span>@Provider.Port</span>
+                        <button type="button" disabled="@_busy" @onclick="EditPort">@Text["Nickname.Provider.Change"]</button>
+                    </div>
+                    <div class="nickname-line">
+                        <span>@Text["Nickname.Provider.Address"]</span>
+                        <small>@System.Net.IPAddress.Loopback</small>
+                    </div>
+                </div>
+                <div>
+                    <SettingLabel Label="@Text["Nickname.Provider.Code"]" Description="@Text["Nickname.Provider.Help"]" />
+                    <div class="nickname-code">
+                        <output dir="ltr">@(_reveal ? Provider.GetSetupCode() : Mask)</output>
+                        <button type="button" disabled="@(!Provider.Listening || _busy)" @onclick="() => _reveal = !_reveal">@(_reveal ? Text["Nickname.Provider.Hide"] : Text["Nickname.Provider.Show"])</button>
+                    </div>
+                </div>
+                <button type="button" class="nickname-copy" disabled="@(!Provider.Listening || _busy)" @onclick="CopyAsync">
+                    <UiIcon Kind="UiIconKind.Copy" />@(_copied ? Text["Nickname.Provider.Copied"] : Text["Nickname.Provider.Copy"])
+                </button>
+                <button type="button" class="nickname-revoke" disabled="@_busy" @onclick="ConfirmReplacement">@Text["Nickname.Provider.Replace"]</button>
+            </div>
+        }
+        <NicknameOptions @key="generation" Tab="@_tab" Settings="@previous" SettingsChanged="next => SaveOptionsAsync(next, previous, generation)" />
+        @if (_dialog == Confirmation.None && Provider.Error is { } error)
+        {
+            <p class="nickname-error" role="alert">@Text[error]</p>
+        }
+        @if (_notice is not null)
+        {
+            <p class="nickname-notice" role="status">@Text[_notice]</p>
+        }
+    </ModalDialog>
+}
+@if (_dialog != Confirmation.None)
+{
+    <ModalDialog Title="@(_dialog == Confirmation.Port ? Text["Nickname.Provider.ChangePort"] : Text["Nickname.Provider.Revoke"])" Class="prism-settings-dialog nickname-confirm" Closed="Dismiss" Busy="@_busy">
+        @if (_dialog == Confirmation.Port)
+        {
+            <p>@Text["Nickname.Provider.PortNotice"]</p>
+            <input type="number" min="1024" max="65535" data-initial-focus aria-label="@Text["Nickname.Provider.Port"]" @bind="_port" @bind:event="oninput" @onkeydown="HandlePortKeyAsync" />
+        }
+        else
+        {
+            <p>@Text[Provider.Error == NicknameProvider.LoadError ? "Nickname.Provider.Reset" : "Nickname.Provider.RevokeNotice"]</p>
+            @if (!Provider.Settings.Replacements.IsEmpty)
+            {
+                <p>@Text["Nickname.Provider.Clear", Provider.Settings.Replacements.Length]</p>
+            }
+        }
+        @if (_dialogError is not null)
+        {
+            <p class="nickname-error" role="alert">@Text[_dialogError]</p>
+        }
+        <div class="nickname-actions">
+            <button type="button" disabled="@_busy" @onclick="Dismiss">@Text["Prism.Cancel"]</button>
+            @if (_dialog == Confirmation.Port)
+            {
+                <button type="button" disabled="@_busy" class="nickname-copy" @onclick="ConfirmAsync">@Text["Nickname.Provider.SavePort"]</button>
+            }
+            else
+            {
+                <button type="button" disabled="@_busy" class="nickname-danger" @onclick="ConfirmAsync">@Text["Nickname.Provider.Confirm"]</button>
+            }
+        </div>
+    </ModalDialog>
+}

@@ -7,6 +7,7 @@ public partial class App : Application
 {
     private const string _dialogMaxWidth = "ContentDialogMaxWidth";
     private readonly TrackerConnectionService _connectionService;
+    private readonly Nicknames.NicknameProvider _nicknameProvider;
     private readonly TrackerGlobalShortcutService _shortcutService;
     private readonly IStringLocalizer<TrackerResources> _text;
     private readonly TrackerWindowService _windowService;
@@ -24,8 +25,9 @@ public partial class App : Application
     /// <param name="windowService">The native tracker-window coordinator.</param>
     /// <param name="compatibility">The background installation revalidation service.</param>
     /// <param name="gameLauncher">The Play coordinator reporting launch errors to the native window.</param>
+    /// <param name="nicknameProvider">The independent, opt-in local provider listener.</param>
     /// <param name="achievementOverlay">The application-owned desktop notification renderer, when available.</param>
-    public App(TrackerConnectionService connectionService, TrackerGlobalShortcutService shortcutService, IStringLocalizer<TrackerResources> text, TrackerWindowService windowService, TrackerInstallationCompatibility compatibility, TrackerGameLauncher gameLauncher, IAchievementNotificationOverlay? achievementOverlay = null)
+    public App(TrackerConnectionService connectionService, TrackerGlobalShortcutService shortcutService, IStringLocalizer<TrackerResources> text, TrackerWindowService windowService, TrackerInstallationCompatibility compatibility, TrackerGameLauncher gameLauncher, Nicknames.NicknameProvider nicknameProvider, IAchievementNotificationOverlay? achievementOverlay = null)
     {
         ArgumentNullException.ThrowIfNull(connectionService);
         ArgumentNullException.ThrowIfNull(shortcutService);
@@ -33,6 +35,7 @@ public partial class App : Application
         ArgumentNullException.ThrowIfNull(windowService);
         ArgumentNullException.ThrowIfNull(gameLauncher);
         _connectionService = connectionService;
+        _nicknameProvider = nicknameProvider;
         _shortcutService = shortcutService;
         _text = text;
         _windowService = windowService;
@@ -44,6 +47,7 @@ public partial class App : Application
         _ = compatibility.Inspection;
         InitializeComponent();
         _connectionService.Start();
+        _ = _nicknameProvider.StartAsync();
         _shortcutService.Start();
     }
 
@@ -143,6 +147,7 @@ public partial class App : Application
         _windowClosing = true;
         _gameLauncher.LaunchFailed -= HandleLaunchFailed;
         _gameLauncher.CancelPending();
+        await _nicknameProvider.DisposeAsync();
         await _shortcutService.StopAsync();
         await _connectionService.StopAsync();
         if (_achievementOverlay is not null)

@@ -383,6 +383,7 @@ module Ironmon
         "simple_move_power_catalogue_fingerprint" => Ironmon.tracker_move_power_catalog_fingerprint,
         "defense_damage_profile_version" => DEFENSE_DAMAGE_PROFILE_VERSION,
         "doubles_roster_version" => 1,
+        "nickname_protocol_version" => 1,
         "battle_move_swap_supported" => true,
         "trainer_location_index_version" => 1,
         "gameplay_fusion_pairing_version" => 1,
@@ -523,6 +524,8 @@ module Ironmon
     end
 
     def disconnect(error = nil)
+      @nickname_settings = nil
+      @nickname_requests = {}
       @deferred_lookup_requests = []
       Ironmon.clear_tracker_controls if Ironmon.respond_to?(:clear_tracker_controls)
       was_connected = @state == :connected

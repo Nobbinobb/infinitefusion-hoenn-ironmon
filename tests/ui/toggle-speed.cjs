@@ -51,14 +51,18 @@ for(let run=0;run<80;run++) {
   assert((await ow.locator('button.sl-node').allTextContents()).join(',')==='1×,2×,3×','Actual editor default values');
   const bounds=await page.locator('.toggle-speed-settings').boundingBox();
   assert(bounds.width<=500&&bounds.x>=0&&bounds.x+bounds.width<=500,'Speed settings card fits its 500px window');
+  const preview=await root.locator('.sl-preview-panel').boundingBox();
+  assert(preview.height<=120,'Preview fits the state and buttons in two compact rows');
+  assert(bounds.y+bounds.height<=page.viewportSize().height,'Default editor and save button fit without scrolling');
   await page.screenshot({path:path.join(project,'data/speed-up-validation/editor-default.png')});
   await root.locator('[data-palette="6"]').dragTo(ow.locator('.sl-tail'));
   const six=ow.locator('button[data-node]').filter({hasText:'6×'});
   assert(await six.count()===1,'Native pointer drag adds a multiplier');
   assert(await six.getAttribute('data-missing')==='true','Unconnected stage visibly invalid');
-  await root.locator('[data-action="save"]').click();
+  assert(await root.locator('[data-action="save"]').isDisabled(),'Incomplete draft cannot be saved');
   assert(await page.evaluate(()=>window.saves.length)===0,'Incomplete draft never reaches persistence');
-  assert(await root.locator('.sl-error').isVisible(),'Incomplete save explains the error');
+  const warning=root.locator('.sl-draft-status[data-invalid="true"]');
+  assert(await warning.isVisible()&&(await warning.textContent()).includes(labels.missingLinks),'Draft status explains the missing connection');
   await six.dragTo(root.locator('[data-node="ow-2"]'));
   assert(await ow.locator('.sl-bundle').count()===1,'Dropping onto a multiplier groups it');
   assert(await ow.locator('.sl-bundle').getAttribute('data-missing')==='false','Existing group connection covers new member');
@@ -99,6 +103,7 @@ for(let run=0;run<80;run++) {
   for(const width of [360,420,500,700]) {
    await page.setViewportSize({width,height:809});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow at '+width);
+   assert(await root.locator('.sl-palette, .sl-palette button, .sl-preview-state span, .sl-preview-actions button').evaluateAll(elements=>elements.every(e=>e.scrollWidth<=e.clientWidth)),'Palette, preview and buttons fit at '+width);
   }
   await page.setViewportSize({width:500,height:809});
   await page.screenshot({path:path.join(project,'data/speed-up-validation/editor-edited.png')});

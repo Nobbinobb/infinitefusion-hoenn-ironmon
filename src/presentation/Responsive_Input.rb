@@ -102,11 +102,13 @@ module Ironmon
       end
 
       def repeat?(key)
+        return false if Ironmon.nickname_controls_active?
         return Ironmon::ResponsiveInput.repeat?(key) if Ironmon::ResponsiveInput.accelerated?
         return super
       end
 
       def time?(key)
+        return 0 if Ironmon.nickname_controls_active?
         return Ironmon::ResponsiveInput.held_seconds(key) * 1000.0 if
           Ironmon::ResponsiveInput.accelerated? && Ironmon.tracker_control_managed?(key)
         return super

@@ -45,7 +45,7 @@
     <div class="tracker-controls-categories" role="tablist" aria-label="Control categories">
         @foreach (int category in Enumerable.Range(0, ControlCatalog.Groups.Count))
         {
-            <button id="@CategoryId(category)" type="button" role="tab" aria-controls="@_actionsPanelId" aria-selected="@((_selectedGroup == category).ToString().ToLowerInvariant())" tabindex="@(_selectedGroup == category ? 0 : -1)" @ref="_categoryButtons[category]" @onclick="() => SelectCategory(category)" @onkeydown="args => HandleCategoryKey(args, category)"><UiIcon Kind="CategoryIcons[category]" />@ControlCatalog.Groups[category].Label</button>
+            <button id="@CategoryId(category)" type="button" role="tab" aria-controls="@_actionsPanelId" aria-selected="@((_selectedGroup == category).ToString().ToLowerInvariant())" tabindex="@(_selectedGroup == category ? 0 : -1)" @ref="_categoryButtons[category]" @onclick="() => SelectCategory(category)" @onkeydown="args => HandleCategoryKey(args, category)"><UiIcon Kind="_categoryIcons[category]" />@ControlCatalog.Groups[category].Label</button>
         }
     </div>
     @if (_error is not null)
@@ -86,7 +86,7 @@
             </tbody>
         </table>
     </section>
-    <div class="prism-control-tip"><UiIcon Kind="UiIconKind.Pointer" />@Text["Prism.Bind"]</div>
+    <div class="prism-control-tip"><UiIcon Kind="UiIconKind.Pointer" />@(SelectedGroup.Actions.Contains(ControlCatalog.NicknameApply) ? SelectedGroup.Description : Text["Prism.Bind"].Value)</div>
     @if (CaptureAction is { } currentAction)
     {
         <ModalDialog Title="@currentAction.Label" Closed="Shortcuts.CancelCapture" Class="tracker-controls-dialog">

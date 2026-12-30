@@ -91,25 +91,6 @@ public sealed class ControlProfiles
     }
 
     /// <summary>
-    /// Resolves a saved binding and leaves the reorder shortcut unbound when its new default is already in use.
-    /// </summary>
-    /// <typeparam name="T">The keyboard or controller input token.</typeparam>
-    /// <param name="action">The requested action identifier.</param>
-    /// <param name="bindings">The device's saved bindings.</param>
-    /// <param name="defaults">The device's default chords for this action.</param>
-    /// <returns>The active binding slots for the action.</returns>
-    private static T[][] ResolveBindings<T>(string action, Dictionary<string, T[][]>? bindings, T[][] defaults)
-    {
-        if (bindings is not null && bindings.TryGetValue(action, out T[][]? saved))
-            return [.. saved.Take(2)];
-
-        if (action == ControlCatalog.BattleMoveSwap && bindings is not null)
-            return [.. defaults.Where(chord => !bindings.Values.Any(slots => slots.Any(slot => slot.SequenceEqual(chord))))];
-
-        return [.. defaults.Take(2)];
-    }
-
-    /// <summary>
     /// Registers connected hardware without replacing a previously saved profile.
     /// </summary>
     /// <param name="identity">The controller's persistent identity.</param>
@@ -244,6 +225,47 @@ public sealed class ControlProfiles
     }
 
     /// <summary>
+    /// Restores the selected keyboard or controller profile to its initial bindings.
+    /// </summary>
+    /// <param name="identity">The controller identity, or null for the keyboard profile.</param>
+    public void Restore(string? identity)
+    {
+        lock (_sync)
+        {
+            Update(document =>
+            {
+                if (identity is null)
+                {
+                    document.Keyboard.Clear();
+                }
+                else if (document.Controllers.TryGetValue(identity, out ControllerProfile? profile))
+                {
+                    profile.Bindings.Clear();
+                }
+            });
+        }
+    }
+
+    /// <summary>
+    /// Resolves a saved binding and leaves new defaults unbound when their input is already in use in that context.
+    /// </summary>
+    /// <typeparam name="T">The keyboard or controller input token.</typeparam>
+    /// <param name="action">The requested action identifier.</param>
+    /// <param name="bindings">The device's saved bindings.</param>
+    /// <param name="defaults">The device's default chords for this action.</param>
+    /// <returns>The active binding slots for the action.</returns>
+    private static T[][] ResolveBindings<T>(string action, Dictionary<string, T[][]>? bindings, T[][] defaults)
+    {
+        if (bindings is not null && bindings.TryGetValue(action, out T[][]? saved))
+            return [.. saved.Take(2)];
+
+        if ((action == ControlCatalog.BattleMoveSwap || ControlCatalog.IsNicknameAction(action)) && bindings is not null)
+            return [.. defaults.Where(chord => !bindings.Any(entry => ControlCatalog.ShareInputContext(action, entry.Key, typeof(T) == typeof(string)) && entry.Value.Any(slot => slot.SequenceEqual(chord))))];
+
+        return [.. defaults.Take(2)];
+    }
+
+    /// <summary>
     /// Compares physical input sets only for actions that can activate in the same context.
     /// </summary>
     /// <typeparam name="T">The physical input type.</typeparam>
@@ -257,7 +279,7 @@ public sealed class ControlProfiles
         if (inputs.Count == 0)
             return [];
 
-        return [.. bindings.Where(entry => entry.Key != action && ControlCatalog.ShareInputContext(action, entry.Key))
+        return [.. bindings.Where(entry => entry.Key != action && ControlCatalog.ShareInputContext(action, entry.Key, typeof(T) == typeof(string)))
             .SelectMany(entry => entry.Value.Select((oldChord, slot) => (oldChord, Binding: new ControlBindingSlot(entry.Key, slot))))
             .Where(entry => inputs.SetEquals(entry.oldChord)).Select(entry => entry.Binding)];
     }
@@ -321,28 +343,6 @@ public sealed class ControlProfiles
             string legacy = action == ControlCatalog.Interact ? ControlCatalog.Confirm : ControlCatalog.Cancel;
             if (!bindings.ContainsKey(action) && bindings.TryGetValue(legacy, out T[][]? alternatives))
                 bindings[action] = [.. alternatives.Select(chord => (T[])[.. chord])];
-        }
-    }
-
-    /// <summary>
-    /// Restores the selected keyboard or controller profile to its initial bindings.
-    /// </summary>
-    /// <param name="identity">The controller identity, or null for the keyboard profile.</param>
-    public void Restore(string? identity)
-    {
-        lock (_sync)
-        {
-            Update(document =>
-            {
-                if (identity is null)
-                {
-                    document.Keyboard.Clear();
-                }
-                else if (document.Controllers.TryGetValue(identity, out ControllerProfile? profile))
-                {
-                    profile.Bindings.Clear();
-                }
-            });
         }
     }
 

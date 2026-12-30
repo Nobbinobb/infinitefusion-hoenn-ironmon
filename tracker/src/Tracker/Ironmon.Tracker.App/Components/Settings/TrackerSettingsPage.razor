@@ -1,4 +1,5 @@
 @using Ironmon.Tracker.App.Components.Common.Forms
+@using Ironmon.Tracker.App.Components.Settings.Nicknames
 
 <section class="tracker-base-settings" aria-label="@Text["Settings.Page.Settings"]" @onkeydown:stopPropagation="true" @onkeyup:stopPropagation="true">
     <header class="tracker-base-settings-heading prism-page-heading">
@@ -25,7 +26,7 @@
     else if (_settingsTab == SettingsTab.General)
     {
         <ContentSection Title="@Text["Settings.Starter.Group"]" Icon="UiIconKind.Shuffle">
-            <SettingRow Label="@Text["Settings.Starter.MaximumBst"]" ControlId="@MaximumBstControlId" Help="@Text["Redesign.Settings.MaximumBstDescription"]" Summary="@Text["Prism.StarterRange", StarterSelectionConstants.MinimumBaseStatTotal, StarterSelectionConstants.MaximumBaseStatTotal]" Error="@_maximumBstError">
+            <SettingRow Label="@Text["Settings.Starter.MaximumBst"]" ControlId="@MaximumBstControlId" Help="@Text["Redesign.Settings.MaximumBstDescription", StarterSelectionConstants.MinimumBaseStatTotal, StarterSelectionConstants.MaximumBaseStatTotal]" Error="@_maximumBstError">
                 <NumberField ControlId="@MaximumBstControlId" Label="@Text["Settings.Starter.MaximumBst"]" Min="StarterSelectionConstants.MinimumBaseStatTotal" Max="StarterSelectionConstants.MaximumBaseStatTotal" Value="MaximumStarterBaseStatTotal" Invalid="@(_maximumBstError is not null)" AllowEmpty="true" Placeholder="@Text["Prism.NoLimit"]" Changed="HandleMaximumBstChanged" />
             </SettingRow>
             <SettingRow Label="@Text["Settings.Favorites.FavoriteClause"]" ControlId="settings-manage-favorites" Help="@Text["Redesign.Settings.FavoritesDescription"]" Summary="@FavoriteSummary">
@@ -33,10 +34,10 @@
             </SettingRow>
         </ContentSection>
         <ContentSection Title="@Text["Settings.EvolutionGraph.Group"]" Icon="UiIconKind.Hierarchy">
-            <SettingRow Label="@Text["Settings.EvolutionGraph.ExpansionDepth"]" ControlId="@ExpansionDepthControlId" Help="@Text["Redesign.Settings.ExpansionDepthDescription"]" Summary="@Text["Prism.Range", EvolutionGraphSettings.MinimumExpansionDepth, EvolutionGraphSettings.MaximumExpansionDepth]" Error="@_graphDepthError">
+            <SettingRow Label="@Text["Settings.EvolutionGraph.ExpansionDepth"]" ControlId="@ExpansionDepthControlId" Help="@Text["Redesign.Settings.ExpansionDepthDescription", EvolutionGraphSettings.MinimumExpansionDepth, EvolutionGraphSettings.MaximumExpansionDepth]" Error="@_graphDepthError">
                 <NumberField ControlId="@ExpansionDepthControlId" Label="@Text["Settings.EvolutionGraph.ExpansionDepth"]" Min="EvolutionGraphSettings.MinimumExpansionDepth" Max="EvolutionGraphSettings.MaximumExpansionDepth" Value="EvolutionGraphSettings.ExpansionDepth" Invalid="@(_graphDepthError is not null)" Changed="HandleExpansionDepthChanged" />
             </SettingRow>
-            <SettingRow Label="@Text["Settings.EvolutionGraph.NodesPerRow"]" ControlId="@NodesPerRowControlId" Help="@Text["Redesign.Settings.NodesPerRowDescription"]" Summary="@Text["Prism.Range", EvolutionGraphSettings.MinimumNodesPerRow, EvolutionGraphSettings.MaximumNodesPerRow]" Error="@_nodesPerRowError">
+            <SettingRow Label="@Text["Settings.EvolutionGraph.NodesPerRow"]" ControlId="@NodesPerRowControlId" Help="@Text["Redesign.Settings.NodesPerRowDescription", EvolutionGraphSettings.MinimumNodesPerRow, EvolutionGraphSettings.MaximumNodesPerRow]" Error="@_nodesPerRowError">
                 <NumberField ControlId="@NodesPerRowControlId" Label="@Text["Settings.EvolutionGraph.NodesPerRow"]" Min="EvolutionGraphSettings.MinimumNodesPerRow" Max="EvolutionGraphSettings.MaximumNodesPerRow" Value="EvolutionGraphSettings.NodesPerRow" Invalid="@(_nodesPerRowError is not null)" Changed="HandleNodesPerRowChanged" />
             </SettingRow>
         </ContentSection>
@@ -69,6 +70,7 @@
         <FeatureGroup Title="@Text["Prism.Group.Starter"]" Icon="UiIconKind.Shuffle" Features="@StarterFeatures" Changed="ApplyFeatureAsync" />
         <FeatureGroup Title="@Text["Prism.Group.Session"]" Icon="UiIconKind.Power" Features="@SessionFeatures" Changed="ApplyFeatureAsync">
             <EncounterControlSettings Features="ConnectionOptions.Features" FeaturesChanged="HandleFeaturesChanged" />
+            <NicknameProviderSettings />
         </FeatureGroup>
     }
     <div hidden="@(_settingsTab != SettingsTab.Speed)" class="toggle-speed-tab">

@@ -83,10 +83,11 @@ module Ironmon
     end
   end
 
-  def self.prompt_runner_nicknames
+  def self.prompt_runner_nicknames(event = :pivot)
     return unless $PokemonSystem.prompt_nicknames
     members = usable_party.reject(&:shadowPokemon?)
     return if members.empty?
+    return if Nicknames.prompt(members, event)
     question = if members.size == 1
                  _INTL("Would you like to give a nickname to {1}?", members.first.speciesName)
                else
@@ -190,8 +191,7 @@ module Ironmon
     body.hp = body.totalhp if current.hp > 0
     body.species = result_species
     apply_normal_fusion_instance_data(body, head, interactive)
-    body.name = GameData::Species.get(result_species).real_name if
-      current.name == current.species_data.real_name
+    body.name = nil
     body.calc_stats
     body.hp = scaled_transformation_hp(current.hp, current.totalhp, body.totalhp)
     mark_player_created_fusion(body)

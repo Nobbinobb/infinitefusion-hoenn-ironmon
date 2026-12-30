@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Resources;
+using Ironmon.Tracker.App.Components.Common;
 using Ironmon.Tracker.App.Components.Settings;
 using Ironmon.Tracker.Connection.Areas;
 using Ironmon.Tracker.Connection.Diagnostics;
@@ -10,6 +11,7 @@ using Ironmon.Tracker.Connection.Settings;
 using Ironmon.SpriteLibrary;
 using Ironmon.Tracker.Connection.Transport;
 using Ironmon.Tracker.Protocol.Connection;
+using Ironmon.Tracker.Protocol.Live;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -50,6 +52,11 @@ public sealed class SpriteDownloadSettingsTests
     private const string BstHandler = "HandleMaximumBstChanged";
     private const string ZeroBstValue = "0";
     private const string SelectScenery = "SelectSceneryAsync";
+    private const string _setHelpOpen = "SetHelpOpen";
+    private const string _maximumBst = "settings-maximum-bst";
+    private const string _expansionDepth = "settings-expansion-depth";
+    private const string _nodesPerRow = "settings-nodes-per-row";
+    private const string _noLimitHint = "enter 0 for no limit";
 
     /// <summary>
     /// Verifies missing-server resources are never described as installed and the recheck action can recover them.
@@ -87,6 +94,7 @@ public sealed class SpriteDownloadSettingsTests
             services.AddSingleton(requests);
             services.AddSingleton(installer);
             services.AddSingleton(new FavoritePokemonStore(storage));
+            services.AddSingleton(_ => new Nicknames.NicknameProvider(storage));
             services.AddSingleton(new EvolutionGraphSettings());
             services.AddSingleton<IComponentActivator>(activator);
             services.AddSingleton<IStringLocalizer<TrackerResources>>(new SettingsLocalizer());
@@ -96,6 +104,29 @@ public sealed class SpriteDownloadSettingsTests
             {
                 var view = await renderer.RenderComponentAsync<TrackerSettingsPage>(ParameterView.Empty);
                 string settingsHtml = view.ToHtmlString();
+                (string Control, int Min, int Max)[] ranges =
+                [
+                    (_maximumBst, StarterSelectionConstants.MinimumBaseStatTotal, StarterSelectionConstants.MaximumBaseStatTotal),
+                    (_expansionDepth, EvolutionGraphSettings.MinimumExpansionDepth, EvolutionGraphSettings.MaximumExpansionDepth),
+                    (_nodesPerRow, EvolutionGraphSettings.MinimumNodesPerRow, EvolutionGraphSettings.MaximumNodesPerRow)
+                ];
+
+                string general = WebUtility.HtmlDecode(settingsHtml);
+                Assert.DoesNotContain(_noLimitHint, general);
+                foreach ((string control, int min, int max) in ranges)
+                {
+                    SettingLabel label = Assert.Single(activator.Labels, item => item.ControlId == control);
+                    string range = $"{min}–{max}";
+                    Assert.DoesNotContain(range, general);
+                    await SetHelpOpenAsync(label, true);
+                    string help = WebUtility.HtmlDecode(view.ToHtmlString());
+                    Assert.Contains(range, help);
+                    if (control == _maximumBst)
+                        Assert.Contains(_noLimitHint, help);
+
+                    await SetHelpOpenAsync(label, false);
+                }
+
                 Assert.DoesNotContain("Game session", settingsHtml);
                 Assert.DoesNotContain("Start tracker minimized", settingsHtml);
                 Assert.DoesNotContain("Automatic reset after a loss", settingsHtml);
@@ -132,6 +163,7 @@ public sealed class SpriteDownloadSettingsTests
                 Assert.Contains("Enforce BST limit", featuresHtml);
                 Assert.Contains("Autoselect starter", featuresHtml);
                 Assert.Contains("Automatic reset after a loss", featuresHtml);
+                Assert.Contains("Nickname provider", featuresHtml);
                 Assert.DoesNotContain("Start tracker minimized", featuresHtml);
                 Assert.True(TrackerStartupSettings.AutomaticReset);
                 Assert.Equal(new TrackerFeatureSettings(), TrackerFeaturePreferences.Load());
@@ -196,6 +228,18 @@ public sealed class SpriteDownloadSettingsTests
     }
 
     /// <summary>
+    /// Opens or closes a setting's help dialog through its component event handler.
+    /// </summary>
+    /// <param name="label">The rendered label for the numeric setting.</param>
+    /// <param name="open">Whether to show the explanation.</param>
+    /// <returns>Completion after the label has rendered its new state.</returns>
+    private static Task SetHelpOpenAsync(SettingLabel label, bool open)
+    {
+        MethodInfo method = typeof(SettingLabel).GetMethod(_setHelpOpen, BindingFlags.Instance | BindingFlags.NonPublic)!;
+        return EventCallback.Factory.Create<bool>(label, method.CreateDelegate<Action<bool>>(label)).InvokeAsync(open);
+    }
+
+    /// <summary>
     /// Invokes a production button handler and flushes its resulting component render.
     /// </summary>
     /// <param name="page">The actual settings component created by the renderer.</param>
@@ -221,6 +265,11 @@ public sealed class SpriteDownloadSettingsTests
         internal TrackerSettingsPage? Page { get; private set; }
 
         /// <summary>
+        /// Gets the setting labels mounted by the renderer.
+        /// </summary>
+        internal List<SettingLabel> Labels { get; } = [];
+
+        /// <summary>
         /// Creates a component and retains the settings instance.
         /// </summary>
         /// <param name="componentType">The renderer-requested component type.</param>
@@ -230,6 +279,9 @@ public sealed class SpriteDownloadSettingsTests
             IComponent component = (IComponent)Activator.CreateInstance(componentType)!;
             if (component is TrackerSettingsPage page)
                 Page = page;
+
+            if (component is SettingLabel label)
+                Labels.Add(label);
 
             return component;
         }

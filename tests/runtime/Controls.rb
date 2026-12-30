@@ -11,6 +11,52 @@ module IronmonControlsRuntimeTests
     })
   end
 
+  def self.nickname_state(context, device, pressed, labels = {})
+    Ironmon.receive_tracker_controls({
+      "enabled" => true, "managed" => Ironmon::TRACKER_CONTROL_KEYS.keys, "pressed" => pressed,
+      "nickname_context" => context, "nickname_device" => device, "nickname_labels" => labels
+    })
+    Input.update
+  end
+
+  def self.nickname_controls
+    state(["speed", "reset"])
+    Input.update
+    Ironmon.with_nickname_controls do
+      first = Ironmon.instance_variable_get(:@nickname_control_context)
+      assert(!Input.trigger?(Input::X) && !Input.trigger?(Ironmon::RESET_KEY), "opening naming clears gameplay controls")
+      assert(!Ironmon.request_tracker_reset && !Ironmon.handle_reset_hotkey, "reset is blocked while naming")
+      nickname_state(first, "playstation", ["nickname_edit"], { "nickname_edit" => "L1" })
+      assert(Ironmon.nickname_control_device == :playstation && Ironmon.nickname_control_label(:edit) == "L1",
+        "mapped button labels use the current profile")
+      assert(Ironmon.nickname_control_triggered?(:edit, true), "controller input reaches the nickname screen")
+      Ironmon.nickname_consume_controls!
+      editor = Ironmon.instance_variable_get(:@nickname_control_context)
+      nickname_state(first, "playstation", ["nickname_apply"])
+      assert(!Ironmon.nickname_control_triggered?(:apply), "late actions from an earlier screen are discarded")
+      nickname_state(editor, "keyboard", ["nickname_apply", "nickname_reroll", "right"])
+      assert(Ironmon.nickname_control_triggered?(:apply) && !Ironmon.nickname_control_triggered?(:apply, true),
+        "keyboard commands do not masquerade as gamepad buttons")
+      assert(!Ironmon.nickname_direction_repeat?(Input::RIGHT) && !Ironmon.nickname_control_triggered?(:reroll, true),
+        "typing does not navigate the on-screen keyboard or reroll a name")
+      nickname_state(editor, "xbox", ["nickname_apply", "right"])
+      assert(Ironmon.nickname_direction_repeat?(Input::RIGHT) && Ironmon.nickname_control_triggered?(:apply, true),
+        "controller input resumes navigation after typing")
+      assert(Ironmon.nickname_control_label(:apply) == "A", "Xbox prompts use the correct family")
+      Ironmon.nickname_keyboard_input!
+      assert(Ironmon.nickname_control_label(:apply) == "Enter", "raw text input restores keyboard hints")
+      assert(!Ironmon.nickname_control_triggered?(:apply, true), "keyboard activity clears pending controller operations")
+      nickname_state(editor, "keyboard", ["nickname_apply"])
+      Ironmon.nickname_consume_controls!
+      nickname_state(editor, "keyboard", ["nickname_apply"])
+      assert(!Ironmon.nickname_control_triggered?(:apply), "saving an edit cannot apply names in the following screen")
+    end
+    assert(!Ironmon.nickname_controls_active? && !Input.trigger?(Input::C), "closing naming clears residual presses")
+    state(["confirm"])
+    Input.update
+    assert(Input.trigger?(Input::C), "normal controls resume after closing naming")
+  end
+
   def self.run
     original_temp = $game_temp
     # These routing checks exercise the original 1x repeat contract. Accelerated
@@ -140,6 +186,7 @@ module IronmonControlsRuntimeTests
       assert(!Ironmon.tracker_control_action_triggered?(action), "quick-item confirmation never repeats")
     end
 
+    nickname_controls
     Ironmon.receive_tracker_controls({ "enabled" => false })
     assert(!Ironmon.tracker_controls_active?, "tracker close restores native ownership")
     assert(Input.press?(Input::C) && Input.trigger?(Input::B), "closing the tracker restores held native bindings")

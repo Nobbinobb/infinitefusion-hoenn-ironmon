@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using Ironmon.Tracker.Collection;
+using Ironmon.Tracker.Connection.Nicknames;
 using Ironmon.Tracker.Connection.Obtainability;
 using Ironmon.Tracker.Connection.Presentation;
 
@@ -22,6 +23,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     private readonly TrackerRequestSession _requests;
     private readonly TrackerConnectionState _state;
     private readonly GameplayCollectionStore? _collection;
+    private readonly INicknameExchange? _nicknames;
     private CancellationTokenSource? _cancellation;
     private TcpListener? _listener;
     private FusionRecipeServer? _fusionRecipes;
@@ -40,8 +42,9 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     /// <param name="completedRuns">The tracker-owned completed-run recipe archive.</param>
     /// <param name="diagnosticAccess">The current signed diagnostic access, when configured.</param>
     /// <param name="collection">The independent gameplay collector, when configured.</param>
+    /// <param name="nicknames">The paired naming app, when the tracker supports nickname suggestions.</param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
-    public TrackerConnectionService(TrackerConnectionOptions options, TrackerDiagnosticsStore diagnostics, TrackerConnectionState state, TrackerRunState runState, TrackerKnowledgeStore knowledge, AreaDiscoveryStore areaDiscoveries, CompletedRunArchive completedRuns, DiagnosticAccessService? diagnosticAccess = null, GameplayCollectionStore? collection = null)
+    public TrackerConnectionService(TrackerConnectionOptions options, TrackerDiagnosticsStore diagnostics, TrackerConnectionState state, TrackerRunState runState, TrackerKnowledgeStore knowledge, AreaDiscoveryStore areaDiscoveries, CompletedRunArchive completedRuns, DiagnosticAccessService? diagnosticAccess = null, GameplayCollectionStore? collection = null, INicknameExchange? nicknames = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -56,6 +59,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
         Requests = new TrackerRequestClient(_requests, options, state, areaDiscoveries, diagnosticAccess, knowledge);
         _state = state;
         _collection = collection;
+        _nicknames = nicknames;
         _events = new TrackerGameEventProcessor(state, runState, knowledge, areaDiscoveries, completedRuns, _requests, Requests);
         if (diagnosticAccess is not null)
             _diagnosticAccessNotifier = new TrackerDiagnosticAccessNotifier(diagnosticAccess, diagnostics, state, _requests, Requests);
@@ -243,6 +247,9 @@ public sealed class TrackerConnectionService : IAsyncDisposable
         _events.SelectRun(game.RunId);
         Requests.ObtainabilityProgress.Reset();
         IReadOnlyList<string> diagnosticCapabilities = Requests.GetNegotiatedDiagnosticCapabilities(game);
+        await using TrackerNicknameBridge? naming = _nicknames is not null && game.NicknameProtocolVersion == 1 && game.ManagementProtocolVersion == RunManagementProtocol.Version && !string.IsNullOrEmpty(game.SessionId)
+            ? new(_nicknames, game.SessionId, _requests, _state, _diagnostics)
+            : null;
         TrackerHandshakePayload tracker = new(_options.TrackerVersion, _options.DebugRequested, _options.AutoSelectStarter, _options.MaximumStarterBaseStatTotal, _options.FavoriteSpeciesIds, diagnosticCapabilities)
         {
             Features = _options.Features,
@@ -260,6 +267,7 @@ public sealed class TrackerConnectionService : IAsyncDisposable
             SimpleMovePowerSupported = TrackerSimpleMovePowerPresentation.SupportsCatalogue(game.SimpleMovePowerCatalogueFingerprint),
             DefenseDamageProfileVersion = TrackerDefenseDamageProfilePresentation.SupportedVersion(game.DefenseDamageProfileVersion),
             DoublesRosterVersion = game.DoublesRosterVersion == 1 ? 1 : 0,
+            NicknameSettings = naming?.InitialSettings,
             SimpleMovePowerCatalogueFingerprint = TrackerSimpleMovePowerPresentation.SupportsCatalogue(game.SimpleMovePowerCatalogueFingerprint) ? game.SimpleMovePowerCatalogueFingerprint : null,
             GameRoot = game.GameRoot
         };
@@ -285,7 +293,8 @@ public sealed class TrackerConnectionService : IAsyncDisposable
             : Task.CompletedTask;
         try
         {
-            await ReadMessagesAsync(reader, requestId, game, cancellationToken).ConfigureAwait(false);
+            naming?.Connect();
+            await ReadMessagesAsync(reader, requestId, game, naming, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -453,9 +462,10 @@ public sealed class TrackerConnectionService : IAsyncDisposable
     /// <param name="reader">The persistent message reader.</param>
     /// <param name="currentStateRequestId">The current-state correlation identifier.</param>
     /// <param name="game">The connected game's handshake.</param>
+    /// <param name="naming">The optional nickname exchange for this game session.</param>
     /// <param name="cancellationToken">The token that stops the connection.</param>
     /// <returns>A task representing the persistent read loop.</returns>
-    private async Task ReadMessagesAsync(TrackerMessageReader reader, string currentStateRequestId, GameHandshakePayload game, CancellationToken cancellationToken)
+    private async Task ReadMessagesAsync(TrackerMessageReader reader, string currentStateRequestId, GameHandshakePayload game, TrackerNicknameBridge? naming, CancellationToken cancellationToken)
     {
         string? rewardSessionId = game.WardrobeAchievementRewardsVersion == Ironmon.Tracker.Protocol.Wardrobe.WardrobeRewardProtocol.Version ? game.SessionId : null;
         using GameplayCollectionReceiver? collection = _collection is null ? null : new(_collection, _requests, _diagnostics, game.AchievementProtocolVersion == GameplayCollectionProtocol.AchievementVersion, rewardSessionId);
@@ -471,6 +481,14 @@ public sealed class TrackerConnectionService : IAsyncDisposable
             _diagnostics.RecordIncoming(message);
             if (message.Type == TrackerMessageType.Event)
             {
+                if (message.Event is TrackerEvents.NicknameRequested or TrackerEvents.NicknameCompleted)
+                {
+                    if (naming is not null)
+                        await naming.HandleAsync(message, cancellationToken).ConfigureAwait(false);
+
+                    continue;
+                }
+
                 if (message.Event is GameplayCollectionProtocol.AchievementOverlayStart or GameplayCollectionProtocol.AchievementOverlayFrame or GameplayCollectionProtocol.AchievementOverlayStop)
                 {
                     await Requests.HandleAchievementOverlayAsync(message, _collection, game, cancellationToken).ConfigureAwait(false);
@@ -484,6 +502,9 @@ public sealed class TrackerConnectionService : IAsyncDisposable
 
                     continue;
                 }
+
+                if (naming is not null && message.Event == TrackerEvents.RunStarted && message.RunId != _state.Snapshot.CurrentState?.RunId)
+                    await naming.CancelAllAsync().ConfigureAwait(false);
 
                 await _events.ProcessAsync(message, game, cancellationToken).ConfigureAwait(false);
                 continue;

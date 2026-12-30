@@ -5,6 +5,35 @@ namespace Ironmon.Tracker.App.Controls;
 /// </summary>
 public static class ControlCatalog
 {
+    private const string _resourceName = "Ironmon.Tracker.App.Resources.Localization.TrackerResources";
+    private const string _nicknameGroup = "Nickname.Controls.Group";
+    private const string _nicknameHelp = "Nickname.Controls.Help";
+    private const string _nicknameApply = "Nickname.Controls.Apply";
+    private const string _nicknameEdit = "Nickname.Controls.Edit";
+    private const string _nicknameReroll = "Nickname.Controls.Reroll";
+    private const string _nicknameSkip = "Nickname.Controls.Skip";
+    private static readonly System.Resources.ResourceManager _text = new(_resourceName, typeof(TrackerResources).Assembly);
+
+    /// <summary>
+    /// Identifies confirming the provider's nicknames or choosing the first member.
+    /// </summary>
+    public const string NicknameApply = "nickname_apply";
+
+    /// <summary>
+    /// Identifies editing a nickname or choosing the second member.
+    /// </summary>
+    public const string NicknameEdit = "nickname_edit";
+
+    /// <summary>
+    /// Identifies requesting another suggestion.
+    /// </summary>
+    public const string NicknameReroll = "nickname_reroll";
+
+    /// <summary>
+    /// Identifies skipping a suggestion or returning to the previous prompt.
+    /// </summary>
+    public const string NicknameSkip = "nickname_skip";
+
     /// <summary>
     /// Identifies the up game action.
     /// </summary>
@@ -171,7 +200,11 @@ public static class ControlCatalog
         new(Player, "Player / cycle team member", [[0x11, 0x31]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightXNegative]]),
         new(Enemy, "Enemy / cycle opponent", [[0x11, 0x32]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightXPositive]]),
         new(Lookup, "Lookup", [[0x11, 0x33]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightYNegative]]),
-        new(Archive, "Archive", [[0x11, 0x34]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightYPositive]])
+        new(Archive, "Archive", [[0x11, 0x34]], [[ControlInput.LeftTrigger, ControlInput.RightTrigger, ControlInput.RightYPositive]]),
+        new(NicknameApply, _text.GetString(_nicknameApply)!, [[0x0D]], [[ControlInput.South]]),
+        new(NicknameEdit, _text.GetString(_nicknameEdit)!, [[0x45]], [[ControlInput.West]]),
+        new(NicknameReroll, _text.GetString(_nicknameReroll)!, [[0x52]], [[ControlInput.North]]),
+        new(NicknameSkip, _text.GetString(_nicknameSkip)!, [[0x1B]], [[ControlInput.East]])
     ];
 
     /// <summary>
@@ -184,7 +217,8 @@ public static class ControlCatalog
         new("Menus", [Confirm, Cancel, PageUp, PageDown], "Confirm and cancel also apply to dialogs and battle menus."),
         new("Battle", [BattleRun, BattleMoveSwap, QuickItemLeft, QuickItemRight, QuickItemUp, QuickItemDown, QuickItemUse], "In the move menu, press Reorder on a move, then confirm its destination or cancel. Browse and use quick items at the command or move menu. Each category remembers its selection. Run applies to wild battles at the main command menu."),
         new("Tracker", [Reset, Player, Enemy, Lookup, Archive], "Ironmon reset and tracker navigation."),
-        new("System", [Speed, Auxiliary, Screenshot], "Game speed and other system controls.")
+        new("System", [Speed, Auxiliary, Screenshot], "Game speed and other system controls."),
+        new(_text.GetString(_nicknameGroup)!, [NicknameApply, NicknameEdit, NicknameReroll, NicknameSkip], _text.GetString(_nicknameHelp)!)
     ];
 
     /// <summary>
@@ -203,7 +237,28 @@ public static class ControlCatalog
     /// <summary>
     /// Gets all game action identifiers, including standalone reset.
     /// </summary>
-    public static string[] GameActions => [.. Actions.Select(action => action.Id).Where(id => !IsTrackerAction(id))];
+    public static string[] GameActions => [.. Actions.Select(action => action.Id).Where(id => !IsTrackerAction(id) && !IsNicknameAction(id))];
+
+    /// <summary>
+    /// Gets the actions for the nickname prompt, including navigation in the on-screen keyboard.
+    /// </summary>
+    public static IReadOnlyList<ControlAction> NicknameActions { get; } = [.. Actions.Where(action => IsNicknameAction(action.Id) || IsDirection(action.Id))];
+
+    /// <summary>
+    /// Determines whether an action navigates the on-screen keyboard as well as gameplay.
+    /// </summary>
+    /// <param name="id">The action identifier to inspect.</param>
+    /// <returns>Whether this is a direction.</returns>
+    public static bool IsDirection(string id)
+        => id is Up or Down or Left or Right;
+
+    /// <summary>
+    /// Determines whether an action is exclusive to the nickname prompt.
+    /// </summary>
+    /// <param name="id">The action identifier to inspect.</param>
+    /// <returns>Whether this is a nickname control.</returns>
+    public static bool IsNicknameAction(string id)
+        => id is NicknameApply or NicknameEdit or NicknameReroll or NicknameSkip;
 
     /// <summary>
     /// Determines whether an action belongs to tracker navigation.
@@ -217,9 +272,13 @@ public static class ControlCatalog
     /// </summary>
     /// <param name="first">The first action identifier.</param>
     /// <param name="second">The second action identifier.</param>
+    /// <param name="controller">Whether directional controls navigate the on-screen nickname keyboard.</param>
     /// <returns>Whether a longer chord may consume the other action's component inputs.</returns>
-    public static bool ShareInputContext(string first, string second)
+    public static bool ShareInputContext(string first, string second, bool controller = false)
     {
+        if (IsNicknameAction(first) || IsNicknameAction(second))
+            return (IsNicknameAction(first) && IsNicknameAction(second)) || (controller && (IsDirection(first) || IsDirection(second)));
+
         bool fieldAndMenu = (first is Interact or Menu && second is Confirm or Cancel or BattleRun)
             || (second is Interact or Menu && first is Confirm or Cancel or BattleRun);
         bool cancelAndRun = (first == Cancel && second == BattleRun) || (first == BattleRun && second == Cancel);

@@ -297,7 +297,7 @@ module Ironmon
     end
 
     def self.refresh_rate
-      protected = Ironmon::MoveLearningProtection.active?
+      protected = Ironmon::MoveLearningProtection.active? || Ironmon.nickname_controls_active?
       Ironmon::ToggleSpeed.before_update if !protected
       Ironmon::SpeedClock.synchronize_native_frames if defined?(Ironmon::SpeedClock)
       @multiplier = selected_multiplier(protected)
@@ -314,7 +314,7 @@ module Ironmon
     def self.update
       return Ironmon::StartupPreparation.render_frame if
         defined?(Ironmon::StartupPreparation) && Ironmon::StartupPreparation.active?
-      protected = Ironmon::MoveLearningProtection.active?
+      protected = Ironmon::MoveLearningProtection.active? || Ironmon.nickname_controls_active?
       mode = $PokemonSystem && $PokemonSystem.speedup
       battle = !!($game_temp && $game_temp.in_battle)
       boundary = @previous_protection != protected || @previous_mode != mode || @previous_battle != battle
