@@ -4,13 +4,23 @@ This Windows x64 test release brings a redesigned tracker and Setup to
 Pokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1). We may replace the
 downloads during testing without changing the displayed version.
 
-**Already running 0.12.0?** Back up your saves, close the game and tracker,
+**Upgrading from 0.12.0 build 35 or earlier?** Back up your saves, close the game and tracker,
 then [download the current Setup](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/download/v0.12.0/Ironmon-Setup-win-x64.exe).
 Choose your existing game folder, expand **Ironmon version**, select
 **0.12.0 (Test release)** again and review the changes. Setup keeps your
-package type. The tracker only offers updates with a higher display version.
+package type. This one-time manual update adds support for future test builds
+with the same version number.
 
 ## Changes in this test build
+
+- With **Include test releases** enabled, the tracker now offers newer signed
+  builds of the same version and shows both build numbers before you update.
+  **Use test updater builds** remains optional.
+- If **Continue** fails, dismiss the error in the game to return to Ironmon
+  standby. Retry the save or choose a different run in the tracker. If the
+  tracker disconnected, the game waits for it to reconnect.
+
+## Earlier changes in 0.12.0
 
 - Connect an optional nickname app under **Settings → Features → Game session
   → Nickname provider**. Choose what to share, review or automatically apply
