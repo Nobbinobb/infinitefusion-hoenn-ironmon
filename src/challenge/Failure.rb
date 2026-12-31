@@ -27,7 +27,7 @@ def pbAfterBattle(decision, canLose)
   result = Ironmon.with_defeat_start_over_suppressed(decision) do
     ironmon_failure_original_after_battle(decision, canLose)
   end
-  Ironmon.discard_opening_battle_return(decision)
+  Ironmon.discard_reset_battle_return(decision)
   if context && context[:settled]
     if context[:lost] || Ironmon.pivot_state.doubles_capture_queue.empty?
       Ironmon.finish_doubles_battle(context, decision)

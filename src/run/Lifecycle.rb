@@ -247,12 +247,16 @@ module Ironmon
     @automatic_reset_attempted_id = nil
   end
 
+  def self.automatic_loss_reset_pending?
+    return failed_run_locked? && automatic_reset_enabled? &&
+      @automatic_reset_attempted_id != current_run_attempt["run_id"]
+  end
+
   def self.handle_failed_run_state
     return false if !failed_run_locked?
     attempt = current_run_attempt
     run_id = attempt["run_id"]
-    if automatic_reset_enabled? &&
-       @automatic_reset_attempted_id != run_id
+    if automatic_loss_reset_pending?
       @automatic_reset_attempted_id = run_id
       start_checkpoint_reset(true)
       return true

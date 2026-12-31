@@ -530,6 +530,7 @@ module IronmonRunTransitionRuntimeTests
       transaction = reset_transaction(true, nil)
       transaction["completed_recipe"] = nil
       prepare_reset(transaction)
+      assert(Ironmon.checkpoint_reveal_frames == 0, "a later automatic reset reveals the starter map directly")
       result = Ironmon.finish_pending_reset
       assert(result, "automatic reset commits")
       assert(
@@ -541,6 +542,33 @@ module IronmonRunTransitionRuntimeTests
         "automatic reset remains silent after success"
       )
     end
+  end
+
+  def self.test_later_reset_recipe_selection
+    previous = Ironmon.instance_variable_get(:@opening_reset_recipes)
+    original = Ironmon.method(:run_fusion_roster)
+    Ironmon.instance_variable_set(:@opening_reset_recipes, nil)
+    Ironmon.define_singleton_method(:run_fusion_roster) { |_seed, _checkpoint| Object.new }
+    with_active_run_runtime do
+      $PokemonGlobal.ironmon_run_ledger = ledger_fixture
+      assert(!Ironmon.opening_reset_recipes(ready_only: true), "a later reset does not start speculative work")
+      job = Ironmon.opening_reset_recipes
+      assert(job.pending? && !Ironmon.opening_reset_recipes(ready_only: true),
+        "a late loss cannot block on an unfinished opening job")
+      job.advance_when_due
+      attempt = Ironmon.current_run_attempt
+      attempt["result"] = "lost"
+      assert(Ironmon.opening_reset_recipes(ready_only: true).equal?(job) && job.seed != attempt["seed"],
+        "a completed loss can use its prepared replacement seed")
+      attempt["run_id"] = "new-run"
+      assert(!Ironmon.opening_reset_recipes(ready_only: true), "another run cannot reuse the replacement seed")
+      attempt["run_id"] = "run-four"
+      job.instance_variable_set(:@profile, "stale")
+      assert(!Ironmon.opening_reset_recipes(ready_only: true), "a profile change invalidates prepared recipes")
+    end
+  ensure
+    Ironmon.define_singleton_method(:run_fusion_roster, original)
+    Ironmon.instance_variable_set(:@opening_reset_recipes, previous)
   end
 
   def self.test_opening_reset_reuses_prepared_recipe_seed
@@ -694,6 +722,7 @@ module IronmonRunTransitionRuntimeTests
     test_save_failure_rollback
     test_successful_reset_commit_order
     test_automatic_reset_does_not_republish_loss
+    test_later_reset_recipe_selection
     test_opening_reset_reuses_prepared_recipe_seed
     test_replaced_map_preserves_reset_error_for_ready_scene
     test_lost_attempt_keeps_pinned_generation_profile

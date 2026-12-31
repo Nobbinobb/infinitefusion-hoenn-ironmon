@@ -14,7 +14,7 @@ module Ironmon
     MAX_REQUESTED_EVOLUTION_EDGES = 4_000
     BACKGROUND_MILLISECONDS = 6.0
     FOREGROUND_MILLISECONDS = 250.0
-    LIVE_BACKGROUND_MILLISECONDS = 1.0
+    LIVE_BACKGROUND_MILLISECONDS = 1.5
     LIVE_FOREGROUND_MILLISECONDS = 12.0
     WORK_INTERVAL_SECONDS = 1.0 / 60
     BACKGROUND_LEASE_SECONDS = 1.0
@@ -462,58 +462,28 @@ module Ironmon
       previous = 0
       value = 0
       shift = 0
-      base64_value = 0
-      base64_bits = 0
-      encoded.each_byte.with_index do |character, index|
-        cooperative_checkpoint if (index % 256).zero?
-        break if character == 61
-        sextet = if character >= 65 && character <= 90
-                   character - 65
-                 elsif character >= 97 && character <= 122
-                   character - 71
-                 elsif character >= 48 && character <= 57
-                   character + 4
-                 elsif character == 43
-                   62
-                 elsif character == 47
-                   63
-                  elsif character == 9 || character == 10 ||
-                        character == 13 || character == 32
-                   next
-                 end
-        if !sextet
-          raise TrackerLookupError.new(
-            "invalid_query", "The tracker executable-edge index is malformed."
-          )
+      # The tracker sends standard Base64. Decode it in native Ruby, then
+      # resume the delta stream in small batches on the game thread.
+      encoded = encoded.delete(" \t\r\n") if encoded.match?(/[ \t\r\n]/)
+      encoded.unpack1("m0").each_byte.with_index do |byte, index|
+        cooperative_checkpoint if (index & 255).zero?
+        value |= (byte & 0x7F) << shift
+        if (byte & 0x80) == 0
+          previous += value
+          edges << previous
+          value = 0
+          shift = 0
+        else
+          shift += 7
+          raise ArgumentError if shift > 63
         end
-        base64_value = (base64_value << 6) | sextet
-        base64_bits += 6
-        while base64_bits >= 8
-          base64_bits -= 8
-          byte = (base64_value >> base64_bits) & 0xFF
-          value |= (byte & 0x7F) << shift
-          if (byte & 0x80) == 0
-            previous += value
-            edges << previous
-            value = 0
-            shift = 0
-          else
-            shift += 7
-            if shift > 63
-              raise TrackerLookupError.new(
-                "invalid_query", "The tracker executable-edge index is malformed."
-              )
-            end
-          end
-        end
-        base64_value &= (1 << base64_bits) - 1
       end
-      if shift != 0
-        raise TrackerLookupError.new(
-          "invalid_query", "The tracker executable-edge index is malformed."
-        )
-      end
+      raise ArgumentError if shift != 0
       return edges
+    rescue ArgumentError
+      raise TrackerLookupError.new(
+        "invalid_query", "The tracker executable-edge index is malformed."
+      )
     end
 
     def report_tracker_closure_unavailable
@@ -2408,7 +2378,7 @@ module Ironmon
   end
 
   def self.update_tracker_obtainability
-    return if tracker_lookup_animation_active? || tracker_opening_loss_reset_pending?
+    return if tracker_lookup_animation_active? || tracker_loss_reset_pending?
     archive_menu = tracker_archive_lookup_menu_ready?
     return if !archive_menu && !tracker_obtainability_session_ready?
     return if !tracker_obtainability_work_due?
@@ -2433,7 +2403,7 @@ module Ironmon
     return if !background
     milliseconds = archive_menu ? TrackerObtainabilityService::BACKGROUND_MILLISECONDS :
       TrackerObtainabilityService::LIVE_BACKGROUND_MILLISECONDS
-    advance_tracker_obtainability_service(background, milliseconds)
+    advance_tracker_obtainability_service(background, milliseconds, !archive_menu)
   rescue Exception => e
     echoln "Ironmon obtainability background update failed: #{e.message}"
   end
@@ -2444,7 +2414,7 @@ module Ironmon
     return now - @tracker_obtainability_last_work_at >= TrackerObtainabilityService::WORK_INTERVAL_SECONDS
   end
 
-  def self.advance_tracker_obtainability_service(service, milliseconds, foreground = false)
+  def self.advance_tracker_obtainability_service(service, milliseconds, pace_from_start)
     return false if !tracker_obtainability_work_due?
     started = tracker_uptime_seconds
     @tracker_obtainability_last_work_at = started
@@ -2455,7 +2425,7 @@ module Ironmon
     ensure
       finished = tracker_uptime_seconds
       elapsed = finished - started
-      @tracker_obtainability_last_work_at = foreground &&
+      @tracker_obtainability_last_work_at = pace_from_start &&
         elapsed < TrackerObtainabilityService::WORK_INTERVAL_SECONDS ? started : finished
     end
     return true
@@ -2494,20 +2464,21 @@ module Ironmon
     return false if !tracker_connection.connected?
     return false if instance_variable_get(:@reset_in_progress)
     return false if instance_variable_get(:@tracker_seed_import_pending)
-    return false if tracker_opening_loss_reset_pending?
+    return false if tracker_loss_reset_pending?
     return true
   end
 
-  def self.tracker_opening_loss_reset_pending?
+  def self.tracker_loss_reset_pending?
     return false if @main_menu_open == true
     return true if @early_game_loss_reset_queued
-    return failed_run_locked? && $game_switches &&
-      !$game_switches[EARLY_GAME_SWITCH_FIRST_RIVAL_WON]
+    return false unless failed_run_locked?
+    return true if $game_switches && !$game_switches[EARLY_GAME_SWITCH_FIRST_RIVAL_WON]
+    return automatic_loss_reset_pending?
   end
 
   def self.tracker_lookup_transition_pending?
     return @reset_in_progress || @tracker_seed_import_pending ||
-      tracker_opening_loss_reset_pending?
+      tracker_loss_reset_pending?
   end
 
   def self.tracker_lookup_animation_active?

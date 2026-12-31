@@ -296,9 +296,9 @@ module Ironmon
     return true
   end
 
-  def self.with_opening_battle_presentation(early_battle)
+  def self.with_opening_battle_presentation(early_battle = @opening_battle_presentation == :battle)
     previous = @opening_battle_presentation
-    @opening_battle_presentation = early_battle ? :battle : nil
+    @opening_battle_presentation = early_battle ? :battle : :regular
     return yield
   ensure
     @opening_battle_presentation = previous
@@ -327,15 +327,20 @@ module Ironmon
     advance_opening_reset_preparation
   end
 
-  def self.discard_opening_battle_return(decision)
-    return if @opening_battle_presentation != :battle || ![2, 5].include?(decision)
+  def self.discard_reset_battle_return(decision)
+    return unless [2, 5].include?(decision)
+    return unless @opening_battle_presentation == :battle ||
+      (@opening_battle_presentation == :regular && automatic_loss_reset_pending?)
     return if !active? || tracker_auto_revive_enabled?
     return if !existing_checkpoint_path($Trainer&.save_slot)
 
+    if @opening_battle_presentation == :regular && pbMapInterpreterRunning?
+      pbMapInterpreter.ironmon_discard_battle_event
+    end
     @opening_battle_presentation = :discarded_return
   end
 
-  def self.discarding_opening_battle_return?
+  def self.discarding_reset_battle_return?
     return @opening_battle_presentation == :discarded_return
   end
 

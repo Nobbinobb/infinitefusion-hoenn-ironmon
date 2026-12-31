@@ -210,8 +210,8 @@ module Ironmon
 
   def self.checkpoint_reveal_frames
     return unless @reset_in_progress && @reset_transaction
-    return 0 if @reset_transaction["opening_loss"]
-    return 6 unless @reset_transaction["automatic"]
+    return 0 if @reset_transaction["automatic"] || @reset_transaction["opening_loss"]
+    return 6
   end
 
   def self.show_pending_reset_notice
@@ -312,7 +312,7 @@ module Ironmon
       end
       completion = stage_run_completion(:abandoned)
       configuration_snapshot = Ironmon.configuration_snapshot
-      recipes = opening_reset_recipes if opening_loss
+      recipes = opening_reset_recipes(ready_only: !opening_loss)
       discard_opening_reset_recipes if !recipes
       remember_current_seed_for_reset
       @reset_transaction = {

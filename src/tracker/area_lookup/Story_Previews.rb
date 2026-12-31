@@ -2,15 +2,10 @@ module Ironmon
   def self.tracker_opening_rival_context(result)
     return nil if !["lost", "abandoned"].include?(result.to_s) || !rival_story_generation_enabled? ||
       !$Trainer || !$game_variables || !$game_switches
-    if result.to_s == "abandoned"
-      teams = $PokemonGlobal.battledTrainers || {}
-      rival = teams[BATTLED_TRAINER_RIVAL_KEY]
-      # The lab choice is reproducible. Later saved teams can contain a
-      # player-dependent Wally catch or an already evolved rival roster.
-      return nil if teams[BATTLED_TRAINER_WALLY_KEY] || (rival && rival.currentTeam.length > 1)
-    elsif $game_switches[EARLY_GAME_SWITCH_FIRST_RIVAL_WON]
-      return nil
-    end
+    teams = $PokemonGlobal.battledTrainers || {}
+    rival = teams[BATTLED_TRAINER_RIVAL_KEY]
+    wally = teams[BATTLED_TRAINER_WALLY_KEY]
+    return nil if result.to_s == "abandoned" && (wally || (rival && rival.currentTeam.length > 1))
     offers = rival_starter_offers
     context = {
       "schema_version" => 1,
@@ -21,6 +16,13 @@ module Ironmon
       "lowest_difficulty" => $Trainer.lowest_difficulty,
       "starter_species_ids" => offers.map(&:to_s)
     }
+    # Wally's catch depends on the player's run. Save the input to the
+    # Mauville level-up, without generating its evolution during a reset.
+    if wally && wally.currentTeam.length == 1
+      starter = wally.currentTeam.first
+      context["wally_species_id"] = starter.species.to_s
+      context["wally_personal_id"] = starter.personalID
+    end
     return context if !rival_lab_choice_enabled?
 
     counter, remaining = rival_starter_slots
@@ -31,6 +33,30 @@ module Ironmon
     end
     context["lab_species_id"] = species.to_s if species
     return context
+  end
+
+  # Only these two developed rosters override deterministic story generation.
+  # Keep them directly, without simulating any of the earlier or future fights.
+  def self.tracker_saved_story_previews(parties)
+    teams = $PokemonGlobal.battledTrainers || {}
+    rival = teams[BATTLED_TRAINER_RIVAL_KEY]
+    wally = teams[BATTLED_TRAINER_WALLY_KEY]
+    rival = nil unless rival && rival.currentTeam.map(&:level).sort == [22, 22, 24]
+    wally = nil unless wally && wally.currentTeam.map(&:level).sort == [16, 19]
+    return {} unless rival || wally
+    previews = {}
+    tracker_area_catalog.each do |area|
+      area["trainers"].each do |entry|
+        id = entry["entry_id"]
+        next if parties.key?(id)
+        if rival && entry["battle_kind"] == "rival" && entry["story_stage"] == 3
+          previews[id] = tracker_preview_story_party(rival)
+        elsif wally && entry["battle_kind"] == "wally"
+          previews[id] = tracker_preview_story_party(wally, true)
+        end
+      end
+    end
+    return previews
   end
 
   def self.tracker_valid_story_species_id?(id)
@@ -54,6 +80,10 @@ module Ironmon
       tracker_valid_story_species_id?(id)
     end
     valid &&= context["lab_species_id"].nil? || tracker_valid_story_species_id?(context["lab_species_id"])
+    if valid && (context["wally_species_id"] || !context["wally_personal_id"].nil?)
+      valid = tracker_valid_story_species_id?(context["wally_species_id"]) &&
+        context["wally_personal_id"].is_a?(Integer) && (0..0xffffffff).include?(context["wally_personal_id"])
+    end
     raise TrackerLookupError.new("invalid_recipe", "The opening rival context is invalid.") if !valid
     return context
   end
@@ -62,8 +92,10 @@ module Ironmon
   # three offers instead, so generated evolution preparation cannot delay reset.
   def self.tracker_archived_opening_rival_preview(recipe, entry)
     context = recipe["opening_rival_context"]
-    return nil if !context || entry["battle_kind"] != "rival"
+    return nil if !context || !["rival", "wally"].include?(entry["battle_kind"])
     tracker_validate_opening_rival_context(context)
+    wally = entry["battle_kind"] == "wally"
+    return nil if wally && !context["wally_species_id"]
     @tracker_archived_rival_preview_cache ||= {}
     key = [recipe["run_id"], recipe["seed"], recipe["generation_profile_id"],
       recipe["configuration"], recipe["data_mode"], recipe["evolution_method_fingerprint"],
@@ -104,7 +136,12 @@ module Ironmon
       reset_move_access_generator_cache
       @ability_randomization_ready = @base_stat_randomization_ready = true
       @evolution_randomization_ready = @move_access_randomization_ready = true
-      if entry["story_stage"].to_i > 1 && rival_lab_choice_enabled?
+      if wally
+        trainer = wally_initialize
+        starter = Pokemon.new(context["wally_species_id"].to_sym, 19)
+        starter.personalID = context["wally_personal_id"]
+        trainer.currentTeam = [mark_persistent_trainer_species(starter)]
+      elsif entry["story_stage"].to_i > 1 && rival_lab_choice_enabled?
         counter, remaining = rival_starter_slots
         offers = rival_starter_offers
         decision = rival_lab_decision(offers[counter], offers[remaining], false)

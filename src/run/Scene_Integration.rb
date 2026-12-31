@@ -55,7 +55,11 @@ class Scene_Map
       )
       if !preparing_partners && !Ironmon.tracker_obtainability_game_work_pending? && Ironmon.player_fusion_preparation_safe?
         Ironmon.advance_player_fusion_pairing
-        Ironmon.advance_opening_reset_preparation if starter_map
+        if starter_map
+          Ironmon.advance_opening_reset_preparation
+        elsif $scene.equal?(self)
+          Ironmon.advance_idle_reset_recipes
+        end
       end
     end
     Ironmon.mark_tracker_obtainability_map_ready(self)

@@ -8,7 +8,7 @@ module IronmonCalculationPacingTests
   end
 
   def self.with_scheduler(real_time = false)
-    methods = [:tracker_uptime_seconds, :tracker_opening_loss_reset_pending?,
+    methods = [:tracker_uptime_seconds, :tracker_loss_reset_pending?,
       :tracker_archive_lookup_menu_ready?, :tracker_obtainability_session_ready?,
       :tracker_obtainability_runtime_ready?, :tracker_obtainability_background_safe?,
       :tracker_battle_id, :with_generation_profile]
@@ -17,7 +17,7 @@ module IronmonCalculationPacingTests
     saved_variables = variables.map { |name| [name, Ironmon.instance_variable_get(name)] }.to_h
     state = { :time => 100.0, :menu => false, :pending => false, :profile => nil }
     Ironmon.define_singleton_method(:tracker_uptime_seconds) { state[:time] } if !real_time
-    Ironmon.define_singleton_method(:tracker_opening_loss_reset_pending?) { state[:pending] }
+    Ironmon.define_singleton_method(:tracker_loss_reset_pending?) { state[:pending] }
     Ironmon.define_singleton_method(:tracker_archive_lookup_menu_ready?) { state[:menu] }
     Ironmon.define_singleton_method(:tracker_obtainability_session_ready?) { true }
     Ironmon.define_singleton_method(:tracker_obtainability_runtime_ready?) { true }
@@ -79,6 +79,12 @@ module IronmonCalculationPacingTests
       Ironmon.update_tracker_obtainability
       assert(budgets.last == Ironmon::TrackerObtainabilityService::LIVE_BACKGROUND_MILLISECONDS,
         "unrequested live preparation keeps the smaller background slice")
+      state[:time] += 0.015
+      Ironmon.update_tracker_obtainability
+      assert(budgets.length == 3, "live background work cannot run twice in one frame interval")
+      state[:time] += 0.0005
+      Ironmon.update_tracker_obtainability
+      assert(budgets.length == 4, "a short background slice need not skip the next 60 Hz update")
       archived = recipe.merge("active_run" => false, "result" => "lost")
       assert(Ironmon.tracker_obtainability_service(archived).equal?(service) && service.archived?,
         "archiving an unfinished run retains its existing calculation progress")
@@ -172,6 +178,25 @@ module IronmonCalculationPacingTests
       state[:time] += 0.001
       Ironmon.update_tracker_obtainability
       assert(calls == 2, "foreground preparation resumes after recovering from a native overrun")
+    end
+  end
+
+  def self.test_edge_decoding
+    service = Ironmon::TrackerObtainabilityService.new({}, true)
+    bytes = "\x01".b * 255 + "\x81\x01\xaa\x01".b
+    encoded = [bytes].pack("m0")
+    encoded.insert(10, " \n")
+    checkpoints = 0
+    service.define_singleton_method(:cooperative_checkpoint) { checkpoints += 1 }
+    assert(service.send(:decode_tracker_executable_edges, encoded) == (1..255).to_a + [384, 554] && checkpoints >= 2,
+      "the native decoder preserves multi-byte deltas across work checkpoints")
+    ["!", "AQ==!", ["\x80"].pack("m0"), ["\x80" * 10 + "\x00"].pack("m0")].each do |invalid|
+      begin
+        service.send(:decode_tracker_executable_edges, invalid)
+        raise "A malformed edge index was accepted"
+      rescue Ironmon::TrackerLookupError => error
+        assert(error.code == "invalid_query", "malformed edges keep the tracker error contract")
+      end
     end
   end
 
@@ -532,6 +557,7 @@ module IronmonCalculationPacingTests
     test_wall_clock_cadence
     test_lookup_during_transition
     test_overrun_recovery
+    test_edge_decoding
     results = { "resumable_budget" => test_resumable_budget, "native_sources" => test_native_sources,
       "pool_publication" => test_pool_publication, "closure_handoff" => test_closure_handoff,
       "scheduled_native_sources" => test_scheduled_native_sources }

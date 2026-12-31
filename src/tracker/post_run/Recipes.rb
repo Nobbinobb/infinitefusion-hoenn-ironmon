@@ -62,6 +62,7 @@ module Ironmon
     }
     reproduction.each { |key, value| recipe[key] = value }
     opening = tracker_opening_rival_context(result)
+    parties = tracker_story_trainer_recipe
     recipe.merge!({
       "item_mappings" => tracker_item_mapping_recipe(
         $PokemonGlobal.randomItemsHash
@@ -69,8 +70,8 @@ module Ironmon
       "tm_mappings" => tracker_item_mapping_recipe(
         $PokemonGlobal.randomTMsHash
       ),
-      "story_trainer_parties" => tracker_story_trainer_recipe,
-      "story_trainer_previews" => opening ? {} : tracker_current_story_trainer_previews,
+      "story_trainer_parties" => parties,
+      "story_trainer_previews" => opening ? tracker_saved_story_previews(parties) : tracker_current_story_trainer_previews,
       "statistics" => tracker_attempt_statistics(current_run_attempt)
     })
     recipe["opening_rival_context"] = opening if opening

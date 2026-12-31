@@ -170,6 +170,8 @@ public sealed class CompletedRunArchiveTests : IDisposable
             SelectedDifficulty = 2,
             LowestDifficulty = 2,
             LabSpeciesId = _openingFusionId,
+            WallySpeciesId = _openingStarterId,
+            WallyPersonalId = uint.MaxValue,
             StarterSpeciesIds = [_openingFusionId, _openingStarterId, _openingStarterId]
         };
         archive.Store(CreateRecipe(_openingContextRunId, openingContext: context));
@@ -180,6 +182,8 @@ public sealed class CompletedRunArchiveTests : IDisposable
         Assert.Equal(context.SelectedDifficulty, saved.SelectedDifficulty);
         Assert.Equal(context.LowestDifficulty, saved.LowestDifficulty);
         Assert.Equal(context.LabSpeciesId, saved.LabSpeciesId);
+        Assert.Equal(context.WallySpeciesId, saved.WallySpeciesId);
+        Assert.Equal(context.WallyPersonalId, saved.WallyPersonalId);
         Assert.Equal(context.StarterSpeciesIds, saved.StarterSpeciesIds);
     }
 
@@ -199,6 +203,28 @@ public sealed class CompletedRunArchiveTests : IDisposable
             StarterSpeciesIds = [_openingStarterId, _openingStarterId, _openingStarterId]
         };
         Assert.Throws<ArgumentOutOfRangeException>(() => archive.Store(CreateRecipe(_openingContextRunId, openingContext: context)));
+    }
+
+    /// <summary>
+    /// Wally's catch must include both the species and a valid game personality value.
+    /// </summary>
+    /// <param name="species">The saved species identifier.</param>
+    /// <param name="personality">The saved personality value.</param>
+    [Theory]
+    [InlineData(null, 1L)]
+    [InlineData(_openingStarterId, null)]
+    [InlineData(_openingStarterId, -1L)]
+    [InlineData(_openingStarterId, 4294967296L)]
+    public void OpeningContextRejectsInvalidWallyCatch(string? species, long? personality)
+    {
+        CompletedRunArchive archive = new(new TrackerKnowledgeOptions(CreateRoot()));
+        OpeningRivalContextPayload context = new()
+        {
+            WallySpeciesId = species,
+            WallyPersonalId = personality,
+            StarterSpeciesIds = [_openingStarterId, _openingStarterId, _openingStarterId]
+        };
+        Assert.ThrowsAny<ArgumentException>(() => archive.Store(CreateRecipe(_openingContextRunId, openingContext: context)));
     }
 
     /// <summary>
