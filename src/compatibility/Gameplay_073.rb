@@ -171,7 +171,6 @@ def hoennRivalBattle(loseDialog = "...", canLose = false, items = [])
   Ironmon.abort_current_early_game_event if !won && first_battle
   Ironmon.heal_after_first_rival_victory(won, first_battle)
   if won && first_battle
-    Ironmon.discard_opening_reset_recipes
     Ironmon::CombatPartners.discard_unfinished_reset_preparation
   end
   return false if reset_started
@@ -192,9 +191,28 @@ def pbReceiveItem(item, quantity = 1, item_name = "", music = nil,
 end
 
 class Interpreter
+  # Let the battle script and any conditional branch finish using @list before
+  # ending this event. Do not erase the NPC or advance the story on a loss.
+  def ironmon_discard_battle_event
+    @ironmon_discard_event = @list if [111, 355, 655].include?(@list[@index]&.code)
+  end
+
+  def ironmon_finish_discarded_event(result)
+    list = @ironmon_discard_event
+    @ironmon_discard_event = nil
+    return result unless list && list.equal?(@list) && Ironmon.automatic_loss_reset_pending?
+    command_end
+    return false
+  end
+
+  alias ironmon_073_original_command_355 command_355
+  def command_355
+    return ironmon_finish_discarded_event(ironmon_073_original_command_355)
+  end
+
   alias ironmon_073_original_command_111 command_111
   def command_111
-    result = ironmon_073_original_command_111
+    result = ironmon_finish_discarded_event(ironmon_073_original_command_111)
     return result if
       !Ironmon.consume_queued_early_game_conditional_event_abort
     Ironmon.abort_current_early_game_event

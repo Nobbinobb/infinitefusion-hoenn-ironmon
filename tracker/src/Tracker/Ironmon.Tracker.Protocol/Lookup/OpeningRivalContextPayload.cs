@@ -1,7 +1,7 @@
 namespace Ironmon.Tracker.Protocol.Lookup;
 
 /// <summary>
-/// Retains cheap deterministic story inputs when an opening loss must reset before preparing future teams.
+/// Retains story inputs so resets can defer future teams until archive inspection.
 /// </summary>
 public sealed class OpeningRivalContextPayload
 {
@@ -44,4 +44,14 @@ public sealed class OpeningRivalContextPayload
     /// Gets or initializes the post-lab species when already known without preparing a fusion assignment.
     /// </summary>
     public string? LabSpeciesId { get; init; }
+
+    /// <summary>
+    /// Gets or initializes Wally's actual tutorial catch before his first battle.
+    /// </summary>
+    public string? WallySpeciesId { get; init; }
+
+    /// <summary>
+    /// Gets or initializes the catch's original personality value for evolution checks.
+    /// </summary>
+    public long? WallyPersonalId { get; init; }
 }

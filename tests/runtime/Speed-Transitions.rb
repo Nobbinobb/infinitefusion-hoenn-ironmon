@@ -125,28 +125,28 @@ module IronmonSpeedTransitionsTests
     set_speed(1)
 
     Ironmon.with_opening_battle_presentation(true) do
-      Ironmon.discard_opening_battle_return(1)
-      assert(!Ironmon.discarding_opening_battle_return?, "the opening victory keeps the ordinary return fade")
-      Ironmon.discard_opening_battle_return(2)
-      assert(Ironmon.discarding_opening_battle_return?, "an opening loss with a checkpoint discards the old map's fade")
+      Ironmon.discard_reset_battle_return(1)
+      assert(!Ironmon.discarding_reset_battle_return?, "the opening victory keeps the ordinary return fade")
+      Ironmon.discard_reset_battle_return(2)
+      assert(Ironmon.discarding_reset_battle_return?, "an opening loss with a checkpoint discards the old map's fade")
       before = Ironmon::SpeedClock.raw_frame_count
       Graphics.update
       assert(Ironmon::SpeedClock.raw_frame_count == before, "the discarded return does not render another frame")
     end
-    assert(!Ironmon.discarding_opening_battle_return?, "the discarded return is scoped to the opening battle")
+    assert(!Ironmon.discarding_reset_battle_return?, "the discarded return is scoped to the opening battle")
 
     Ironmon.with_opening_battle_presentation(false) do
-      Ironmon.discard_opening_battle_return(2)
-      assert(!Ironmon.discarding_opening_battle_return?, "a later loss keeps the ordinary return fade")
+      Ironmon.discard_reset_battle_return(2)
+      assert(!Ironmon.discarding_reset_battle_return?, "a loss without a failed run keeps the ordinary return fade")
     end
     Ironmon.with_opening_battle_presentation(true) do
       revive = true
-      Ironmon.discard_opening_battle_return(2)
-      assert(!Ironmon.discarding_opening_battle_return?, "a revived attempt keeps the battle's return fade")
+      Ironmon.discard_reset_battle_return(2)
+      assert(!Ironmon.discarding_reset_battle_return?, "a revived attempt keeps the battle's return fade")
       revive = false
       checkpoint = nil
-      Ironmon.discard_opening_battle_return(5)
-      assert(!Ironmon.discarding_opening_battle_return?, "a missing checkpoint leaves the original map visible")
+      Ironmon.discard_reset_battle_return(5)
+      assert(!Ironmon.discarding_reset_battle_return?, "a missing checkpoint leaves the original map visible")
     end
 
     $scene = Scene_Map.new
@@ -169,6 +169,73 @@ module IronmonSpeedTransitionsTests
     Graphics.define_singleton_method(:judge_special_transition, judge) if judge
     $scene = original_scene
     original.each { |name, method| Ironmon.define_singleton_method(name, method) } if original
+  end
+
+  def self.test_later_battle_event(automatic)
+    interpreter = pbMapInterpreter
+    assert(!interpreter.running?, "the test owns an idle map interpreter")
+    [111, 355].each do |code|
+      [1, 2, 5].each do |decision|
+        script = "Ironmon.with_opening_battle_presentation(false) { Ironmon.discard_reset_battle_return(#{decision}) }"
+        parameters = code == 111 ? [12, script] : [script]
+        list = [RPG::EventCommand.new(code, 0, parameters),
+          RPG::EventCommand.new(106, 0, [20]), RPG::EventCommand.new]
+        interpreter.setup(list, 0)
+        interpreter.execute_command
+        assert(interpreter.running? == !(automatic && decision != 1),
+          "only a confirmed automatic loss ends the map event after command #{code}, decision #{decision}")
+        interpreter.command_end if interpreter.running?
+      end
+    end
+  end
+
+  def self.test_later_trainer_return
+    globals = [$scene, $MapFactory, $game_map, $PokemonEncounters, $PokemonGlobal, $game_switches]
+    original_attempted = Ironmon.instance_variable_get(:@automatic_reset_attempted_id)
+    original = [:automatic_reset_enabled?, :existing_checkpoint_path].to_h { |name| [name, Ironmon.method(name)] }
+    $scene = nil
+    $MapFactory = PokemonMapFactory.new(10)
+    $PokemonEncounters = PokemonEncounters.new
+    $PokemonEncounters.setup($game_map.map_id)
+    $PokemonGlobal = PokemonGlobalMetadata.new
+    $PokemonGlobal.ironmon_mode = true
+    $game_switches = Game_Switches.new
+    $game_switches[Ironmon::EARLY_GAME_SWITCH_FIRST_RIVAL_WON] = true
+    Ironmon.define_singleton_method(:existing_checkpoint_path) { |*_args| "owned-checkpoint" }
+    set_speed(1)
+    results = [false, true].map do |automatic|
+      Ironmon.define_singleton_method(:automatic_reset_enabled?) { automatic }
+      Ironmon.run_ledger["current_attempt"] = { "run_id" => "trainer-#{automatic}", "result" => "active",
+        "active_seconds" => 0.0, "statistics" => Ironmon.default_attempt_statistics }
+      Events.onStartBattle.trigger(nil)
+      started = before = nil
+      pbBattleAnimation(RPG::AudioFile.new("art_gallery", 0, 100), 1, []) do
+        pbAfterBattle(2, false)
+        assert(Ironmon.failed_run_locked?, "the later trainer loss completes the run")
+        assert(Ironmon.tracker_lookup_transition_pending? == automatic,
+          "only a pending automatic reset pauses post-rival archive lookup")
+        started = now
+        before = Ironmon::SpeedClock.raw_frame_count
+      end
+      result = { "automatic" => automatic, "milliseconds" => (now - started) * 1000,
+        "frames" => Ironmon::SpeedClock.raw_frame_count - before }
+      test_later_battle_event(automatic)
+      result
+    end
+    assert(results[0]["frames"] > 0, "a manual reset keeps the failed map visible")
+    assert(results[1]["frames"] == 0, "a later automatic reset skips the old map fade: #{results.inspect}")
+    assert(!$game_temp.in_battle, "the native battle cleanup still ran")
+    Ironmon.instance_variable_set(:@automatic_reset_attempted_id, Ironmon.current_run_attempt["run_id"])
+    assert(!Ironmon.tracker_lookup_transition_pending?, "lookup resumes after a failed automatic reset")
+    before = Ironmon::SpeedClock.raw_frame_count
+    Graphics.update
+    assert(Ironmon::SpeedClock.raw_frame_count > before, "the next scene can render immediately")
+    return results
+  ensure
+    Ironmon.instance_variable_set(:@automatic_reset_attempted_id, original_attempted)
+    original.each { |name, method| Ironmon.define_singleton_method(name, method) } if original
+    $scene, $MapFactory, $game_map, $PokemonEncounters, $PokemonGlobal, $game_switches = globals
+    Audio.bgm_stop
   end
 
   def self.battle_scene
@@ -280,10 +347,11 @@ module IronmonSpeedTransitionsTests
       test_scopes
       service.define_singleton_method(:native_update_limit) { 120 }
       encounter = test_encounter
+      trainer_returns = test_later_trainer_return
     end
     output = $ironmon_speed_up_acceptance_output.to_s
     File.binwrite(File.join(output, "transitions.json"), Ironmon.tracker_json_generate({
-      "measurements" => results, "encounter" => encounter })) if !output.empty?
+      "measurements" => results, "encounter" => encounter, "trainer_returns" => trainer_returns })) if !output.empty?
     puts "Speed transitions: coded encounter wipes, native fades, real encounter and wild intro, nested/interrupted scopes, and hold settings passed"
   ensure
     Graphics.brightness = 255

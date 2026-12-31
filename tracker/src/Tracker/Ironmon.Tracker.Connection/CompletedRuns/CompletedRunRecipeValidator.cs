@@ -105,6 +105,15 @@ internal static class CompletedRunRecipeValidator
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(labSpecies.Length, 64);
             }
 
+            if (opening.WallySpeciesId is not null || opening.WallyPersonalId.HasValue)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(opening.WallySpeciesId);
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(opening.WallySpeciesId.Length, 64);
+                ArgumentNullException.ThrowIfNull(opening.WallyPersonalId);
+                ArgumentOutOfRangeException.ThrowIfNegative(opening.WallyPersonalId.Value);
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(opening.WallyPersonalId.Value, (long)uint.MaxValue);
+            }
+
             ArgumentOutOfRangeException.ThrowIfNotEqual(opening.StarterSpeciesIds.Count, 3);
             foreach (string species in opening.StarterSpeciesIds)
             {

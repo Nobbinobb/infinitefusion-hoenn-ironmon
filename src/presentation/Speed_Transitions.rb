@@ -41,8 +41,8 @@ module Ironmon
 
     module GraphicsTransitions
       def update
-        # Hoenn still iterates the return fade after the opening attempt is lost.
-        return if Ironmon.discarding_opening_battle_return?
+        # Hoenn still iterates the old map's fade before a checkpoint reset.
+        return if Ironmon.discarding_reset_battle_return?
         return super
       end
 
@@ -75,18 +75,21 @@ module Ironmon
       private
 
       def pbUpdateSceneMap
-        return if Ironmon.discarding_opening_battle_return?
+        return if Ironmon.discarding_reset_battle_return?
         return super
       end
 
       def pbBattleAnimation(*args, &block)
-        return Ironmon::SpeedTransitions.with_visual_speed do
-          if block
-            super(*args) do |*yielded|
-              Ironmon::SpeedTransitions.without_visual_speed { block.call(*yielded) }
+        # Scope the discarded fade to this animation, even if cleanup raises.
+        return Ironmon.with_opening_battle_presentation do
+          Ironmon::SpeedTransitions.with_visual_speed do
+            if block
+              super(*args) do |*yielded|
+                Ironmon::SpeedTransitions.without_visual_speed { block.call(*yielded) }
+              end
+            else
+              super(*args)
             end
-          else
-            super(*args)
           end
         end
       end

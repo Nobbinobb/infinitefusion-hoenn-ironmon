@@ -858,10 +858,11 @@ Player snapshots additionally carry:
   Player view orders verified choices locally without changing native priority.
 - move `category` and localized `description` fields.
 
-The learned-move count intersects the Pokémon's recorded learned-move history
-with its unique level-up learnset. The maximum is the complete unique level-up
-learnset. The next level is the earliest learnset entry above the current
-level, or null when the learnset is complete.
+`learned_moves` counts unique moves in the current species' level-up learnset
+scheduled at or below the Pokémon's level, including starting and declined
+moves. `maximum_moves` counts unique moves in the full learnset. The next
+level is the earliest learnset entry above the current level, or null when
+the learnset is complete. These counts do not grant move discoveries.
 
 An opposing ability activation emits `enemy_ability_revealed`. The same legal
 ability is retained as optional `last_ability` enemy-state data for recovery.

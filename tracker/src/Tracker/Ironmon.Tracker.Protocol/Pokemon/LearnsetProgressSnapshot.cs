@@ -13,7 +13,7 @@ public sealed class LearnsetProgressSnapshot
     }
 
     /// <summary>
-    /// Gets or initializes the number of level-up moves recorded as learned.
+    /// Gets or initializes the number of unique level-up moves reached, including starting and declined moves.
     /// </summary>
     public int LearnedMoves { get; init; }
 

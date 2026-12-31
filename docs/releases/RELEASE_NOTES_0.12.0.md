@@ -13,15 +13,21 @@ with the same version number.
 
 ## Changes in this test build
 
+- Background preparation gets more work done between battles.
+- Automatic resets after a loss skip the remaining story scene, including the
+  second rival's dialogue in Rustboro. The archive builds future rival and
+  Wally teams when you look them up.
+- The move counter tracks how far your current species has progressed through
+  its level-up moves, including starting levels and moves you declined.
+
+## Earlier changes in 0.12.0
+
 - With **Include test releases** enabled, the tracker now offers newer signed
   builds of the same version and shows both build numbers before you update.
   **Use test updater builds** remains optional.
 - If **Continue** fails, dismiss the error in the game to return to Ironmon
   standby. Retry the save or choose a different run in the tracker. If the
   tracker disconnected, the game waits for it to reconnect.
-
-## Earlier changes in 0.12.0
-
 - Connect an optional nickname app under **Settings → Features → Game session
   → Nickname provider**. Choose what to share, review or automatically apply
   suggestions, and save corrections. In Doubles you can reroll either name

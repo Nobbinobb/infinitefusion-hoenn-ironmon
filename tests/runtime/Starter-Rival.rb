@@ -454,7 +454,8 @@ module IronmonStarterRivalTests
         stub(Ironmon, :player_fusion_mapper, proc { raise "Story preview must reuse the saved rival decision" }) do
           context = Ironmon.tracker_opening_rival_context(:abandoned)
           assert(context && context["lab_species_id"] == "B1H4", "a manual reset after the rival victory retains the committed fusion even when pairing is cold")
-          assert(!Ironmon.tracker_opening_rival_context(:lost), "later losses retain their existing history behavior")
+          assert(Ironmon.tracker_opening_rival_context(:lost) == context,
+            "a trainer loss after the lab replays the same committed fusion as a manual reset")
           result = Ironmon.tracker_current_story_trainer_previews
           assert(result["1"] && result["1"].first["species_id"] == "BULBASAUR:0", "opening story preview shows the counter offer")
           assert(result["2"] && result["2"].last["species_id"] == "B1H4:0", "later story preview reuses the saved fusion before pairing is ready")
@@ -462,13 +463,48 @@ module IronmonStarterRivalTests
       end
     end
     assert(Marshal.dump($PokemonGlobal) == before, "story previews do not change the saved rival or run state")
-    wally_initialize
+    # Archive replay uses the run's randomized evolutions and moves. Enable the
+    # same generators in this standalone lab fixture before comparing teams.
+    readiness = [:@base_stat_randomization_ready, :@evolution_randomization_ready,
+      :@ability_randomization_ready, :@move_access_randomization_ready].
+      to_h { |name| [name, Ironmon.instance_variable_get(name)] }
+    assert(Ironmon.prepare_base_stat_randomization && Ironmon.prepare_evolution_randomization &&
+      Ironmon.prepare_ability_randomization && Ironmon.prepare_move_access_randomization,
+      "the live Wally preview uses the same generation rules as the archive")
+    wally = wally_initialize
     assert(!Ironmon.tracker_opening_rival_context(:abandoned), "a saved Wally keeps the established story archive capture")
+    catch = Ironmon.mark_persistent_trainer_species(Pokemon.new(:SQUIRTLE, 10))
+    wally.currentTeam = [catch]
+    saved = Ironmon.tracker_opening_rival_context(:lost)
+    assert(saved["wally_species_id"] == "SQUIRTLE" && saved["wally_personal_id"] == catch.personalID,
+      "a loss records the actual tutorial catch without generating the Mauville team")
+    assert(Ironmon.tracker_saved_story_previews({}).empty?, "a tutorial catch needs no eager story preview")
+    entry = { "battle_kind" => "wally", "entry_id" => "mauville" }
+    stub(Ironmon, :tracker_area_catalog, proc { [{ "trainers" => [entry] }] }) do
+      recipe = {
+        "opening_rival_context" => saved, "run_id" => "wally-replay",
+        "generation_profile_id" => Ironmon.active_generation_profile_id,
+        "seed" => $PokemonGlobal.ironmon_seed, "configuration" => Ironmon.configuration_snapshot,
+        "species_generator_version" => $PokemonGlobal.ironmon_species_generator_version,
+        "evolution_method_fingerprint" => $PokemonGlobal.ironmon_evolution_method_fingerprint
+      }
+      expected = Ironmon.tracker_current_story_trainer_previews("mauville")["mauville"]
+      assert(expected && Ironmon.tracker_archived_opening_rival_preview(recipe, entry) == expected,
+        "deferred Wally preview matches the live tutorial team after level-up")
+      wally_update_team_mauville
+      assert(Ironmon.tracker_saved_story_previews({})["mauville"] == expected,
+        "an already developed Wally team is kept as a snapshot")
+      assert(Ironmon.tracker_saved_story_previews("mauville" => expected).empty?,
+        "a recorded fight never needs a second preview")
+    end
     $PokemonGlobal.battledTrainers.delete(BATTLED_TRAINER_WALLY_KEY)
     trainer.currentTeam << Pokemon.new(:SQUIRTLE, 15)
     assert(!Ironmon.tracker_opening_rival_context(:abandoned), "a later rival team keeps its saved roster in the archive")
+    assert(Ironmon.tracker_opening_rival_context(:lost)["lab_species_id"] == "B1H4",
+      "the second rival fight keeps the committed choice for later previews")
     trainer.currentTeam.pop
   ensure
+    readiness&.each { |name, value| Ironmon.instance_variable_set(name, value) }
     $game_switches[Ironmon::EARLY_GAME_SWITCH_FIRST_RIVAL_WON] = previous_win
   end
 
