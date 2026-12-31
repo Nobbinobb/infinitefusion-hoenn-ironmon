@@ -1,5 +1,5 @@
-using System.Net;
 using Ironmon.Updater.Infrastructure;
+using System.Net;
 
 namespace Ironmon.TestSupport;
 
@@ -65,6 +65,11 @@ internal sealed partial class TrackerUpdateTestFixture : ITrackerUpdateHost, IAr
     /// Gets or sets whether this tracker can hand off changes to the observed installation.
     /// </summary>
     internal bool CanApplyUpdates { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether the fixture release is a prerelease on the public list.
+    /// </summary>
+    internal bool IsTestRelease { get; set; }
 
     /// <summary>
     /// Gets or sets the version reported by the local game before release discovery.
@@ -147,6 +152,22 @@ internal sealed partial class TrackerUpdateTestFixture : ITrackerUpdateHost, IAr
         var verification = new CombinedGitVerification(cache, policy, _workspace.PathFor(HomeDirectory));
         Preparation = new TrackerUpdatePreparation(Release.Verifier, _downloads, SignedReleaseFixture.Runtime(), game, verification);
         Session = new TrackerUpdateSession(_discovery, Release.Verifier, Preparation, _downloads, this);
+    }
+
+    /// <summary>
+    /// Installs a signed build of the offered version with real retained authorization and receipt files.
+    /// </summary>
+    /// <param name="sequence">The installed publication sequence.</param>
+    /// <returns>Completion after the test transaction commits.</returns>
+    internal async Task InstallBuildAsync(long sequence)
+    {
+        var installed = Release.Sign(Release.Manifest with { ReleaseSequence = sequence }, Release.Evidence.Inventories);
+        var prepared = await Release.Coordinator().PrepareAsync(Release.Request(), installed);
+        var engine = new UpdateTransaction(new SignedIronmonAuthority(Release.Verifier, SignedReleaseFixture.Runtime()), _ => Task.CompletedTask);
+        if ((await engine.ApplyAsync(Release.Root, prepared.TransactionId)).Phase != TransactionPhase.Committed)
+            throw new InvalidOperationException("The fixture build did not install.");
+
+        ObservedVersion = Release.Manifest.IronmonVersion;
     }
 
     /// <summary>
@@ -305,11 +326,12 @@ internal sealed partial class TrackerUpdateTestFixture : ITrackerUpdateHost, IAr
 
             var release = _fixture.Release;
             var name = Path.GetFileName(request.RequestUri!.AbsolutePath);
-            var api = new { tag_name = TagPrefix + release.Manifest.IronmonVersion, draft = false, prerelease = false, html_url = ReleaseProtocol.ReleaseBaseUrl + TagSegment + TagPrefix + release.Manifest.IronmonVersion, assets = new[] { ReleaseProtocol.ManifestName, ReleaseProtocol.SignatureName }.Select(name => new { name, browser_download_url = ReleaseProtocol.AssetUrl(release.Manifest.IronmonVersion, name) }) };
+            var api = new { tag_name = TagPrefix + release.Manifest.IronmonVersion, draft = false, prerelease = _fixture.IsTestRelease, html_url = ReleaseProtocol.ReleaseBaseUrl + TagSegment + TagPrefix + release.Manifest.IronmonVersion, assets = new[] { ReleaseProtocol.ManifestName, ReleaseProtocol.SignatureName }.Select(name => new { name, browser_download_url = ReleaseProtocol.AssetUrl(release.Manifest.IronmonVersion, name) }) };
             var bytes = name switch
             {
                 ReleaseProtocol.ManifestName => release.Evidence.Manifest,
                 ReleaseProtocol.SignatureName => release.Evidence.Signatures,
+                _ when request.RequestUri.AbsoluteUri == ReleaseProtocol.ReleaseListUrl => ReleaseJson.Serialize(new[] { api }),
                 _ => ReleaseJson.Serialize(api)
             };
 

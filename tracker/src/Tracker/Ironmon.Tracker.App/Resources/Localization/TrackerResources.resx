@@ -2404,6 +2404,12 @@
   <data name="Updates.ReleaseVersion" xml:space="preserve">
     <value>Ironmon {0}</value>
   </data>
+  <data name="Updates.Build" xml:space="preserve">
+    <value>Build {0}</value>
+  </data>
+  <data name="Updates.ReleaseBuild" xml:space="preserve">
+    <value>Ironmon {0} (build {1})</value>
+  </data>
   <data name="Updates.ReleaseGameVersion" xml:space="preserve">
     <value>Infinite Fusion {0}</value>
   </data>

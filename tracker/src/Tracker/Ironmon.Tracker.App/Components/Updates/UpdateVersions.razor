@@ -9,9 +9,23 @@
             }
         </p>
         <div class="tracker-update-release-versions">
-            <div><small>@Text[Standalone ? UpdateText.RunningTracker : UpdateText.InstalledLabel]</small><strong>@(Installed ?? Text[UpdateText.UnknownVersion].Value)</strong></div>
+            <div>
+                <small>@Text[Standalone ? UpdateText.RunningTracker : UpdateText.InstalledLabel]</small>
+                <strong>@(Installed ?? Text[UpdateText.UnknownVersion].Value)</strong>
+                @if (Builds is { } current)
+                {
+                    <small>@Text[UpdateText.Build, current.Installed]</small>
+                }
+            </div>
             <UiIcon Kind="UiIconKind.ArrowRight" />
-            <div><small>@Text[UpdateText.AvailableLabel]</small><strong>@(Target ?? Text[UpdateText.UnknownVersion].Value)</strong></div>
+            <div>
+                <small>@Text[UpdateText.AvailableLabel]</small>
+                <strong>@(Target ?? Text[UpdateText.UnknownVersion].Value)</strong>
+                @if (Builds is { } next)
+                {
+                    <small>@Text[UpdateText.Build, next.Available]</small>
+                }
+            </div>
         </div>
     </div>
 </div>

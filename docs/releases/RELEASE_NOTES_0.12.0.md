@@ -4,13 +4,23 @@ This Windows x64 test release brings a redesigned tracker and Setup to
 Pokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1). We may replace the
 downloads during testing without changing the displayed version.
 
-**Already running 0.12.0?** Back up your saves, close the game and tracker,
+**Upgrading from 0.12.0 build 35 or earlier?** Back up your saves, close the game and tracker,
 then [download the current Setup](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/download/v0.12.0/Ironmon-Setup-win-x64.exe).
 Choose your existing game folder, expand **Ironmon version**, select
 **0.12.0 (Test release)** again and review the changes. Setup keeps your
-package type. The tracker only offers updates with a higher display version.
+package type. This one-time manual update adds support for future test builds
+with the same version number.
 
 ## Changes in this test build
+
+- With **Include test releases** enabled, the tracker now offers newer signed
+  builds of the same version and shows both build numbers before you update.
+  **Use test updater builds** remains optional.
+- If **Continue** fails, dismiss the error in the game to return to Ironmon
+  standby. Retry the save or choose a different run in the tracker. If the
+  tracker disconnected, the game waits for it to reconnect.
+
+## Earlier changes in 0.12.0
 
 - Connect an optional nickname app under **Settings → Features → Game session
   → Nickname provider**. Choose what to share, review or automatically apply
@@ -86,6 +96,10 @@ Run Archive. Keep the old installation and backups to revisit those runs.
   for updates. To try the redesigned standalone updater as well, enable
   **Use test updater builds** under **Settings → Updates** before starting
   the update. These two settings are independent.
+- **For later builds of 0.12.0**, keep **Include test releases** enabled.
+  The tracker now shows both build numbers when a newer signed test build
+  supports your game. If your tracker predates this change, use the latest
+  Setup once and select **0.12.0 (Test release)** again.
 - **For a fresh installation or an upgrade from 0.10.2 or earlier**, download
   `Ironmon-Setup-win-x64.exe`. Expand **Ironmon version** on the first screen
   and choose **0.12.0 (Test release)**. Setup defaults to the stable release.

@@ -28,6 +28,7 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
     private const string _cold = "cold";
     private const string _starterPrepared = "starter-prepared";
     private const string _reconnect = "reconnect";
+    private const string _management = "management";
     private const string _restartSignal = "restart-tracker.txt";
     private const string _collectionVariable = "IRONMON_GAMEPLAY_COLLECTION_TEST_MODE";
     private const string _suspended = "suspended";
@@ -101,9 +102,18 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
         => await RunBundledGameAsync(_reconnect);
 
     /// <summary>
-    /// Runs one isolated native game and tracker for a cold request, starter preparation, or a tracker restart.
+    /// Exercises the native tracker run picker, failed Continue recovery and retry with isolated saves.
     /// </summary>
-    /// <param name="scenario">The native rival scenario to execute.</param>
+    /// <returns>Completion after the managed title and save scenarios pass in the bundled game.</returns>
+    [Fact]
+    [Trait(_category, _acceptance)]
+    public async Task TrackerRunManagementRecoversFromFailedContinue()
+        => await RunBundledGameAsync(_management);
+
+    /// <summary>
+    /// Runs one isolated native game and tracker for a rival or run management scenario.
+    /// </summary>
+    /// <param name="scenario">The native rival or run management scenario to execute.</param>
     /// <returns>The tracker diagnostics from the isolated scenario.</returns>
     private async Task<IReadOnlyList<TrackerDiagnosticEntry>> RunBundledGameAsync(string scenario)
     {
@@ -166,7 +176,7 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
             }
             else
             {
-                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(120));
+                await process.WaitForExitAsync().WaitAsync(scenario == _management ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(120));
             }
         }
         finally
@@ -190,7 +200,8 @@ public sealed class RivalFusionRuntimeTests(ITestOutputHelper output)
         output.WriteLine(result);
         Assert.True(process.ExitCode == 0, result);
         Assert.StartsWith(_passed, result);
-        output.WriteLine(await File.ReadAllTextAsync(Path.Combine(runRoot, _workerTiming)));
+        if (scenario != _management)
+            output.WriteLine(await File.ReadAllTextAsync(Path.Combine(runRoot, _workerTiming)));
         if (scenario == _starterPrepared)
             output.WriteLine(await File.ReadAllTextAsync(Path.Combine(runRoot, _animationTiming)));
 

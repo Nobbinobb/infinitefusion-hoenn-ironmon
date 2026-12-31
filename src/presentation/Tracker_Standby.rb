@@ -1,8 +1,18 @@
 module Ironmon
-  # The normal title scene still owns the lifecycle. Only its initial animation
-  # and keypress loop are replaced for a tracker-launched process.
   class TrackerStandby
-    def wait_for_request
+    # A failed Continue returns here through the engine's scene loop. Retrying
+    # never recurses into a title scene or reuses the accepted request.
+    def main
+      request = wait_for_request(recovering: true)
+      if request
+        Ironmon.open_tracker_run(request)
+      else
+        $scene = Scene_Intro.new
+      end
+      Graphics.freeze
+    end
+
+    def wait_for_request(recovering: false)
       @viewport = Viewport.new(0, 0, Graphics.width, Graphics.height)
       @viewport.z = 99998
       @canvas = BitmapSprite.new(Graphics.width, Graphics.height, @viewport)
@@ -19,8 +29,8 @@ module Ironmon
           connected = Ironmon.tracker_ready?
           draw(connected) if connected != @connected
           next if connected
-          break if Input.trigger?(Input::BACK) ||
-            Ironmon.tracker_uptime_seconds - @disconnected_at >= TRACKER_HEARTBEAT_TIMEOUT
+          break if Input.trigger?(Input::BACK)
+          break if !recovering && Ironmon.tracker_uptime_seconds - @disconnected_at >= TRACKER_HEARTBEAT_TIMEOUT
         end
         nil
       end

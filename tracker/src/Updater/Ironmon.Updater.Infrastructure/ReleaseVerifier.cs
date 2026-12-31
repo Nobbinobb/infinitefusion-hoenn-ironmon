@@ -22,6 +22,7 @@ public sealed class ReleaseVerifier
     private const string OfferAssets = "assets";
     private const string OfferGame = "game";
     private const string OfferGameCommit = "preferredCommit";
+    private const string OfferSupportedCommits = "supportedCommits";
     private const string OfferGameVersionLabel = "versionLabel";
     private const string AssetName = "name";
     private const string DownloadedSettingsPath = "Data/Scripts/DownloadedSettings.rb";
@@ -84,7 +85,28 @@ public sealed class ReleaseVerifier
             throw new InvalidDataException(UpdaterText.SetupVersionsMissingMetadata);
         }
 
-        return new ReleaseOffer(version, sequence, ReadOfferNotes(root, version)) { GameVersion = ReadOfferGameVersion(root) };
+        return new ReleaseOffer(version, sequence, ReadOfferNotes(root, version))
+        {
+            GameVersion = ReadOfferGameVersion(root),
+            SupportedCommits = ReadOfferCommits(root)
+        };
+    }
+
+    /// <summary>
+    /// Recognizes the bounded game compatibility list without requiring a particular installer schema.
+    /// </summary>
+    /// <param name="root">The signed release document.</param>
+    /// <returns>The listed revisions, or an empty array when compatibility is unknown.</returns>
+    private static string[] ReadOfferCommits(JsonElement root)
+    {
+        if (!root.TryGetProperty(OfferGame, out var game) || game.ValueKind != JsonValueKind.Object
+            || !game.TryGetProperty(OfferSupportedCommits, out var commits) || commits.ValueKind != JsonValueKind.Array
+            || commits.GetArrayLength() is < 1 or > 32 || commits.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String))
+        {
+            return [];
+        }
+
+        return [.. commits.EnumerateArray().Select(item => item.GetString()!)];
     }
 
     /// <summary>

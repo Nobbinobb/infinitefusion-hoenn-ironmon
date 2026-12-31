@@ -14,9 +14,16 @@ authenticated discovery cache, conditional request headers, and rollback waterma
 
 Both channels use the same repository, signing keys, signed compatibility checks,
 download verification, file review, helper handoff, and update transaction. The
-setting changes release eligibility, not installation authority. Updates still
-require a newer display version. Same-version replacement test builds use Setup
-from the current test release.
+tracker also offers a published test build of the installed version when its
+signed sequence is higher and it supports the installed game revision. The
+prompt shows both build numbers. The standalone updater verifies the exact
+manifest selected in the tracker and reviews the replacement using the previous
+build's signed inventory. **Use test updater builds** is independent and optional.
+
+Older trackers and manual ZIP installations without an authenticated build record
+need the current Setup for a same-version replacement. Select the test release
+explicitly and review the existing game folder. Keep the installation's
+`.ironmon-update` directory intact for future updates.
 
 ## 0.8.16 bridge and 0.10.0 release order
 

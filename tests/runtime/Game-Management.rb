@@ -321,13 +321,87 @@ module IronmonGameManagementRuntimeTests
     $scene = Scene_Intro.new
     $scene.define_singleton_method(:playIntroCinematic) { throw :ordinary_title, true }
     assert(catch(:ordinary_title) { $scene.main; false }, "the next title visit uses the ordinary intro")
-    ENV["IRONMON_TRACKER_LAUNCH"] = "1"
-    test_title_screen(connection, "continue_ironmon", "File A", managed: true)
+    test_continue_recovery(connection)
     assert(!ENV.key?("IRONMON_TRACKER_LAUNCH"), "tracker launch intent is consumed once")
   ensure
     ENV["IRONMON_TRACKER_LAUNCH"] = previous
     Ironmon.define_singleton_method(:tracker_uptime_seconds, original_clock) if original_clock
     connection.instance_variable_set(:@session_ready, true)
+  end
+
+  def self.test_continue_recovery(connection)
+    slot = "File A"
+    revision = Ironmon.save_revision(slot)
+    menu_ids = []
+    messages = []
+    outcomes = []
+    original_progress = connection.method(:send_startup_preparation_progress)
+    connection.define_singleton_method(:send_startup_preparation_progress) do |event|
+      outcomes << event["status"] unless event["status"] == "running"
+      original_progress.call(event)
+    end
+    scripted_input = Module.new
+    scripted_input.define_method(:trigger?) do |key|
+      next key == Input::USE if caller_locations(1, 1).first.base_label == "pbMessageDisplay"
+      super(key)
+    end
+    Input.singleton_class.prepend(scripted_input)
+    trace = TracePoint.new(:call) do |call|
+      messages << call.binding.local_variable_get(:message).dup if call.method_id == :pbMessageDisplay
+    end
+    warm = Ironmon::StartupPreparation.method(:warm_metadata)
+    Ironmon::StartupPreparation.define_singleton_method(:warm_metadata) do |screen|
+      raise "cache unavailable" if menu_ids.length == 2
+      warm.call(screen)
+    end
+    Ironmon.define_singleton_method(:preload_party) do |player|
+      raise "party unavailable" if menu_ids.length == 3
+      super(player)
+    end
+    clock = Ironmon.method(:tracker_uptime_seconds)
+    elapsed = 0
+    Ironmon.define_singleton_method(:tracker_uptime_seconds) { clock.call + elapsed }
+    connection.define_singleton_method(:update) do
+      next unless Ironmon.game_management_state == "title_screen"
+      unless @session_ready
+        elapsed += Ironmon::TRACKER_HEARTBEAT_TIMEOUT
+        @session_ready = true if elapsed > Ironmon::TRACKER_HEARTBEAT_TIMEOUT
+        next
+      end
+      action = IronmonGameManagementRuntimeTests.payload(slot, false)
+      next if menu_ids.last == action["menu_id"]
+      if menu_ids.any?
+        IronmonGameManagementRuntimeTests.rejects("menu has changed") do
+          Ironmon.request_game_management("continue_ironmon", action.merge("menu_id" => menu_ids.last))
+        end
+      end
+      menu_ids << action["menu_id"]
+      Ironmon.request_game_management("continue_ironmon", action)
+      Ironmon.instance_variable_get(:@game_management_request)["revision"] = "stale" if menu_ids.length == 1
+      @output_buffer = ""
+    end
+    ENV["IRONMON_TRACKER_LAUNCH"] = "1"
+    $scene = Scene_Intro.new
+    $scene.define_singleton_method(:playIntroCinematic) { raise "Continue fell back to the normal intro" }
+    ["save has changed", "cache unavailable", "party unavailable"].each_with_index do |message, index|
+      trace.enable { $scene.main }
+      assert(messages.length == index + 1 && messages.last.include?(message), "one in-game explanation for #{message}: #{messages.inspect}")
+      assert($scene.is_a?(Ironmon::TrackerStandby) && !Ironmon.active?, "failed Continue returns to Ironmon without a partially active map")
+      assert(!Ironmon::StartupPreparation.active? && outcomes == ["failed"] * (index + 1), "only one failure is published per attempt")
+      assert(Ironmon.save_revision(slot) == revision, "recovery leaves the save unchanged")
+    end
+    connection.instance_variable_set(:@session_ready, false)
+    $scene.main
+    assert(elapsed > Ironmon::TRACKER_HEARTBEAT_TIMEOUT, "recovery waits for reconnect beyond the initial launch timeout")
+    assert(menu_ids.uniq.length == 4 && outcomes == %w[failed failed failed complete], "each retry has a fresh menu and one final outcome")
+    assert($scene.is_a?(Scene_Map) && $Trainer.save_slot == slot && Ironmon.active?, "retry loads the selected run")
+  ensure
+    Ironmon.define_singleton_method(:tracker_uptime_seconds, clock) if clock
+    scripted_input.send(:remove_method, :trigger?) if scripted_input
+    Ironmon::StartupPreparation.define_singleton_method(:warm_metadata, warm) if warm
+    Ironmon.singleton_class.send(:remove_method, :preload_party) if Ironmon.singleton_methods(false).include?(:preload_party)
+    connection.singleton_class.send(:remove_method, :send_startup_preparation_progress) if original_progress
+    connection.define_singleton_method(:update) { }
   end
 
   def self.test_manual_cutoff_menu(saved)

@@ -1456,6 +1456,12 @@ includes autosaves. Both return `accepted` when queued. The response is flushed
 before unwinding the chooser or title loop. The game checks again before action and
 reports creation/loading failures using its normal message UI.
 
+An accepted `continue_ironmon` has one preparation outcome covering the final
+slot check, loading, cache preparation and party setup. On failure, the game
+clears the partially loaded run and returns to Ironmon standby. The next
+`title_screen` snapshot has a fresh `menu_id` and refreshed slots. A retry
+requires a new player action with the current menu ID and save revision.
+
 Handshake and `update_settings` carry `automatic_reset` (default true). This live
 preference changes loss handling independently of saved rules and historical
 seed recipes. Existing shared-seed commands remain separate from title actions.

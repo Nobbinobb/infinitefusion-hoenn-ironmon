@@ -41,13 +41,16 @@ without supported signed installer metadata.
 
 For the [0.12.0 test release](https://github.com/Nobbinobb/infinitefusion-hoenn-ironmon/releases/tag/v0.12.0),
 download Setup from that release and explicitly select **0.12.0 (Test release)**.
-To install a replacement build of the same version, download the current Setup
-and repeat selection and review. Changed program files may
-need confirmation and backup. Tracker update checks default to stable versions;
-enable **Include test releases** in the update panel to receive newer published
-prereleases through the same update flow. The choice survives updates. Same-version
-replacement builds still use Setup. Use a fresh test folder if the replacement
-requires a different game revision.
+Tracker update checks default to stable versions. Enable **Include test releases**
+in the update panel to receive newer test versions and replacement builds of
+the same version. The choice survives updates. When the tracker can verify the
+installed build and the game revision is supported, it shows both build numbers
+for review. **Use test updater builds** is optional.
+
+If you have an older tracker or a manual ZIP installation without a signed
+installation record, download the current Setup and select the test version
+again. Review the existing folder and any changed files before installing.
+Use a fresh test folder if the replacement requires a different game revision.
 
 Start Setup and the tracker normally. A verified helper requests administrator
 permission when a protected folder requires it; the tracker itself continues

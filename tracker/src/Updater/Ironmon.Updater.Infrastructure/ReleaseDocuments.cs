@@ -177,6 +177,11 @@ internal sealed record ReleaseOffer(string IronmonVersion, long ReleaseSequence,
     /// Gets the signed game revision and display version when supplied in a recognized format.
     /// </summary>
     internal (string Commit, string Version)? GameVersion { get; init; }
+
+    /// <summary>
+    /// Gets the signed game revisions that can stay in place during a same-version build update.
+    /// </summary>
+    internal string[] SupportedCommits { get; init; } = [];
 }
 
 /// <summary>

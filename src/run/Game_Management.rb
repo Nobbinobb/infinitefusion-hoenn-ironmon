@@ -225,6 +225,40 @@ module Ironmon
     throw :ironmon_game_management, request
   end
 
+  def self.open_tracker_run(request, load_screen = PokemonLoadScreen.allocate)
+    if request["command"] == "continue_ironmon"
+      StartupPreparation.with_continue_progress { perform_game_management(request, load_screen) }
+    else
+      perform_game_management(request, load_screen)
+    end
+  rescue StandardError => error
+    if request["command"] == "continue_ironmon"
+      recover_tracker_continue
+    else
+      $scene = Scene_Intro.new
+    end
+    pbMessage(_INTL("Ironmon could not open this run: {1}", error.message))
+  end
+
+  def self.recover_tracker_continue
+    # Game.load can install a map and announce a run before preparation fails.
+    # Leave gameplay before the error dialog starts pumping frames.
+    $scene = TrackerStandby.new
+    @game_starting = true
+    SaveData.mark_values_as_unloaded
+    $Trainer = $PokemonGlobal = $game_map = $MapFactory = nil
+    @tracker_player_pokemon = @tracker_player_json = nil
+    reset_player_fusion_mapper_cache
+    deactivate_run_generation_profile
+    clear_tracker_controls
+    # Replace any early run_started snapshot with the inactive menu state.
+    begin
+      tracker_connection.send_run_started
+    rescue StandardError => error
+      echoln "Ironmon could not refresh the tracker after a failed Continue: #{error.message}"
+    end
+  end
+
   def self.perform_game_management(request, load_screen = nil)
     raise "The tracker disconnected. Try again." if !tracker_ready?
     slot = request["slot"]
@@ -370,7 +404,7 @@ module IronmonGameTitleScreen
     updateCreditsFile unless File.exist?(Settings::CREDITS_FILE_PATH)
     request = Ironmon::TrackerStandby.new.wait_for_request
     return super unless request
-    open_tracker_run(request)
+    Ironmon.open_tracker_run(request)
     Graphics.freeze
   end
 
@@ -391,19 +425,9 @@ module IronmonGameTitleScreen
     Ironmon.close_game_menu
     pbBGMStop(1.0)
     disposeTitle
-    open_tracker_run(request)
+    Ironmon.open_tracker_run(request)
   ensure
     Ironmon.close_game_menu
-  end
-
-  private
-
-  def open_tracker_run(request)
-    # Keep difficulty and game-mode restoration without opening the native chooser.
-    Ironmon.perform_game_management(request, PokemonLoadScreen.allocate)
-  rescue StandardError => error
-    pbMessage(_INTL("Ironmon could not open this run: {1}", error.message))
-    $scene = Scene_Intro.new
   end
 end
 
@@ -414,19 +438,11 @@ module IronmonGameMenuScreen
   end
 
   def pbStartLoadScreen
-    loop do
-      request = catch(:ironmon_game_management) { super; nil }
-      return if !request
-      Ironmon.close_game_menu
-      @scene.pbEndScene
-      begin
-        return if Ironmon.perform_game_management(request, self)
-      rescue StandardError => error
-        pbMessage(_INTL("Ironmon could not open this run: {1}", error.message))
-        $scene = Scene_Intro.new
-        return
-      end
-    end
+    request = catch(:ironmon_game_management) { super; nil }
+    return if !request
+    Ironmon.close_game_menu
+    @scene.pbEndScene
+    Ironmon.open_tracker_run(request, self)
   rescue Ironmon::TrackerRequiredError => error
     pbMessage(error.message)
     $scene = Scene_Intro.new

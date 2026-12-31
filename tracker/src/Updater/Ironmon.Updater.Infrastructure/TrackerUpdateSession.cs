@@ -132,6 +132,11 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     public string? LatestVersion { get; private set; }
 
     /// <summary>
+    /// Gets the authenticated build numbers when a test release replaces the installed version in place.
+    /// </summary>
+    public (long Installed, long Available)? BuildUpdate { get; private set; }
+
+    /// <summary>
     /// Gets the explicitly selected forward version, or null for the latest stable default.
     /// </summary>
     public string? SelectedReleaseVersion { get; private set; }
@@ -451,7 +456,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
             {
                 prepared = await _preparation.PrepareAsync(review, approvals, observation.HasActiveRun, token).ConfigureAwait(false);
                 observation = ObserveSameInstallation(review);
-                IronmonOnlyUpdate.ValidateSelection(review.Authorization.Request with { HasActiveRun = observation.HasActiveRun }, review.Manifest);
+                IronmonOnlyUpdate.ValidateSelection(review.Authorization.Request with { HasActiveRun = observation.HasActiveRun }, review.Manifest, review.Authorization.Purpose);
                 if (review.Authorization.PreviousGameCommit is not null && observation.HasActiveRun)
                     throw new InvalidOperationException(UpdaterText.TrackerUpdateSessionARunStartedWhileTheUpdateWasBeingPrepared);
 
@@ -534,6 +539,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         Recovery = null;
         AvailableVersion = null;
         LatestVersion = null;
+        BuildUpdate = null;
         _latestIsTestRelease = false;
         _release = null;
         CheckedAt = null;
@@ -560,7 +566,8 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
             return;
         }
 
-        var installedGameVersion = CanApplyUpdates ? ReadInstalledGameVersion(observation) : null;
+        var installed = CanApplyUpdates ? ReadInstalledManifest(observation) : null;
+        var installedGameVersion = installed?.Game.PreferredCommit == observation.GameCommit ? installed?.Game.VersionLabel : null;
         CurrentGameVersion = installedGameVersion ?? gameVersion;
         Changed?.Invoke();
 
@@ -574,25 +581,18 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
         {
             CheckedAt = found.CheckedAt;
             var useReleaseGameVersion = CanApplyUpdates || gameVersion is null;
-            string version;
-            if (_standalone is not null)
-            {
-                var offer = _verifier.VerifyOffer(_release);
-                if (useReleaseGameVersion && installedGameVersion is null && offer.GameVersion is { } game && game.Commit == observation.GameCommit)
-                    CurrentGameVersion = game.Version;
+            var offer = _verifier.VerifyOffer(_release);
+            if (useReleaseGameVersion && installedGameVersion is null && offer.GameVersion is { } game && game.Commit == observation.GameCommit)
+                CurrentGameVersion = game.Version;
 
-                version = offer.IronmonVersion;
-            }
-            else
-            {
-                var manifest = _verifier.Verify(_release.Manifest, _release.Signatures);
-                if (useReleaseGameVersion && manifest.Game.PreferredCommit == observation.GameCommit)
-                    CurrentGameVersion = manifest.Game.VersionLabel;
-                version = manifest.IronmonVersion;
-            }
+            if (IncludeTestReleases && found.IsTestRelease && installed is not null
+                && offer.IronmonVersion == observation.CurrentVersion && offer.ReleaseSequence > installed.ReleaseSequence
+                && installed.Game.SupportedCommits.Contains(observation.GameCommit, StringComparer.Ordinal)
+                && offer.SupportedCommits.Contains(observation.GameCommit, StringComparer.Ordinal))
+                BuildUpdate = (installed.ReleaseSequence, offer.ReleaseSequence);
 
-            if (ReleaseProtocol.ParseVersion(version) > ReleaseProtocol.ParseVersion(observation.CurrentVersion))
-                LatestVersion = AvailableVersion = version;
+            if (BuildUpdate is not null || ReleaseProtocol.ParseVersion(offer.IronmonVersion) > ReleaseProtocol.ParseVersion(observation.CurrentVersion))
+                LatestVersion = AvailableVersion = offer.IronmonVersion;
         }
 
         if (_manualCheckPending)
@@ -625,11 +625,11 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
     }
 
     /// <summary>
-    /// Finds the game version recorded by Setup when it matches the observed revision.
+    /// Reads the signed build and game identity retained by Setup or the updater.
     /// </summary>
     /// <param name="observation">The running tracker and installed game revisions.</param>
-    /// <returns>The authenticated local game version, or null when unavailable for display.</returns>
-    private string? ReadInstalledGameVersion(IronmonUpdateRequest observation)
+    /// <returns>The verified manifest, or null when the installed build cannot be established.</returns>
+    private ReleaseManifest? ReadInstalledManifest(IronmonUpdateRequest observation)
     {
         try
         {
@@ -637,8 +637,7 @@ public sealed class TrackerUpdateSession(ReleaseDiscovery discovery, ReleaseVeri
             if (installed is null)
                 return null;
 
-            var game = _verifier.Verify(installed.Manifest, installed.Signatures).Game;
-            return game.PreferredCommit == observation.GameCommit ? game.VersionLabel : null;
+            return _verifier.Verify(installed.Manifest, installed.Signatures);
         }
         catch (Exception error) when (_standalone is not null && error is (IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or FormatException or InvalidDataException or System.Text.Json.JsonException or System.Security.Cryptography.CryptographicException))
         {

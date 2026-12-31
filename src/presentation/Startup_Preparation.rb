@@ -117,12 +117,24 @@ module Ironmon
       end
     end
 
+    # A tracker Continue includes slot validation and final party setup on
+    # either side of Game.load. Publish just one outcome for the whole action.
+    def self.with_continue_progress
+      begin_progress
+      return yield
+    rescue Exception => failure
+      raise
+    ensure
+      finish_progress(failure)
+    end
+
     def self.load(save_data)
       return yield if !required?(save_data)
       preparing = true
       @active = true
       entry_frame_count = Ironmon::SpeedClock.raw_frame_count
-      begin_progress
+      owns_progress = !@preparation_id
+      begin_progress if owns_progress
       screen = Screen.new
       @screen = screen
       Ironmon.clear_tracker_controls
@@ -166,7 +178,7 @@ module Ironmon
             raise
           ensure
             begin
-              finish_progress(cleanup_failure || failure)
+              finish_progress(cleanup_failure || failure) if owns_progress
             ensure
               @active = false
               @screen = nil
