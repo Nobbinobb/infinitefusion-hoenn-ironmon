@@ -30,6 +30,65 @@ public sealed class SetupSessionTests
     private const string NewInstallation = "new";
 
     /// <summary>
+    /// Runs a build-only tracker offer through the standalone session and verifies the new installed receipt.
+    /// </summary>
+    /// <returns>Completion after the worker applies the signed target and the tracker checks again.</returns>
+    [Fact]
+    public async Task StandaloneSessionAppliesTrackerSelectedTestBuild()
+    {
+        using var fixture = new TrackerUpdateTestFixture { IsTestRelease = true };
+        PrepareGame(fixture);
+        await fixture.InstallBuildAsync(1);
+        var launcher = new SessionLauncher();
+        fixture.UseStandaloneUpdater(launcher);
+        await fixture.Session.SetIncludeTestReleasesAsync(true);
+        await fixture.Session.OpenFromSettingsAsync();
+        Assert.True(fixture.Session.CanUpdate, fixture.Session.Error);
+        await fixture.Session.UpdateAsync();
+        Assert.Null(fixture.Session.Error);
+        using var sprites = new CustomSpriteSheetInstaller();
+        using var worker = Create(fixture, sprites, new Platform());
+        worker.BindUpdateTarget(Assert.IsType<StandaloneUpdateTarget>(launcher.Target));
+        await worker.ReviewAsync(fixture.Release.Root, null, true);
+        Assert.True(worker.CanInstall, worker.Error);
+        Assert.True(worker.IsTestRelease);
+        Assert.Equal(InstallationPurpose.Repair, worker.Review!.Authorization.Purpose);
+        Assert.NotNull(worker.Review.Authorization.Current);
+        await worker.InstallAsync(false, false, false);
+        Assert.True(worker.CoreInstalled, worker.Error);
+        var installed = fixture.Preparation.ReadCurrentRelease(fixture.Release.Root, fixture.ObservedVersion);
+        Assert.Equal(fixture.Release.Evidence.Manifest, installed?.Manifest);
+        await fixture.Session.OpenFromSettingsAsync();
+        Assert.Null(fixture.Session.Error);
+        Assert.Null(fixture.Session.AvailableVersion);
+        Assert.False(fixture.Session.CanUpdate);
+    }
+
+    /// <summary>
+    /// Captures the production handoff for a disposable worker without starting another process.
+    /// </summary>
+    private sealed class SessionLauncher : IStandaloneUpdater
+    {
+        /// <summary>
+        /// Gets the exact tracker selection, or null until launch.
+        /// </summary>
+        internal StandaloneUpdateTarget? Target { get; private set; }
+
+        /// <summary>
+        /// Records the exact tracker-selected manifest for the standalone session.
+        /// </summary>
+        /// <param name="target">The selected installation, version and manifest hash.</param>
+        /// <param name="cancellationToken">The launch cancellation token.</param>
+        /// <returns>A completed task after recording the selection.</returns>
+        public Task LaunchAsync(StandaloneUpdateTarget target, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Target = target;
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
     /// Rejects a runtime-required selection before release downloads and permits retry after installing the prerequisite.
     /// </summary>
     [Fact]
@@ -690,7 +749,7 @@ public sealed class SetupSessionTests
         var game = new CombinedGamePreparation(cache, policy, Path.Combine(release.Cache, Staging));
         var verification = new CombinedGitVerification(cache, policy, Path.Combine(release.Cache, Home));
         runtime ??= SignedReleaseFixture.Runtime();
-        var preparation = new SetupPreparation(release.Verifier, downloads, runtime, game, verification, _ => SignedReleaseFixture.VersionA);
+        var preparation = new SetupPreparation(release.Verifier, downloads, runtime, game, verification, _ => fixture.ObservedVersion);
         return new SetupSession(versions?.Discovery ?? fixture.Discovery, preparation, (_, progress) => new UpdateTransaction(new SignedIronmonAuthority(release.Verifier, runtime, verification), _ => Task.CompletedTask, progress), sprites, platform, downloads, releaseCatalog: versions?.Catalog);
     }
 

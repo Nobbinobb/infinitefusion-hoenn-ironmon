@@ -21,8 +21,16 @@
                 else
                 {
                     <div class="tracker-update-version-card">
-                        <span>@Text[Session.AvailableIsTestRelease ? UpdateText.TestRelease : "Prism.Update.Stable"]</span>
-                        <strong>@Session.CurrentVersion <UiIcon Kind="UiIconKind.ArrowRight" /> @Session.AvailableVersion</strong>
+                        @if (Session.BuildUpdate is { } builds)
+                        {
+                            <span>@Text[UpdateText.TestRelease] @Session.CurrentVersion</span>
+                            <strong>@Text[UpdateText.Build, builds.Installed] <UiIcon Kind="UiIconKind.ArrowRight" /> @Text[UpdateText.Build, builds.Available]</strong>
+                        }
+                        else
+                        {
+                            <span>@Text[Session.AvailableIsTestRelease ? UpdateText.TestRelease : "Prism.Update.Stable"]</span>
+                            <strong>@Session.CurrentVersion <UiIcon Kind="UiIconKind.ArrowRight" /> @Session.AvailableVersion</strong>
+                        }
                     </div>
                 }
                 <div class="tracker-update-prompt-actions">
@@ -49,7 +57,7 @@
                 </header>
                 <div class="tracker-update-body">
                     <section class="tracker-update-versions prism-update-catalog" aria-labelledby="tracker-update-title">
-                        <div class="prism-catalog-current"><span>@Text[UpdateText.InstalledLabel]</span><strong>@Text[UpdateText.ReleaseVersion, Session.CurrentVersion ?? Text[UpdateText.UnknownVersion].Value]</strong></div>
+                        <div class="prism-catalog-current"><span>@Text[UpdateText.InstalledLabel]</span><strong>@CatalogLabel(Session.CurrentVersion, Session.BuildUpdate?.Installed)</strong></div>
                         <div id="tracker-update-version-options" class="tracker-update-version-options">
                             <p id="tracker-update-version-description" class="tracker-sr-only">@Text[UpdateText.VersionDescription]</p>
                             <fieldset disabled="@Session.IsBusy" aria-describedby="tracker-update-version-description">
@@ -57,7 +65,7 @@
                                 <label class="tracker-update-version-option" title="@Text[Session.LatestIsTestRelease ? UpdateText.LatestTestVersion : UpdateText.LatestVersion, Session.LatestVersion!]">
                                     <input type="radio" name="tracker-update-version" checked="@(Session.SelectedReleaseVersion is null)" @onchange="() => Session.SelectReleaseVersionAsync(null)" />
                                     <span>
-                                        <strong>@Text[UpdateText.ReleaseVersion, Session.LatestVersion!] <small>@Text[Session.LatestIsTestRelease ? "Prism.LatestTest" : "Prism.LatestStable"]</small></strong>
+                                        <strong>@CatalogLabel(Session.LatestVersion, Session.BuildUpdate?.Available) <small>@Text[Session.LatestIsTestRelease ? "Prism.LatestTest" : "Prism.LatestStable"]</small></strong>
                                         @if (LatestGameVersion is { } latestGame)
                                         {
                                             <small>@Text[UpdateText.GameLabel] @latestGame</small>
@@ -108,7 +116,12 @@
                     }
                     else
                     {
-                        <span>@Text["Prism.Update.Name"] <strong>@(Session.SelectedReleaseVersion ?? Session.LatestVersion)</strong></span>
+                        <span>@Text["Prism.Update.Name"] <strong>@(Session.SelectedReleaseVersion ?? Session.LatestVersion)</strong>
+                            @if (Session.BuildUpdate is { } target)
+                            {
+                                @Text[UpdateText.Build, target.Available]
+                            }
+                        </span>
                         <button type="button" class="tracker-update-primary" @onclick="ToggleReleaseChoicesAsync">@Text["Prism.Update.Done"]</button>
                     }
                 </div>
@@ -124,7 +137,7 @@
                     @if (Session.AvailableVersion is { } version && !Session.NeedsRecovery)
                     {
                         <section class="tracker-update-release-card">
-                            <UpdateVersions Installed="@Session.CurrentVersion" Target="@version" Standalone="@(!Session.CanApplyUpdates)" TestRelease="@Session.AvailableIsTestRelease" />
+                            <UpdateVersions Installed="@Session.CurrentVersion" Target="@version" Builds="@Session.BuildUpdate" Standalone="@(!Session.CanApplyUpdates)" TestRelease="@Session.AvailableIsTestRelease" />
                             <div class="tracker-update-game-version">
                                 <span><UiIcon Kind="UiIconKind.Gamepad" /> @Text[UpdateText.GameLabel]</span>
                                 <strong>

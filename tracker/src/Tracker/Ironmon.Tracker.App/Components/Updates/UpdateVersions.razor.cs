@@ -20,6 +20,12 @@ public partial class UpdateVersions
     public string? Target { get; set; }
 
     /// <summary>
+    /// Gets or sets the signed build numbers for a replacement of the installed version.
+    /// </summary>
+    [Parameter]
+    public (long Installed, long Available)? Builds { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the offered release uses the test channel.
     /// </summary>
     [Parameter]

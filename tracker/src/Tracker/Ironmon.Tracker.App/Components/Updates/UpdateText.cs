@@ -272,6 +272,16 @@ internal static class UpdateText
     internal const string ReleaseVersion = "Updates.ReleaseVersion";
 
     /// <summary>
+    /// Names a signed build within the displayed release version.
+    /// </summary>
+    internal const string Build = "Updates.Build";
+
+    /// <summary>
+    /// Identifies a specific build of an Ironmon version in the release catalog.
+    /// </summary>
+    internal const string ReleaseBuild = "Updates.ReleaseBuild";
+
+    /// <summary>
     /// Identifies the matching signed Infinite Fusion version.
     /// </summary>
     internal const string ReleaseGameVersion = "Updates.ReleaseGameVersion";

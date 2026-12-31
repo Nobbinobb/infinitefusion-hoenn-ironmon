@@ -137,10 +137,11 @@ the intended version tag. Resume a failed publication job against its retained
 verified candidate after repairing an empty private draft.
 
 Test the downloaded Setup and both ZIP variants outside the development checkout.
-Use Setup's advanced version selector for 0.10 test builds. Same-version replacement
-requires rerunning Setup or reinstalling the complete matching ZIP; automatic
-tracker updates still require a newer display version. Tracker checks default to
-stable releases; **Include test releases** opts into published prereleases.
+Tracker checks default to stable releases. Test **Include test releases** with a
+signed installation of an earlier build. Verify the prompt shows the higher
+sequence, the updater receives the exact target manifest hash, and the next
+check is quiet. For older trackers such as 0.10, use Setup's advanced version
+selector or reinstall the complete matching ZIP.
 For a 0.8.16 bridge, follow the [bridge release order](guides/TEST_RELEASE_UPDATES.md#0816-bridge-and-0100-release-order)
 and rebuild 0.10.0 after publishing the bridge. Keep native and
 clean-machine acceptance distinct from automated build checks.

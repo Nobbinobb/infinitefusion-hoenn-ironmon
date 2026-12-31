@@ -86,6 +86,10 @@ Run Archive. Keep the old installation and backups to revisit those runs.
   for updates. To try the redesigned standalone updater as well, enable
   **Use test updater builds** under **Settings → Updates** before starting
   the update. These two settings are independent.
+- **For later builds of 0.12.0**, keep **Include test releases** enabled.
+  The tracker now shows both build numbers when a newer signed test build
+  supports your game. If your tracker predates this change, use the latest
+  Setup once and select **0.12.0 (Test release)** again.
 - **For a fresh installation or an upgrade from 0.10.2 or earlier**, download
   `Ironmon-Setup-win-x64.exe`. Expand **Ironmon version** on the first screen
   and choose **0.12.0 (Test release)**. Setup defaults to the stable release.

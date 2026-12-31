@@ -18,8 +18,11 @@ ordering and VM acceptance.
 
 Replacement test builds retain the display version but advance the signed
 release sequence and immutable recovery-helper identity. Existing helpers and
-authenticated stable adoption inventories are retained. Testers rerun Setup for
-same-version repair, with fresh review if signed metadata changed. Setup uses
+authenticated stable adoption inventories are retained. With **Include test
+releases** enabled, the tracker offers higher signed builds of the same test
+version for a compatible game and passes the exact manifest hash to the updater.
+Older trackers and installations without retained evidence still need Setup.
+The same-version repair path uses
 the installed build's retained signed inventory as its replacement baseline,
 even after the test release URLs serve a newer build. Equal or older signed
 sequences cannot replace an installed build with different content. An unchanged

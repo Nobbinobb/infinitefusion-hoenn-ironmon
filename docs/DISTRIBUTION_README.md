@@ -1,8 +1,9 @@
 # Ironmon 0.12.0
 
 This is a mutable test release. Use it at your own risk and back up your saves.
-Replacement builds with the same version require rerunning Setup or
-reinstalling the complete matching ZIP.
+Enable **Include test releases** in the tracker to receive replacement builds
+of the same version. If you installed manually from a ZIP and the tracker
+cannot verify the installed build, use Setup or reinstall the complete matching ZIP.
 
 This distribution targets Pokémon Infinite Fusion 2: Hoenn 1.3.4 (engine 6.9.1).
 Finish your active run before updating from an earlier Hoenn version.

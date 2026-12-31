@@ -73,6 +73,15 @@ public partial class TrackerUpdatePanel : IAsyncDisposable
     private bool VersionsVisible => _versionsExpanded && Session.CanApplyUpdates && Session.LatestVersion is not null && !Session.NeedsRecovery;
 
     /// <summary>
+    /// Distinguishes two builds of one version without changing the catalog selection key.
+    /// </summary>
+    /// <param name="version">The observed Ironmon version, if known.</param>
+    /// <param name="build">The signed sequence for a build-only update, otherwise null.</param>
+    /// <returns>The localized catalog label.</returns>
+    private string CatalogLabel(string? version, long? build)
+        => build is { } sequence ? Text[UpdateText.ReleaseBuild, version!, sequence].Value : Text[UpdateText.ReleaseVersion, version ?? Text[UpdateText.UnknownVersion].Value].Value;
+
+    /// <summary>
     /// Gets the game version bundled with the latest release, if reported by the catalog.
     /// </summary>
     private string? LatestGameVersion => Session.ReleaseChoices.FirstOrDefault(choice => choice.Version == Session.LatestVersion)?.GameVersion;

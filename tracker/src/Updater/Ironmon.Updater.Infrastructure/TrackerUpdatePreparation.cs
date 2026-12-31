@@ -39,7 +39,9 @@ public sealed class TrackerUpdatePreparation(ReleaseVerifier verifier, ReleaseDo
         var manifest = _verifier.Verify(release.Manifest, release.Signatures);
         var combined = !manifest.Game.SupportedCommits.Contains(request.GameCommit, StringComparer.Ordinal);
         var selection = request with { GameCommit = combined ? manifest.Game.PreferredCommit : request.GameCommit, ApprovedPaths = [], ApprovedFiles = null };
-        IronmonOnlyUpdate.ValidateSelection(selection, manifest);
+        var purpose = !combined && currentRelease is not null && request.CurrentVersion == manifest.IronmonVersion
+            ? InstallationPurpose.Repair : InstallationPurpose.Update;
+        IronmonOnlyUpdate.ValidateSelection(selection, manifest, purpose);
         if (combined && request.HasActiveRun)
             throw new InvalidOperationException(UpdaterText.TrackerUpdatePreparationFinishTheActiveRunBeforeUpdatingTheGameConnect);
 
@@ -49,7 +51,7 @@ public sealed class TrackerUpdatePreparation(ReleaseVerifier verifier, ReleaseDo
         var content = new IronmonOnlyUpdate(_verifier, _downloads, _runtime);
         var target = await content.CompleteEvidenceAsync(release, manifest, cancellationToken).ConfigureAwait(false);
         var current = currentRelease is null ? null : await content.CompleteEvidenceAsync(currentRelease, _verifier.Verify(currentRelease.Manifest, currentRelease.Signatures), cancellationToken).ConfigureAwait(false);
-        var authorization = new IronmonUpdateAuthorization(1, selection, target, current, combined ? request.GameCommit : null);
+        var authorization = new IronmonUpdateAuthorization(1, selection, target, current, combined ? request.GameCommit : null, purpose);
         var authority = Authority();
         var inventories = authority.Resolve(authorization);
         var previousGame = combined ? authority.ResolvePreviousGame(authorization) : null;
@@ -103,7 +105,7 @@ public sealed class TrackerUpdatePreparation(ReleaseVerifier verifier, ReleaseDo
         if (review.Authorization.PreviousGameCommit is { } previous)
             return new CombinedUpdate(_verifier, _downloads, _runtime, _gamePreparation, _gameVerification).PrepareInstallationAsync(request, previous, review.Authorization.Target, review.Authorization.Current, InstallationPurpose.Update, cancellationToken, review.Plan.Export().Local);
 
-        return new IronmonOnlyUpdate(_verifier, _downloads, _runtime).PrepareInstallationAsync(request, review.Authorization.Target, review.Authorization.Current, InstallationPurpose.Update, cancellationToken, review.Plan.Export().Local);
+        return new IronmonOnlyUpdate(_verifier, _downloads, _runtime).PrepareInstallationAsync(request, review.Authorization.Target, review.Authorization.Current, review.Authorization.Purpose, cancellationToken, review.Plan.Export().Local);
     }
 
     /// <summary>

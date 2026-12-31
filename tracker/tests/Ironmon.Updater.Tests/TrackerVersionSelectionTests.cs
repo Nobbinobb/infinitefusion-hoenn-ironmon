@@ -12,6 +12,90 @@ public sealed class TrackerVersionSelectionTests
     private const string _localEdit = "A player-approved local script edit.";
 
     /// <summary>
+    /// Replaces a test build using retained evidence and stops offering it after the signed receipt changes.
+    /// </summary>
+    /// <returns>Completion after review, handoff, commit and a fresh check.</returns>
+    [Fact]
+    public async Task HigherTestBuildUpdatesInPlaceOnlyOnce()
+    {
+        using var fixture = new TrackerUpdateTestFixture { IsTestRelease = true };
+        await fixture.InstallBuildAsync(1);
+        await fixture.Discovery.SetIncludeTestReleasesAsync(true);
+        await fixture.Session.StartAsync();
+        Assert.True(fixture.Session.ShowStartupPrompt, fixture.Session.Error);
+        Assert.Equal((1L, 2L), fixture.Session.BuildUpdate);
+        await fixture.Session.OpenAsync();
+        Assert.True(fixture.Session.CanUpdate, fixture.Session.Error);
+        Assert.Equal(InstallationPurpose.Repair, fixture.Session.Review!.Authorization.Purpose);
+        Assert.NotNull(fixture.Session.Review.Authorization.Current);
+        await fixture.Session.UpdateAsync();
+        Assert.Null(fixture.Session.Error);
+        var prepared = Assert.IsType<PreparedIronmonUpdate>(fixture.Handoff);
+        var engine = new UpdateTransaction(new SignedIronmonAuthority(fixture.Release.Verifier, SignedReleaseFixture.Runtime()), _ => Task.CompletedTask);
+        Assert.Equal(TransactionPhase.Committed, (await engine.ApplyAsync(fixture.Release.Root, prepared.TransactionId)).Phase);
+        fixture.RestartSession();
+        await fixture.Session.StartAsync();
+        Assert.Null(fixture.Session.Error);
+        Assert.Null(fixture.Session.BuildUpdate);
+        Assert.Null(fixture.Session.AvailableVersion);
+        Assert.False(fixture.Session.ShowStartupPrompt);
+    }
+
+    /// <summary>
+    /// Clears a reviewed replacement immediately when the player returns to stable releases.
+    /// </summary>
+    /// <returns>Completion after the stable channel is checked again.</returns>
+    [Fact]
+    public async Task OptingOutClearsBuildReview()
+    {
+        using var fixture = new TrackerUpdateTestFixture();
+        await fixture.InstallBuildAsync(1);
+        await fixture.Session.OpenFromSettingsAsync();
+        Assert.Null(fixture.Session.AvailableVersion);
+        fixture.IsTestRelease = true;
+        await fixture.Session.SetIncludeTestReleasesAsync(true);
+        Assert.True(fixture.Session.CanUpdate, fixture.Session.Error);
+        fixture.IsTestRelease = false;
+        await fixture.Session.SetIncludeTestReleasesAsync(false);
+        Assert.Null(fixture.Session.Error);
+        Assert.Null(fixture.Session.BuildUpdate);
+        Assert.Null(fixture.Session.AvailableVersion);
+        Assert.Null(fixture.Session.Review);
+        Assert.False(fixture.Session.CanUpdate);
+    }
+
+    /// <summary>
+    /// Requires a published test release, verified older installation and compatible game for build-only offers.
+    /// </summary>
+    /// <param name="sequence">The installed sequence, or null for a tracker with no receipt.</param>
+    /// <param name="testRelease">Whether the public listing marks the offer as a test release.</param>
+    /// <param name="compatible">Whether the installed game matches the release.</param>
+    /// <returns>Completion after checking the signed release list.</returns>
+    [Theory]
+    [InlineData(2, true, true)]
+    [InlineData(3, true, true)]
+    [InlineData(null, true, true)]
+    [InlineData(1, false, true)]
+    [InlineData(1, true, false)]
+    public async Task IneligibleBuildDoesNotPrompt(int? sequence, bool testRelease, bool compatible)
+    {
+        using var fixture = new TrackerUpdateTestFixture { IsTestRelease = testRelease, ObservedVersion = SignedReleaseFixture.VersionB };
+        if (sequence is { } installed)
+            await fixture.InstallBuildAsync(installed);
+
+        if (!compatible)
+            fixture.ObservedGameCommit = new string('2', 40);
+
+        await fixture.Discovery.SetIncludeTestReleasesAsync(true);
+        await fixture.Session.StartAsync();
+        Assert.Null(fixture.Session.Error);
+        Assert.False(fixture.Session.ShowStartupPrompt);
+        Assert.Null(fixture.Session.AvailableVersion);
+        Assert.Null(fixture.Session.BuildUpdate);
+        Assert.False(fixture.Session.CanUpdate);
+    }
+
+    /// <summary>
     /// Installs C directly over A without downloading B or requiring an adjacent-version transaction.
     /// </summary>
     [Fact]
