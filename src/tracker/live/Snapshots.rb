@@ -531,23 +531,12 @@ module Ironmon
   def self.tracker_learnset_progress(pokemon)
     summary = tracker_learnset_display_summary(pokemon)
     GameData::Move.get(summary[:invalid_moves][0]) if !summary[:invalid_moves].empty?
-    learned = pokemon.learned_moves || []
-    if !summary[:progress] || summary[:learned] != learned ||
-       !tracker_live_move_records_current?(summary[:learned_records])
-      records = learned.map do |move|
-        data = GameData::Move.get(move)
-        [tracker_copy_live_summary(move), data, data.id]
-      end
-      learned_ids = records.map { |record| record[2] }.uniq
-      summary[:learned] = tracker_copy_live_summary(learned)
-      summary[:learned_records] = records
-      summary[:progress] = {
-        "learned_moves" => learned_ids.count { |id| summary[:move_ids][id] },
-        "maximum_moves" => summary[:move_ids].length,
-        "next_move_level" => summary[:next_level]
-      }
-    end
-    return summary[:progress].dup
+    # Provenance includes every unique move reached, even after a declined offer.
+    return {
+      "learned_moves" => summary[:provenance].length,
+      "maximum_moves" => summary[:move_ids].length,
+      "next_move_level" => summary[:next_level]
+    }
   end
 
   def self.tracker_live_move_records_current?(records)
@@ -650,7 +639,6 @@ module Ironmon
       cached[:level] = pokemon.level
       cached[:provenance] = provenance
       cached[:next_level] = next_level
-      cached[:progress] = nil
     end
     return cached
   end

@@ -65,6 +65,7 @@ begin
     "battle_status_labels" => "Battle-Status-Labels.rb",
     "sprite_artist_credits" => "Sprite-Artist-Credits.rb",
     "move_power_presentation" => "Move-Power-Presentation.rb",
+    "learnset_progress" => "Learnset-Progress.rb",
     "switch_out_moves" => "Switch-Out-Moves.rb",
     "loss" => "Speed-Up-Loss.rb",
     "performance" => "Gameplay-Performance.rb",
